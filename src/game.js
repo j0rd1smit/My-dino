@@ -153,6 +153,8 @@ export class Game {
     // browsers differ in which event may start sound: keep nudging the audio context awake
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
     window.addEventListener('pointerdown', () => { this.idle = 0; }, { passive: true, capture: true });
+    // ask the browser not to throw the save away when storage gets tight (the origin is shared with a whole website)
+    try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
     this.setMode('play');
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
     if (!this.save.dinos.length) this.after(0.5, () => this.rewards.startEgg(this._eggChoices()));

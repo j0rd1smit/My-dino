@@ -156,3 +156,28 @@ file to its `CORE` list) to force a clean switch.
 - After a push, check the result: `gh api repos/j0rd1smit/My-dino/actions/runs?per_page=1`
   for the run, `curl -sL <live>/version.json` for the commit that is live, and
   `BASE=<live> SW=1 npm test` to play the published site (with its service worker) headlessly.
+
+### Living next to the owner's website
+
+The game is a *project site* of an account whose user site (`j0rd1smit/j0rd1smit.github.io`,
+a Hugo blog deployed to its `gh-pages` branch by `peaceiris/actions-gh-pages` with
+`cname: jordismit.com`) owns the domain. So the game is served at `jordismit.com/My-dino/`
+and **shares one origin with the whole website**. Checked December 2026:
+
+- The two deployments are independent (different repos, different mechanisms); the blog
+  publishing never touches the game and the other way round. The blog has no `/My-dino`
+  path, no service worker and no web manifest.
+- Shared per origin: `localStorage`, Cache Storage, storage quota, permissions.
+  - The blog's Whisper tool keeps its model in the cache `transformers-cache`. Our service
+    worker therefore only ever deletes caches starting with `my-dino-` (it used to delete
+    everything that was not its own – that would have wiped the tool's download).
+  - Our save uses one namespaced key (`my-dino-save-v1`) and "start over" removes only it.
+    Never call `localStorage.clear()` or `caches.keys()`-and-delete-all in game code.
+  - Microphone permission is granted per origin: allowing it in the blog's tools allows it
+    for the game too (the game still only listens when a grown-up switched it on).
+- The path is case-sensitive: `/My-dino/` works, `/my-dino/` is a 404 (GitHub uses the
+  repository name as written). Fix belongs outside this repo: rename the repository to
+  lower case, or add a redirect page `static/my-dino/index.html` to the blog.
+- If the custom domain ever changes, the origin changes and saved parks stay behind on the
+  old one: move them with the transfer link before switching.
+- The workflow writes a `404.html` that sends lost visitors under `/My-dino/…` to the game.

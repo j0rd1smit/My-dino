@@ -3,7 +3,7 @@
 // so a new version shows on the very next visit) and copied into the cache; if
 // the network fails or takes longer than 2.5 s, the saved copy answers instead.
 // Bump VERSION when old caches must be thrown away.
-const VERSION = 'my-dino-v2';
+const VERSION = 'my-dino-v3';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png',
   'vendor/three.min.js', 'vendor/qrcode.mjs',
@@ -20,7 +20,9 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // Only our own old caches: the game shares its origin (and so its cache storage) with the
+  // rest of the website it is hosted on, whose caches are none of our business.
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('my-dino-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {

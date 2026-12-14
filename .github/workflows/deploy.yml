@@ -87,7 +87,13 @@ jobs:
           cp -r index.html manifest.webmanifest sw.js css src vendor assets dev _site/
           printf '{"sha":"%s","date":"%s"}\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/version.json
           du -sh _site
-      - uses: actions/configure-pages@v6
+      - id: site
+        uses: actions/configure-pages@v6
+      - name: Not-found page that leads back to the game
+        run: |
+          base="${{ steps.site.outputs.base_path }}"
+          printf '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>My Dino</title><meta http-equiv="refresh" content="0; url=%s/"><body style="font:20px sans-serif;text-align:center;padding:20vh 1em"><a href="%s/">My Dino</a></body></html>\n' "$base" "$base" > _site/404.html
+          cat _site/404.html
       - uses: actions/upload-pages-artifact@v5
         with:
           name: ${{ env.ARTIFACT }}
