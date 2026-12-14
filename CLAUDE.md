@@ -1,0 +1,15 @@
+# My Dino
+
+A gentle dinosaur pet game for a 3-year-old. Static site (three.js, no build step), hosted on GitHub Pages.
+
+**Read `notes/README.md` first.** The `notes/` folder is the project memory: design
+decisions, architecture, how the procedural dinosaurs work, hard-won learnings and the
+roadmap. Keep it up to date whenever you learn something or make a decision — future
+sessions rely on it instead of re-deriving things.
+
+Quick start:
+
+- `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
+- `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
+- `npm test` runs the Playwright smoke test (server must be running).
+- The audience cannot read: never add UI that needs reading, failing, or precise touches.

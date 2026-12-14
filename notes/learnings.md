@@ -1,0 +1,31 @@
+# Learnings & gotchas
+
+Add to this list whenever something surprising costs time.
+
+## Tooling
+
+- Headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL2.
+  `tools/shot.mjs` already passes them. Rendering is slow (software) but accurate.
+- three r187 no longer ships a minified single-file build. `vendor/three.min.js` is
+  `three.module.js` + `three.core.js` bundled with esbuild (see architecture.md).
+- `THREE.PCFSoftShadowMap` was removed in r187 (falls back to PCF with a warning) and
+  `THREE.Clock` is deprecated in favour of `THREE.Timer`.
+- Use `python3` + PIL (available) to montage several screenshots into one sheet before
+  looking at them — far fewer round trips.
+
+## Geometry
+
+- Triangle winding is easy to get wrong in hand-rolled lofts. `MeshBuilder.grid()` gives
+  outward faces when the ring frame satisfies `right × up = tangent` (rows advance along the
+  tangent, columns go from `up` towards `right`). `fan()` faces the tangent direction (end
+  cap); pass `flip` for a start cap.
+- `node tools/check-geometry.mjs` prints the signed volume of each closed part; negative =
+  inside-out. Open sheets (palate, teeth) are not meaningful there — check those by eye.
+- UV seams: duplicate the seam vertices but weld normals by position (MeshBuilder does this
+  per "part"), otherwise a shading crease appears along the seam.
+- The skull and lower jaw share one smoothing part so the cheek seam disappears; the jaw is
+  slightly narrower towards the front so a lip line stays visible.
+- The neck must *tuck into* the skull (last tube rings shrink) or a fin of neck skin pokes
+  out behind the head.
+- Limbs borrow the body's texture coordinates near the top (side projection) so stripes run
+  across the thigh instead of stopping at a visible seam.

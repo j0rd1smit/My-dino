@@ -516,21 +516,21 @@ export function buildDino(spec) {
         spike(tipP.clone().setY(rt * 0.8), new V3(dirT.x, 0.25, dirT.z), cl, rt * 0.8, fs, COL.claw, COL.claw, { bend: new V3(dirT.x, -1.2, dirT.z).normalize(), curl: 1.4, seg: 5, rings: 3, name: 'claw' });
       }
     } else if (F.type === 'stump') {
-      const padPart = mb.newPart('pad');
       const rows2 = [];
       const fl = F.flare ?? 1.15;
-      const ringsY = [[end.y, 1, 0], [end.y * 0.45, fl, rEnd * 0.1], [0.012, fl * 0.96, rEnd * 0.12]];
+      const ringsY = [[end.y * 0.45, fl, rEnd * 0.1], [0.012, fl * 0.96, rEnd * 0.12]];
+      rows2.push(rows[rows.length - 1]);
       for (const [y, s, fz] of ringsY) {
         const row = [];
         for (let j = 0; j <= Ml; j++) {
           const th = (2 * Math.PI * j) / Ml;
           tmp.set(end.x + Math.sin(th) * rEnd * flat * s, y, end.z + fz + Math.cos(th) * rEnd * s);
-          row.push(mb.v(tmp, uvFoot, [y * BUMP_DENSITY, j / Ml * 3], WHITE, fs, padPart));
+          row.push(mb.v(tmp, uvFoot, [y * BUMP_DENSITY, j / Ml * 3], WHITE, fs, part));
         }
         rows2.push(row);
       }
       mb.grid(rows2, SKIN);
-      const bc = mb.v(new V3(end.x, 0.004, end.z), uvFoot, [0, 0], WHITE, fs, padPart);
+      const bc = mb.v(new V3(end.x, 0.004, end.z), uvFoot, [0, 0], WHITE, fs, part);
       mb.fan(bc, rows2[2]);
       const nails = F.nails ?? 3;
       for (let q = 0; q < nails; q++) {
@@ -764,7 +764,7 @@ const EXTRAS = {
         const col = mixc(tint, tintTop, u * u);
         const stripe = (i % 2 === 0) ? 1 : 0.9;
         const cc = [col[0] * stripe, col[1] * stripe, col[2] * stripe];
-        const uv = [sf.r.s * U_BODY, lerp(0.9, 1, u)];
+        const uv = [sf.r.s * U_BODY, lerp(0.97, cfg.vTop ?? 0.62, Math.min(1, u * 2.5))];
         rowL.push(mb.v(p.clone().addScaledVector(c.X, th), uv, [s * 20, u * 3], cc, sf.w, part));
         rowR.push(mb.v(p.clone().addScaledVector(c.X, -th), uv, [s * 20, u * 3], cc, sf.w, part));
       }
@@ -796,7 +796,7 @@ const EXTRAS = {
       for (let j = 0; j <= Mr; j++) {
         const th = (2 * Math.PI * j) / Mr;
         const ox = Math.sin(th) * rr * (cfg.flat ?? 0.7), on = Math.cos(th) * rr;
-        row.push(mb.v(hl(ox, y + ny * on, z + nz * on), [c.headU(0.3), 0.95], [t * 4, j / Mr * 3], mixc(tint, tintEnd, t), headSkin, part));
+        row.push(mb.v(hl(ox, y + ny * on, z + nz * on), [c.headU(0.3), lerp(0.9, 0.62, Math.min(1, t * 3))], [t * 4, j / Mr * 3], mixc(tint, tintEnd, t), headSkin, part));
       }
       rows.push(row);
     }

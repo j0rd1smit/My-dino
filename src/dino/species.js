@@ -112,19 +112,19 @@ export const SPECIES = {
       hatT: 0.3,
     },
     hind: {
-      at: 5, x: 0.6, y: -0.25,
+      at: 5, x: 0.5, y: -0.1,
       segs: [[0.5, 14], [0.5, -12]],
-      r: [0.21, 0.14, 0.115], flat: 0.85, bulge: [0.1, 0.05],
+      r: [0.32, 0.15, 0.12], flat: 0.72, bulge: [0, 0.08],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     fore: {
-      at: 7, x: 0.68, y: -0.35,
+      at: 7, x: 0.58, y: -0.2,
       segs: [[0.42, -10], [0.42, 8]],
-      r: [0.16, 0.115, 0.105], flat: 0.85, bend: -1, bulge: [0.08, 0.04],
+      r: [0.25, 0.125, 0.11], flat: 0.72, bend: -1, bulge: [0, 0.06],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     extras: [
-      { type: 'frill', t: 0.1, inner: 0.15, r: 0.54, span: 120, tilt: 46, wide: 1.05, notch: 0.12, scallop: 0.035, lobes: 12, rim: 0xff9a7a, studs: 0.022 },
+      { type: 'frill', t: 0.1, inner: 0.15, r: 0.6, span: 122, tilt: 36, wide: 1.05, notch: 0.12, scallop: 0.035, lobes: 12, rim: 0xff9a7a, studs: 0.022 },
       { type: 'horns', list: [
         { t: 0.34, x: 0.12, y: 0.185, dir: [0.3, 0.75, 0.75], bend: [0.15, 0.1, 1], curl: 0.55, len: 0.5, r: 0.05 },
         { t: 0.74, x: 0, y: 0.125, dir: [0, 1, 0.45], len: 0.15, r: 0.042, sym: false },
@@ -178,15 +178,15 @@ export const SPECIES = {
       nostril: { t: 0.86, v: 0.75 },
     },
     hind: {
-      at: 5, x: 0.62, y: -0.3,
+      at: 5, x: 0.5, y: -0.1,
       segs: [[0.55, 10], [0.55, -8]],
-      r: [0.2, 0.13, 0.11], flat: 0.85, bulge: [0.1, 0.05],
+      r: [0.32, 0.14, 0.115], flat: 0.7, bulge: [0, 0.08],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     fore: {
-      at: 7, x: 0.7, y: -0.45,
+      at: 7, x: 0.6, y: -0.3,
       segs: [[0.3, -12], [0.3, 10]],
-      r: [0.125, 0.095, 0.09], flat: 0.85, bend: -1,
+      r: [0.2, 0.105, 0.095], flat: 0.75, bend: -1,
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     extras: [
@@ -244,15 +244,15 @@ export const SPECIES = {
       hatT: 0.36,
     },
     hind: {
-      at: 5, x: 0.62, y: -0.3,
+      at: 5, x: 0.5, y: -0.1,
       segs: [[0.5, 10], [0.5, -8]],
-      r: [0.21, 0.135, 0.12], flat: 0.88, bulge: [0.08, 0.04],
+      r: [0.3, 0.145, 0.125], flat: 0.75, bulge: [0, 0.06],
       foot: { type: 'stump', h: 0.11, nails: 3 },
     },
     fore: {
-      at: 7, x: 0.62, y: -0.3,
+      at: 7, x: 0.52, y: -0.15,
       segs: [[0.62, -6], [0.6, 6]],
-      r: [0.175, 0.125, 0.115], flat: 0.88, bend: -1, bulge: [0.06, 0.03],
+      r: [0.26, 0.135, 0.12], flat: 0.75, bend: -1, bulge: [0, 0.04],
       foot: { type: 'stump', h: 0.11, nails: 1, nail: 0.34 },
     },
     skin: {
@@ -304,15 +304,15 @@ export const SPECIES = {
       nostril: { t: 0.88, v: 0.72 },
     },
     hind: {
-      at: 5, x: 0.6, y: -0.4,
+      at: 5, x: 0.58, y: -0.25,
       segs: [[0.36, 12], [0.34, -10]],
-      r: [0.17, 0.115, 0.105], flat: 0.9, bulge: [0.08, 0.04],
+      r: [0.24, 0.125, 0.11], flat: 0.8, bulge: [0, 0.06],
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     fore: {
-      at: 7, x: 0.62, y: -0.45,
+      at: 7, x: 0.6, y: -0.3,
       segs: [[0.32, -10], [0.3, 8]],
-      r: [0.14, 0.105, 0.095], flat: 0.9, bend: -1,
+      r: [0.2, 0.115, 0.1], flat: 0.8, bend: -1,
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     extras: [
@@ -384,11 +384,11 @@ export const SPECIES = {
     fore: {
       at: 7.1, x: 0.62, y: -0.5,
       segs: [[0.38, -8], [0.4, 6]],
-      r: [0.075, 0.052, 0.05], flat: 0.9, bend: -1,
+      r: [0.12, 0.062, 0.055], flat: 0.8, bend: -1,
       foot: { type: 'stump', h: 0.05, nails: 2, nail: 0.4, flare: 1.25 },
     },
     extras: [
-      { type: 'crest', path: [[0.2, 0.085], [-0.1, 0.33], [-0.5, 0.33]], r0: 0.06, r1: 0.036, flat: 0.7, tintEnd: 0xff8f6a },
+      { type: 'crest', path: [[0.2, 0.085], [-0.1, 0.34], [-0.52, 0.34]], r0: 0.068, r1: 0.042, flat: 0.7, tintEnd: 0xff9f7a },
     ],
     skin: {
       palettes: [
@@ -520,8 +520,7 @@ export const SPECIES = {
       foot: { type: 'hand', n: 3, claw: 0.085 },
     },
     extras: [
-      { type: 'sail', f0: 3.1, f1: 8.4, h: 0.72, thick: 0.03, pow: 0.55, skew: 0.85, tint: 0xffffff, tintTop: 0xffb48a },
-      { type: 'fins', list: [{ t: 0.4, x: 0, y: 0.085, len: 0.13, h: 0.05, sym: false, color: 0xe07050 }] },
+      { type: 'sail', f0: 3.1, f1: 8.4, h: 0.72, thick: 0.03, pow: 0.55, skew: 0.85, tint: 0xffffff, tintTop: 0xffb090 },
     ],
     skin: {
       palettes: [
