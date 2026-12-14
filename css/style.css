@@ -57,7 +57,6 @@ svg { width: 100%; height: 100%; display: block; }
 }
 .cat.food { --c: #ff9d3c; } .cat.toys { --c: #3f9bff; } .cat.dress { --c: #b57bff; }
 .cat.place { --c: #45c46a; } .cat.sleep { --c: #4a5fc4; } .cat.call { --c: #ff5d7a; }
-.cat.gone { display: none; }
 #hud[data-night="1"] .cat:not(.sleep) { display: none; }
 #hud[data-night="1"] .cat.sleep { --c: #ffb43c; --btn: clamp(72px, 17vmin, 128px); animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.07); } }
@@ -76,6 +75,7 @@ svg { width: 100%; height: 100%; display: block; }
 /* while a tray is open the bar shows only its own button (tap it again to go back) */
 #hud[data-open] .cat:not(.on) { display: none; }
 .tray .item { animation: pop .3s ease-out backwards; }
+.tray.still .item { animation: none; }
 .tray .item:nth-child(2) { animation-delay: .03s; } .tray .item:nth-child(3) { animation-delay: .06s; }
 .tray .item:nth-child(4) { animation-delay: .09s; } .tray .item:nth-child(n+5) { animation-delay: .12s; }
 .tray .item {
@@ -126,6 +126,10 @@ svg { width: 100%; height: 100%; display: block; }
 .layer { position: absolute; inset: 0; overflow: hidden; }
 .fly { position: absolute; left: 0; top: 0; width: clamp(34px, 7vmin, 56px); height: clamp(34px, 7vmin, 56px); margin: -3.5vmin 0 0 -3.5vmin; filter: drop-shadow(0 2px 3px #0005); }
 .ghost { position: absolute; left: 0; top: 0; width: calc(var(--btn) * 1.2); height: calc(var(--btn) * 1.2); filter: drop-shadow(0 6px 6px #0005); opacity: .92; }
+.hand { position: absolute; width: clamp(48px, 10vmin, 84px); height: clamp(48px, 10vmin, 84px); margin: 0; transform: translate(-50%, -100%) rotate(180deg); opacity: 0; filter: drop-shadow(0 4px 4px #0006); transition: opacity .25s; }
+.hand.show { opacity: 1; animation: handtap .8s ease-in-out infinite; }
+@keyframes handtap { 0%, 100% { transform: translate(-50%, -128%) rotate(180deg); } 50% { transform: translate(-50%, -100%) rotate(180deg) scale(.92); } }
+#play.pressed { transform: scale(.94); animation: none; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .flash.go { animation: flash .7s ease-out; }
 @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }

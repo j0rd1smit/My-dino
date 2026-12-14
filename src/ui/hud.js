@@ -121,7 +121,6 @@ export class Hud {
     this._setPic(this.cats.toys, I.item('ball'));
     this._setPic(this.cats.dress, I.outfit('party'));
     this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
-    this.cats.place.classList.toggle('gone', G.themesOwned.length < 2);
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
     this._labels();
     if (this.open) this._fillTray(this.open);
@@ -145,7 +144,7 @@ export class Hud {
     this.root.dataset.open = id;
     this.cats[id].classList.add('on');
     this._fillTray(id);
-    this.tray.classList.remove('hidden');
+    this.tray.classList.remove('hidden', 'still');
     this.tray.scrollLeft = 0;
     G.audio.sfx('pop', { gain: 0.6 });
   }
@@ -178,7 +177,10 @@ export class Hud {
     };
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     if (cat === 'toys') for (const id of TOYS) add(id, id === 'ball' ? I.item('ball') : I.symbol(id), { drag: id !== 'music' });
-    if (cat === 'place') for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
+    if (cat === 'place') {
+      for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
+      for (const id of G.decorOwned) add(id, I.decor(id), { on: G.decor.has(id) });
+    }
     if (cat === 'dress') {
       const o = G.dressing?.data.outfit ?? {};
       const many = G.actors.filter((a) => !a.asleep).length > 1;
@@ -189,13 +191,22 @@ export class Hud {
     }
   }
 
-  refreshDress() { if (this.open === 'dress') { const x = this.tray.scrollLeft; this._fillTray('dress'); this.tray.scrollLeft = x; } }
+  /** Redraw the open tray in place (keeps the scroll position, no pop-in animation). */
+  refreshTray() {
+    if (!this.open) return;
+    const x = this.tray.scrollLeft;
+    this._fillTray(this.open);
+    this.tray.classList.add('still');
+    this.tray.scrollLeft = x;
+  }
+
+  refreshDress() { if (this.open === 'dress') this.refreshTray(); }
 
   _use(id) {
     const G = this.game;
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
-    } else if (this.open === 'place') G.setTheme(id);
+    } else if (this.open === 'place') G.usePlace(id);
     else G.useItem(id);
   }
 
@@ -234,6 +245,23 @@ export class Hud {
     const b = this.cats[cat];
     if (!b || this.open === cat) return;
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+  }
+
+  /** A little hand that taps at a screen point: "press here". */
+  pointAt(x, y, seconds = 2.4) {
+    if (!this.hand) { this.hand = el('div', 'hand', svgIcon('hand')); this.layer.append(this.hand); }
+    const h = this.hand;
+    h.style.left = `${x}px`; h.style.top = `${y}px`;
+    h.classList.remove('show'); void h.offsetWidth; h.classList.add('show');
+    clearTimeout(this._handT);
+    this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
+  }
+
+  pointAtCat(cat) {
+    const b = this.cats[cat];
+    if (!b || this.open) return;
+    const r = b.getBoundingClientRect();
+    if (r.width) this.pointAt(r.left + r.width / 2, r.top, 2.6);
   }
 
   // ---------------------------------------------------------------- meter

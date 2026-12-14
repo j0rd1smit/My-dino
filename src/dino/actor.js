@@ -19,7 +19,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export const XP_KID = 10;
-export const XP_ADULT = 34;
+export const XP_ADULT = 50;
 export const stageForXp = (xp) => (xp >= XP_ADULT ? 2 : xp >= XP_KID ? 1 : 0);
 
 export class Actor {
@@ -241,9 +241,11 @@ export class Actor {
       const mood = (D.needs.food + D.needs.fun + D.needs.love) / 3;
       this.play(mood > 0.5 ? pick(['hop', 'roar', 'giggle', 'sniff', 'spin', 'peek']) : pick(['sniff', 'peek', 'yawn']));
       this.setState('idle'); this.idleFor = rand(1.5, 3);
-    } else if (r < 0.68) {
+    } else if (r < 0.66 && this._goDecor()) {
+      // off to look at a decoration (handled in _goDecor)
+    } else if (r < 0.72) {
       this.setState('sit'); this.idleFor = rand(3, 6);
-    } else if (r < 0.78) {
+    } else if (r < 0.82) {
       // come and look at the player
       const b = G.world.bounds;
       this.goTo(new V3(rand(-b.rx * 0.5, b.rx * 0.5), 0, rand(b.rz * 0.3, b.rz * 0.75)), { then: () => { this.faceCamera(); this.play('peek'); this.setState('idle'); this.idleFor = rand(2, 3.5); } });
@@ -282,6 +284,23 @@ export class Actor {
     this.run = true; this.arriveR = this.radius + ball.radius + 0.05; this.onArrive = null;
     this.target = ball.pos.clone();
     this.playKicks = this.playKicks ?? 0;
+  }
+
+  /** Wander over to one of the decorations, sniff it and set it off. Returns false if there is none. */
+  _goDecor() {
+    const D = this.game.decor;
+    const ids = D ? [...D.items.keys()].filter((id) => !D.items.get(id).obj.userData.far) : [];
+    if (!ids.length) return false;
+    const id = pick(ids), it = D.items.get(id);
+    this.lookTarget = it.pos; this.lookTime = 6;
+    this.goTo(it.pos, { arrive: 0.35, then: () => {
+      this.facePoint(it.pos);
+      this.setState('idle'); this.idleFor = 2.8;
+      this.play('sniff'); this.play(pick(['hop', 'giggle', 'cheer']));
+      if (D.has(id)) D.poke(id);
+      this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.1);
+    } });
+    return true;
   }
 
   _goMeet(other) {
@@ -404,7 +423,7 @@ export class Actor {
             G.fx.hearts(this.bubbleAnchor(), 3);
             this.play(wasFull || Math.random() < 0.3 ? 'burp' : 'hop', true);
             if (!wasFull) this.play('giggle');
-            this.reward('feed', 2, 0);
+            if (!wasFull) this.reward('feed', 2, 0); // a full tummy just burps: no farming stars with food
           }
         }
         break;

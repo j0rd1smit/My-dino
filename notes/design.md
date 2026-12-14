@@ -51,7 +51,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | Tap the moon | Night falls, everyone yawns and sleeps; the only button left is the sun |
 | Megaphone, or a shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
 | Tap the party hat | Dress-up: camera goes to one dino, tray of outfits, arrows switch dino |
-| Tap the landscape picture | Change the place (valley, beach, snow, desert) – appears once a second place is unlocked |
+| Tap the landscape picture | Change the place (valley, beach, snow, desert) and put decorations in the park or take them out (each has its own fixed spot – nothing to aim). Tap a decoration in the park and it does its trick |
 | Tap the paw | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes |
 | Tap the name banner | The name and a fact are spoken (and shown, for whoever reads along) |
 

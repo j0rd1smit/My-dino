@@ -49,7 +49,9 @@ async function boot() {
   $('loader').hidden = true;
   play.hidden = false;
   start.classList.remove('loading');
-  start.addEventListener('pointerdown', (e) => { if (!$('ask').hidden) return; e.preventDefault(); go(); });
+  // start on release: iOS only counts pointerup / click as the gesture that may start sound
+  for (const ev of ['pointerup', 'click']) start.addEventListener(ev, (e) => { if (!$('ask').hidden) return; e.preventDefault(); go(); });
+  start.addEventListener('pointerdown', () => play.classList.add('pressed'));
   play.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
   if (params.has('autostart')) go();
 

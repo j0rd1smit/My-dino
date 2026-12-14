@@ -3,7 +3,7 @@
 //
 // Shape (version 1) — see notes/architecture.md:
 // { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}}],
-//   nextId, stars, rewards, unlocked:[ids], theme, settings:{lang,sound,music,voice,mic}, t }
+//   nextId, stars, rewards, unlocked:[ids], decor:[ids], tips:{}, theme, night, settings:{lang,sound,music,voice,mic}, t }
 import { SPECIES } from '../dino/species.js';
 
 const KEY = 'my-dino-save-v1';
@@ -17,6 +17,8 @@ export function freshSave() {
     stars: 0,
     rewards: 0,
     unlocked: [],
+    decor: [], // decorations standing in the park
+    tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
     settings: { lang: null, sound: true, music: true, voice: true, mic: false },
@@ -31,6 +33,8 @@ export function sanitize(raw) {
   s.stars = Math.max(0, Number(raw.stars) || 0);
   s.rewards = Math.max(0, Number(raw.rewards) || 0);
   s.unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string').slice(0, 200) : [];
+  s.decor = Array.isArray(raw.decor) ? raw.decor.filter((x) => typeof x === 'string').slice(0, 40) : [];
+  if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 20)) s.tips[k] = Number(v) || 0;
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
   s.t = Number(raw.t) || Date.now();
@@ -91,7 +95,7 @@ async function pipe(bytes, stream) {
 /** Compact, URL-safe text for a save. "z…" = deflate-compressed JSON, "j…" = plain JSON. */
 export async function encodeSave(save) {
   const slim = {
-    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, th: save.theme, g: save.settings,
+    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, th: save.theme, g: save.settings, tp: save.tips, dc: save.decor,
     d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
@@ -108,7 +112,7 @@ export async function decodeSave(code) {
   else if (kind !== 'j') throw new Error('unknown save code');
   const slim = JSON.parse(new TextDecoder().decode(bytes));
   return sanitize({
-    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, theme: slim.th, settings: slim.g,
+    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, theme: slim.th, settings: slim.g, tips: slim.tp, decor: slim.dc,
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   });
 }

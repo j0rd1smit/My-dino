@@ -26,19 +26,30 @@ export class Speech {
     return null;
   }
 
+  /** Call from a real tap once: iOS only lets a page speak after it has spoken inside a gesture. */
+  prime() {
+    if (!this.ok || this.primed) return;
+    this.primed = true;
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* ignore */ }
+  }
+
   /** Speak a sentence. Interrupts whatever was being said. */
   say(text, { rate = 0.88, pitch = 1.08 } = {}) {
     if (!this.ok || !this.enabled || !text) return;
     try {
-      speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const v = this._voice();
       if (v) u.voice = v;
       u.lang = v?.lang ?? (LANG[this.lang] ?? LANG.en)[0];
       u.rate = rate; u.pitch = pitch; u.volume = 1;
-      speechSynthesis.speak(u);
+      clearTimeout(this._t);
+      if (speechSynthesis.speaking || speechSynthesis.pending) {
+        // some Android browsers drop an utterance spoken right after cancel(): wait a beat
+        speechSynthesis.cancel();
+        this._t = setTimeout(() => { try { speechSynthesis.speak(u); } catch { /* ignore */ } }, 80);
+      } else speechSynthesis.speak(u);
     } catch { /* speech is a bonus, never an error */ }
   }
 
-  stop() { if (this.ok) try { speechSynthesis.cancel(); } catch { /* ignore */ } }
+  stop() { clearTimeout(this._t); if (this.ok) try { speechSynthesis.cancel(); } catch { /* ignore */ } }
 }

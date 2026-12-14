@@ -24,7 +24,7 @@ Open the page on a tablet or phone and tap the big play button.
 | 🍖 | food – each dinosaur only eats what its kind ate |
 | ⚽ | ball, bubbles, dance music |
 | 🎉 hat | dress-up |
-| 🏞 | change the place (appears when a second place is unlocked) |
+| 🏞 | change the place, put decorations in the park |
 | 🌙 / ☀️ | bedtime / morning |
 | 📣 | call everyone |
 | 🐾 | album of all species |

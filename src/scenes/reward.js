@@ -6,6 +6,7 @@ import * as THREE from '../three.js';
 import { SPECIES } from '../dino/species.js';
 import { resolvePalette, mulberry32 } from '../dino/skin.js';
 import { outfitPreview, OUTFITS } from '../dino/outfits.js';
+import { makeDecor, DECOR_IDS } from '../world/decor.js';
 
 const V3 = THREE.Vector3;
 const hex = (h) => '#' + (h >>> 0).toString(16).padStart(6, '0').slice(-6);
@@ -36,13 +37,47 @@ export function makeEgg(sp, seed = 1) {
   const N = 256;
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d');
-  const shell = new THREE.Color(pal.belly).lerp(new THREE.Color(0xffffff), 0.35);
+  // shell: a pale tint of the animal's own colour, so each egg looks different
+  const shell = sp ? new THREE.Color(pal.base).lerp(new THREE.Color(pal.belly), 0.35).lerp(new THREE.Color(0xffffff), 0.5) : new THREE.Color(pal.belly);
+  const hsl = {}; shell.getHSL(hsl); shell.setHSL(hsl.h, Math.min(1, hsl.s * 1.9 + 0.12), Math.min(0.86, hsl.l));
   g.fillStyle = '#' + shell.getHexString(); g.fillRect(0, 0, N, N);
-  const cols = sp ? [pal.base, pal.base, pal.back, new THREE.Color(pal.mark).lerp(new THREE.Color(pal.base), 0.4).getHex()] : [pal.base, pal.back, pal.mark, 0xff8fab];
-  for (let i = 0; i < 30; i++) {
-    const x = rnd() * N, y = 20 + rnd() * (N - 40), r = 7 + rnd() * 15;
-    g.fillStyle = hex(cols[Math.floor(rnd() * cols.length)]);
-    for (const ox of [-N, 0, N]) { g.beginPath(); g.ellipse(x + ox, y, r * 0.55, r, rnd() * 0.3, 0, 7); g.fill(); }
+  const mk = (c, sat = 1.5, light = 1) => { const k = new THREE.Color(c); const h = {}; k.getHSL(h); k.setHSL(h.h, Math.min(1, h.s * sat + 0.08), Math.min(0.8, h.l * light)); return k.getHex(); };
+  const cols = sp ? [mk(pal.back, 1.6, 1.25), mk(pal.base, 1.7, 0.9), mk(pal.mark, 1.4, 1.5)] : [pal.base, pal.back, pal.mark, 0xff8fab];
+  // the marks follow the animal's own pattern: striped babies come from striped eggs
+  const pattern = sp ? (SPECIES[sp].skin.pattern ?? 'none') : 'spots';
+  const wrap = (fn) => { for (const ox of [-N, 0, N]) fn(ox); };
+  if (pattern === 'stripes') {
+    for (let i = 0; i < 9; i++) {
+      const x = (i + rnd() * 0.5) * (N / 9), w = 5 + rnd() * 6;
+      g.strokeStyle = hex(cols[i % 2]); g.lineWidth = w; g.lineCap = 'round';
+      wrap((ox) => { g.beginPath(); g.moveTo(x + ox, 44 + rnd() * 20); g.quadraticCurveTo(x + ox + 16, N / 2, x + ox - 6, N - 50 - rnd() * 20); g.stroke(); });
+    }
+  } else if (pattern === 'bands') {
+    for (let i = 0; i < 4; i++) {
+      const y = 46 + i * 46 + rnd() * 10;
+      g.strokeStyle = hex(cols[i % 2]); g.lineWidth = 10 + rnd() * 8; g.lineJoin = 'round';
+      g.beginPath();
+      for (let x = -10; x <= N + 10; x += 16) g[x < 0 ? 'moveTo' : 'lineTo'](x, y + ((x / 16) % 2 ? 9 : -9));
+      g.stroke();
+    }
+  } else if (pattern === 'blotches') {
+    for (let i = 0; i < 12; i++) {
+      const x = rnd() * N, y = 30 + rnd() * (N - 60), r = 16 + rnd() * 18;
+      g.fillStyle = hex(cols[Math.floor(rnd() * cols.length)]);
+      wrap((ox) => { g.beginPath(); g.ellipse(x + ox, y, r * 0.75, r, rnd() * 3, 0, 7); g.fill(); });
+    }
+  } else if (pattern === 'spots') {
+    for (let i = 0; i < 30; i++) {
+      const x = rnd() * N, y = 20 + rnd() * (N - 40), r = 7 + rnd() * 13;
+      g.fillStyle = hex(cols[Math.floor(rnd() * cols.length)]);
+      wrap((ox) => { g.beginPath(); g.ellipse(x + ox, y, r * 0.55, r, 0, 0, 7); g.fill(); });
+    }
+  } else { // plain animals: fine freckles
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * N, y = 14 + rnd() * (N - 28), r = 2 + rnd() * 4;
+      g.fillStyle = hex(cols[Math.floor(rnd() * cols.length)]);
+      wrap((ox) => { g.beginPath(); g.ellipse(x + ox, y, r * 0.6, r, 0, 0, 7); g.fill(); });
+    }
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
   const mesh = new THREE.Mesh(eggGeometry(), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0 }));
@@ -278,14 +313,14 @@ export class RewardScene {
     this.lidV = new V3((Math.random() - 0.5) * 2, 6.5, -2.5);
     // what was inside?
     let obj;
-    if (OUTFITS[id]) {
-      obj = outfitPreview(id);
+    if (OUTFITS[id] || DECOR_IDS.includes(id)) {
+      obj = OUTFITS[id] ? outfitPreview(id) : makeDecor(id);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new V3()), c = box.getCenter(new V3());
       const holder = new THREE.Group();
       obj.position.sub(c);
       holder.add(obj);
-      holder.userData.k = 0.75 / Math.max(size.x, size.y, size.z);
+      holder.userData.k = (OUTFITS[id] ? 0.75 : 1.1) / Math.max(size.x, size.y, size.z);
       obj = holder;
     } else if (id) {
       const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;

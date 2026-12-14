@@ -25,6 +25,7 @@ src/
     world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
     fx.js             pooled sprite particles, ground ripples, thought bubbles
     items.js          food, ball, soap bubbles
+    decor.js          decorations with fixed spots on the paddock rim (place tray toggles them)
   scenes/reward.js    egg choosing + hatching, gift box opening
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
@@ -72,10 +73,11 @@ and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, 
 ## Rewards and progression
 
 - Every kind act calls `actor.reward(kind, xp, cooldown)` → `game.reward()`: xp for that
-  dinosaur (baby → kid at 10 xp → adult at 34, see `actor.js`), one star for the meter.
+  dinosaur (baby → kid at 10 xp → adult at 50, see `actor.js`), one star for the meter.
 - Meter full (`STAR_STEPS` in game.js: 3, 5, 6, 8, 9, 10 stars) → a present drops into the
   park. Presents alternate egg / gift box (`_nextRewardKind`). Eggs offer up to three species
-  not yet owned; gift boxes hand out `UNLOCK_ORDER` (outfits and places). When everything is
+  not yet owned; gift boxes hand out `UNLOCK_ORDER` (outfits, places and decorations – ids
+  are unique across the three catalogues). When everything is
   unlocked the box throws a dance party instead.
 - One dinosaur per species (8 today). `save.dinos[].in` is reserved for a future
   "who is in the park" toggle.
@@ -83,7 +85,8 @@ and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, 
 ## Save format (version 1, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 1, nextId, stars, rewards, unlocked: ['cowboy', 'beach', …], theme, night,
+{ v: 1, nextId, stars, rewards, unlocked: ['cowboy', 'beach', …], decor: ['balloons', …],
+  tips: { food, toys, present }, theme, night,
   settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
   dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
 ```

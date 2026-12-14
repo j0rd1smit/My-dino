@@ -9,7 +9,8 @@ Done:
 - 8 species, 3 growth stages each, procedural models, skins, rig and animation
 - park with 4 places, day / night, food (4), toys (ball, bubbles, dance music)
 - tap / pet / follow-the-finger / call (button or microphone)
-- stars → presents → eggs (pick + hatch) and gift boxes (15 unlocks: 12 outfits, 3 places)
+- stars → presents → eggs (pick + hatch) and gift boxes (22 unlocks: 12 outfits, 3 places, 7 decorations)
+- 9 decorations to put in the park (tap them: balloons pop, pond splashes, pinwheel spins…)
 - dress-up with 15 pieces in 3 slots
 - album, spoken names and facts (EN / NL), grown-ups panel
 - save in localStorage, transfer by link / QR / file
@@ -35,7 +36,7 @@ tablet and phone:
 2. Park / album toggle once there are more dinosaurs than fit (`save.dinos[].in` is already
    in the save; the album card would send one home or call it in).
 3. Bath time (mud puddle → bubbles and a shower; the `shiver` emote exists already).
-4. Decorations to place in the park (nest, slide, pond) as gift box content.
+4. More decorations, and ones the dinosaurs use (slide, sand pit, mud puddle).
 5. Richer dino-to-dino play: tag, tug of war, babies following adults.
 6. Named dinosaurs (recorded by a parent with the microphone instead of typed).
 7. Feathers on the raptor's arms and tail; Parasaurolophus crest colour.

@@ -5,6 +5,7 @@
 import * as THREE from '../three.js';
 import { makeItemMesh } from '../world/items.js';
 import { outfitPreview } from '../dino/outfits.js';
+import { makeDecor } from '../world/decor.js';
 import { DinoModel } from '../dino/model.js';
 import { THEMES } from '../world/world.js';
 import { fxTexture, starPath } from '../world/fx.js';
@@ -90,6 +91,10 @@ export class Icons {
 
   outfit(id) {
     return this._cached('outfit:' + id, () => this.snapshot(outfitPreview(id), { dir: [0.35, 0.35, 1] }));
+  }
+
+  decor(id) {
+    return this._cached('decor:' + id, () => this.snapshot(makeDecor(id), { dir: id === 'pond' ? [0.3, 0.8, 1] : [0.35, 0.3, 1] }));
   }
 
   /** Portrait of a dinosaur. silhouette = mystery card for the album. */

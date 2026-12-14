@@ -4,6 +4,7 @@ import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
 import { Items, FOOD_IDS } from './world/items.js';
+import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Actor, stageForXp } from './dino/actor.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
@@ -23,7 +24,10 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 /** Stars needed for the 1st, 2nd, … present. The first ones come quickly. */
 const STAR_STEPS = [3, 5, 6, 8, 9, 10];
 /** Gift boxes hand these out in this order (outfits and places, mixed). */
-export const UNLOCK_ORDER = ['cowboy', 'beach', 'shades', 'scarf', 'crown', 'snow', 'flower', 'medal', 'tophat', 'desert', 'stars', 'cap', 'flowers', 'propeller', 'pirate'];
+export const UNLOCK_ORDER = [
+  'cowboy', 'flowerbed', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'mushrooms', 'snow', 'flower', 'pond',
+  'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
+];
 
 export class Game {
   /**
@@ -97,7 +101,9 @@ export class Game {
     this.world.setNight(this.night, true);
     this.audio.setMode(this.night ? 'night' : 'day');
     this._catchUp();
+    this.decor = new Decor(this);
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
+    this.decor.sync(save.decor.filter((id) => this.decorOwned.includes(id)));
     if (this.night) for (const a of this.actors) { a.setState('sleep'); a.zT = rand(0.5, 3); }
     this.hud.setNight(this.night);
     this.hud.refresh();
@@ -143,6 +149,9 @@ export class Game {
     if (this.started) return;
     this.started = true;
     this.audio.unlock();
+    this.speech.prime();
+    // browsers differ in which event may start sound: keep nudging the audio context awake
+    for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
     this.setMode('play');
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
     if (!this.save.dinos.length) this.after(0.5, () => this.rewards.startEgg(this._eggChoices()));
@@ -157,6 +166,7 @@ export class Game {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0);
+    this.decor?.layout();
     if (this.dressing) this._dressCamera();
   }
 
@@ -179,6 +189,7 @@ export class Game {
       tall = Math.max(tall, a.model.dims.height * s);
     }
     this.world.setHerd(area, tall);
+    this.decor?.layout();
   }
 
   /** A brand-new baby: creates the save record and the actor. */
@@ -264,6 +275,11 @@ export class Game {
     this._herdChanged();
     this.world.shake = 0.6;
     this.fx.confetti(actor.bubbleAnchor(), 24);
+    // a proud close-up of the grown dinosaur
+    if (this.mode === 'play') {
+      this._closeUp(actor);
+      this.after(3.4, () => { if (this.mode === 'play' && !this.rewards.active) this.world.focus(null); });
+    }
     this.icons.forget(`dino:${actor.data.sp}:`);
     this.select(actor, false);
     this.announce(actor);
@@ -306,6 +322,7 @@ export class Game {
     const P = this.present;
     if (!P || !P.prop.landed || this.rewards.active || this.mode !== 'play') return;
     this.hud.closeTray();
+    this._tip('present');
     this.scene.remove(P.prop.group);
     P.prop.dispose?.();
     this.present = null;
@@ -348,6 +365,9 @@ export class Game {
     } else if (THEMES[id]) {
       this.setTheme(id);
       for (const a of this.actors) if (!a.asleep) { a.faceCamera(); a.play('cheer'); }
+    } else if (DECOR_IDS.includes(id)) {
+      if (!this.decor.has(id)) { this.decor.toggle(id); this.save.decor = [...this.decor.items.keys()]; }
+      for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
     }
     this.persist();
   }
@@ -367,6 +387,17 @@ export class Game {
   // ----------------------------------------------------------- HUD actions
   get outfitsOwned() { return Object.keys(OUTFITS).filter((id) => STARTER_OUTFITS.includes(id) || this.save.unlocked.includes(id)); }
   get themesOwned() { return Object.keys(THEMES).filter((id) => id === 'valley' || this.save.unlocked.includes(id)); }
+  get decorOwned() { return DECOR_IDS.filter((id) => STARTER_DECOR.includes(id) || this.save.unlocked.includes(id)); }
+
+  /** Place tray: a picture of a place switches the scenery, a decoration is put in / taken out. */
+  usePlace(id) {
+    if (THEMES[id]) { this.setTheme(id); return; }
+    if (!DECOR_IDS.includes(id) || this.mode !== 'play') return;
+    this.decor.toggle(id);
+    this.save.decor = [...this.decor.items.keys()];
+    this.hud.refreshTray();
+    this.persistSoon();
+  }
 
   /** Tray item tapped (pos = null) or dropped at a screen position. */
   useItem(id, clientX = null, clientY = null) {
@@ -382,6 +413,7 @@ export class Game {
       }
       this.items.spawnFood(id, pos);
       this.audio.sfx('whoosh');
+      this._tip('food');
     } else if (id === 'ball') {
       this.items.spawnBall(pos);
       this.audio.sfx('whoosh');
@@ -391,6 +423,7 @@ export class Game {
     } else if (id === 'music') {
       this.party();
     }
+    if (!FOOD_IDS.includes(id)) this._tip('toys');
   }
 
   setTheme(id) {
@@ -449,8 +482,15 @@ export class Game {
     this.persist();
   }
 
-  /** Thought bubble appeared: wiggle the button that helps. */
-  hint(need) { this.hud.nudge(need === 'food' ? 'food' : need === 'fun' ? 'toys' : null); }
+  /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
+  hint(need) {
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : null;
+    if (!cat || this.mode !== 'play') return;
+    this.hud.nudge(cat);
+    if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);
+  }
+
+  _tip(key) { this.save.tips[key] = (this.save.tips[key] ?? 0) + 1; }
 
   // -------------------------------------------------------------- dress-up
   openDress() {
@@ -475,9 +515,10 @@ export class Game {
     this.hud.refreshDress();
   }
 
-  _dressCamera() {
-    const a = this.dressing;
-    if (!a) return;
+  _dressCamera() { if (this.dressing) this._closeUp(this.dressing, 0.55); }
+
+  /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
+  _closeUp(a, turn = 0.7) {
     const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
     const cam = this.camera;
     const vf = Math.tan((cam.fov * Math.PI) / 360), hf = vf * cam.aspect;
@@ -485,7 +526,7 @@ export class Game {
     const look = new V3(a.pos.x, h * 0.28, a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
     this.world.focus(pos, look);
-    a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + 0.55;
+    a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
   }
 
   dressNext(dir) {
@@ -595,6 +636,8 @@ export class Game {
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; return; }
     if (this.mode !== 'play') return;
+    const dc = this.decor.pick(ray);
+    if (dc) { P.kind = 'decor'; this.decor.poke(dc); return; }
     const g = this._ground(ray);
     if (g) {
       P.kind = 'ground'; P.point = g;
@@ -679,6 +722,7 @@ export class Game {
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
     for (const a of this.actors) a.update(dt);
     this.items.update(dt);
+    this.decor.update(dt, this.time);
     this.rewards.update(dt);
     if (this.present) {
       const P = this.present;
@@ -687,7 +731,14 @@ export class Game {
       animateProp(P.prop, dt, this.time);
       if (!was && P.prop.landed) { this.audio.sfx('plop'); this.fx.puff(P.pos.clone().setY(0.1), 6); this.fx.stars(P.pos.clone().setY(1), 6); P.prop.wob = 1; }
       P.sparkT -= dt;
-      if (P.sparkT < 0 && P.prop.landed) { P.sparkT = 2.2; P.prop.wob = 0.9; this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4); }
+      if (P.sparkT < 0 && P.prop.landed) {
+        P.sparkT = 2.2; P.prop.wob = 0.9;
+        this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
+        if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play') { // "tap me!"
+          const p = _v.copy(P.pos).setY(1.2).project(this.camera);
+          this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 1.8);
+        }
+      }
     }
     this.world.update(dt);
     this.fx.update(dt);
