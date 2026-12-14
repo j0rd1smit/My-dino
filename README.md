@@ -49,6 +49,7 @@ npm start          # http://localhost:8123 – that is all the game needs
 
 # only for the tests and screenshot tools:
 npm install && npx playwright install chromium
+npm run check                 # quick source check, no browser needed (also runs before each deploy)
 npm test                      # headless smoke test (server must be running)
 node tools/monkey.mjs 200     # "toddler test": random taps, smears and whole-hand presses
 ```
@@ -57,11 +58,15 @@ There is no build step: the repository is the site.
 
 ## Publish on GitHub Pages
 
-1. Repository **Settings → Pages**.
-2. **Source:** "Deploy from a branch".
-3. Pick the branch (for example `main`) and the folder `/ (root)`, then **Save**.
+Every push to `main` is checked and published by `.github/workflows/deploy.yml`.
 
-A minute later the game is at `https://<user>.github.io/<repository>/`.
+One-time switch: repository **Settings → Pages → Build and deployment → Source:
+"GitHub Actions"**. Then push (or re-run the workflow from the Actions tab). A minute
+later the game is at `https://<user>.github.io/<repository>/`.
+
+- The version that is live is shown at the bottom of the grown-ups panel (commit and time).
+- A new version shows on the next visit; without a connection the saved copy is used.
+- `dev/lab.html` on the same site is the dinosaur viewer (all species, ages, animations).
 
 ## For developers
 

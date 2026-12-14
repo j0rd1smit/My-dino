@@ -84,3 +84,16 @@ Add to this list whenever something surprising costs time.
 - Playwright closes the browser when the node process gets SIGTERM (e.g. from `timeout`),
   which shows up as "Target page, context or browser has been closed" in the middle of a
   script. It looks like a page crash and is not one. Budget ~2 s per action instead.
+- **A cloud agent session cannot switch GitHub Pages on**: the Pages settings API is not
+  reachable from the session (403 from its proxy), and `actions/configure-pages` can only
+  enable Pages with a personal token, not the workflow's own. The owner flips
+  Settings → Pages → Source once; everything after that is automatic.
+- "Stale-while-revalidate" made a new deploy show only on the *second* visit, which is
+  confusing when somebody is following progress on the live page. Network-first with a short
+  time limit keeps offline play and shows new versions at once. Tested by registering the
+  worker by hand on localhost (the game itself only registers it on https), cutting the
+  network in Playwright (`context.setOffline(true)`), and by changing a file on disk and
+  checking that the next load has it.
+- A 404 for an optional file is logged by the browser as a console error, and the smoke test
+  counts console errors. Optional files (`version.json`) therefore exist in the repo with a
+  placeholder instead of being "maybe there".

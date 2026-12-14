@@ -16,6 +16,7 @@ Done:
 - save in localStorage, transfer by link / QR / file
 - pointing-hand hints for the first steps (no text)
 - PWA (installable, offline), smoke test (19 checks), toddler mash test (`tools/monkey.mjs`)
+- automatic deployment of `main` to GitHub Pages, version stamp in the grown-ups panel
 
 ## Not verified on real hardware yet
 
@@ -48,6 +49,5 @@ tablet and phone:
 - The album portraits of long-tailed species are small in their cards.
 - Dress-up close-up of the Brachiosaurus is far away because it is so tall.
 - Dinosaurs crowd in the middle after a call; they spread out again by themselves.
-- Stale-while-revalidate service worker: a new deploy shows on the second visit.
 - Phone portrait: the park is limited by the screen width, so the lower third is empty grass.
 - Trays with many pictures scroll sideways; a toddler may need to be shown that once.

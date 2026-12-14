@@ -1,9 +1,9 @@
-// Service worker: makes the game work offline (car rides!) and load instantly.
-// Strategy: answer from the cache at once and refresh the cache in the
-// background ("stale-while-revalidate"), so a new version arrives on the
-// visit after it was published. Bump VERSION when a release must not mix
-// old and new files.
-const VERSION = 'my-dino-v1';
+// Service worker: makes the game work offline (car rides!).
+// Strategy: "network first". Every file is asked from the network (revalidated,
+// so a new version shows on the very next visit) and copied into the cache; if
+// the network fails or takes longer than 2.5 s, the saved copy answers instead.
+// Bump VERSION when old caches must be thrown away.
+const VERSION = 'my-dino-v2';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png',
   'vendor/three.min.js', 'vendor/qrcode.mjs',
@@ -29,8 +29,12 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-    const fresh = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; });
-    if (hit) { e.waitUntil(fresh.catch(() => {})); return hit; }
-    return fresh;
+    // 'no-cache' = ask the server whether the file changed (cheap "not modified" answer if not)
+    const fresh = fetch(req.url, { cache: 'no-cache' }).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; });
+    if (!hit) return fresh;
+    const res = await Promise.race([fresh.catch(() => null), new Promise((done) => setTimeout(done, 2500, null))]);
+    if (res && res.ok) return res;
+    e.waitUntil(fresh.catch(() => {})); // slow network: let it finish for next time
+    return hit;
   })());
 });

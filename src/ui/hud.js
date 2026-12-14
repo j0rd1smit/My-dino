@@ -508,7 +508,14 @@ export class Hud {
       resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
     }, 'danger');
     resetRow.append(resetB);
-    body.append(resetRow, el('p', 'note about', t('about')));
+    // which build is this? (version.json is written by the deploy workflow)
+    const ver = el('p', 'note about version', '');
+    body.append(resetRow, el('p', 'note about', t('about')), ver);
+    fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
+      if (!v?.sha) return;
+      const when = v.date ? new Date(v.date) : null;
+      ver.textContent = `${t('version')} ${v.sha}${when && !isNaN(when) ? ' · ' + when.toLocaleString(G.save.settings.lang, { dateStyle: 'medium', timeStyle: 'short' }) : ''}`;
+    }).catch(() => {});
     this.overlay.append(sheet);
   }
 }

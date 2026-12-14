@@ -1,0 +1,77 @@
+# Publishes the game to GitHub Pages on every push to main.
+#
+# One-time switch (repository owner): Settings → Pages → Build and deployment →
+# Source: "GitHub Actions". Until then this workflow only checks the source and
+# says, in its summary, that Pages is still off; it does not fail.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time; a newer push waits for the running one and then replaces it
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outputs.type }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the source (syntax, imports, offline file list, translations)
+        run: node tools/check-site.mjs
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>err.txt); then
+            :
+          elif grep -q "HTTP 404" err.txt; then
+            type=off
+          else
+            cat err.txt; exit 1
+          fi
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          case "$type" in
+            workflow) echo "GitHub Pages is on, deploying." ;;
+            off)
+              msg="GitHub Pages is not switched on yet. Open Settings → Pages and set Source to GitHub Actions, then re-run this workflow (or push again)."
+              echo "::warning::$msg"; echo "### Not deployed"$'\n\n'"$msg" >> "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              msg="GitHub Pages publishes straight from a branch (build type: $type), so this workflow has nothing to deploy. Set Settings → Pages → Source to GitHub Actions to let it deploy the checked build."
+              echo "::notice::$msg"; echo "### Not deployed by this workflow"$'\n\n'"$msg" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.pages == 'workflow'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the site
+        run: |
+          mkdir _site
+          cp -r index.html manifest.webmanifest sw.js css src vendor assets dev _site/
+          printf '{"sha":"%s","date":"%s"}\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/version.json
+          du -sh _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Summary
+        run: echo "### Deployed ${GITHUB_SHA::7}"$'\n\n'"${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"

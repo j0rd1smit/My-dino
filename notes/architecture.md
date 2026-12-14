@@ -135,3 +135,19 @@ file to its `CORE` list) to force a clean switch.
   `STARTER_DECOR` plus whatever is in `save.unlocked`.
 - To add one: write a builder in `BUILD` (set `userData.poke`), and put its id in
   `UNLOCK_ORDER` in `game.js`. The tray picture is generated.
+
+## Deployment
+
+- `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
+  job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `deploy`
+  (only when Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
+  `sw.js`, `css/`, `src/`, `vendor/`, `assets/`, `dev/` into `_site`, writes
+  `version.json` (`{ sha, date }`) and publishes it. Notes, tools and tests are not published.
+- When Pages is off the workflow stays green and says so in a warning and in the run
+  summary (a red run on every push would only be noise).
+- `version.json` in the repo says `dev`; the grown-ups panel shows whatever it finds
+  ("Version a1b2c3d · date"). That line is the way to tell which build a device is running.
+- New files of the game must be in `CORE` in `sw.js` (the check fails otherwise) and, if
+  they live in a new top-level folder, in the `cp` line of the workflow.
+- Service worker = network first with a 2.5 s limit, then cache. It revalidates
+  (`cache: 'no-cache'`) because GitHub Pages lets browsers keep files for 10 minutes.
