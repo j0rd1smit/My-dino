@@ -451,7 +451,7 @@ export function buildDino(spec) {
         tmp.copy(center).addScaledVector(X, Math.sin(th) * rs).addScaledVector(fwd, Math.cos(th) * rf);
         // project the body's side pattern onto the upper limb so stripes flow across the thigh
         const br = projRing(tmp.z);
-        const rel = clamp((tmp.y - br.y) / (tmp.y > br.y ? br.ht : br.hb), -1, 1);
+        const rel = clamp((tmp.y - br.y) / (tmp.y > br.y ? br.ht : br.hb), -0.2, 1);
         const pu = br.s * U_BODY, pv = (1 + rel) / 2;
         row.push(mb.v(tmp, [lerp(pu, uBase + 0.015 * Math.cos(th), own), lerp(pv, lerp(vTop, vBot, frac), own)], [dist * BUMP_DENSITY, (j / Ml) * Math.max(3, Math.round(reps * 0.4))], WHITE, w, part));
       }
@@ -560,7 +560,10 @@ export function buildDino(spec) {
   }
 
   // ---------------------------------------------------------------- extras
-  const ctx = { mb, spine, surface, spike, ellipsoid, hl, hu, hf, X, B, headSkin, tubeWeights, COL, H, hs, secPoint, headU, spec, lin, mixc, reps };
+  const sOf = (f) => spine.atF(f).s;
+  /** Extras address the spine by station index (f0/f1) so they survive age morphing. */
+  const span = (cfg) => [cfg.f0 != null ? sOf(cfg.f0) : cfg.s0, cfg.f1 != null ? sOf(cfg.f1) : cfg.s1];
+  const ctx = { sOf, span, mb, spine, surface, spike, ellipsoid, hl, hu, hf, X, B, headSkin, tubeWeights, COL, H, hs, secPoint, headU, spec, lin, mixc, reps };
   for (const ex of spec.extras ?? []) EXTRAS[ex.type](ctx, ex);
 
   // ----------------------------------------------------- eyes and anchors
@@ -599,6 +602,7 @@ export function buildDino(spec) {
       length: bb.max.z - bb.min.z, height: bb.max.y, front: bb.max.z, back: bb.min.z, width: bb.max.x * 2,
       hipY: bones[B.hips].pos.y, headJoint: headJoint.clone(), headLen: H.len, headPitch,
       snout: hl(0, 0, H.len), mouth: hl(0, H.mouth.y1, H.len * 0.85),
+      chin: (() => { const r = hs.reduce((b, q) => (Math.abs(q.t - 0.88) < Math.abs(b.t - 0.88) ? q : b), hs[0]); return hl(0, -r.bot, H.len * 0.9); })(),
       bodyR: Math.max(...spine.rings.map((r) => r.w)),
     },
     jawHinge,
@@ -666,9 +670,10 @@ const EXTRAS = {
   plates(c, cfg) {
     const { mb } = c;
     const tintA = c.lin(cfg.base ?? 0xffffff), tintB = c.lin(cfg.tip ?? 0xff8855);
+    const [s0, s1] = c.span(cfg);
     for (let i = 0; i < cfg.n; i++) {
       const f = i / (cfg.n - 1);
-      const s = lerp(cfg.s0, cfg.s1, f);
+      const s = lerp(s0, s1, f);
       const size = cfg.size * (0.25 + 0.75 * Math.pow(Math.sin(Math.PI * Math.pow(f, cfg.skew ?? 0.8)), 0.8));
       const sd = i % 2 ? 1 : -1;
       const sf = c.surface(s, sd * (cfg.spread ?? 0.22));
@@ -688,8 +693,9 @@ const EXTRAS = {
 
   /** Thagomizer / tail spikes: pairs of spikes near the tail tip. */
   tailSpikes(c, cfg) {
+    const [s0, s1] = c.span(cfg);
     for (let i = 0; i < cfg.pairs; i++) {
-      const s = lerp(cfg.s0, cfg.s1, cfg.pairs === 1 ? 0 : i / (cfg.pairs - 1));
+      const s = lerp(s0, s1, cfg.pairs === 1 ? 0 : i / (cfg.pairs - 1));
       for (const sd of [1, -1]) {
         const sf = c.surface(s, sd * (cfg.th ?? 1.0));
         const dir = new V3().addScaledVector(c.X, sd).addScaledVector(sf.up, cfg.up ?? 0.9).addScaledVector(sf.tan, -(cfg.back ?? 0.5)).normalize();
@@ -700,7 +706,7 @@ const EXTRAS = {
 
   /** Ankylosaur tail club. */
   club(c, cfg) {
-    const sf = c.surface(cfg.s ?? 0.02, 0);
+    const sf = c.surface(cfg.f != null ? c.sOf(cfg.f) : (cfg.s ?? 0.02), 0);
     const cen = new V3(0, sf.r.y, sf.r.z);
     const col = c.lin(cfg.color ?? 0xcbbd9a);
     for (const sd of [1, -1]) {
@@ -713,9 +719,10 @@ const EXTRAS = {
   armor(c, cfg) {
     const col = c.lin(cfg.color ?? 0xd6c9a8), tipCol = c.lin(cfg.tipColor ?? 0xf3ead2);
     const rowsN = cfg.rows;
+    const [s0, s1] = c.span(cfg);
     for (let i = 0; i < rowsN; i++) {
       const f = i / (rowsN - 1);
-      const s = lerp(cfg.s0, cfg.s1, f);
+      const s = lerp(s0, s1, f);
       const r = c.spine.atS(s);
       const scale = (cfg.taper ? Math.max(0.35, Math.min(1, r.w / c.spec._maxW * 1.15)) : 1);
       for (const th of cfg.angles) {
@@ -742,9 +749,10 @@ const EXTRAS = {
     const left = [], right = [];
     const part = mb.newPart();
     const tint = c.lin(cfg.tint ?? 0xffffff), tintTop = c.lin(cfg.tintTop ?? 0xffc9a0);
+    const [s0, s1] = c.span(cfg);
     for (let i = 0; i <= N; i++) {
       const f = i / N;
-      const s = lerp(cfg.s0, cfg.s1, f);
+      const s = lerp(s0, s1, f);
       const sf = c.surface(s, 0);
       const prof = Math.pow(Math.sin(Math.PI * Math.pow(f, cfg.skew ?? 1)), cfg.pow ?? 0.6);
       const h = cfg.h * prof * (1 + (cfg.ripple ?? 0.04) * Math.cos(i * Math.PI));
@@ -818,9 +826,10 @@ const EXTRAS = {
   /** Simple feather tufts: flat quills fanned from a point on the body. */
   quills(c, cfg) {
     const col = c.lin(cfg.color ?? 0xffffff), tipCol = c.lin(cfg.tip ?? 0xffffff);
+    const [s0, s1] = c.span(cfg);
     for (let i = 0; i < cfg.n; i++) {
       const f = cfg.n === 1 ? 0.5 : i / (cfg.n - 1);
-      const s = lerp(cfg.s0, cfg.s1, f);
+      const s = lerp(s0, s1, f);
       for (const sd of cfg.sym ? [1, -1] : [1]) {
         const sf = c.surface(s, sd * (cfg.th ?? 0));
         const dir = sf.n.clone().multiplyScalar(cfg.out ?? 0.6).addScaledVector(sf.tan, -(cfg.back ?? 1)).addScaledVector(sf.up, cfg.up ?? 0.3).normalize();

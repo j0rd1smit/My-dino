@@ -78,12 +78,14 @@ camera.lookAt(...look);
 
 const pose = q.get('pose');
 const tFreeze = q.get('t') != null ? Number(q.get('t')) : null;
+// pre-roll so smoothed pose channels have settled before the first frame
+if (pose) for (const m of models) for (let i = 0; i < Math.round((tFreeze ?? 3) * 60); i++) m.labUpdate(pose, i / 60, 1 / 60);
 const clock = new THREE.Clock();
 let time = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   time += dt;
-  for (const m of models) if (m.labUpdate) m.labUpdate(pose, tFreeze ?? time, tFreeze != null ? 1 / 60 : dt);
+  if (tFreeze == null) for (const m of models) m.labUpdate(pose, time, dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
