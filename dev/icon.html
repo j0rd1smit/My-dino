@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>My Dino – icon maker</title>
+<body style="margin:0;background:#222">
+<canvas id="c" width="512" height="512"></canvas>
+<script type="module">
+// Draws the app icon from the real baby T. rex model. tools/make-icons.mjs
+// loads this page and saves the canvas as PNG files in assets/.
+import { Icons } from '../src/ui/icons.js';
+import { DinoModel } from '../src/dino/model.js';
+const q = new URLSearchParams(location.search);
+const icons = new Icons();
+icons.size = 512;
+const m = new DinoModel(q.get('s') ?? 'trex', { seed: Number(q.get('seed') ?? 8) }, 0);
+m.group.rotation.y = 0.75;
+m.pose.jaw = 0.35; m.pose.lookYaw = 0.5; m.pose.headTilt = 0.15; m.pose.tailLift = 0.5; m.pose.lidL = 0.3;
+m.eyeLook.set(0.25, 0.1);
+for (let i = 0; i < 40; i++) m.update(0.05);
+const dino = icons.snapshot(m.group, { dir: [0.1, 0.14, 1], margin: 1.02, size: 512 });
+const c = document.getElementById('c'), g = c.getContext('2d');
+const sky = g.createLinearGradient(0, 0, 0, 512);
+sky.addColorStop(0, '#4aa8ea'); sky.addColorStop(0.62, '#bfe8fb'); sky.addColorStop(0.62, '#8fd070'); sky.addColorStop(1, '#5fae4a');
+g.fillStyle = sky; g.fillRect(0, 0, 512, 512);
+g.fillStyle = '#fff6b8'; g.beginPath(); g.arc(404, 104, 52, 0, 7); g.fill();
+g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(236, 428, 150, 26, 0, 0, 7); g.fill();
+g.drawImage(dino, 6, 40, 500, 500);
+document.title = 'ready';
+</script>

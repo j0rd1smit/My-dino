@@ -2,6 +2,7 @@
 // the real game without a tablet.
 //   node tools/play.mjs <url-path> <out-dir> <width> <height> <steps…>
 // steps:  wait:1500   goto:/path   tap:x,y   down:x,y   move:x,y   up   shot:name   eval:<js>   hold:x,y,ms   drag:x1,y1,x2,y2
+//         tapA:i (tap dinosaur i)   rubA:i (pet dinosaur i)
 // Coordinates may be fractions of the viewport (0.5,0.5 = centre).
 // Tip: add ?fast=4&q=1 to the URL so game time runs faster than the slow software renderer.
 import { createRequire } from 'node:module';
@@ -39,6 +40,13 @@ for (const s of steps) {
   else if (cmd === 'up') await page.mouse.up();
   else if (cmd === 'hold') { await page.mouse.move(px(a[0], W), px(a[1], H)); await page.mouse.down(); await page.waitForTimeout(+a[2]); await page.mouse.up(); }
   else if (cmd === 'drag') { await page.mouse.move(px(a[0], W), px(a[1], H)); await page.mouse.down(); await page.mouse.move(px(a[2], W), px(a[3], H), { steps: 12 }); await page.waitForTimeout(80); await page.mouse.up(); }
+  else if (cmd === 'tapA' || cmd === 'rubA') { // tap / rub the i-th dinosaur (uses window.game)
+    const [x, y] = await page.evaluate((i) => { const a = window.game.actors[i]; const p = a.centre().project(window.game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; }, +a[0]);
+    await page.mouse.move(x, y); await page.mouse.down();
+    if (cmd === 'rubA') for (let k = 0; k < 24; k++) { await page.mouse.move(x + Math.sin(k) * 14, y + Math.cos(k * 1.3) * 8); await page.waitForTimeout(90); }
+    else await page.waitForTimeout(60);
+    await page.mouse.up();
+  }
   else if (cmd === 'shot') { await page.screenshot({ path: `${outDir}/${arg}.png` }); console.log('shot', `${outDir}/${arg}.png`); }
   else if (cmd === 'eval') { const r = await page.evaluate(arg); if (r !== undefined) console.log('eval →', JSON.stringify(r)); }
   else console.log('unknown step', s);

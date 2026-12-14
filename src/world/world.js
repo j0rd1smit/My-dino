@@ -184,7 +184,7 @@ export class World {
 
     this.dayCol = { hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color(), top: new THREE.Color(), bottom: new THREE.Color(), fog: new THREE.Color() };
     this.nightCol = {
-      hemiSky: new THREE.Color(0x6f86c9), hemiGround: new THREE.Color(0x2c3550), sun: new THREE.Color(0xa9c0ff),
+      hemiSky: new THREE.Color(0x8fa6e8), hemiGround: new THREE.Color(0x46557e), sun: new THREE.Color(0xbfd0ff),
       top: new THREE.Color(0x0e1a44), bottom: new THREE.Color(0x3b4f8f), fog: new THREE.Color(0x2c3d73),
     };
   }
@@ -325,9 +325,9 @@ export class World {
     this.scene.fog.color.copy(D.fog).lerp(N.fog, n);
     this.hemi.color.copy(D.hemiSky).lerp(N.hemiSky, n);
     this.hemi.groundColor.copy(D.hemiGround).lerp(N.hemiGround, n);
-    this.hemi.intensity = lerp(1.5, 1.0, n);
+    this.hemi.intensity = lerp(1.5, 1.7, n);
     this.sun.color.copy(D.sun).lerp(N.sun, n);
-    this.sun.intensity = lerp(2.5, 0.9, n);
+    this.sun.intensity = lerp(2.5, 1.5, n);
     this.sunSprite.material.opacity = 1 - n;
     this.moon.material.opacity = n;
     this.stars.material.opacity = n * 0.95;

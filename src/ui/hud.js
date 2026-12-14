@@ -80,7 +80,8 @@ export class Hud {
     this.flashEl = el('div', 'flash');
     this.overlay = el('div', 'overlay hidden');
     this.tip = el('div', 'tip hidden');
-    root.append(this.top, this.tray, this.bar, this.layer, this.flashEl, this.overlay, this.tip);
+    this.bar.append(this.tray); // an open tray unfolds inside the bar, next to its button
+    root.append(this.top, this.bar, this.layer, this.flashEl, this.overlay, this.tip);
     this._labels();
   }
 
@@ -94,11 +95,7 @@ export class Hud {
   }
 
   /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
-  get bottomInset() {
-    const b = this.bar.getBoundingClientRect().height || 96;
-    const tr = this.open && this.open !== 'dress' ? this.tray.getBoundingClientRect().height || b : 0;
-    return b + tr + 8;
-  }
+  get bottomInset() { return (this.cats.food.getBoundingClientRect().height || 88) + 24; }
 
   setMode(mode) {
     this.root.dataset.mode = mode;
@@ -145,16 +142,18 @@ export class Hud {
     this.closeTray();
     if (id === 'dress' && !G.openDress()) return;
     this.open = id;
+    this.root.dataset.open = id;
     this.cats[id].classList.add('on');
     this._fillTray(id);
     this.tray.classList.remove('hidden');
+    this.tray.scrollLeft = 0;
     G.audio.sfx('pop', { gain: 0.6 });
-    G.resize();
   }
 
   _closeTrayDom() {
     if (this.open) this.cats[this.open].classList.remove('on');
     this.open = null;
+    delete this.root.dataset.open;
     this.tray.classList.add('hidden');
   }
 
@@ -163,7 +162,6 @@ export class Hud {
     const was = this.open;
     this._closeTrayDom();
     if (was === 'dress') this.game.closeDress();
-    this.game.resize();
   }
 
   _fillTray(cat) {
