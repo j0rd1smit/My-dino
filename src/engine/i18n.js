@@ -44,6 +44,9 @@ const STR = {
     a_food: 'Food', a_toys: 'Toys', a_dress: 'Dress up', a_place: 'Places', a_sleep: 'Sleep', a_wake: 'Wake up', a_call: 'Call the dinosaurs', a_album: 'Dinosaur album', a_stars: 'Stars', a_play: 'Play',
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
+    growing: 'Look! {name} is growing!',
+    grew_kid: '{name} is bigger now!',
+    grew_big: '{name} is all grown up!',
   },
   nl: {
     title: 'Mijn Dino',
@@ -85,6 +88,9 @@ const STR = {
     a_food: 'Eten', a_toys: 'Speelgoed', a_dress: 'Verkleden', a_place: 'Plekken', a_sleep: 'Slapen', a_wake: 'Wakker worden', a_call: 'Roep de dino\u2019s', a_album: 'Dino-album', a_stars: 'Sterren', a_play: 'Spelen',
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
+    growing: 'Kijk! {name} groeit!',
+    grew_kid: '{name} is nu groter!',
+    grew_big: '{name} is nu helemaal groot!',
   },
 };
 

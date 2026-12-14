@@ -8,6 +8,20 @@ import { svgIcon } from './ui/icons.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
+/**
+ * Tell the stylesheet how big the visible part of the page really is. On phones the address
+ * bar comes and goes, and CSS's own 100vh / vmin describe the screen without it.
+ */
+export function fitViewport() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const st = document.documentElement.style;
+  st.setProperty('--app-h', `${h}px`);
+  st.setProperty('--vmin', `${Math.min(w, h) / 100}px`);
+}
+fitViewport();
+window.addEventListener('resize', fitViewport);
+window.visualViewport?.addEventListener('resize', fitViewport);
+
 /** A transfer link was opened on a device that already has a park: ask a grown-up. */
 function askImport() {
   return new Promise((resolve) => {

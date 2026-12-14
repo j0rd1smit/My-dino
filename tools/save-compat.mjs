@@ -1,0 +1,68 @@
+// Old parks must open in the new game. This loads an example save of every past format
+// version (tools/fixtures/save-v<N>.json), runs it through the same code the game uses
+// (migrate + sanitize) and fails if anything a child would notice got lost: a dinosaur, its
+// size, its clothes, an unlocked thing, the park's decorations, the settings.
+//   node tools/save-compat.mjs        (also part of `npm run check` and of every deploy)
+//
+// When the save format changes: bump SAVE_VERSION, add a MIGRATIONS step, save a real
+// example of the *previous* version as a new fixture, and describe below what must survive.
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, encodeSave, decodeSave } = await import(resolve(root, 'src/engine/save.js'));
+const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
+
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** How big each dinosaur was in each past version (0 baby, 1 kid, 2 grown-up). */
+const STAGE_IN = {
+  1: (xp) => (xp >= 50 ? 2 : xp >= 10 ? 1 : 0),
+};
+
+for (let v = 1; v < SAVE_VERSION; v++) check(typeof MIGRATIONS[v] === 'function', `no migration step from version ${v} to ${v + 1}`);
+
+const files = readdirSync(resolve(root, 'tools/fixtures')).filter((f) => /^save-v\d+.*\.json$/.test(f));
+check(files.length > 0, 'no fixtures found');
+for (let v = 1; v < SAVE_VERSION; v++) check(files.some((f) => f.startsWith(`save-v${v}`)), `no fixture for version ${v} (tools/fixtures/save-v${v}.json)`);
+
+for (const file of files) {
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures', file), 'utf8'));
+  const v = old.v ?? 1;
+  const now = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const at = (what) => `${file}: ${what}`;
+  check(now.v === SAVE_VERSION, at(`ends up as version ${now.v}, want ${SAVE_VERSION}`));
+  check(now.dinos.length === old.dinos.length, at(`has ${now.dinos.length} dinosaurs, had ${old.dinos.length}`));
+  for (const d of old.dinos) {
+    const n = now.dinos.find((x) => x.id === d.id);
+    if (!n) { problems.push(at(`dinosaur ${d.id} (${d.sp}) is gone`)); continue; }
+    check(n.sp === d.sp && n.seed === d.seed, at(`dinosaur ${d.id} changed species or looks`));
+    check(same(n.outfit, d.outfit), at(`${d.sp} lost its clothes`));
+    const was = (STAGE_IN[v] ?? stageForXp)(d.xp), is = stageForXp(n.xp);
+    check(is === was, at(`${d.sp} was stage ${was} and is now stage ${is} (xp ${d.xp} → ${n.xp})`));
+    check(n.xp >= 0 && Number.isFinite(n.xp), at(`${d.sp} has a broken xp value`));
+  }
+  for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
+  const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id));
+  for (const id of decorIds(old.decor)) check(decorIds(now.decor).includes(id), at(`decoration "${id}" is no longer in the park`));
+  check(now.theme === old.theme, at('the place changed'));
+  check(now.stars === old.stars && now.rewards === old.rewards, at('stars or presents count changed'));
+  for (const [k, val] of Object.entries(old.settings ?? {})) check(now.settings[k] === val, at(`setting "${k}" changed`));
+  // loading twice must not change anything any more
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(now)))), now), at('is not stable: loading it a second time changes it'));
+  // and it must survive the trip to another device
+  const moved = await decodeSave(await encodeSave(now));
+  check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && stageForXp(d.xp) === stageForXp(now.dinos[i].xp)), at('does not survive a transfer link'));
+}
+
+// nonsense in the save slot must never crash the game
+for (const junk of [null, 42, 'x', [], {}, { dinos: 'no' }, { v: 99, dinos: [{ sp: 'unicorn' }, null, { sp: 'trex', xp: 'many' }] }]) {
+  try { const s = sanitize(migrate(junk)); check(Array.isArray(s.dinos) && s.v === SAVE_VERSION, `junk ${JSON.stringify(junk)} did not become a clean save`); }
+  catch (e) { problems.push(`junk ${JSON.stringify(junk)} crashed: ${e.message}`); }
+}
+
+if (problems.length) { console.log(`save compatibility: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`); process.exit(1); }
+console.log(`ok – ${files.length} old save(s) open in format version ${SAVE_VERSION} with nothing lost`);

@@ -107,7 +107,7 @@ export function makeEgg(sp, seed = 1) {
       }
       tex.needsUpdate = true;
     },
-    dispose() { tex.dispose(); mesh.material.dispose(); },
+    dispose() { if (this.disposed) return; this.disposed = true; tex.dispose(); mesh.material.dispose(); },
   };
   return egg;
 }
@@ -129,6 +129,37 @@ export function makeGift() {
   add(lid, new THREE.SphereGeometry(0.07, 10, 8), M('rib', 0xffe066), [0, 0.2, 0]);
   group.add(lid);
   return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: 1 };
+}
+
+const NEST_EGG = 0.46; // size of an egg while it sits in the nest
+/**
+ * A straw nest with one egg per species in it: this is what an "egg present"
+ * looks like in the park, and the eggs that hop out to be chosen are these very eggs.
+ */
+export function makeNest(speciesIds) {
+  const M = (k, c) => (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
+  const group = new THREE.Group();
+  const add = (geo, mat, y, sx = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.scale.set(sx, sz, 1); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
+  add(new THREE.TorusGeometry(0.6, 0.2, 9, 22), M('straw', 0xc99a4c), 0.2);
+  add(new THREE.TorusGeometry(0.55, 0.13, 8, 22), M('straw2', 0xa87c3a), 0.36);
+  add(new THREE.TorusGeometry(0.66, 0.1, 7, 22), M('straw3', 0xdcb468), 0.12);
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.46, 0.12, 20), M('straw2', 0xa87c3a));
+  floor.position.y = 0.1; group.add(floor);
+  const n = speciesIds.length;
+  const eggs = speciesIds.map((sp, i) => {
+    const e = makeEgg(sp, (Math.random() * 1e9) >>> 0);
+    const a = n === 1 ? 0 : (i / n) * Math.PI * 2 + Math.PI / 2 + (n === 2 ? Math.PI / 2 : 0);
+    const r = n === 1 ? 0 : 0.24;
+    e.group.position.set(Math.cos(a) * r, 0.16, Math.sin(a) * r * 0.8);
+    e.group.rotation.set(Math.sin(a) * 0.22, Math.random() * 6, -Math.cos(a) * 0.22);
+    e.group.scale.setScalar(NEST_EGG);
+    group.add(e.group);
+    return e;
+  });
+  return {
+    group, eggs, isNest: true, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: 1,
+    dispose() { for (const e of eggs) e.dispose(); },
+  };
 }
 
 /** Shared drop / wobble / pop-in animation for eggs and gift boxes. */
@@ -157,6 +188,7 @@ export class RewardScene {
     this.t = 0;
     this.idle = 0;
     this.eggs = [];
+    this.nest = null;
     this.gift = null;
     this.item = null;
     this.baby = null;
@@ -188,39 +220,82 @@ export class RewardScene {
     this.game.world.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z));
   }
 
-  /** Choose one of the eggs (one per species id), then hatch it. */
-  startEgg(speciesIds) {
+  /**
+   * Choose an egg and hatch it. `from` is the nest that was waiting in the park, or
+   * (the very first time) a list of species: then a nest comes down from the sky.
+   * Either way the eggs hop out of the nest, so it is clear where they come from.
+   */
+  startEgg(from) {
     this._begin();
     this.kind = 'egg';
-    const n = speciesIds.length;
-    this.eggs = speciesIds.map((sp, i) => {
-      const e = makeEgg(sp, (Math.random() * 1e9) >>> 0);
-      e.x = (i - (n - 1) / 2) * 1.15; e.targetX = e.x;
-      e.y = 5 + i * 1.6; e.landed = false; e.phase = i * 2;
-      e.group.position.set(this.stage.x + e.x, e.y, this.stage.z);
-      e.group.rotation.y = Math.random() * 0.6 - 0.3;
-      this.game.scene.add(e.group);
-      return e;
-    });
+    const G = this.game;
+    if (Array.isArray(from)) {
+      this.nest = makeNest(from);
+      this.nest.group.position.set(0, 0, G.world.bounds.rz * 0.3);
+      this.nest.y = 6; this.nest.landed = false;
+      G.scene.add(this.nest.group);
+    } else this.nest = from;
+    this.eggs = [];
+    this.chosen = null;
     this.phase = 'drop';
-    this.chosen = n === 1 ? this.eggs[0] : null;
     this.hintT = 1.5; this.hintI = 0;
-    this.game.audio.sfx('egg');
+    G.audio.sfx('egg');
   }
 
-  /** Open a gift box that contains an outfit or a new place. */
-  startGift(unlockId) {
+  /** The eggs leave the nest and line up on the stage. */
+  _hopOut() {
+    const G = this.game, n = this.nest.eggs.length;
+    this.eggs = this.nest.eggs.slice();
+    this.eggs.forEach((e, i) => {
+      G.scene.attach(e.group); // keeps its place and size, now free of the nest
+      e.home = e.group.position.clone();
+      e.x = (i - (n - 1) / 2) * 1.15; e.targetX = e.x;
+      e.sizeCur = e.group.scale.x; e.size = 1; e.phase = i * 2;
+      e.landed = false;
+      e.hop = { from: e.home.clone(), to: new V3(this.stage.x + e.x, 0, this.stage.z), t: -0.28 * i, dur: 0.8, h: 1.5 };
+    });
+    this.phase = 'hop'; this.t = 0;
+  }
+
+  /** Open a gift box (the one from the park, if given) that contains an outfit, a place or a decoration. */
+  startGift(unlockId, box = null) {
     this._begin();
     this.kind = 'gift';
     this.unlockId = unlockId;
-    this.gift = makeGift();
-    this.gift.y = 5; this.gift.landed = false;
-    this.gift.group.position.copy(this.stage);
-    this.game.scene.add(this.gift.group);
+    this.gift = box ?? makeGift();
+    if (box) { // the box that stood in the park hops over to the stage
+      this.gift.hop = { from: box.group.position.clone().setY(0), to: this.stage.clone(), t: 0, dur: 0.8, h: 1.4 };
+      this.gift.landed = false;
+    } else {
+      this.gift.y = 5; this.gift.landed = false;
+      this.gift.group.position.copy(this.stage);
+      this.game.scene.add(this.gift.group);
+    }
     this.taps = 0;
     this.phase = 'drop';
     this._camera(2.6);
     this.game.audio.sfx('gift');
+  }
+
+  /** Move a prop along its hop arc. Returns true while it is still in the air. */
+  _hop(p, dt) {
+    const h = p.hop, G = this.game;
+    if (!h) return false;
+    h.t += dt;
+    if (h.t > 0 && !h.started) { h.started = true; G.audio.sfx('boing', { gain: 0.5 }); }
+    const u = Math.min(1, Math.max(0, h.t / h.dur));
+    const k = u * u * (3 - 2 * u);
+    p.group.position.lerpVectors(h.from, h.to, k);
+    p.group.position.y += Math.sin(Math.PI * u) * h.h;
+    p.sizeCur = (p.sizeCur ?? 1) + (p.size - (p.sizeCur ?? 1)) * Math.min(1, dt * 6);
+    p.group.scale.setScalar(p.sizeCur);
+    p.group.rotation.z = Math.sin(u * Math.PI * 2) * 0.28;
+    if (u < 1) return true;
+    p.hop = null; p.y = 0; p.vy = 0; p.landed = true; p.wob = 0.6; p.wobT = 0;
+    G.audio.sfx('plop');
+    G.fx.puff(p.group.position.clone().setY(0.1), 4, 0xffffff, 0.5);
+    h.then?.();
+    return false;
   }
 
   /** A finger touched the screen. ray = picking ray from the camera. */
@@ -250,10 +325,12 @@ export class RewardScene {
   _choose(egg) {
     const G = this.game;
     this.chosen = egg;
+    let k = 0;
     for (const e of this.eggs) {
       if (e === egg) continue;
-      e.size = 0.01; e.leaving = 0.35;
-      G.fx.puff(new V3(this.stage.x + e.x, 0.5, this.stage.z), 6);
+      // "not today": back into the nest they go (they will be offered again another time)
+      e.size = NEST_EGG;
+      e.hop = { from: e.group.position.clone().setY(0), to: e.home.clone(), t: -0.12 * k++, dur: 0.7, h: 1.3, then: () => { this.nest?.group.attach(e.group); e.back = true; } };
     }
     egg.targetX = 0; egg.wob = 1;
     G.audio.sfx('pop'); G.audio.sfx('wobble', { delay: 0.1 });
@@ -341,7 +418,16 @@ export class RewardScene {
     this.t += dt; this.idle += dt;
     const time = G.time;
 
+    if (this.nest) {
+      const n = this.nest, was = n.landed;
+      if (n.leaving != null) { n.leaving -= dt; n.y += dt * 3.2; }
+      animateProp(n, dt, time);
+      if (!was && n.landed) { G.audio.sfx('plop'); G.fx.puff(n.group.position.clone().setY(0.1), 6); n.wob = 0.5; }
+      if (n.leaving != null && n.leaving < 0) { G.scene.remove(n.group); n.dispose(); this.nest = null; }
+    }
     for (const e of this.eggs) {
+      if (this._hop(e, dt)) continue;
+      if (e.back) continue;
       const was = e.landed, hadBounce = e.bounced;
       e.x += (e.targetX - e.x) * Math.min(1, dt * 5);
       e.group.position.x = this.stage.x + e.x; e.group.position.z = this.stage.z;
@@ -349,18 +435,26 @@ export class RewardScene {
       if ((!was && e.landed) || (!hadBounce && e.bounced)) { if (!e.plopped) { e.plopped = true; G.audio.sfx('plop'); G.fx.puff(new V3(this.stage.x + e.x, 0.1, this.stage.z), 4, 0xffffff, 0.5); e.wob = 0.6; } }
       if (e.leaving != null) { e.leaving -= dt; if (e.leaving < 0) { G.scene.remove(e.group); e.dispose(); e.gone = true; } }
     }
-    this.eggs = this.eggs.filter((e) => !e.gone);
+    this.eggs = this.eggs.filter((e) => !e.gone && !e.back);
 
     if (this.kind === 'egg') {
-      if (this.phase === 'drop' && this.eggs.every((e) => e.landed)) {
-        if (this.eggs.length === 1) { this.chosen = this.eggs[0]; this.phase = 'crack'; this._camera(2.2); } else this.phase = 'choose';
-        this.t = 0; this.idle = 0;
+      if (this.phase === 'drop') {
+        if (this.nest.landed && this.t > 0.7) this._hopOut();
+      } else if (this.phase === 'hop') {
+        if (this.eggs.every((e) => !e.hop)) {
+          if (this.eggs.length === 1) { this.chosen = this.eggs[0]; this.phase = 'crack'; this._camera(2.2); } else this.phase = 'choose';
+          this.t = 0; this.idle = 0;
+        }
       } else if (this.phase === 'choose') {
         // the eggs take turns wiggling: "pick me!"
         this.hintT -= dt;
         if (this.hintT < 0) { this.hintT = 1.1; const e = this.eggs[this.hintI++ % this.eggs.length]; e.wob = 0.8; G.audio.sfx('wobble', { gain: 0.5 }); }
         if (this.idle > 14) this._choose(this.eggs[Math.floor(Math.random() * this.eggs.length)]);
       } else if (this.phase === 'crack') {
+        if (this.nest && this.nest.leaving == null && this.eggs.length === 1 && this.t > 0.3) {
+          this.nest.leaving = 1.1; this.nest.size = 0.01;
+          G.fx.sparkle(this.nest.group.position.clone().setY(0.6), 8, 0.5);
+        }
         this.hintT -= dt;
         if (this.hintT < 0) { this.hintT = 1.6; this.chosen.wob = Math.max(this.chosen.wob, 0.7); G.audio.sfx('wobble', { gain: 0.5 }); G.fx.ripple(this.stage, 0xffffff, 2.2); }
         if (this.idle > 7) { this.idle = 3; this._crack(); }
@@ -375,8 +469,10 @@ export class RewardScene {
     } else if (this.kind === 'gift') {
       const b = this.gift;
       const was = b.landed;
-      animateProp(b, dt, time);
-      if (!was && b.landed) { G.audio.sfx('plop'); b.wob = 0.6; }
+      if (!this._hop(b, dt)) {
+        animateProp(b, dt, time);
+        if (!was && b.landed && !b.hopped) { G.audio.sfx('plop'); b.wob = 0.6; }
+      } else b.hopped = true;
       if (this.phase === 'drop' && b.landed) { this.phase = 'open'; this.t = 0; this.idle = 0; this.hintT = 1.2; }
       else if (this.phase === 'open') {
         this.hintT -= dt;
@@ -415,6 +511,7 @@ export class RewardScene {
     }
     for (const e of this.eggs) { G.scene.remove(e.group); e.dispose(); }
     this.eggs = [];
+    if (this.nest) { G.scene.remove(this.nest.group); this.nest.dispose(); this.nest = null; }
     this.active = false; this.phase = null;
     G.world.focus(null);
     for (const a of G.actors) if (a.state === 'idle' && a.idleFor > 20) { a.idleFor = a.stateT + 0.4 + Math.random(); a.lookTime = 1; }

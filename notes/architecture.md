@@ -85,7 +85,7 @@ and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, 
 ## Save format (version 1, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 1, nextId, stars, rewards, unlocked: ['cowboy', 'beach', …], decor: ['balloons', …],
+{ v: 2, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: ['balloons', …],
   tips: { food, toys, present }, theme, night,
   settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
   dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
@@ -181,3 +181,22 @@ and **shares one origin with the whole website**. Checked December 2026:
 - If the custom domain ever changes, the origin changes and saved parks stay behind on the
   old one: move them with the transfer link before switching.
 - The workflow writes a `404.html` that sends lost visitors under `/My-dino/…` to the game.
+
+## Saves must outlive versions
+
+`engine/save.js` holds the rules (read its header). In short: `SAVE_VERSION` + one
+`MIGRATIONS[n]` step per format change (never edited afterwards), `sanitize()` fills in
+defaults for new optional fields, the untouched old save is copied to `my-dino-save-backup`
+before a migration, and `tools/save-compat.mjs` (part of `npm run check` and of every
+deploy) opens an example save of every past version from `tools/fixtures/` and fails if a
+dinosaur, its size, its clothes, an unlock, a decoration or a setting got lost.
+Version history: v1 first release · v2 growth thresholds 10/50 → 20/80 xp (xp rescaled).
+The storage key stays `my-dino-save-v1` forever (the number in it is just a name).
+Growth thresholds live in `dino/growth.js` (pure, so the test can import it in node).
+
+## Screen size
+
+`main.js fitViewport()` writes `--app-h` (visible height in px) and `--vmin` (1 % of the
+smaller visible side) on every resize, including `visualViewport` resizes when a phone's
+address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not write plain
+`vmin` / `vh` in the stylesheet.

@@ -106,3 +106,12 @@ Add to this list whenever something surprising costs time.
 - Read a failed job with `gh api repos/<owner>/<repo>/actions/jobs/<job id>/logs` and grep
   for `##[error]`; job ids come from `…/actions/runs/<run id>/jobs` (re-runs:
   `…/runs/<run id>/attempts/<n>/jobs`).
+- **A grid of `aspect-ratio` cards collapses in a short container.** On a phone the album's
+  rows squashed into each other: an auto row may shrink to the cards' minimum height, which
+  for an aspect-ratio box is ~0. Fix: `grid-auto-rows: max-content; align-content: start`
+  plus `min-height: 0; flex: 1` on the scrolling grid. Always screenshot overlays at
+  390×664 and 740×320 (a phone *with* browser bars), not only at full-screen sizes.
+- CSS `vmin` / `100vh` describe the screen without the phone browser's bars. Size from
+  `innerWidth` / `innerHeight` instead (see "Screen size" in architecture.md).
+- A test that forces a state ("fill the meter now") must first look whether normal play
+  already got there; after re-pacing, the smoke run had earned its first present by itself.

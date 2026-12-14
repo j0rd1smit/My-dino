@@ -5,7 +5,7 @@ import { svgIcon } from './icons.js';
 import { FOOD_IDS } from '../world/items.js';
 import { OUTFITS } from '../dino/outfits.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
-import { stageForXp } from '../dino/actor.js';
+import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, decodeSave, clearSave, storeSave } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
@@ -267,12 +267,37 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- meter
-  /** frac 0…1; present = 'egg' | 'gift' | 'party' when one is waiting in the park. */
-  setMeter(frac, present) {
+  /** frac 0…1 of the way to the next present; waiting = one stands in the park, ready to be opened. */
+  setMeter(frac, waiting = false) {
     this.meter.style.setProperty('--p', String(frac));
-    const want = present ? (present === 'egg' ? 'egg' : 'gift') : 'star';
-    if (this.meterIcon !== want) { this.meterIcon = want; this.meter.querySelector('.face').innerHTML = svgIcon(want); }
-    this.meter.classList.toggle('full', !!present);
+    this.meter.classList.toggle('waiting', !!waiting);
+  }
+
+  /**
+   * The full meter turns into a present that flies into the park. onLeave runs when it lets
+   * go of the meter (time to show the meter empty again), onLand when it has arrived at x, y.
+   */
+  flyPresent(kind, x, y, onLeave, onLand) {
+    const r = this.meter.getBoundingClientRect();
+    const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+    this.meter.classList.remove('burst'); void this.meter.offsetWidth; this.meter.classList.add('burst');
+    const s = el('div', 'fly present', svgIcon(kind === 'egg' ? 'nest' : 'gift'));
+    this.layer.append(s);
+    let left = false, landed = false;
+    const leave = () => { if (left) return; left = true; onLeave?.(); };
+    const land = () => { if (landed) return; landed = true; leave(); s.remove(); onLand?.(); };
+    if (!s.animate) { land(); return; }
+    const mx = (sx + x) / 2, my = Math.min(sy, y) - Math.max(50, window.innerHeight * 0.1);
+    const a = s.animate([
+      { transform: `translate(${sx}px, ${sy}px) scale(0.2)`, opacity: 0 },
+      { transform: `translate(${sx}px, ${sy}px) scale(1.25) rotate(-8deg)`, opacity: 1, offset: 0.22 },
+      { transform: `translate(${sx}px, ${sy}px) scale(1.45) rotate(8deg)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${mx}px, ${my}px) scale(1.6) rotate(-10deg)`, opacity: 1, offset: 0.72 },
+      { transform: `translate(${x}px, ${y}px) scale(1) rotate(0deg)`, opacity: 1 },
+    ], { duration: 1700, easing: 'ease-in-out' });
+    setTimeout(leave, 700);
+    setTimeout(land, 2600); // safety net if the animation never reports back (hidden tab)
+    a.onfinish = land; a.oncancel = land;
   }
 
   /** A star flies from a point on screen into the meter. */

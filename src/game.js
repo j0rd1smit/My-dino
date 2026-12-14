@@ -5,7 +5,8 @@ import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
 import { Items, FOOD_IDS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
-import { Actor, stageForXp } from './dino/actor.js';
+import { Actor } from './dino/actor.js';
+import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { AudioSys } from './engine/audio.js';
@@ -15,14 +16,19 @@ import { storeSave } from './engine/save.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
-import { RewardScene, makeEgg, makeGift, animateProp } from './scenes/reward.js';
+import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-/** Stars needed for the 1st, 2nd, … present. The first ones come quickly. */
-const STAR_STEPS = [3, 5, 6, 8, 9, 10];
+/**
+ * Stars needed for the 1st, 2nd, … present. The first comes quickly, after that each one
+ * takes a little longer: a three-year-old should have time to get to know what he has
+ * before the next new thing arrives (owner feedback, December 2026: "it goes too fast").
+ */
+const STAR_STEPS = [4, 7, 10, 12, 14, 16, 18, 20, 22, 24];
+const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /** Gift boxes hand these out in this order (outfits and places, mixed). */
 export const UNLOCK_ORDER = [
   'cowboy', 'flowerbed', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'mushrooms', 'snow', 'flower', 'pond',
@@ -111,6 +117,7 @@ export class Game {
 
     this._bindInput();
     window.addEventListener('resize', () => this.resize());
+    window.visualViewport?.addEventListener('resize', () => this.resize()); // address bar sliding in or out
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this.persist(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
@@ -157,7 +164,7 @@ export class Game {
     try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
     this.setMode('play');
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
-    if (!this.save.dinos.length) this.after(0.5, () => this.rewards.startEgg(this._eggChoices()));
+    if (!this.save.dinos.length) { this.save.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
     else {
       for (const a of this.actors) if (!a.asleep) a.call();
       this.after(2.5, () => this._checkMeter());
@@ -266,32 +273,98 @@ export class Game {
     void kind;
   }
 
+  /**
+   * Growing up is a little show, so nobody can miss it: everybody looks, the camera comes
+   * close, a voice says what is happening, the dinosaur swells … and pops out bigger.
+   */
   _grow(actor) {
     if (actor.removed) return;
-    if (actor.frozen || this.rewards.active || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
-    actor.growing = false;
+    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.mode !== 'play' || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
     const st = stageForXp(actor.data.xp);
-    if (st <= actor.stage) return;
-    actor.stop(); actor.setState('idle'); actor.idleFor = 3;
+    if (st <= actor.stage) { actor.growing = false; return; }
+    actor.stop(); actor.setState('idle'); actor.idleFor = 9;
+    if (actor.emote) { actor.emote.end?.(actor); actor.emote = null; }
+    actor.emoteQueue.length = 0;
+    actor.frozen = true;
     actor.faceCamera();
-    actor.growTo(st);
-    this._herdChanged();
-    this.world.shake = 0.6;
-    this.fx.confetti(actor.bubbleAnchor(), 24);
-    // a proud close-up of the grown dinosaur
-    if (this.mode === 'play') {
-      this._closeUp(actor);
-      this.after(3.4, () => { if (this.mode === 'play' && !this.rewards.active) this.world.focus(null); });
-    }
-    this.icons.forget(`dino:${actor.data.sp}:`);
+    this.hud.closeTray();
     this.select(actor, false);
-    this.announce(actor);
-    this.hud.refresh();
-    this.persist();
+    this._closeUp(actor);
+    this.growShow = { actor, st, t: 0, t2: 0, swapped: false, said: false, sparkT: 0 };
+    this.audio.sfx('grow');
+    const d = dinoText(actor.data.sp);
+    this.hud.showBanner(actor, d.name, t('growing', { name: d.name }));
+    this.speech.say(t('growing', { name: d.say }));
+    // the others make room and watch from the back, so the star of the show is not hidden behind a big friend
+    for (const o of this.actors) {
+      if (o === actor || o.busy || o.asleep) continue;
+      o.stop(); o.setState('idle'); o.idleFor = 8; o.lookTarget = actor.pos; o.lookTime = 8;
+      const room = actor.radius + o.radius + 1.6;
+      const dx = o.pos.x - actor.pos.x, dz = o.pos.z - actor.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d < room || dz > -0.2) {
+        const side = dx >= 0 ? 1 : -1;
+        const p = new V3(actor.pos.x + side * room * (0.75 + Math.random() * 0.4), 0, actor.pos.z - room * (0.5 + Math.random() * 0.4));
+        o.goTo(p, { run: true, then: () => { o.facePoint(actor.pos); o.setState('idle'); o.idleFor = 6; } });
+      } else o.facePoint(actor.pos);
+    }
+  }
+
+  _growStep(dt) {
+    const S = this.growShow;
+    if (!S) return;
+    const a = S.actor;
+    if (a.removed) { this.growShow = null; return; }
+    S.t += dt;
+    S.sparkT -= dt;
+    if (S.sparkT < 0) { S.sparkT = 0.14; const p = a.centre(); p.x += rand(-0.5, 0.5) * a.radius * 2; p.y += rand(-0.3, 0.6) * a.radius * 2; this.fx.sparkle(p, 2, 0.45); }
+    if (!S.swapped) {
+      // three swelling pulses, each a bit bigger than the last
+      const u = Math.min(1, S.t / 1.9);
+      const k = 1 + 0.2 * u + 0.1 * Math.sin(u * Math.PI * 6) * u;
+      a.model.group.scale.setScalar(k);
+      a.model.pose.squash = 0.05 * Math.sin(u * Math.PI * 6);
+      if (u >= 1) {
+        const oldH = a.model.dims.height * a.model.scale * k;
+        a.growTo(S.st, false);
+        this._herdChanged();
+        S.from = Math.min(0.92, oldH / (a.model.dims.height * a.model.scale));
+        a.model.group.scale.setScalar(S.from);
+        S.swapped = true;
+        this.world.shake = 0.7;
+        this.audio.sfx('hatch');
+        this.fx.confetti(a.bubbleAnchor(), 36);
+        this.fx.puff(a.centre(), 10, 0xffffff, 1);
+        this.fx.stars(a.bubbleAnchor(), 8);
+        this._closeUp(a);
+        this.icons.forget(`dino:${a.data.sp}:`);
+        this.hud.refresh();
+        this.persist();
+      }
+      return;
+    }
+    S.t2 += dt;
+    a.model.group.scale.setScalar(S.from + (1 - S.from) * easeOutBack(S.t2 / 0.9));
+    if (!S.said && S.t2 > 0.8) {
+      S.said = true;
+      const d = dinoText(a.data.sp), key = S.st >= 2 ? 'grew_big' : 'grew_kid';
+      this.hud.showBanner(a, d.name, t(key, { name: d.name }));
+      this.speech.say(t(key, { name: d.say }));
+      a.play('cheer', true); a.play('roar');
+      for (const o of this.actors) if (o !== a && !o.busy && !o.asleep) o.play('cheer');
+    }
+    if (S.t2 > 4.6) {
+      a.model.group.scale.setScalar(1);
+      a.frozen = false; a.growing = false;
+      a.setState('idle'); a.idleFor = 1.5;
+      this.growShow = null;
+      if (this.mode === 'play' && !this.rewards.active) this.world.focus(null);
+      // more than one step at once (a long cuddle while it waited)? then the next show follows
+      if (stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(2, () => this._grow(a)); }
+    }
   }
 
   _updateMeter() {
-    this.hud.setMeter(Math.min(1, this.save.stars / this.starsNeeded), this.present?.kind ?? null);
+    this.hud.setMeter(Math.min(1, this.save.stars / this.starsNeeded), !!this.present);
   }
 
   _nextRewardKind() {
@@ -303,46 +376,67 @@ export class Game {
     return 'party';
   }
 
-  /** Meter full? Drop a present into the park. */
+  _presentSpot() {
+    return this.world.clamp(new V3(rand(-0.3, 0.3) * this.world.bounds.rx, 0, this.world.bounds.rz * 0.5), 1);
+  }
+
+  /**
+   * Meter full? The stars turn into a present, which flies out of the meter into the park
+   * (so it is plain to see where presents come from). The stars are paid at that moment and
+   * the present is remembered in the save until it has been opened.
+   */
   _checkMeter() {
-    if (!this.started || this.present || this.rewards.active || this.mode !== 'play') return;
+    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play') return;
+    if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
     if (this.save.stars < this.starsNeeded) return;
     const kind = this._nextRewardKind();
-    const prop = kind === 'egg' ? makeEgg(null, 5) : makeGift();
-    const pos = this.world.clamp(new V3(rand(-0.3, 0.3) * this.world.bounds.rx, 0, this.world.bounds.rz * 0.5), 1);
-    prop.y = 8; prop.landed = false;
+    const pending = { kind, sp: kind === 'egg' ? this._eggChoices() : [] };
+    this.save.stars = Math.max(0, this.save.stars - this.starsNeeded);
+    this.save.rewards++;
+    this.save.pending = pending;
+    this.persist();
+    this.presentFlying = true;
+    const pos = this._presentSpot();
+    this.audio.sfx(kind === 'egg' ? 'egg' : 'gift');
+    for (const a of this.actors) if (!a.busy) { a.lookTarget = pos; a.lookTime = 5; }
+    const p = _v.copy(pos).setY(0.5).project(this.camera);
+    this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight,
+      () => this._updateMeter(),
+      () => { this.presentFlying = false; this._landPresent(pending, true, pos); });
+  }
+
+  /** Put the waiting present into the park (fresh = it just flew in; otherwise it was saved from last time). */
+  _landPresent(pending, fresh, pos = this._presentSpot()) {
+    if (this.present) return;
+    let kind = pending.kind;
+    let sp = (pending.sp ?? []).filter((x) => !this.save.dinos.some((d) => d.sp === x));
+    if (kind === 'egg' && !sp.length) { sp = this._eggChoices(); if (!sp.length) kind = 'gift'; }
+    const prop = kind === 'egg' ? makeNest(sp) : makeGift();
+    prop.y = fresh ? 1.2 : 7; prop.landed = false;
     prop.group.position.copy(pos);
     this.scene.add(prop.group);
     this.present = { kind, prop, pos, t: 0, sparkT: 1 };
-    this.obstacles.push({ pos, radius: 0.55, present: true });
-    this.audio.sfx(kind === 'egg' ? 'egg' : 'gift');
-    for (const a of this.actors) if (!a.busy) { a.lookTarget = pos; a.lookTime = 4; }
+    this.obstacles.push({ pos, radius: kind === 'egg' ? 0.8 : 0.55, present: true });
     this._updateMeter();
   }
 
-  /** The child tapped the present (or the full star meter). */
+  /** The child tapped the present (or the star meter while one is waiting). */
   openPresent() {
     const P = this.present;
-    if (!P || !P.prop.landed || this.rewards.active || this.mode !== 'play') return;
+    if (!P || !P.prop.landed || this.rewards.active || this.growShow || this.mode !== 'play') return;
     this.hud.closeTray();
     this._tip('present');
-    this.scene.remove(P.prop.group);
-    P.prop.dispose?.();
     this.present = null;
-    this.obstacles = this.obstacles.filter((o) => !o.present);
-    this.fx.puff(P.pos.clone().setY(0.5), 8);
-    this.save.stars = Math.max(0, this.save.stars - this.starsNeeded);
-    this.save.rewards++;
+    if (P.kind !== 'egg') this.obstacles = this.obstacles.filter((o) => !o.present); // the nest stays where it is: keep walking around it
+    this.save.pending = null;
     this.persist();
     this._updateMeter();
-    if (P.kind === 'egg') {
-      const choices = this._eggChoices();
-      if (choices.length) { this.rewards.startEgg(choices); return; }
-    }
-    this.rewards.startGift(UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null);
+    if (P.kind === 'egg') this.rewards.startEgg(P.prop);
+    else this.rewards.startGift(UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null, P.prop);
   }
 
   rewardDone() {
+    this.obstacles = this.obstacles.filter((o) => !o.present);
     this.setMode('play');
     this.hud.refresh();
     this.persist();
@@ -383,7 +477,7 @@ export class Game {
       a.stop(); a.setState('idle'); a.idleFor = 4.8; a.faceCamera();
       a.play('dance', true);
       a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.3);
-      a.reward('play', 1, 7);
+      a.reward('play', 1, 18);
     }
   }
 
@@ -555,7 +649,7 @@ export class Game {
     this.fx.sparkle(p, 8, 0.5); this.fx.puff(p, 4, 0xffffff, 0.5);
     this.audio.sfx('dress');
     a.play(pick(['giggle', 'cheer', 'hop', 'spin']), true);
-    if (id !== 'none') a.reward('dress', 1, 12);
+    if (id !== 'none') a.reward('dress', 1, 40);
     this.hud.refreshDress();
     this.persistSoon();
   }
@@ -724,6 +818,7 @@ export class Game {
     this.mic.update(dt, performance.now() < (this.audio.loudUntil ?? 0));
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
     for (const a of this.actors) a.update(dt);
+    this._growStep(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
     this.rewards.update(dt);

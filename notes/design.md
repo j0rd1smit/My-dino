@@ -123,3 +123,29 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - No dead ends: every screen goes back to the park by itself. Reward scenes auto-advance,
   the album closes after 20 s without a touch (dress-up after 45 s), and a tap next to a
   sheet closes it too.
+
+## Owner play-test, December 2026 (what changed and why)
+
+The owner played the first live version and reported what a three-year-old would stumble
+over. Decisions that came out of it:
+
+- **Presents come out of the star meter.** "The relationship to the stars is hard to follow."
+  When the meter is full it bulges, turns into the present and the present flies in an arc
+  from the meter into the park. The stars are paid at that moment (the meter is empty again),
+  so cause and effect are one continuous movement. The waiting present is stored in the save
+  (`save.pending`) so it survives closing the game.
+- **Egg presents are a nest with three eggs.** "I get an egg, tap it, it disappears and three
+  new ones appear – odd." Now the present *is* the nest; the same three eggs hop out of it
+  to be chosen, and the two that were not chosen hop back in before the nest leaves. Gift
+  boxes likewise: the box that stood in the park hops to the front and is opened there.
+  Never swap one object for another behind a puff of smoke.
+- **Growing up is a show.** "He will miss it." Everybody makes room and watches, the camera
+  comes close, a voice says "Look! X is growing!", the dinosaur swells in three pulses and
+  pops out bigger with confetti, then "X is bigger now!" / "X is all grown up!".
+- **Slower.** "He gets things too quickly and will be overwhelmed." Presents need 4, 7, 10 …
+  24 stars (was 3 … 10), the same kind of care earns a star less often per dinosaur, and
+  growing takes twice as much care (20 / 80 xp). Old saves are rescaled so nobody shrinks.
+- **Phones with the address bar showing.** Everything is sized from the visible part of the
+  screen (`--vmin`, `--app-h`), not from CSS `vmin` / `100vh`.
+- A new park starts with balloons instead of the egg nest decoration: a nest of eggs now
+  means "present".

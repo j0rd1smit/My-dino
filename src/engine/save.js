@@ -1,13 +1,49 @@
 // Save game: one small JSON blob in localStorage, written after every change.
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
-// Shape (version 1) — see notes/architecture.md:
+// Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}}],
-//   nextId, stars, rewards, unlocked:[ids], decor:[ids], tips:{}, theme, night, settings:{lang,sound,music,voice,mic}, t }
+//   nextId, stars, rewards, pending, unlocked:[ids], decor:[ids], tips:{}, theme, night,
+//   settings:{lang,sound,music,voice,mic}, t }
+//
+// OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
+// version of the game first opens it. The rules:
+//   1. Any change to the meaning of a stored value gets a new SAVE_VERSION and a
+//      step in MIGRATIONS. Steps are never edited or removed afterwards.
+//   2. New optional fields need no version: sanitize() fills in their default.
+//   3. Before migrating, the untouched old save is copied to a backup slot.
+//   4. tools/save-compat.mjs loads a saved example of every past version
+//      (tools/fixtures/) and fails the build if anything gets lost.
 import { SPECIES } from '../dino/species.js';
 
+/** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = 'my-dino-save-v1';
-export const SAVE_VERSION = 1;
+const BACKUP = 'my-dino-save-backup';
+export const SAVE_VERSION = 2;
+
+/** MIGRATIONS[n] turns a version-n save (plain parsed JSON, not yet sanitized) into version n + 1. */
+export const MIGRATIONS = {
+  // v1 → v2 (December 2026): growing up takes longer – kid at 20 xp and grown-up at 80
+  // (was 10 and 50). Rescale so nobody shrinks and everybody keeps their share of the way.
+  1(s) {
+    for (const d of Array.isArray(s.dinos) ? s.dinos : []) {
+      const x = Math.max(0, Number(d?.xp) || 0);
+      if (d) d.xp = x >= 50 ? 80 + (x - 50) : x >= 10 ? 20 + (x - 10) * 1.5 : x * 2;
+    }
+    return s;
+  },
+};
+
+/** Bring parsed save data of any older version up to SAVE_VERSION. */
+export function migrate(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  let v = Math.max(1, Math.floor(Number(raw.v) || 1));
+  while (v < SAVE_VERSION) {
+    raw = MIGRATIONS[v]?.(raw) ?? raw;
+    raw.v = ++v;
+  }
+  return raw;
+}
 
 export function freshSave() {
   return {
@@ -17,10 +53,11 @@ export function freshSave() {
     stars: 0,
     rewards: 0,
     unlocked: [],
-    decor: ['nest'], // decorations standing in the park (the nest is there from the start)
+    decor: ['balloons'], // decorations standing in the park (balloons from the start; a nest of eggs now means "present")
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
+    pending: null, // a present that left the star meter and waits in the park: { kind, sp:[species] }
     settings: { lang: null, sound: true, music: true, voice: true, mic: false },
     t: Date.now(),
   };
@@ -38,6 +75,8 @@ export function sanitize(raw) {
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
   s.t = Number(raw.t) || Date.now();
+  const pd = raw.pending;
+  if (pd && ['egg', 'gift', 'party'].includes(pd.kind)) s.pending = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
   Object.assign(s.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {});
   let maxId = 0;
   for (const d of Array.isArray(raw.dinos) ? raw.dinos.slice(0, 40) : []) {
@@ -61,7 +100,13 @@ export function loadSave() {
   try {
     const txt = localStorage.getItem(KEY);
     if (!txt) return null;
-    return sanitize(JSON.parse(txt));
+    const raw = JSON.parse(txt);
+    const from = Math.max(1, Math.floor(Number(raw?.v) || 1));
+    if (from !== SAVE_VERSION) {
+      // keep the untouched original in case a migration (or an older game opening a newer save) goes wrong
+      try { localStorage.setItem(BACKUP, JSON.stringify({ at: Date.now(), from, to: SAVE_VERSION, save: txt })); } catch { /* storage full: carry on */ }
+    }
+    return sanitize(migrate(raw));
   } catch (e) {
     console.warn('save could not be read', e);
     return null;
@@ -111,10 +156,10 @@ export async function decodeSave(code) {
   if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
   else if (kind !== 'j') throw new Error('unknown save code');
   const slim = JSON.parse(new TextDecoder().decode(bytes));
-  return sanitize({
+  return sanitize(migrate({
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, theme: slim.th, settings: slim.g, tips: slim.tp, decor: slim.dc,
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
-  });
+  }));
 }
 
 /** Link that opens the game with this save on another device. */

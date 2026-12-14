@@ -27,8 +27,8 @@ jobs:
       pages: ${{ steps.pages.outputs.type }}
     steps:
       - uses: actions/checkout@v6
-      - name: Check the source (syntax, imports, offline file list, translations)
-        run: node tools/check-site.mjs
+      - name: Check the source (syntax, imports, offline file list, translations) and that old saves still open
+        run: npm run check
       - name: Is GitHub Pages switched on?
         id: pages
         env:

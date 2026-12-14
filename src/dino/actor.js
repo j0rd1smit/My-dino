@@ -10,6 +10,7 @@ import { DinoModel } from './model.js';
 import { SPECIES } from './species.js';
 import { EMOTES, TAP_REACTIONS } from './emotes.js';
 import { applyOutfit } from './outfits.js';
+import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -18,9 +19,7 @@ const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-export const XP_KID = 10;
-export const XP_ADULT = 50;
-export const stageForXp = (xp) => (xp >= XP_ADULT ? 2 : xp >= XP_KID ? 1 : 0);
+export { XP_KID, XP_ADULT, stageForXp };
 
 export class Actor {
   /**
@@ -159,7 +158,7 @@ export class Actor {
     const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
     this.play(name, true);
     this.game.fx.stars(this.centre(), 3);
-    this.reward('tap', 1, 14);
+    this.reward('tap', 1, 30);
   }
 
   /** A finger is rubbing this dino (called every frame while it does). */
@@ -177,7 +176,7 @@ export class Actor {
     this.petHeartT -= dt;
     this.data.needs.love = Math.min(1, this.data.needs.love + dt * 0.22);
     if (this.petHeartT < 0) { this.petHeartT = 0.55; this.game.fx.hearts(this.bubbleAnchor(), 1); if (Math.random() < 0.5) this.say('purr'); }
-    if (this.petAcc > 1.4) { this.petAcc = -1.5; this.reward('pet', 1, 6); }
+    if (this.petAcc > 1.4) { this.petAcc = -1.5; this.reward('pet', 1, 25); }
   }
 
   /** The finger is on the ground: come here! */
@@ -215,7 +214,7 @@ export class Actor {
     if (!this.asleep && this.state !== 'drowsy') return;
     this.setState('idle'); this.idleFor = rand(2.4, 3.4);
     this.play('wake', true);
-    if (this.reward('sleep', 3, 45)) this.data.needs.fun = Math.max(this.data.needs.fun, 0.5);
+    if (this.reward('sleep', 3, 150)) this.data.needs.fun = Math.max(this.data.needs.fun, 0.5);
   }
 
   // ------------------------------------------------------------ thinking
@@ -446,7 +445,7 @@ export class Actor {
           G.audio.sfx('boing');
           D.needs.fun = Math.min(1, D.needs.fun + 0.22);
           this.playKicks++;
-          this.reward('play', 1, 7);
+          this.reward('play', 1, 18);
           this.stop(); this.setState('idle'); this.idleFor = this.playKicks >= 3 ? 3 : 0.7;
           this.play(pick(['hop', 'cheer', 'giggle']));
           if (this.playKicks >= 3) this.playKicks = 0;
@@ -537,12 +536,13 @@ export class Actor {
   }
 
   /** Grow up to the next stage with a little celebration. */
-  growTo(stage) {
+  growTo(stage, fanfare = true) {
     if (stage === this.stage) return;
     const pose = { ...this.model.pose };
     this._buildModel(stage);
     Object.assign(this.model.pose, pose);
     this.model.snap();
+    if (!fanfare) return; // the game runs its own growing-up show
     this.play('grow', true);
     this.game.fx.sparkle(this.centre(), 14, 0.7);
     this.game.fx.stars(this.bubbleAnchor(), 6);

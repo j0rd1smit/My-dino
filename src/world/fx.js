@@ -74,6 +74,22 @@ function textures() {
     g.fillStyle = gr; g.beginPath(); g.arc(s / 2, s / 2, s * 0.47, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(s * 0.34, s * 0.3, s * 0.1, s * 0.06, -0.7, 0, 7); g.fill();
   });
+  // a little storm cloud: "somebody is cross" (picture-book language, no words)
+  TEX.cloud = draw(128, (g, s) => {
+    g.fillStyle = '#6f7c93'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.beginPath();
+    g.arc(s * 0.32, s * 0.46, s * 0.17, Math.PI * 0.5, Math.PI * 1.5);
+    g.arc(s * 0.47, s * 0.32, s * 0.19, Math.PI, Math.PI * 1.9);
+    g.arc(s * 0.68, s * 0.42, s * 0.17, Math.PI * 1.4, Math.PI * 0.5);
+    g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = '#ffd53d'; g.strokeStyle = '#fff'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(s * 0.52, s * 0.6); g.lineTo(s * 0.4, s * 0.8); g.lineTo(s * 0.5, s * 0.8); g.lineTo(s * 0.44, s * 0.97); g.lineTo(s * 0.64, s * 0.74); g.lineTo(s * 0.54, s * 0.74); g.lineTo(s * 0.62, s * 0.6); g.closePath(); g.stroke(); g.fill();
+  });
+  TEX.tear = draw(64, (g, s) => {
+    g.fillStyle = '#6cc4ff'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(s * 0.5, s * 0.08); g.bezierCurveTo(s * 0.5, s * 0.3, s * 0.82, s * 0.5, s * 0.82, s * 0.66); g.arc(s * 0.5, s * 0.66, s * 0.32, 0, Math.PI); g.bezierCurveTo(s * 0.18, s * 0.5, s * 0.5, s * 0.3, s * 0.5, s * 0.08); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(s * 0.4, s * 0.62, s * 0.06, s * 0.1, 0.4, 0, 7); g.fill();
+  });
   TEX.ring = draw(128, (g, s) => {
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.beginPath(); g.arc(s / 2, s / 2, s * 0.42, 0, 7); g.stroke();
   });
@@ -91,6 +107,7 @@ export class Fx {
     this.live = [];
     this.rings = [];
     this.bubbles = [];
+    this.badges = [];
     textures();
     this.ringGeo = new THREE.PlaneGeometry(1, 1); this.ringGeo.rotateX(-Math.PI / 2);
   }
@@ -139,6 +156,21 @@ export class Fx {
   crumbs(pos, color, n = 5) { this.burst('crumb', pos, n, { speed: 1.2, up: 1.6, gravity: -7, life: 0.6, size: 0.13, color }); }
   confetti(pos, n = 40) { this.burst('confetti', pos, n, { speed: 3, up: 5, gravity: -6, life: 2.2, size: 0.22, colors: CONFETTI, spin: 9, spread: 0.4 }); }
   shells(pos, color, n = 10) { this.burst('shell', pos, n, { speed: 2.4, up: 3.6, gravity: -9, life: 1.3, size: 0.3, color, spin: 7 }); }
+
+  tears(pos, n = 1) { this.burst('tear', pos, n, { speed: 0.25, up: 0.2, gravity: -3.2, life: 0.9, size: 0.2, spread: 0.1 }); }
+
+  /** A small picture that hovers over an actor's head for a while ('cloud' = cross). */
+  badge(actor, kind, time = 3) {
+    for (const b of this.badges) if (b.actor === actor && b.kind === kind) { b.time = Math.max(b.time, b.age + time); return b; }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures()[kind], transparent: true, depthWrite: false, depthTest: false, fog: false }));
+    s.renderOrder = 29;
+    this.scene.add(s);
+    const b = { s, actor, kind, age: 0, time };
+    this.badges.push(b);
+    return b;
+  }
+
+  clearBadge(actor, kind = null) { for (const b of this.badges) if (b.actor === actor && (!kind || b.kind === kind)) b.time = Math.min(b.time, b.age + 0.2); }
 
   /** Expanding ring on the ground where a finger landed. */
   ripple(pos, color = 0xffffff, size = 1.6) {
@@ -197,6 +229,15 @@ export class Fx {
       if (u >= 1) { this.scene.remove(r.m); r.m.material.dispose(); this.rings.splice(i, 1); continue; }
       r.m.scale.setScalar(r.size * (0.3 + u));
       r.m.material.opacity = 1 - u;
+    }
+    for (let i = this.badges.length - 1; i >= 0; i--) {
+      const b = this.badges[i];
+      b.age += dt;
+      if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.s.material.dispose(); this.badges.splice(i, 1); continue; }
+      const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 5);
+      const top = b.actor.bubbleAnchor(_v);
+      b.s.position.set(top.x + Math.sin(b.age * 23) * 0.015, top.y + 0.42 + Math.sin(b.age * 3) * 0.04, top.z);
+      b.s.scale.setScalar(0.72 * k * (1 + 0.06 * Math.sin(b.age * 9)));
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];

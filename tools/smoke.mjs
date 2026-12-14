@@ -69,21 +69,30 @@ await state('game.setNight(false)');
 await until('game.actors[0].state !== "sleep"');
 check('dinosaur wakes in the morning', true);
 
-// decorations: the nest is there from the start, balloons can be put in and taken out again
-check('park starts with a nest', await state('game.decor.has("nest") && !game.decor.has("balloons")'));
+// decorations: balloons are there from the start, the nest can be put in and taken out again
+check('park starts with balloons', await state('game.decor.has("balloons") && !game.decor.has("nest")'));
 await state('(game.hud._cat("place"), 1)'); await page.waitForTimeout(300);
 const thumbs = await state('document.querySelectorAll(".tray .item").length');
-await state('game.usePlace("balloons")');
-check('a decoration can be put in the park', await state('game.decor.has("balloons") && game.save.decor.includes("balloons")'), `(${thumbs} pictures in the tray)`);
+await state('game.usePlace("nest")');
+check('a decoration can be put in the park', await state('game.decor.has("nest") && game.save.decor.includes("nest")'), `(${thumbs} pictures in the tray)`);
 await state('(game.decor.poke("balloons"), game.decor.poke("nest"), game.hud.closeTray(), 1)'); await page.waitForTimeout(500);
-await state('game.usePlace("balloons")');
-check('…and taken out again', await state('!game.decor.has("balloons") && !game.save.decor.includes("balloons")'));
-await state('game.usePlace("balloons")');
+await state('game.usePlace("nest")');
+check('…and taken out again', await state('!game.decor.has("nest") && !game.save.decor.includes("nest")'));
+await state('game.usePlace("nest")');
 
-// a full star meter drops a present; opening it starts a reward scene
-await state('(game.save.stars = game.starsNeeded, game._checkMeter())');
+// a full star meter turns into a present that flies into the park; opening it starts a reward scene
+// (the play so far may already have earned one: then that present is the one we follow)
+const paid = await state('(() => { if (game.present || game.presentFlying || game.save.pending) return { already: true, pending: !!game.save.pending }; const need = game.starsNeeded; game.save.stars = need + 1; game._checkMeter(); return { left: game.save.stars, need, pending: !!game.save.pending }; })()');
+check('the stars are paid when the present leaves the meter', paid.pending && (paid.already || paid.left === 1), paid.already ? '(earned by playing)' : `(${paid.need} stars)`);
 await until('game.present && game.present.prop.landed');
+// … and it is still there after closing and opening the game
+await state('game.persist()');
+await page.reload({ waitUntil: 'load' });
+await until('window.game && window.game.started');
+await until('game.present && game.present.prop.landed');
+check('an unopened present survives a reload', await state('game.present.kind') === 'egg');
 await state('game.openPresent()');
+check('opening it clears the saved present', await state('game.save.pending === null'));
 check('present opens a reward scene', await state('game.rewards.active'));
 await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself', true);
@@ -105,11 +114,11 @@ await state('game.persist()');
 const before = await state('game.save.dinos.length');
 await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
+check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
 await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
+check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
 
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();

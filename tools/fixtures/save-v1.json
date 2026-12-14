@@ -1,0 +1,17 @@
+{
+  "v": 1, "nextId": 9, "stars": 4, "rewards": 5,
+  "unlocked": ["cowboy", "flowerbed", "beach", "shades", "pinwheel"],
+  "decor": ["nest", "balloons", "flowerbed"],
+  "tips": { "food": 3, "toys": 1, "present": 2 },
+  "theme": "beach", "night": false,
+  "settings": { "lang": "nl", "sound": true, "music": false, "voice": true, "mic": false },
+  "t": 1797000000000,
+  "dinos": [
+    { "id": 1, "sp": "trex", "seed": 7932, "xp": 55, "in": true, "outfit": { "hat": "party", "eyes": null, "neck": null }, "needs": { "food": 0.7, "fun": 0.4, "love": 0.9 } },
+    { "id": 2, "sp": "triceratops", "seed": 15851, "xp": 12, "in": true, "outfit": { "hat": null, "eyes": null, "neck": "bow" }, "needs": { "food": 0.2, "fun": 0.7, "love": 0.8 } },
+    { "id": 3, "sp": "stegosaurus", "seed": 23770, "xp": 9, "in": true, "outfit": { "hat": null, "eyes": null, "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 } },
+    { "id": 4, "sp": "brachiosaurus", "seed": 31689, "xp": 49, "in": true, "outfit": { "hat": "cowboy", "eyes": "shades", "neck": null }, "needs": { "food": 1, "fun": 1, "love": 1 } },
+    { "id": 5, "sp": "velociraptor", "seed": 39608, "xp": 10, "in": true, "outfit": { "hat": null, "eyes": "glasses", "neck": null }, "needs": { "food": 0.3, "fun": 0.3, "love": 0.3 } },
+    { "id": 8, "sp": "ankylosaurus", "seed": 47527, "xp": 0, "in": true, "outfit": { "hat": null, "eyes": null, "neck": null }, "needs": { "food": 0.6, "fun": 0.6, "love": 0.7 } }
+  ]
+}

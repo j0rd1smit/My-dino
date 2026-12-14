@@ -130,7 +130,7 @@ export class AudioSys {
    * Dinosaur voice.
    * @param {string} type  key of VOICES
    * @param {number} stage 0 baby … 2 adult
-   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry
+   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry | grr | hmpf | ow | achoo
    */
   voice(type, stage, kind, delay = 0, seed = 0) {
     if (!this.ready) return;
@@ -175,6 +175,21 @@ export class AudioSys {
         break;
       case 'burp':
         this._vocal({ ...base, f: base.f * 0.7, dur: 0.32, gain: 0.4, rough: 38, noise: 0.5, glide: [[0, 0.8], [0.4, 1.25], [1, 0.7]] }, t);
+        break;
+      case 'grr': // a short, friendly grumble: "hrrm – hrmpf"
+        this._vocal({ ...base, f: base.f * 0.78, dur: 0.26, gain: 0.3, rough: 30, glide: [[0, 1.05], [1, 0.88]] }, t);
+        this._vocal({ ...base, f: base.f * 0.72, dur: 0.34, gain: 0.3, rough: 30, glide: [[0, 1.0], [1, 0.72]] }, t + 0.33);
+        break;
+      case 'hmpf':
+        this._vocal({ ...base, f: base.f * 0.9, dur: 0.2, gain: 0.26, rough: 18, noise: 0.5, glide: [[0, 1.25], [1, 0.8]] }, t);
+        break;
+      case 'ow': // a small whimper, never a scream
+        this._vocal({ ...base, dur: 0.36, gain: 0.22, rough: 0, noise: v.noise * 0.3, vibrato: [9, 0.05], glide: [[0, 2.0], [0.35, 2.35], [1, 1.5]] }, t);
+        break;
+      case 'achoo':
+        this._vocal({ ...base, dur: 0.55, gain: 0.2, rough: 0, noise: 0.4, glide: [[0, 1.3], [1, 2.2]] }, t);
+        this._noise(t + 0.8, 0.2, 2300, 0.8, 0.4, 'bandpass');
+        this._vocal({ ...base, dur: 0.16, gain: 0.28, rough: 0, glide: [[0, 2.0], [1, 1.2]] }, t + 0.78);
         break;
       case 'snore':
         this._vocal({ ...base, f: base.f * 0.6, dur: 0.9, gain: 0.1, rough: 16, noise: 0.5, noiseLP: 900, wave: 'triangle', glide: [[0, 0.9], [0.6, 1.1], [1, 0.9]] }, t);
@@ -234,6 +249,8 @@ export class AudioSys {
       case 'night': [784, 659, 523, 392].forEach((f, i) => this._bell(t + i * 0.22, f, 1.0, 0.12 * g)); break;
       case 'morning': [523, 659, 784, 1047].forEach((f, i) => this._bell(t + i * 0.12, f, 0.6, 0.13 * g)); for (let i = 0; i < 3; i++) this._tone(t + 0.6 + i * 0.13, 2400, 3300, 0.08, 0.07 * g); break;
       case 'whistle': this._tone(t, 1300, 2100, 0.18, 0.2 * g); this._tone(t + 0.2, 1700, 2500, 0.25, 0.2 * g); break;
+      case 'bonk': this._tone(t, 300, 130, 0.13, 0.4 * g, 'triangle'); this._noise(t, 0.05, 900, 1, 0.22 * g); this._tone(t + 0.09, 660, 880, 0.12, 0.12 * g); break;
+      case 'heal': [659, 784, 988, 1319].forEach((f, i) => this._bell(t + i * 0.08, f, 0.6, 0.15 * g)); break;
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       default: break;
