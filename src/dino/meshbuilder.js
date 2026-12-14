@@ -22,11 +22,12 @@ export class MeshBuilder {
     this.part = [];
     this.idx = [[], []];
     this._part = 0;
+    this.partNames = ['none'];
     this.count = 0;
   }
 
   /** A new smoothing group. Vertices only share normals inside one part. */
-  newPart() { return ++this._part; }
+  newPart(name = 'part') { this.partNames.push(name); return ++this._part; }
 
   /**
    * Add a vertex.
@@ -70,12 +71,32 @@ export class MeshBuilder {
     }
   }
 
-  /** Triangle fan from a centre vertex to a row (used for caps). */
+  /**
+   * Triangle fan from a centre vertex to a row (used for caps).
+   * Default faces the same way the rows advance (an end cap); flip for a start cap.
+   */
   fan(center, row, group = SKIN, flip = false) {
     for (let j = 0; j < row.length - 1; j++) {
-      if (flip) this.tri(center, row[j + 1], row[j], group);
-      else this.tri(center, row[j], row[j + 1], group);
+      if (flip) this.tri(center, row[j], row[j + 1], group);
+      else this.tri(center, row[j + 1], row[j], group);
     }
+  }
+
+  /** Debug: signed volume per part. Closed, outward-facing parts are positive. */
+  signedVolumes() {
+    const vol = new Map();
+    const P = this.pos;
+    for (const idx of this.idx) {
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+        const v = (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1])
+          - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c])
+          + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6;
+        const name = this.partNames[this.part[idx[t]]];
+        vol.set(name, (vol.get(name) ?? 0) + v);
+      }
+    }
+    return vol;
   }
 
   build() {
