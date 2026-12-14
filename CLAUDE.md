@@ -10,6 +10,7 @@ sessions rely on it instead of re-deriving things.
 Working agreement (asked by the owner, December 2026): **work on `main` and push there
 often.** Every push to `main` is published to GitHub Pages by `.github/workflows/deploy.yml`,
 so `main` must always be playable: run `npm run check` and `npm test` before pushing.
+Live page: https://jordismit.com/My-dino/ (see "Deployment" in `notes/architecture.md` for how to verify a deploy).
 
 Quick start:
 

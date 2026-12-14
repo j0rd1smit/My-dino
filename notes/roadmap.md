@@ -15,7 +15,7 @@ Done:
 - album, spoken names and facts (EN / NL), grown-ups panel
 - save in localStorage, transfer by link / QR / file
 - pointing-hand hints for the first steps (no text)
-- PWA (installable, offline), smoke test (19 checks), toddler mash test (`tools/monkey.mjs`)
+- PWA (installable, offline), smoke test (20 checks; also runs against the live page), toddler mash test (`tools/monkey.mjs`)
 - automatic deployment of `main` to GitHub Pages, version stamp in the grown-ups panel
 
 ## Not verified on real hardware yet

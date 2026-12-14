@@ -138,7 +138,8 @@ file to its `CORE` list) to force a clean switch.
 
 ## Deployment
 
-- `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
+- Live page: https://jordismit.com/My-dino/ (`https://j0rd1smit.github.io/My-dino/` redirects
+  there; the owner's account has a custom domain). `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
   job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `deploy`
   (only when Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
   `sw.js`, `css/`, `src/`, `vendor/`, `assets/`, `dev/` into `_site`, writes
@@ -151,3 +152,6 @@ file to its `CORE` list) to force a clean switch.
   they live in a new top-level folder, in the `cp` line of the workflow.
 - Service worker = network first with a 2.5 s limit, then cache. It revalidates
   (`cache: 'no-cache'`) because GitHub Pages lets browsers keep files for 10 minutes.
+- After a push, check the result: `gh api repos/j0rd1smit/My-dino/actions/runs?per_page=1`
+  for the run, `curl -sL <live>/version.json` for the commit that is live, and
+  `BASE=<live> SW=1 npm test` to play the published site (with its service worker) headlessly.

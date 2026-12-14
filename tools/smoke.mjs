@@ -1,18 +1,23 @@
 // Smoke test: plays the first minutes of the game in headless Chromium and
 // fails on any page error. Needs the dev server (npm start) running.
 //   npm test
+//   BASE=https://example.github.io/my-dino SW=1 npm test    ← the published site, with its service worker
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const base = process.env.BASE || 'http://localhost:8123';
-const url = base + '/?autostart=1&q=1&nosw=1&fast=8';
+const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
+const query = `?autostart=1&q=1&fast=8${process.env.SW === '1' ? '' : '&nosw=1'}`;
+const url = base + '/' + query;
+// a remote site may only be reachable through the machine's proxy; Chromium does not read the environment
+const proxy = /\/\/(localhost|127\.0\.0\.1)/.test(base) ? null : process.env.HTTPS_PROXY || process.env.https_proxy;
 const errors = [];
 let failed = false;
 const check = (name, ok, extra = '') => { console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${extra}`); if (!ok) failed = true; };
 
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  ...(proxy ? { proxy: { server: proxy } } : {}),
 });
 const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 page.on('pageerror', (e) => errors.push(e.message));
@@ -22,7 +27,13 @@ const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, 
 
 await page.goto(url, { waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('game boots and starts', true);
+check('game boots and starts', true, `(${await page.evaluate('location.href.split("?")[0]')})`);
+if (process.env.SW === '1') {
+  await page.evaluate('navigator.serviceWorker.ready.then(() => 1)');
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  check('service worker is in control', await state('!!navigator.serviceWorker.controller'));
+}
 
 // first run: three eggs, choose one, crack it
 await until('game.rewards.phase === "choose"');
@@ -84,6 +95,8 @@ check('album card names the dinosaur', (await state('document.querySelector(".ov
 await page.click('.overlay .card.unknown');
 await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(600);
 check('transfer QR code is drawn', await state('!!document.querySelector(".qr canvas")'));
+await page.waitForFunction('document.querySelector(".version")?.textContent', null, { timeout: 15000 }).catch(() => {});
+check('version is shown to grown-ups', !!(await state('document.querySelector(".version")?.textContent')), `(${await state('document.querySelector(".version")?.textContent')})`);
 await state('(game.hud.closeOverlay(), 1)');
 
 // save survives a reload, and a transfer link round-trips
@@ -94,7 +107,7 @@ await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
 await state('(game.persist = () => {}, localStorage.clear())');
-await page.goto(link.replace('#', '?autostart=1&q=1&nosw=1&fast=8#'), { waitUntil: 'load' });
+await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
 
