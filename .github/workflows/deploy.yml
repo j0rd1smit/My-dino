@@ -1,8 +1,8 @@
-# Publishes the game to GitHub Pages on every push to main.
+# Checks, tests and publishes the game to GitHub Pages on every push to main.
 #
 # One-time switch (repository owner): Settings → Pages → Build and deployment →
-# Source: "GitHub Actions". Until then this workflow only checks the source and
-# says, in its summary, that Pages is still off; it does not fail.
+# Source: "GitHub Actions". Until then this workflow only checks and tests, and
+# says in its summary that Pages is still off; it does not fail because of that.
 name: Deploy to GitHub Pages
 
 on:
@@ -52,8 +52,25 @@ jobs:
               echo "::notice::$msg"; echo "### Not deployed by this workflow"$'\n\n'"$msg" >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
+  # plays the first minutes of the game in a headless browser; a broken game is not published
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the test browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Play the game (smoke test)
+        run: |
+          node tools/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          # software rendering on a shared machine can be slow: one second chance before failing
+          npm test || { echo "::warning::The smoke test failed once; trying again."; npm test; }
+
   deploy:
-    needs: check
+    needs: [check, test]
     if: needs.check.outputs.pages == 'workflow'
     runs-on: ubuntu-latest
     environment:
