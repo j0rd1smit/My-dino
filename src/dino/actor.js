@@ -352,6 +352,7 @@ export class Actor {
       if (low) {
         const icon = low[0] === 'food' ? this.game.icon(this.spec.likes[0]) : low[0] === 'fun' ? this.game.icon('ball') : this.game.icon('heart');
         this.game.fx.bubble(this, icon, 4);
+        this.game.hint?.(low[0]);
         this.say(low[0] === 'food' ? 'hungry' : 'chirp');
       }
     }
@@ -489,7 +490,13 @@ export class Actor {
         this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push;
       }
     }
-    G.world.clamp(this.pos, this.radius * 0.5);
+    for (const o of G.obstacles ?? []) { // presents waiting in the park: walk around them
+      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz), min = this.radius * 0.7 + o.radius;
+      if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
+    }
+    // stay inside the paddock; glide (not jump) back in if we start outside it
+    if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5); this.pos.lerp(c, Math.min(1, dt * 5)); }
     this.model.pose.speed = this.speed;
     this.model.pose.turn = this.turnRate;
   }

@@ -1,0 +1,483 @@
+// HUD: the picture buttons around the park. Nothing here needs reading:
+// every control is a big picture, every press answers immediately, and
+// anything a grown-up should decide sits behind a press-and-hold gate.
+import { svgIcon } from './icons.js';
+import { FOOD_IDS } from '../world/items.js';
+import { OUTFITS } from '../dino/outfits.js';
+import { SPECIES, SPECIES_IDS } from '../dino/species.js';
+import { stageForXp } from '../dino/actor.js';
+import { t, dinoText, LANGS } from '../engine/i18n.js';
+import { transferLink, sanitize, decodeSave, clearSave, storeSave } from '../engine/save.js';
+import { qrcode } from '../../vendor/qrcode.mjs';
+
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
+
+/** Fire on finger-down (toddlers hold and smear; "click" is too fussy). */
+function onPress(node, fn) {
+  let last = 0;
+  const go = (e) => { const now = performance.now(); if (now - last < 250) return; last = now; pop(node); fn(e); };
+  node.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); go(e); });
+  node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+}
+
+function copyCanvas(src, cls = '') {
+  const c = el('canvas', cls);
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  return c;
+}
+
+const TOYS = ['ball', 'bubbles', 'music'];
+
+export class Hud {
+  constructor(root, game) {
+    this.root = root;
+    this.game = game;
+    this.open = null; // which tray is open
+    this.bannerT = 0;
+    this.bannerActor = null;
+    this.micLevel = 0;
+    root.innerHTML = '';
+    root.dataset.mode = 'intro';
+
+    // ---------------------------------------------------------------- top
+    this.top = el('div', 'top');
+    this.meter = el('button', 'meter');
+    this.meter.innerHTML = `<span class="ring"></span><span class="face">${svgIcon('star')}</span>`;
+    onPress(this.meter, () => { if (game.present) game.openPresent(); else game.audio.sfx('star', { gain: 0.5 }); });
+
+    this.banner = el('button', 'banner hidden');
+    this.bannerPic = el('span', 'pic');
+    this.bannerText = el('span', 'text');
+    this.bannerName = el('b');
+    this.bannerFact = el('i');
+    this.bannerText.append(this.bannerName, this.bannerFact);
+    this.banner.append(this.bannerPic, this.bannerText, el('span', 'spk', svgIcon('speaker')));
+    onPress(this.banner, () => { const a = this.bannerActor; if (a && !a.removed) { game.speakFact(a); } });
+
+    this.albumBtn = el('button', 'round small album', svgIcon('paw'));
+    onPress(this.albumBtn, () => this.openAlbum());
+    this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
+    this._bindGear();
+    const right = el('div', 'right');
+    right.append(this.albumBtn, this.gearBtn);
+    this.top.append(this.meter, this.banner, right);
+
+    // ------------------------------------------------------------- bottom
+    this.tray = el('div', 'tray hidden');
+    this.bar = el('div', 'bar');
+    this.cats = {};
+    for (const id of ['food', 'toys', 'dress', 'place', 'sleep', 'call']) {
+      const b = el('button', `round cat ${id}`);
+      this.cats[id] = b;
+      this.bar.append(b);
+      onPress(b, () => this._cat(id));
+    }
+    this.cats.call.innerHTML = `<span class="lvl"></span>${svgIcon('call')}`;
+
+    this.layer = el('div', 'layer');
+    this.flashEl = el('div', 'flash');
+    this.overlay = el('div', 'overlay hidden');
+    this.tip = el('div', 'tip hidden');
+    root.append(this.top, this.tray, this.bar, this.layer, this.flashEl, this.overlay, this.tip);
+    this._labels();
+  }
+
+  _labels() {
+    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', call: 'a_call' };
+    for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
+    this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
+    this.albumBtn.setAttribute('aria-label', t('a_album'));
+    this.gearBtn.setAttribute('aria-label', t('parents'));
+    this.meter.setAttribute('aria-label', t('a_stars'));
+  }
+
+  /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
+  get bottomInset() {
+    const b = this.bar.getBoundingClientRect().height || 96;
+    const tr = this.open && this.open !== 'dress' ? this.tray.getBoundingClientRect().height || b : 0;
+    return b + tr + 8;
+  }
+
+  setMode(mode) {
+    this.root.dataset.mode = mode;
+    if (mode !== 'dress' && this.open === 'dress') this._closeTrayDom();
+    if (mode === 'reward') this.closeTray();
+  }
+
+  setNight(on) {
+    this.root.dataset.night = on ? '1' : '0';
+    this.cats.sleep.innerHTML = svgIcon(on ? 'sun' : 'moon');
+    this._labels();
+  }
+
+  // ------------------------------------------------------------- pictures
+  /** Rebuild every picture that depends on the save (after unlocks, growth, language…). */
+  refresh() {
+    const G = this.game, I = G.icons;
+    const food = el('canvas'); food.width = food.height = 192;
+    const g = food.getContext('2d');
+    g.drawImage(I.item('fern'), 0, 4, 124, 124);
+    g.drawImage(I.item('meat'), 62, 62, 130, 130);
+    this._setPic(this.cats.food, food);
+    this._setPic(this.cats.toys, I.item('ball'));
+    this._setPic(this.cats.dress, I.outfit('party'));
+    this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
+    this.cats.place.classList.toggle('gone', G.themesOwned.length < 2);
+    this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
+    this._labels();
+    if (this.open) this._fillTray(this.open);
+    if (this.albumOpen) this._fillAlbum();
+  }
+
+  _setPic(btn, canvas) {
+    btn.querySelector('canvas')?.remove();
+    btn.prepend(copyCanvas(canvas));
+  }
+
+  // ---------------------------------------------------------------- trays
+  _cat(id) {
+    const G = this.game;
+    if (id === 'sleep') { G.setNight(!G.night); return; }
+    if (id === 'call') { G.callAll(false); return; }
+    if (this.open === id) { this.closeTray(); return; }
+    this.closeTray();
+    if (id === 'dress' && !G.openDress()) return;
+    this.open = id;
+    this.cats[id].classList.add('on');
+    this._fillTray(id);
+    this.tray.classList.remove('hidden');
+    G.audio.sfx('pop', { gain: 0.6 });
+    G.resize();
+  }
+
+  _closeTrayDom() {
+    if (this.open) this.cats[this.open].classList.remove('on');
+    this.open = null;
+    this.tray.classList.add('hidden');
+  }
+
+  closeTray() {
+    if (!this.open) return;
+    const was = this.open;
+    this._closeTrayDom();
+    if (was === 'dress') this.game.closeDress();
+    this.game.resize();
+  }
+
+  _fillTray(cat) {
+    const G = this.game, I = G.icons;
+    this.tray.innerHTML = '';
+    this.tray.dataset.cat = cat;
+    const add = (id, canvasOrSvg, { drag = false, on = false, cls = '' } = {}) => {
+      const b = el('button', `item ${cls}`);
+      if (typeof canvasOrSvg === 'string') b.innerHTML = canvasOrSvg; else b.append(copyCanvas(canvasOrSvg));
+      b.classList.toggle('on', on);
+      this._bindItem(b, id, drag);
+      this.tray.append(b);
+      return b;
+    };
+    if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
+    if (cat === 'toys') for (const id of TOYS) add(id, id === 'ball' ? I.item('ball') : I.symbol(id), { drag: id !== 'music' });
+    if (cat === 'place') for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
+    if (cat === 'dress') {
+      const o = G.dressing?.data.outfit ?? {};
+      const many = G.actors.filter((a) => !a.asleep).length > 1;
+      if (many) add('<', svgIcon('left'), { cls: 'arrow' });
+      add('none', svgIcon('none'), { cls: 'plain' });
+      for (const id of G.outfitsOwned) add(id, I.outfit(id), { on: o[OUTFITS[id].slot] === id });
+      if (many) add('>', svgIcon('right'), { cls: 'arrow' });
+    }
+  }
+
+  refreshDress() { if (this.open === 'dress') { const x = this.tray.scrollLeft; this._fillTray('dress'); this.tray.scrollLeft = x; } }
+
+  _use(id) {
+    const G = this.game;
+    if (this.open === 'dress') {
+      if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
+    } else if (this.open === 'place') G.setTheme(id);
+    else G.useItem(id);
+  }
+
+  /** Tap = use it; drag onto the park = put it exactly there. */
+  _bindItem(btn, id, canDrag) {
+    let st = null;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId };
+      pop(btn);
+    });
+    btn.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (canDrag && !st.ghost && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 28) {
+        const src = btn.querySelector('canvas');
+        st.ghost = src ? copyCanvas(src, 'ghost') : null;
+        if (st.ghost) this.layer.append(st.ghost);
+      }
+      if (st.ghost) st.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -70%)`;
+    });
+    const end = (e, cancelled) => {
+      if (!st || e.pointerId !== st.id) return;
+      const s = st; st = null;
+      s.ghost?.remove();
+      if (cancelled) return;
+      const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
+      if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
+    };
+    btn.addEventListener('pointerup', (e) => end(e, false));
+    btn.addEventListener('pointercancel', (e) => end(e, true));
+    btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._use(id); } });
+  }
+
+  nudge(cat) {
+    const b = this.cats[cat];
+    if (!b || this.open === cat) return;
+    b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+  }
+
+  // ---------------------------------------------------------------- meter
+  /** frac 0…1; present = 'egg' | 'gift' | 'party' when one is waiting in the park. */
+  setMeter(frac, present) {
+    this.meter.style.setProperty('--p', String(frac));
+    const want = present ? (present === 'egg' ? 'egg' : 'gift') : 'star';
+    if (this.meterIcon !== want) { this.meterIcon = want; this.meter.querySelector('.face').innerHTML = svgIcon(want); }
+    this.meter.classList.toggle('full', !!present);
+  }
+
+  /** A star flies from a point on screen into the meter. */
+  flyStar(x, y, done) {
+    const s = el('div', 'fly', svgIcon('star'));
+    this.layer.append(s);
+    const r = this.meter.getBoundingClientRect();
+    const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+    const mx = (x + tx) / 2 + (Math.random() - 0.5) * 120, my = Math.min(y, ty) - 60;
+    const finish = () => { s.remove(); pop(this.meter); done?.(); };
+    if (!s.animate) { finish(); return; }
+    const a = s.animate([
+      { transform: `translate(${x}px, ${y}px) scale(0.2) rotate(0deg)`, opacity: 0.6 },
+      { transform: `translate(${mx}px, ${my}px) scale(1.25) rotate(140deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${tx}px, ${ty}px) scale(0.55) rotate(360deg)`, opacity: 1 },
+    ], { duration: 850, easing: 'ease-in-out' });
+    a.onfinish = finish; a.oncancel = finish;
+  }
+
+  flash() { this.flashEl.classList.remove('go'); void this.flashEl.offsetWidth; this.flashEl.classList.add('go'); }
+  pulseCall() { const b = this.cats.call; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+  setMic(on) { this.cats.call.classList.toggle('mic', !!on); }
+  setMicLevel(v) { if (Math.abs(v - this.micLevel) > 0.02) { this.micLevel = v; this.cats.call.style.setProperty('--lvl', v.toFixed(2)); } }
+
+  // --------------------------------------------------------------- banner
+  showBanner(actor, name, fact = '') {
+    this.bannerActor = actor;
+    this.bannerName.textContent = name;
+    this.bannerFact.textContent = fact;
+    this.banner.classList.toggle('long', !!fact);
+    this.bannerPic.innerHTML = '';
+    this.bannerPic.append(copyCanvas(this.game.icons.dino(actor.data.sp, actor.data.seed, actor.stage)));
+    this.banner.classList.remove('hidden');
+    this.bannerT = fact ? 10 : 6;
+  }
+
+  update(dt) {
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0 && this.game.mode !== 'dress') this.banner.classList.add('hidden'); }
+  }
+
+  // ---------------------------------------------------------------- album
+  openAlbum() {
+    const G = this.game;
+    this.closeTray();
+    this.albumOpen = true;
+    G.audio.sfx('pop');
+    this.overlay.innerHTML = '';
+    this.overlay.className = 'overlay album';
+    const sheet = el('div', 'sheet');
+    const head = el('div', 'head');
+    this.albumTitle = el('div', 'title');
+    this.albumTitle.append(el('b', '', ''), el('i', '', ''));
+    const x = el('button', 'round small close', svgIcon('close'));
+    onPress(x, () => this.closeOverlay());
+    head.append(this.albumTitle, x);
+    this.albumGrid = el('div', 'cards');
+    sheet.append(head, this.albumGrid);
+    this.overlay.append(sheet);
+    this._fillAlbum();
+  }
+
+  _fillAlbum() {
+    const G = this.game, I = G.icons;
+    this.albumGrid.innerHTML = '';
+    const jobs = [];
+    for (const sp of SPECIES_IDS) {
+      const d = G.save.dinos.find((x) => x.sp === sp);
+      const card = el('button', `card ${d ? 'have' : 'unknown'}`);
+      const pic = el('span', 'pic');
+      card.append(pic);
+      jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
+      if (d) {
+        const row = el('span', 'likes');
+        for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
+        const st = stageForXp(d.xp);
+        const pips = el('span', 'pips', [0, 1, 2].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join(''));
+        card.append(row, pips);
+      } else card.append(el('span', 'egg', svgIcon('egg')));
+      onPress(card, () => {
+        if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
+        const txt = dinoText(sp);
+        d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
+        const fact = txt.facts[d._fact] ?? '';
+        this.albumTitle.children[0].textContent = txt.name;
+        this.albumTitle.children[1].textContent = fact;
+        G.speech.say(`${txt.say}. ${fact}`);
+        const a = G.actors.find((o) => o.data === d);
+        if (a) { G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed); }
+      });
+      this.albumGrid.append(card);
+    }
+    // portraits are built one per frame so the album opens instantly
+    const step = () => { const j = jobs.shift(); if (!j || !this.albumOpen) return; j(); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  closeOverlay() {
+    this.albumOpen = false;
+    this.overlay.className = 'overlay hidden';
+    this.overlay.innerHTML = '';
+    this.game.audio.sfx('pop', { gain: 0.5 });
+  }
+
+  // -------------------------------------------------------- grown-ups gate
+  _bindGear() {
+    const b = this.gearBtn;
+    let timer = null, t0 = 0;
+    const cancel = () => {
+      if (!timer) return;
+      clearTimeout(timer); timer = null;
+      b.classList.remove('holding');
+      if (performance.now() - t0 < 600) this._tip(t('hold_hint'));
+    };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      t0 = performance.now();
+      b.classList.add('holding');
+      timer = setTimeout(() => { timer = null; b.classList.remove('holding'); this.openParents(); }, 1300);
+    });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, cancel);
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.openParents(); });
+  }
+
+  _tip(text) {
+    this.tip.textContent = text;
+    this.tip.classList.remove('hidden');
+    clearTimeout(this._tipT);
+    this._tipT = setTimeout(() => this.tip.classList.add('hidden'), 2200);
+  }
+
+  openParents() {
+    const G = this.game, S = G.save.settings;
+    this.closeTray();
+    this.albumOpen = false;
+    this.overlay.innerHTML = '';
+    this.overlay.className = 'overlay parents';
+    const sheet = el('div', 'sheet text');
+    const head = el('div', 'head');
+    head.append(el('div', 'title', `<b>${t('parents')}</b>`));
+    const x = el('button', 'round small close', svgIcon('close'));
+    onPress(x, () => this.closeOverlay());
+    head.append(x);
+    sheet.append(head);
+    const body = el('div', 'body');
+    sheet.append(body);
+
+    const row = (label, ...controls) => { const r = el('div', 'row'); r.append(el('span', 'label', label)); const c = el('span', 'ctl'); c.append(...controls); r.append(c); body.append(r); return r; };
+    const btn = (label, fn, cls = '') => { const b = el('button', `btn ${cls}`); b.textContent = label; b.addEventListener('click', fn); return b; };
+    const toggle = (key, after) => {
+      const b = btn(S[key] !== false && S[key] ? t('on') : t('off'), async () => {
+        S[key] = !(S[key] !== false && S[key]);
+        if (after) await after(S[key]);
+        else G.applySettings();
+        const on = S[key] !== false && !!S[key];
+        b.textContent = on ? t('on') : t('off'); b.classList.toggle('on', on);
+      }, 'toggle');
+      b.classList.toggle('on', S[key] !== false && !!S[key]);
+      return b;
+    };
+
+    // language
+    const langs = LANGS.map((l) => {
+      const b = btn({ en: 'English', nl: 'Nederlands' }[l] ?? l, () => { S.lang = l; G.applySettings(); this.refresh(); this.openParents(); }, 'toggle');
+      b.classList.toggle('on', S.lang === l);
+      return b;
+    });
+    row(t('language'), ...langs);
+    row(t('sound'), toggle('sound'));
+    row(t('music'), toggle('music'));
+    row(t('voice'), toggle('voice'));
+    const micNote = el('p', 'note', t('mic_hint'));
+    row(t('mic'), toggle('mic', async (on) => { const ok = await G.setMic(on); S.mic = ok; if (on && !ok) micNote.textContent = t('mic_denied'); }));
+    body.append(micNote);
+    if (document.documentElement.requestFullscreen) {
+      row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
+    }
+
+    // transfer
+    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint')));
+    const qrBox = el('div', 'qr');
+    const actions = el('div', 'actions');
+    body.append(qrBox, actions);
+    let link = '';
+    G.persist();
+    transferLink(G.save).then((url) => {
+      link = url;
+      try {
+        const qr = qrcode(0, 'L'); qr.addData(url); qr.make();
+        const n = qr.getModuleCount(), cell = Math.max(2, Math.floor(260 / (n + 8)));
+        const c = el('canvas'); c.width = c.height = (n + 8) * cell;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.fillStyle = '#1d2a44';
+        for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.isDark(r, q)) g.fillRect((q + 4) * cell, (r + 4) * cell, cell, cell);
+        qrBox.append(c);
+      } catch (e) { console.warn('QR failed', e); }
+    });
+    const copyB = btn(t('copy_link'), async () => {
+      try { await navigator.clipboard.writeText(link); copyB.textContent = t('copied'); } catch { window.prompt(t('copy_link'), link); }
+    });
+    const saveB = btn(t('save_file'), () => {
+      const blob = new Blob([JSON.stringify(G.save)], { type: 'application/json' });
+      const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'my-dino.json';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json,text/plain'; file.hidden = true;
+    const loadB = btn(t('load_file'), () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      try {
+        const txt = (await f.text()).trim();
+        const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
+        const data = m ? await decodeSave(m[1]) : sanitize(JSON.parse(txt));
+        if (!data.dinos.length) throw new Error('empty');
+        G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out
+        storeSave(data);
+        loadB.textContent = t('loaded');
+        setTimeout(() => location.reload(), 500);
+      } catch { loadB.textContent = t('bad_file'); }
+    });
+    actions.append(copyB, saveB, loadB, file);
+
+    // start over
+    body.append(el('h3', '', t('reset')));
+    const resetRow = el('div', 'actions');
+    const resetB = btn(t('reset'), () => {
+      resetRow.innerHTML = '';
+      resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
+    }, 'danger');
+    resetRow.append(resetB);
+    body.append(resetRow, el('p', 'note about', t('about')));
+    this.overlay.append(sheet);
+  }
+}

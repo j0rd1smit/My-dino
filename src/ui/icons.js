@@ -1,0 +1,215 @@
+// Icons: every button in the game is a picture. Pictures of things that exist
+// in the park (food, toys, hats, dinosaurs) are rendered from the very same
+// 3-D models with a tiny second renderer, so a button always shows exactly
+// what will appear. Symbols (moon, megaphone…) are small inline SVGs.
+import * as THREE from '../three.js';
+import { makeItemMesh } from '../world/items.js';
+import { outfitPreview } from '../dino/outfits.js';
+import { DinoModel } from '../dino/model.js';
+import { THEMES } from '../world/world.js';
+import { fxTexture, starPath } from '../world/fx.js';
+
+const V3 = THREE.Vector3;
+const hex = (h) => '#' + h.toString(16).padStart(6, '0');
+
+export class Icons {
+  constructor() {
+    this.cache = new Map();
+    this.size = 192;
+    this.renderer = null;
+  }
+
+  _init() {
+    if (this.renderer) return;
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    r.setPixelRatio(1);
+    r.setSize(this.size, this.size, false);
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.setClearColor(0x000000, 0);
+    this.renderer = r;
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 2.0));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.3);
+    sun.position.set(-3, 6, 5);
+    this.scene.add(sun);
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.holder = new THREE.Group();
+    this.scene.add(this.holder);
+  }
+
+  /** Render any Object3D to a new square canvas, framed to fit. */
+  snapshot(obj, { dir = [0.55, 0.4, 1], margin = 1.08, size = this.size } = {}) {
+    this._init();
+    const out = document.createElement('canvas');
+    out.width = out.height = size;
+    try {
+      this.holder.add(obj);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const c = box.getCenter(new V3());
+      const cam = this.cam;
+      cam.position.copy(c).addScaledVector(new V3(...dir).normalize(), 60);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(c);
+      cam.updateMatrixWorld(true);
+      // fit the 8 box corners in view space
+      let mx = 1e-3, my = 1e-3, cx0 = 1e9, cx1 = -1e9, cy0 = 1e9, cy1 = -1e9;
+      const p = new V3();
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+        cx0 = Math.min(cx0, p.x); cx1 = Math.max(cx1, p.x); cy0 = Math.min(cy0, p.y); cy1 = Math.max(cy1, p.y);
+      }
+      mx = (cx1 - cx0) / 2; my = (cy1 - cy0) / 2;
+      const half = Math.max(mx, my, 1e-3) * margin;
+      const ox = (cx0 + cx1) / 2, oy = (cy0 + cy1) / 2;
+      cam.left = ox - half; cam.right = ox + half; cam.top = oy + half; cam.bottom = oy - half;
+      cam.updateProjectionMatrix();
+      this.renderer.render(this.scene, cam);
+      out.getContext('2d').drawImage(this.renderer.domElement, 0, 0, size, size);
+    } catch (e) {
+      console.warn('icon render failed', e);
+    } finally {
+      this.holder.remove(obj);
+    }
+    return out;
+  }
+
+  _cached(key, make) {
+    if (!this.cache.has(key)) this.cache.set(key, make());
+    return this.cache.get(key);
+  }
+
+  /** Food and toys: 'fern' | 'fruit' | 'meat' | 'fish' | 'ball'. */
+  item(type) {
+    return this._cached('item:' + type, () => {
+      const m = makeItemMesh(type);
+      m.castShadow = false;
+      return this.snapshot(m, { dir: type === 'fish' || type === 'meat' ? [0.15, 0.3, 1] : [0.5, 0.45, 1] });
+    });
+  }
+
+  outfit(id) {
+    return this._cached('outfit:' + id, () => this.snapshot(outfitPreview(id), { dir: [0.35, 0.35, 1] }));
+  }
+
+  /** Portrait of a dinosaur. silhouette = mystery card for the album. */
+  dino(sp, seed, stage = 2, silhouette = false) {
+    return this._cached(`dino:${sp}:${seed}:${stage}:${silhouette ? 1 : 0}`, () => {
+      const m = new DinoModel(sp, { seed }, stage);
+      m.group.rotation.y = 0.95;
+      m.update(0.016); m.snap(); m.update(0.016);
+      const cv = this.snapshot(m.group, { dir: [0.25, 0.22, 1], margin: 1.04 });
+      m.dispose();
+      if (silhouette) {
+        const g = cv.getContext('2d');
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#5b6b86';
+        g.fillRect(0, 0, cv.width, cv.height);
+        g.globalCompositeOperation = 'source-over';
+      }
+      return cv;
+    });
+  }
+
+  forget(prefix) { for (const k of [...this.cache.keys()]) if (k.startsWith(prefix)) this.cache.delete(k); }
+
+  /** Little landscape painting for a theme button. */
+  theme(id) {
+    return this._cached('theme:' + id, () => {
+      const T = THEMES[id] ?? THEMES.valley;
+      const s = this.size;
+      const cv = document.createElement('canvas'); cv.width = cv.height = s;
+      const g = cv.getContext('2d');
+      g.save();
+      g.beginPath(); g.roundRect(s * 0.06, s * 0.1, s * 0.88, s * 0.8, s * 0.16); g.clip();
+      const sky = g.createLinearGradient(0, 0, 0, s * 0.7);
+      sky.addColorStop(0, hex(T.sky[0])); sky.addColorStop(1, hex(T.sky[1]));
+      g.fillStyle = sky; g.fillRect(0, 0, s, s);
+      // sun
+      g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(s * 0.74, s * 0.3, s * 0.09, 0, 7); g.fill();
+      // far mountain / volcano
+      g.fillStyle = hex(T.far[0]);
+      g.beginPath(); g.moveTo(s * 0.05, s * 0.66); g.lineTo(s * 0.3, s * 0.3); g.lineTo(s * 0.36, s * 0.3); g.lineTo(s * 0.62, s * 0.66); g.closePath(); g.fill();
+      if (id === 'snow') { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(s * 0.215, s * 0.42); g.lineTo(s * 0.3, s * 0.3); g.lineTo(s * 0.36, s * 0.3); g.lineTo(s * 0.45, s * 0.42); g.closePath(); g.fill(); }
+      if (T.volcano) { g.fillStyle = 'rgba(255,255,255,0.8)'; for (const [x, y, r] of [[0.35, 0.24, 0.045], [0.4, 0.17, 0.055], [0.47, 0.12, 0.04]]) { g.beginPath(); g.arc(s * x, s * y, s * r, 0, 7); g.fill(); } }
+      // hills + water + ground
+      g.fillStyle = hex(T.hills[0]); g.beginPath(); g.ellipse(s * 0.75, s * 0.72, s * 0.4, s * 0.16, 0, 0, 7); g.fill();
+      if (T.water) { g.fillStyle = '#3fb6d8'; g.fillRect(0, s * 0.56, s, s * 0.12); }
+      g.fillStyle = hex(T.ground[0]); g.beginPath(); g.ellipse(s * 0.5, s * 0.98, s * 0.75, s * 0.36, 0, 0, 7); g.fill();
+      // one signature plant
+      const trunk = hex(T.bark), leaf = hex(T.leaf);
+      if (id === 'snow') {
+        g.fillStyle = trunk; g.fillRect(s * 0.235, s * 0.7, s * 0.03, s * 0.12);
+        g.fillStyle = hex(T.pine);
+        for (let i = 0; i < 3; i++) { const y = s * (0.72 - i * 0.11), w = s * (0.14 - i * 0.03); g.beginPath(); g.moveTo(s * 0.25 - w, y); g.lineTo(s * 0.25, y - s * 0.17); g.lineTo(s * 0.25 + w, y); g.closePath(); g.fill(); }
+      } else if (id === 'desert') {
+        g.fillStyle = hex(T.rock[0]); g.beginPath(); g.ellipse(s * 0.27, s * 0.78, s * 0.13, s * 0.09, 0, 0, 7); g.fill();
+        g.fillStyle = hex(T.rock[1]); g.beginPath(); g.ellipse(s * 0.24, s * 0.75, s * 0.07, s * 0.045, 0, 0, 7); g.fill();
+      } else {
+        g.strokeStyle = trunk; g.lineWidth = s * 0.03; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(s * 0.24, s * 0.84); g.quadraticCurveTo(s * 0.22, s * 0.64, s * 0.28, s * 0.5); g.stroke();
+        g.strokeStyle = leaf; g.lineWidth = s * 0.035;
+        for (const a of [-2.7, -2.1, -1.4, -0.7, -0.1]) { g.beginPath(); g.moveTo(s * 0.28, s * 0.5); g.quadraticCurveTo(s * 0.28 + Math.cos(a) * s * 0.1, s * 0.5 + Math.sin(a) * s * 0.14, s * 0.28 + Math.cos(a) * s * 0.18, s * 0.5 + Math.sin(a) * s * 0.08 + s * 0.05); g.stroke(); }
+      }
+      g.restore();
+      g.strokeStyle = '#fff'; g.lineWidth = s * 0.04;
+      g.beginPath(); g.roundRect(s * 0.06, s * 0.1, s * 0.88, s * 0.8, s * 0.16); g.stroke();
+      return cv;
+    });
+  }
+
+  /** Flat symbols that also appear inside thought bubbles. */
+  symbol(name) {
+    return this._cached('sym:' + name, () => {
+      if (name === 'heart') return fxTexture('heart').image;
+      const s = this.size;
+      const cv = document.createElement('canvas'); cv.width = cv.height = s;
+      const g = cv.getContext('2d');
+      if (name === 'star') { starPath(g, s / 2, s / 2 + 4, s * 0.44, s * 0.2); g.fillStyle = '#ffd53d'; g.fill(); g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.stroke(); }
+      if (name === 'bubbles') {
+        for (const [x, y, r] of [[0.36, 0.6, 0.26], [0.7, 0.36, 0.18], [0.72, 0.76, 0.11]]) g.drawImage(fxTexture('bubble').image, s * (x - r), s * (y - r), s * r * 2, s * r * 2);
+      }
+      if (name === 'music') {
+        g.fillStyle = '#7a5cff'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
+        const note = (x, y, k) => {
+          g.beginPath(); g.ellipse(s * x, s * y, s * 0.11 * k, s * 0.085 * k, -0.4, 0, 7); g.stroke(); g.fill();
+          g.beginPath(); g.rect(s * (x + 0.075 * k), s * (y - 0.42 * k), s * 0.04 * k, s * 0.42 * k); g.stroke(); g.fill();
+        };
+        note(0.3, 0.72, 1); note(0.66, 0.62, 1);
+        g.beginPath(); g.moveTo(s * 0.375, s * 0.3); g.lineTo(s * 0.775, s * 0.2); g.lineTo(s * 0.775, s * 0.3); g.lineTo(s * 0.375, s * 0.4); g.closePath(); g.stroke(); g.fill();
+      }
+      return cv;
+    });
+  }
+
+  /** Canvas for anything a thought bubble or button may ask for by name. */
+  get(name) {
+    if (['fern', 'fruit', 'meat', 'fish', 'ball'].includes(name)) return this.item(name);
+    return this.symbol(name);
+  }
+}
+
+/** Inline SVG symbols for buttons (white line art on the coloured button). */
+const P = (d, extra = '') => `<path d="${d}" ${extra}/>`;
+const SVG = {
+  moon: P('M40 8a24 24 0 1 0 16 42A20 20 0 0 1 40 8z', 'fill="#ffe58a" stroke="#fff" stroke-width="3" stroke-linejoin="round"') + P('M14 14l1.8 4.2L20 20l-4.2 1.8L14 26l-1.8-4.2L8 20l4.2-1.8z', 'fill="#fff"'),
+  sun: '<circle cx="32" cy="32" r="13" fill="#ffd53d" stroke="#fff" stroke-width="3"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="30" y="4" width="4" height="10" rx="2" fill="#fff" transform="rotate(${a} 32 32)"/>`).join(''),
+  call: P('M10 26v12h9l17 12V14L19 26z', 'fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"') + P('M43 23a12 12 0 0 1 0 18M49 16a21 21 0 0 1 0 32', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
+  gear: P('M32 21a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0-15l4 7 8-2 2 8 8 2-2 8 7 4-7 4 2 8-8 2-2 8-8-2-4 7-4-7-8 2-2-8-8-2 2-8-7-4 7-4-2-8 8-2 2-8 8 2z', 'fill="#fff" fill-rule="evenodd"'),
+  speaker: P('M10 25v14h9l14 11V14L19 25z', 'fill="#fff"') + P('M41 24a10 10 0 0 1 0 16', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
+  close: P('M16 16l32 32M48 16L16 48', 'stroke="#fff" stroke-width="7" stroke-linecap="round"'),
+  left: P('M40 12L20 32l20 20', 'fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"'),
+  right: P('M24 12l20 20-20 20', 'fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"'),
+  play: P('M22 12l30 20-30 20z', 'fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"'),
+  none: '<circle cx="32" cy="32" r="20" fill="none" stroke="#fff" stroke-width="6"/>' + P('M18 46L46 18', 'stroke="#fff" stroke-width="6" stroke-linecap="round"'),
+  star: P('M32 6l7.6 16.6 18.2 2-13.6 12.2 3.8 17.8L32 45.6l-16 9 3.8-17.8L6.2 24.6l18.2-2z', 'fill="#ffd53d" stroke="#fff" stroke-width="3" stroke-linejoin="round"'),
+  egg: P('M32 6c-11 0-19 17-19 30a19 19 0 0 0 38 0C51 23 43 6 32 6z', 'fill="#fff7e0" stroke="#fff" stroke-width="3"') + '<circle cx="25" cy="30" r="4" fill="#ffb86b"/><circle cx="39" cy="40" r="5" fill="#8fd0f0"/><circle cx="35" cy="20" r="3" fill="#9be07b"/>',
+  gift: '<rect x="10" y="26" width="44" height="30" rx="4" fill="#ff6f91" stroke="#fff" stroke-width="3"/><rect x="6" y="18" width="52" height="12" rx="4" fill="#ff8fab" stroke="#fff" stroke-width="3"/><rect x="28" y="18" width="8" height="38" fill="#ffe066"/>' + P('M32 18c-6-12-18-8-12 0zM32 18c6-12 18-8 12 0z', 'fill="#ffe066" stroke="#fff" stroke-width="3" stroke-linejoin="round"'),
+  hand: P('M26 58c-6-6-14-14-14-20 0-4 5-5 8-1V16a5 5 0 0 1 10 0v12c2-3 8-2 8 2 3-2 8-1 8 3 3-1 6 1 6 5 0 8-2 14-6 20z', 'fill="#fff" stroke="#3a4a66" stroke-width="3" stroke-linejoin="round"'),
+  paw: '<ellipse cx="32" cy="42" rx="13" ry="11" fill="#fff"/><ellipse cx="14" cy="28" rx="5.5" ry="7.5" fill="#fff" transform="rotate(-20 14 28)"/><ellipse cx="26" cy="17" rx="5.5" ry="8" fill="#fff"/><ellipse cx="40" cy="17" rx="5.5" ry="8" fill="#fff"/><ellipse cx="51" cy="28" rx="5.5" ry="7.5" fill="#fff" transform="rotate(20 51 28)"/>',
+  mic: '<rect x="24" y="8" width="16" height="30" rx="8" fill="#fff"/>' + P('M16 30a16 16 0 0 0 32 0M32 46v10M22 56h20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
+};
+
+export function svgIcon(name) {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${SVG[name] ?? ''}</svg>`;
+}

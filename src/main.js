@@ -1,0 +1,71 @@
+// Boot: load (or import) the save, build the game, wait for the first tap.
+// The first tap matters: browsers only allow sound after a touch.
+import { Game } from './game.js';
+import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
+import { t, setLang, detectLang } from './engine/i18n.js';
+import { svgIcon } from './ui/icons.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+/** A transfer link was opened on a device that already has a park: ask a grown-up. */
+function askImport() {
+  return new Promise((resolve) => {
+    const box = $('ask');
+    box.hidden = false; $('loader').hidden = true;
+    const p = document.createElement('div'); p.textContent = t('import_q');
+    const row = document.createElement('div'); row.className = 'actions';
+    const mk = (label, val, cls) => { const b = document.createElement('button'); b.className = `btn ${cls}`; b.textContent = label; b.addEventListener('click', () => { box.hidden = true; box.innerHTML = ''; $('loader').hidden = false; resolve(val); }); return b; };
+    row.append(mk(t('import_yes'), true, 'on'), mk(t('import_no'), false, ''));
+    box.append(p, row);
+  });
+}
+
+async function boot() {
+  let save = loadSave();
+  setLang(save?.settings.lang ?? detectLang());
+  $('title').textContent = t('title');
+  document.title = t('title');
+
+  const incoming = await saveFromUrl();
+  if (incoming) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (incoming.dinos.length && (!save || !save.dinos.length || await askImport())) { save = incoming; storeSave(save); }
+  }
+  save ??= freshSave();
+
+  const game = new Game({ canvas: $('stage'), hudRoot: $('hud'), save, params });
+  window.game = game; // handy for debugging and for the smoke test
+
+  const start = $('start'), play = $('play');
+  const go = () => {
+    if (start.classList.contains('gone')) return;
+    start.classList.add('gone');
+    game.start();
+    setTimeout(() => { start.hidden = true; }, 600);
+  };
+  play.innerHTML = svgIcon('play');
+  play.setAttribute('aria-label', t('a_play'));
+  $('loader').hidden = true;
+  play.hidden = false;
+  start.classList.remove('loading');
+  start.addEventListener('pointerdown', (e) => { if (!$('ask').hidden) return; e.preventDefault(); go(); });
+  play.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
+  if (params.has('autostart')) go();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nosw')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+boot().catch((e) => {
+  console.error(e);
+  $('loader').hidden = true; $('play').hidden = true;
+  const box = $('err');
+  box.hidden = false;
+  box.textContent = 'My Dino could not start on this device (it needs WebGL). ' + (e?.message ?? '');
+});
+
+// stop the page from scrolling / zooming under little hands
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());

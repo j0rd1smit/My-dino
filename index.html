@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>My Dino</title>
+  <meta name="description" content="A gentle dinosaur pet game for little dinosaur experts. Hatch eggs, feed, play, dress up. No reading needed.">
+  <meta name="theme-color" content="#58aee8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="My Dino">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="modulepreload" href="vendor/three.min.js">
+</head>
+<body>
+  <canvas id="stage" tabindex="-1"></canvas>
+  <div id="hud" data-mode="intro"></div>
+  <div id="start" class="loading">
+    <h1 id="title">My Dino</h1>
+    <div class="loader" id="loader"></div>
+    <button id="play" hidden aria-label="Play"></button>
+    <div class="ask" id="ask" hidden></div>
+    <div class="err" id="err" hidden></div>
+  </div>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;font:20px sans-serif">My Dino needs JavaScript.</p></noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

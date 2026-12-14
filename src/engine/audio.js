@@ -134,6 +134,7 @@ export class AudioSys {
    */
   voice(type, stage, kind, delay = 0, seed = 0) {
     if (!this.ready) return;
+    this.loudUntil = Math.max(this.loudUntil ?? 0, performance.now() + 1700 + delay * 1000);
     const v = VOICES[type] ?? VOICES.grunt;
     const c = this.ctx;
     const t = c.currentTime + delay + 0.01;
@@ -211,6 +212,7 @@ export class AudioSys {
 
   sfx(name, o = {}) {
     if (!this.ready) return;
+    this.loudUntil = Math.max(this.loudUntil ?? 0, performance.now() + 600 + (o.delay ?? 0) * 1000);
     const t = this.ctx.currentTime + 0.005 + (o.delay ?? 0);
     const g = o.gain ?? 1;
     switch (name) {

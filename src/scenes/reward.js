@@ -1,0 +1,388 @@
+// Reward scenes: choosing and hatching an egg, and opening a gift box.
+// They play on a little "stage" just in front of the paddock (where no
+// dinosaur can walk), with the camera moved in close. Any tap helps – it is
+// impossible to do this wrong, and if nobody taps the scene moves on by itself.
+import * as THREE from '../three.js';
+import { SPECIES } from '../dino/species.js';
+import { resolvePalette, mulberry32 } from '../dino/skin.js';
+import { outfitPreview, OUTFITS } from '../dino/outfits.js';
+
+const V3 = THREE.Vector3;
+const hex = (h) => '#' + (h >>> 0).toString(16).padStart(6, '0').slice(-6);
+const easeOutBack = (u) => { const c = 1.9; const x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
+
+// ---------------------------------------------------------------- models
+let eggGeo = null;
+function eggGeometry() {
+  if (eggGeo) return eggGeo;
+  const pts = [];
+  for (let i = 0; i <= 18; i++) {
+    const th = (i / 18) * Math.PI;
+    pts.push(new THREE.Vector2(Math.max(0.0001, 0.37 * Math.sin(th) * (1 + 0.2 * Math.cos(th))), 0.5 - 0.5 * Math.cos(th)));
+  }
+  eggGeo = new THREE.LatheGeometry(pts, 28);
+  return eggGeo;
+}
+
+const GENERIC = { belly: 0xfff4d6, base: 0xffb86b, back: 0x8fd0f0, mark: 0x9be07b };
+
+/**
+ * An egg about 1 unit tall, standing on y = 0. Coloured after the species
+ * that sleeps inside (or a cheerful generic egg when sp is null).
+ */
+export function makeEgg(sp, seed = 1) {
+  const pal = sp ? resolvePalette(SPECIES[sp], { seed }) : GENERIC;
+  const rnd = mulberry32(seed * 7 + 3);
+  const N = 256;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const shell = new THREE.Color(pal.belly).lerp(new THREE.Color(0xffffff), 0.35);
+  g.fillStyle = '#' + shell.getHexString(); g.fillRect(0, 0, N, N);
+  const cols = sp ? [pal.base, pal.base, pal.back, new THREE.Color(pal.mark).lerp(new THREE.Color(pal.base), 0.4).getHex()] : [pal.base, pal.back, pal.mark, 0xff8fab];
+  for (let i = 0; i < 30; i++) {
+    const x = rnd() * N, y = 20 + rnd() * (N - 40), r = 7 + rnd() * 15;
+    g.fillStyle = hex(cols[Math.floor(rnd() * cols.length)]);
+    for (const ox of [-N, 0, N]) { g.beginPath(); g.ellipse(x + ox, y, r * 0.55, r, rnd() * 0.3, 0, 7); g.fill(); }
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+  const mesh = new THREE.Mesh(eggGeometry(), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0 }));
+  mesh.castShadow = true;
+  const group = new THREE.Group();
+  group.add(mesh);
+  const egg = {
+    group, mesh, tex, sp, seed, shell: shell.getHex(), spot: cols[0], level: 0,
+    wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: 1,
+    /** Draw the next ring of cracks. */
+    crack() {
+      this.level++;
+      const r2 = mulberry32(seed + this.level * 31);
+      g.strokeStyle = '#4a3b2a'; g.lineWidth = 3.2; g.lineJoin = 'round'; g.lineCap = 'round';
+      const y0 = N * (0.38 + 0.06 * this.level);
+      const span = this.level >= 3 ? N : N * 0.42 * this.level;
+      const start = N * 0.75 - span / 2; // u = 0.75 faces the camera (+Z)
+      for (const ox of [-N, 0, N]) {
+        g.beginPath();
+        let x = start, y = y0, i = 0;
+        const rr = mulberry32(seed + this.level * 31);
+        g.moveTo(x + ox, y);
+        while (x < start + span) { x += 9 + rr() * 9; y = y0 + (i++ % 2 ? -1 : 1) * (6 + rr() * 12); g.lineTo(x + ox, y); }
+        g.stroke();
+        // little side branches
+        for (let k = 0; k < this.level + 1; k++) { const bx = start + r2() * span, by = y0; g.beginPath(); g.moveTo(bx + ox, by); g.lineTo(bx + ox + (r2() - 0.5) * 26, by + (r2() - 0.5) * 60); g.stroke(); }
+      }
+      tex.needsUpdate = true;
+    },
+    dispose() { tex.dispose(); mesh.material.dispose(); },
+  };
+  return egg;
+}
+
+const giftMats = {};
+export function makeGift() {
+  const M = (k, c) => (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+  const group = new THREE.Group();
+  const add = (parent, geo, mat, pos) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.castShadow = true; parent.add(m); return m; };
+  add(group, new THREE.BoxGeometry(0.8, 0.6, 0.8), M('box', 0xff6f91), [0, 0.3, 0]);
+  add(group, new THREE.BoxGeometry(0.82, 0.6, 0.16), M('rib', 0xffe066), [0, 0.3, 0]);
+  add(group, new THREE.BoxGeometry(0.16, 0.6, 0.82), M('rib', 0xffe066), [0, 0.3, 0]);
+  const lid = new THREE.Group();
+  lid.position.y = 0.6;
+  add(lid, new THREE.BoxGeometry(0.9, 0.16, 0.9), M('lid', 0xff8fab), [0, 0.08, 0]);
+  add(lid, new THREE.BoxGeometry(0.92, 0.17, 0.16), M('rib', 0xffe066), [0, 0.08, 0]);
+  add(lid, new THREE.BoxGeometry(0.16, 0.17, 0.92), M('rib', 0xffe066), [0, 0.08, 0]);
+  for (const s of [1, -1]) { const b = add(lid, new THREE.SphereGeometry(0.16, 12, 8), M('rib', 0xffe066), [s * 0.15, 0.24, 0]); b.scale.set(1, 0.6, 0.55); b.rotation.z = s * 0.5; }
+  add(lid, new THREE.SphereGeometry(0.07, 10, 8), M('rib', 0xffe066), [0, 0.2, 0]);
+  group.add(lid);
+  return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: 1 };
+}
+
+/** Shared drop / wobble / pop-in animation for eggs and gift boxes. */
+export function animateProp(p, dt, time) {
+  if (!p.landed) {
+    p.vy -= 22 * dt; p.y += p.vy * dt;
+    if (p.y <= 0) { p.y = 0; if (p.vy < -3) { p.vy *= -0.32; p.bounced = true; } else { p.vy = 0; p.landed = true; } }
+  }
+  p.wobT += dt;
+  p.wob *= Math.exp(-dt * 3.2);
+  p.sizeCur = (p.sizeCur ?? 0.01) + (p.size - (p.sizeCur ?? 0.01)) * Math.min(1, dt * 10);
+  const g = p.group;
+  g.position.y = p.y;
+  g.rotation.z = Math.sin(p.wobT * 17) * p.wob * 0.3;
+  g.rotation.x = Math.cos(p.wobT * 13) * p.wob * 0.12;
+  const breathe = 1 + Math.sin(time * 3 + (p.phase ?? 0)) * 0.015;
+  g.scale.set(p.sizeCur * breathe, p.sizeCur / breathe, p.sizeCur * breathe);
+}
+
+// ------------------------------------------------------------- the scene
+export class RewardScene {
+  constructor(game) {
+    this.game = game;
+    this.active = false;
+    this.phase = null;
+    this.t = 0;
+    this.idle = 0;
+    this.eggs = [];
+    this.gift = null;
+    this.item = null;
+    this.baby = null;
+    this.stage = new V3();
+    this.glow = null;
+  }
+
+  _begin() {
+    const G = this.game;
+    this.active = true; this.t = 0; this.idle = 0;
+    this.stage.set(0, 0, G.world.bounds.rz + 1.3);
+    G.setMode('reward');
+    // the others come and watch from the edge of the paddock
+    const free = G.actors.filter((a) => !a.asleep && !a.frozen);
+    free.forEach((a, i) => {
+      const x = (i - (free.length - 1) / 2) * Math.min(1.7, (G.world.bounds.rx * 1.4) / Math.max(1, free.length));
+      a.emoteQueue.length = 0;
+      a.goTo(new V3(x, 0, G.world.bounds.rz * 0.62 - Math.abs(x) * 0.15), { run: true, then: () => { a.facePoint(this.stage); a.setState('idle'); a.idleFor = 60; a.lookTarget = this.stage; a.lookTime = 60; a.play('peek'); } });
+    });
+    this._camera(3.9);
+  }
+
+  /** Aim the camera at the stage so that `width` metres fit on screen. */
+  _camera(width, lookY = 0.6) {
+    const cam = this.game.camera;
+    const hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
+    const vf = (cam.fov * Math.PI) / 360;
+    const d = Math.max((width / 2) / Math.tan(hf), 1.5 / Math.tan(vf), 3.2);
+    this.game.world.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z));
+  }
+
+  /** Choose one of the eggs (one per species id), then hatch it. */
+  startEgg(speciesIds) {
+    this._begin();
+    this.kind = 'egg';
+    const n = speciesIds.length;
+    this.eggs = speciesIds.map((sp, i) => {
+      const e = makeEgg(sp, (Math.random() * 1e9) >>> 0);
+      e.x = (i - (n - 1) / 2) * 1.15; e.targetX = e.x;
+      e.y = 5 + i * 1.6; e.landed = false; e.phase = i * 2;
+      e.group.position.set(this.stage.x + e.x, e.y, this.stage.z);
+      e.group.rotation.y = Math.random() * 0.6 - 0.3;
+      this.game.scene.add(e.group);
+      return e;
+    });
+    this.phase = 'drop';
+    this.chosen = n === 1 ? this.eggs[0] : null;
+    this.hintT = 1.5; this.hintI = 0;
+    this.game.audio.sfx('egg');
+  }
+
+  /** Open a gift box that contains an outfit or a new place. */
+  startGift(unlockId) {
+    this._begin();
+    this.kind = 'gift';
+    this.unlockId = unlockId;
+    this.gift = makeGift();
+    this.gift.y = 5; this.gift.landed = false;
+    this.gift.group.position.copy(this.stage);
+    this.game.scene.add(this.gift.group);
+    this.taps = 0;
+    this.phase = 'drop';
+    this._camera(2.6);
+    this.game.audio.sfx('gift');
+  }
+
+  /** A finger touched the screen. ray = picking ray from the camera. */
+  pointer(ray) {
+    if (!this.active) return;
+    this.idle = 0;
+    const G = this.game;
+    if (this.kind === 'egg') {
+      if (this.phase === 'choose') {
+        // whichever egg is closest to the finger – no way to miss
+        let best = null, bd = 1e9;
+        for (const e of this.eggs) {
+          const c = new V3(this.stage.x + e.x, 0.5, this.stage.z);
+          const d = ray.distanceSqToPoint(c);
+          if (d < bd) { bd = d; best = e; }
+        }
+        this._choose(best);
+      } else if (this.phase === 'crack') this._crack();
+      else if (this.phase === 'hatch' && this.t > 1.6) this.t = Math.max(this.t, 99);
+    } else if (this.kind === 'gift') {
+      if (this.phase === 'open') this._knock();
+      else if (this.phase === 'show' && this.t > 1.2) this.t = Math.max(this.t, 99);
+    }
+    void G;
+  }
+
+  _choose(egg) {
+    const G = this.game;
+    this.chosen = egg;
+    for (const e of this.eggs) {
+      if (e === egg) continue;
+      e.size = 0.01; e.leaving = 0.35;
+      G.fx.puff(new V3(this.stage.x + e.x, 0.5, this.stage.z), 6);
+    }
+    egg.targetX = 0; egg.wob = 1;
+    G.audio.sfx('pop'); G.audio.sfx('wobble', { delay: 0.1 });
+    G.fx.stars(new V3(this.stage.x + egg.x, 1.1, this.stage.z), 5);
+    this.phase = 'crack'; this.t = 0;
+    this._camera(2.2);
+  }
+
+  _crack() {
+    const G = this.game, e = this.chosen;
+    if (!e || e.level >= 3) return;
+    e.crack(); e.wob = 1.2;
+    const p = new V3(this.stage.x + e.x, 0.6, this.stage.z + 0.3);
+    G.audio.sfx('crack');
+    G.fx.shells(p, e.shell, 4);
+    G.world.shake = Math.max(G.world.shake, 0.5);
+    if (e.level >= 3) { this.phase = 'burst'; this.t = 0; G.audio.sfx('wobble'); }
+  }
+
+  _hatch() {
+    const G = this.game, e = this.chosen;
+    const p = new V3(this.stage.x, 0.5, this.stage.z);
+    G.fx.shells(p, e.shell, 14); G.fx.shells(p, e.spot, 6);
+    G.fx.confetti(p.clone().setY(1.2), 46);
+    G.fx.sparkle(p, 12, 0.7);
+    G.audio.sfx('hatch');
+    G.world.shake = 1;
+    G.scene.remove(e.group); e.dispose();
+    this.eggs = this.eggs.filter((x) => x !== e);
+    const baby = G.addDino(e.sp, e.seed, this.stage);
+    baby.frozen = true;
+    baby.heading = 0; baby.faceTo = null;
+    baby.model.group.scale.setScalar(0.01);
+    baby.play('cheer', true); baby.play('hop'); baby.play('giggle');
+    this.baby = baby;
+    this.phase = 'hatch'; this.t = 0;
+    this._camera(Math.max(2.2, baby.model.dims.length * baby.model.scale * 1.7), baby.model.dims.height * baby.model.scale * 0.55);
+    G.announce(baby, true);
+  }
+
+  _knock() {
+    const G = this.game, b = this.gift;
+    this.taps++;
+    b.wob = 1.2;
+    G.audio.sfx('wobble');
+    G.fx.stars(this.stage.clone().setY(0.9), 3);
+    if (this.taps >= 2) this._openGift();
+  }
+
+  _openGift() {
+    const G = this.game, id = this.unlockId;
+    this.phase = 'show'; this.t = 0;
+    const p = this.stage.clone().setY(0.8);
+    G.fx.confetti(p, 40); G.fx.sparkle(p, 10, 0.6);
+    G.audio.sfx('hatch'); G.audio.sfx('star', { delay: 0.25 });
+    G.world.shake = 0.7;
+    this.lidV = new V3((Math.random() - 0.5) * 2, 6.5, -2.5);
+    // what was inside?
+    let obj;
+    if (OUTFITS[id]) {
+      obj = outfitPreview(id);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new V3()), c = box.getCenter(new V3());
+      const holder = new THREE.Group();
+      obj.position.sub(c);
+      holder.add(obj);
+      holder.userData.k = 0.75 / Math.max(size.x, size.y, size.z);
+      obj = holder;
+    } else if (id) {
+      const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
+      obj = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, fog: false }));
+      obj.userData.k = 1.0; obj.userData.flat = true;
+    } else { // nothing left to unlock: it is a party!
+      obj = new THREE.Group(); obj.userData.k = 1;
+    }
+    obj.position.copy(this.stage).setY(0.5);
+    obj.scale.setScalar(0.01);
+    G.scene.add(obj);
+    this.item = obj;
+  }
+
+  update(dt) {
+    if (!this.active) return;
+    const G = this.game;
+    this.t += dt; this.idle += dt;
+    const time = G.time;
+
+    for (const e of this.eggs) {
+      const was = e.landed, hadBounce = e.bounced;
+      e.x += (e.targetX - e.x) * Math.min(1, dt * 5);
+      e.group.position.x = this.stage.x + e.x; e.group.position.z = this.stage.z;
+      animateProp(e, dt, time);
+      if ((!was && e.landed) || (!hadBounce && e.bounced)) { if (!e.plopped) { e.plopped = true; G.audio.sfx('plop'); G.fx.puff(new V3(this.stage.x + e.x, 0.1, this.stage.z), 4, 0xffffff, 0.5); e.wob = 0.6; } }
+      if (e.leaving != null) { e.leaving -= dt; if (e.leaving < 0) { G.scene.remove(e.group); e.dispose(); e.gone = true; } }
+    }
+    this.eggs = this.eggs.filter((e) => !e.gone);
+
+    if (this.kind === 'egg') {
+      if (this.phase === 'drop' && this.eggs.every((e) => e.landed)) {
+        if (this.eggs.length === 1) { this.chosen = this.eggs[0]; this.phase = 'crack'; this._camera(2.2); } else this.phase = 'choose';
+        this.t = 0; this.idle = 0;
+      } else if (this.phase === 'choose') {
+        // the eggs take turns wiggling: "pick me!"
+        this.hintT -= dt;
+        if (this.hintT < 0) { this.hintT = 1.1; const e = this.eggs[this.hintI++ % this.eggs.length]; e.wob = 0.8; G.audio.sfx('wobble', { gain: 0.5 }); }
+        if (this.idle > 14) this._choose(this.eggs[Math.floor(Math.random() * this.eggs.length)]);
+      } else if (this.phase === 'crack') {
+        this.hintT -= dt;
+        if (this.hintT < 0) { this.hintT = 1.6; this.chosen.wob = Math.max(this.chosen.wob, 0.7); G.audio.sfx('wobble', { gain: 0.5 }); G.fx.ripple(this.stage, 0xffffff, 2.2); }
+        if (this.idle > 7) { this.idle = 3; this._crack(); }
+      } else if (this.phase === 'burst') {
+        this.chosen.wob = 1.5;
+        if (this.t > 0.45) this._hatch();
+      } else if (this.phase === 'hatch') {
+        const b = this.baby;
+        b.model.group.scale.setScalar(easeOutBack(this.t / 0.55));
+        if (this.t > 4.6) this._finish();
+      }
+    } else if (this.kind === 'gift') {
+      const b = this.gift;
+      const was = b.landed;
+      animateProp(b, dt, time);
+      if (!was && b.landed) { G.audio.sfx('plop'); b.wob = 0.6; }
+      if (this.phase === 'drop' && b.landed) { this.phase = 'open'; this.t = 0; this.idle = 0; this.hintT = 1.2; }
+      else if (this.phase === 'open') {
+        this.hintT -= dt;
+        if (this.hintT < 0) { this.hintT = 1.6; b.wob = Math.max(b.wob, 0.7); G.audio.sfx('wobble', { gain: 0.5 }); G.fx.ripple(this.stage, 0xffffff, 2.2); }
+        if (this.idle > 7) { this.idle = 3; this._knock(); }
+      } else if (this.phase === 'show') {
+        // lid flies away, the surprise rises and turns
+        this.lidV.y -= 16 * dt;
+        b.lid.position.addScaledVector(this.lidV, dt);
+        b.lid.rotation.x -= dt * 5; b.lid.rotation.z += dt * 2;
+        b.size = this.t > 0.5 ? 0.01 : 1;
+        const o = this.item;
+        const k = o.userData.k * easeOutBack(this.t / 0.6);
+        o.scale.setScalar(Math.max(0.01, k));
+        o.position.y = 0.5 + Math.min(1, this.t / 0.6) * 0.75 + Math.sin(time * 2.4) * 0.05;
+        if (!o.userData.flat) o.rotation.y += dt * 1.8; else o.rotation.y = Math.sin(time * 1.6) * 0.35;
+        this.sparkT = (this.sparkT ?? 0) - dt;
+        if (this.sparkT < 0) { this.sparkT = 0.22; G.fx.sparkle(o.position, 2, 0.45); }
+        if (this.t > 3.4) this._finish();
+      }
+    }
+  }
+
+  _finish() {
+    const G = this.game;
+    if (this.kind === 'egg') {
+      const b = this.baby;
+      b.model.group.scale.setScalar(1);
+      b.frozen = false;
+      b.goTo(new V3((Math.random() - 0.5) * 2, 0, G.world.bounds.rz * 0.35), { then: () => { b.faceCamera(); b.play('hop'); b.setState('idle'); b.idleFor = 2; } });
+      this.baby = null;
+    } else {
+      G.scene.remove(this.gift.group); this.gift = null;
+      if (this.item) { G.scene.remove(this.item); this.item.traverse((c) => { if (c.material?.map) { c.material.map.dispose(); c.material.dispose(); } }); this.item = null; }
+      G.applyUnlock(this.unlockId);
+    }
+    for (const e of this.eggs) { G.scene.remove(e.group); e.dispose(); }
+    this.eggs = [];
+    this.active = false; this.phase = null;
+    G.world.focus(null);
+    for (const a of G.actors) if (a.state === 'idle' && a.idleFor > 20) { a.idleFor = a.stateT + 0.4 + Math.random(); a.lookTime = 1; }
+    G.rewardDone(this.kind);
+  }
+}

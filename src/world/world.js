@@ -336,41 +336,64 @@ export class World {
     this.farMat.color.setScalar(lerp(1, 0.32, n));
   }
 
-  /** Pick play-area size and camera distance for the current viewport. */
+  /** Viewport changed (or the bottom controls grew/shrank). */
   resize(width, height, bottomInset = 0) {
+    this.view = { width, height, inset: bottomInset };
+    this._layout();
+  }
+
+  /**
+   * The herd changed. The paddock grows with the family, so a single baby is
+   * not lost in a huge field and eight grown-ups still have room.
+   * @param {number} area  wanted floor space in m²
+   * @param {number} tall  height of the tallest dinosaur in m
+   */
+  setHerd(area, tall) {
+    this.herd = { area, tall };
+    if (this.view) this._layout();
+  }
+
+  /** Pick play-area size and camera distance for the current viewport and herd. */
+  _layout() {
+    const { width, height, inset } = this.view;
     const aspect = width / height;
     const cam = this.camera;
-    const small = Math.min(width, height) < 520; // phones: zoom in a little
+    const small = Math.min(width, height) < 520; // phones: keep the paddock a little smaller
     const t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
-    this.bounds.rx = lerp(3.6, small ? 6.2 : 7.4, t);
-    this.bounds.rz = lerp(5.2, small ? 3.3 : 4.2, t);
+    const maxRx = lerp(3.6, small ? 6.2 : 7.0, t), maxRz = lerp(5.2, small ? 3.3 : 3.9, t);
+    const herd = this.herd ?? { area: 20, tall: 1.2 };
+    const k = THREE.MathUtils.clamp(Math.sqrt(herd.area / (Math.PI * maxRx * maxRz)), 0.36, 1);
+    this.bounds.rx = maxRx * k;
+    this.bounds.rz = maxRz * k;
     cam.aspect = aspect;
-    cam.fov = lerp(46, 32, t);
+    cam.fov = lerp(46, 40, t);
     cam.updateProjectionMatrix();
     const { rx, rz } = this.bounds;
-    const pitch = lerp(0.42, 0.36, t);
-    const look = new V3(0, 0.8, -0.2);
+    const pitch = lerp(0.36, 0.32, t);
+    const look = new V3(0, 0.5 + 0.3 * k, -0.2 * k);
+    const tall = herd.tall * 1.1 + 0.9; // head room for thought bubbles
     const pts = [
-      [-rx - 0.6, 0, 0], [rx + 0.6, 0, 0], [0, 0, rz + 0.5], [-rx * 0.75, 0, rz * 0.75], [rx * 0.75, 0, rz * 0.75],
-      [0, 3.4, -rz], [-rx * 0.7, 2.6, -rz * 0.7], [rx * 0.7, 2.6, -rz * 0.7],
+      [-rx - 0.3, 0, 0], [rx + 0.3, 0, 0], [0, 0, rz + 0.3], [-rx * 0.72, 0, rz * 0.72], [rx * 0.72, 0, rz * 0.72],
+      [0, tall, -rz], [-rx * 0.7, tall, -rz * 0.7], [rx * 0.7, tall, -rz * 0.7],
     ].map((p) => new V3(...p));
-    const lowY = -1 + (2 * (bottomInset + 12)) / height;
+    const lowY = -1 + (2 * (inset + 8)) / height;
     const v = new V3();
-    let d = 7;
-    for (; d < 60; d += 0.25) {
+    let d = 4;
+    for (; d < 80; d += 0.1) {
       cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
       cam.lookAt(look);
       cam.updateMatrixWorld();
       let ok = true;
       for (const p of pts) {
         v.copy(p).project(cam);
-        if (Math.abs(v.x) > 0.97 || v.y > 0.86 || v.y < lowY) { ok = false; break; }
+        if (Math.abs(v.x) > 0.98 || v.y > 0.95 || v.y < lowY) { ok = false; break; }
       }
       if (ok) break;
     }
     this.camBase.copy(cam.position);
     this.camLook.copy(look);
-    if (!this.camFocus) { this.camPos.copy(this.camBase); this.camLookCur.copy(look); }
+    // first layout snaps; later changes (tray opening, rotation, new babies) ease in via update()
+    if (!this.laidOut) { this.laidOut = true; this.camPos.copy(this.camBase); this.camLookCur.copy(look); }
   }
 
   /** Temporarily move the camera (close-ups). Pass null to return to the overview. */

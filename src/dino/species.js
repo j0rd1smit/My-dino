@@ -406,7 +406,7 @@ export const SPECIES = {
     id: 'velociraptor',
     diet: meat,
     likes: ['meat', 'fish'],
-    scale: 0.7,
+    scale: 0.9,
     sq: 2.2,
     spine: [
       [-2.0, 1.03, 0.008, 0.01],
@@ -589,7 +589,7 @@ export function applyAge(spec, age) {
     if (o.type === 'quills') o.len *= lerp(1, 0.7, k);
     return o;
   });
-  s.scale = spec.scale * lerp(1, 0.4, k);
+  s.scale = spec.scale * lerp(1, 0.5, k);
   s._maxW = spec._maxW * fat;
   return s;
 }
