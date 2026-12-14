@@ -20,6 +20,7 @@ const clamp = THREE.MathUtils.clamp;
 const sstep = THREE.MathUtils.smoothstep;
 const TAU = Math.PI * 2;
 
+const BROW_TILT = 0.62; // radians of lid slant at brow = ±1
 const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const hiGeo = new THREE.SphereGeometry(1, 8, 6);
 
@@ -27,7 +28,7 @@ const hiGeo = new THREE.SphereGeometry(1, 8, 6);
 const RATE = {
   speed: 8, turn: 6, crouch: 3.2, lookYaw: 7, lookPitch: 7, headTilt: 6, headDown: 4.5, jaw: 16,
   tailWag: 5, tailLift: 4, bodyPitch: 7, bodyRoll: 6, squash: 14, lidU: 14, lidL: 10, shake: 10,
-  nod: 10, wiggle: 6, armWave: 6, sideLie: 2.5, sit: 3.5,
+  nod: 10, wiggle: 6, armWave: 6, sideLie: 2.5, sit: 3.5, brow: 9,
 };
 
 export class DinoModel {
@@ -113,6 +114,7 @@ export class DinoModel {
       hi.position.set(-e.side * e.r * 0.28, e.r * 0.42, e.r * 0.82);
       const lidGeo = new THREE.SphereGeometry(e.r * 1.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
       const upper = new THREE.Mesh(lidGeo, lidMat);
+      upper.rotation.order = 'ZYX'; // close (x) first, then tilt the lid line (z) = the "eyebrow"
       const lower = new THREE.Mesh(lidGeo, lidMat);
       lower.scale.y = -1;
       socket.add(ball, hi, upper, lower);
@@ -122,10 +124,15 @@ export class DinoModel {
     this.setLids(0, 0);
   }
 
-  /** upper/lower: 0 = wide open … 1 = closed. */
-  setLids(upper, lower) {
+  /**
+   * upper/lower: 0 = wide open … 1 = closed.
+   * brow: tilt of the upper lid line. +1 = frown (lid low over the front of the eye: cross),
+   * -1 = the opposite slant (lid low over the back of the eye: sad, sorry, ouch).
+   */
+  setLids(upper, lower, brow = 0) {
     for (const e of this.eyes) {
-      e.upper.rotation.x = lerp(-1.05, 1.5, upper);
+      e.upper.rotation.x = lerp(-1.05, 1.5, Math.max(upper, Math.abs(brow) * 0.3));
+      e.upper.rotation.z = brow * e.side * BROW_TILT;
       e.lower.rotation.x = lerp(1.25, -0.2, lower);
       e.hi.visible = upper < 0.6;
     }
@@ -369,7 +376,7 @@ export class DinoModel {
     if (this.blinkT < 0) { this.blinkT = 1.8 + Math.random() * 4; this.blink = 1; }
     this.blink = Math.max(0, this.blink - dt * 7);
     const bl = this.blink > 0.5 ? 1 : this.blink * 2;
-    this.setLids(Math.max(C.lidU, bl), C.lidL);
+    this.setLids(Math.max(C.lidU, bl), C.lidL, C.brow * (1 - bl));
     for (const e of this.eyes) {
       e.ball.rotation.y = clamp(this.eyeLook.x * e.side * -1, -0.35, 0.35);
       e.ball.rotation.x = clamp(-this.eyeLook.y, -0.3, 0.3);
@@ -413,6 +420,10 @@ export class DinoModel {
     if (pose === 'look') { P.lookYaw = Math.sin(t) * 1.2; P.lookPitch = Math.cos(t * 0.7) * 0.4; }
     if (pose === 'happy') { P.tailWag = 1; P.lidL = 0.7; P.jaw = 0.35; P.wiggle = 1; }
     if (pose === 'turn') { P.turn = 1.5; P.speed = this.scale * 0.6; }
+    if (pose === 'cross') { P.brow = 1; P.lidL = 0.25; P.jaw = 0.12; P.lookPitch = 0.16; P.bodyPitch = -0.05; P.tailLift = 0.8; }
+    if (pose === 'sad') { P.brow = -1; P.lookPitch = 0.3; P.headDown = 0.12; P.tailLift = -0.6; }
+    if (pose === 'ouch') { P.brow = -1; P.lidL = 0.5; P.jaw = 0.3; P.lookPitch = -0.1; P.headTilt = 0.22; P.tailLift = -0.4; }
+    if (pose === 'sleepy') { P.lidU = 0.4; P.lookPitch = 0.15; P.jaw = 0.5 + 0.4 * Math.sin(t * 1.5); }
     this.update(dt);
   }
 

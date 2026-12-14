@@ -66,7 +66,8 @@ later the game is at `https://<user>.github.io/<repository>/`.
 
 - The version that is live is shown at the bottom of the grown-ups panel (commit and time).
 - A new version shows on the next visit; without a connection the saved copy is used.
-- `dev/lab.html` on the same site is the dinosaur viewer (all species, ages, animations).
+- `dev/review.html` on the same site is the review sheet: every species, age, pose and face as
+  still pictures, for giving feedback on the models. `dev/lab.html` is the live 3-D viewer.
 
 ## For developers
 
