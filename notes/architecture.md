@@ -1,0 +1,121 @@
+# Architecture
+
+Static site, no build step, plain ES modules. The repo root is what GitHub Pages serves.
+
+```
+index.html            page shell: canvas, HUD root, start screen
+css/style.css         all styles (HUD, trays, album, grown-ups panel, start screen)
+manifest.webmanifest  PWA manifest        sw.js   offline cache (stale-while-revalidate)
+assets/               app icons (icon.svg hand-written, PNGs rendered by tools/make-icons.mjs)
+vendor/               three.min.js (r187, bundled with esbuild), qrcode.mjs (QR generator)
+src/
+  main.js             boot: load/import save, create Game, start screen, register sw
+  game.js             Game: renderer, loop, input, rewards, dress-up, day/night, saving
+  three.js            shim: `export * from '../vendor/three.min.js'` (no import map needed)
+  dino/
+    species.js        species specs + applyAge() baby morph           (see dino-builder.md)
+    meshbuilder.js    low-level mesh assembly      build.js  spec → skinned geometry
+    skin.js           canvas skin textures, scale bump, eye texture
+    model.js          DinoModel: mesh + rig + procedural animation (pose channels)
+    emotes.js         short scripted performances (hop, roar, dance, …)
+    actor.js          Actor: one living dinosaur – state machine, needs, movement
+    outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
+  world/
+    props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
+    world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
+    fx.js             pooled sprite particles, ground ripples, thought bubbles
+    items.js          food, ball, soap bubbles
+  scenes/reward.js    egg choosing + hatching, gift box opening
+  engine/
+    audio.js          Web Audio synthesis: dino voices, sound effects, generative music
+    save.js           localStorage save + transfer link / file encoding
+    i18n.js           EN/NL strings, species names and facts
+    speech.js         speechSynthesis wrapper (names and facts read aloud)
+    mic.js            microphone loudness → "call" event
+  ui/
+    icons.js          Icons: thumbnails rendered from the real 3-D models + inline SVG symbols
+    hud.js            Hud: bottom bar + trays, star meter, name banner, album, grown-ups panel
+dev/lab.html          dinosaur viewer for shape/animation work      dev/icon.html  icon source
+tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, check-geometry.mjs
+```
+
+## Who owns what
+
+- `Game` is the hub. Actors, items and scenes get the game object and call a small surface:
+  `scene, camera, world, fx, audio, items, actors, obstacles, night, time, icon(name),
+  reward(actor, kind, xp), hint(need), after(sec, fn)`.
+- `Actor` mutates its own save record (`actor.data` is the object inside `save.dinos`), so
+  saving is just `storeSave(game.save)`. Call `game.persistSoon()` after changing anything.
+- `DinoModel` knows nothing about the game. It exposes *pose target channels*
+  (`model.pose.speed`, `.jaw`, `.crouch`, …). `Actor.update` zeroes all targets every frame,
+  then the current state and the current emote write the targets they care about, and
+  `model.update(dt)` smooths towards them. That is why behaviours blend without an
+  animation graph.
+- `World` owns the camera. `world.resize(w, h, bottomInset)` and `world.setHerd(area, tall)`
+  feed `_layout()`, which sizes the paddock ellipse (`world.bounds.rx/rz`) and finds the
+  camera distance that keeps it on screen above the bottom bar. The paddock grows with the
+  family so one baby is not lost in a field. `world.focus(pos, look)` = temporary close-up
+  (dress-up, reward scenes); `focus(null)` returns to the overview. All camera moves ease.
+- `Hud` is plain DOM on top of the canvas. Buttons fire on `pointerdown`.
+
+## Frame
+
+`Game.frame()` → `step(dt)` (timers → pointers → mic → actors → items → reward scene →
+present → world → fx → hud → autosave) → render → adaptive quality. `?fast=N` runs N steps
+per frame (headless tests). dt is clamped to 50 ms.
+
+## Game modes
+
+`intro` (start screen, HUD hidden) → `play` ⇄ `dress` (camera on one dinosaur, outfit tray)
+and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, HUD hidden).
+
+## Rewards and progression
+
+- Every kind act calls `actor.reward(kind, xp, cooldown)` → `game.reward()`: xp for that
+  dinosaur (baby → kid at 10 xp → adult at 34, see `actor.js`), one star for the meter.
+- Meter full (`STAR_STEPS` in game.js: 3, 5, 6, 8, 9, 10 stars) → a present drops into the
+  park. Presents alternate egg / gift box (`_nextRewardKind`). Eggs offer up to three species
+  not yet owned; gift boxes hand out `UNLOCK_ORDER` (outfits and places). When everything is
+  unlocked the box throws a dance party instead.
+- One dinosaur per species (8 today). `save.dinos[].in` is reserved for a future
+  "who is in the park" toggle.
+
+## Save format (version 1, localStorage key `my-dino-save-v1`)
+
+```js
+{ v: 1, nextId, stars, rewards, unlocked: ['cowboy', 'beach', …], theme, night,
+  settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
+  dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
+```
+
+- `sanitize()` in save.js accepts anything and returns a valid save (unknown species are
+  dropped), so old or hand-edited saves cannot crash the game. Bump `v` and migrate there
+  if the shape ever changes.
+- Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
+  carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
+  `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
+- Needs are saved, and `_catchUp()` lowers them a little for the time the game was closed
+  (never below 0.25) so the dinosaurs are pleased to see you but never suffer.
+
+## Deployment (GitHub Pages)
+
+Nothing to build. In the repository settings choose **Pages → Deploy from a branch → branch
++ `/ (root)`**. `.nojekyll` makes Pages serve the folders as they are. The service worker
+only registers on https, never on localhost. Because of stale-while-revalidate a new version
+shows up on the *second* visit after a deploy; bump `VERSION` in `sw.js` (and add any new
+file to its `CORE` list) to force a clean switch.
+
+## Vendored code
+
+- three.js r187: `npm pack three`, then
+  `esbuild three.module.js --bundle --format=esm --minify --outfile=vendor/three.min.js`.
+- qrcode-generator 2.0.4 (MIT) as `vendor/qrcode.mjs`.
+
+## Testing
+
+- `npm start`, then `npm test` — `tools/smoke.mjs` plays hatch → feed → refuse → dress →
+  night → present → reload → transfer link, and fails on any page error.
+- `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
+  for scripted sessions with screenshots (see the header of the file for the step list).
+- URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
+  `nosw` (no service worker). `window.game` is exposed for poking from the console.

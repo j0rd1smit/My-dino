@@ -1,0 +1,49 @@
+# Roadmap
+
+## Status
+
+Playable end to end and deployable as a static site.
+
+Done:
+
+- 8 species, 3 growth stages each, procedural models, skins, rig and animation
+- park with 4 places, day / night, food (4), toys (ball, bubbles, dance music)
+- tap / pet / follow-the-finger / call (button or microphone)
+- stars → presents → eggs (pick + hatch) and gift boxes (15 unlocks: 12 outfits, 3 places)
+- dress-up with 15 pieces in 3 slots
+- album, spoken names and facts (EN / NL), grown-ups panel
+- save in localStorage, transfer by link / QR / file
+- PWA (installable, offline), smoke test
+
+## Not verified on real hardware yet
+
+Everything was developed against headless Chromium with software WebGL. To check on a real
+tablet and phone:
+
+- frame rate with 6–8 grown dinosaurs (the adaptive quality code lowers pixel ratio, then
+  shadows; see `Game._lowerQuality`)
+- how the synthesised voices and music actually *sound* on tablet speakers (levels were only
+  checked numerically)
+- speech synthesis voice quality for Dutch on iPad / Android
+- microphone call threshold in a real living room (`Mic.update`)
+- iOS Safari: audio unlock on first tap, safe-area insets, add-to-home-screen
+
+## Ideas, roughly in order of value
+
+1. More species: Diplodocus, Pachycephalosaurus, Iguanodon, Allosaurus, Dilophosaurus,
+   Compsognathus; flying and swimming ones need new locomotion (Pteranodon, Mosasaurus).
+2. Park / album toggle once there are more dinosaurs than fit (`save.dinos[].in` is already
+   in the save; the album card would send one home or call it in).
+3. Bath time (mud puddle → bubbles and a shower; the `shiver` emote exists already).
+4. Decorations to place in the park (nest, slide, pond) as gift box content.
+5. Richer dino-to-dino play: tag, tug of war, babies following adults.
+6. Named dinosaurs (recorded by a parent with the microphone instead of typed).
+7. Feathers on the raptor's arms and tail; Parasaurolophus crest colour.
+8. Photo button (save a picture of the dressed-up dinosaur).
+
+## Known rough edges
+
+- The album portraits of long-tailed species are small in their cards.
+- Dress-up close-up of the Brachiosaurus is far away because it is so tall.
+- Dinosaurs crowd in the middle after a call; they spread out again by themselves.
+- Stale-while-revalidate service worker: a new deploy shows on the second visit.

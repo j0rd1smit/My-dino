@@ -26,28 +26,55 @@ Inspirations named by his uncle: Nintendogs, Tamagotchi, Zoo Tycoon.
 ## Core loop
 
 ```
-care for dinos (feed / pet / play / wash / sleep)
-        │  each action → hearts + a star flies to the meter + growth points
+care for dinos (feed / pet / play / dress / sleep)
+        │  each action → hearts + a star flies to the meter + growth points for that dino
         ▼
-star meter full → 3 eggs appear → pick one → tap-tap-tap → it hatches (random new species)
-        │                          or a gift box → new hat / toy / decoration
+star meter full → a present drops into the park → tap it
+        │   egg:  3 eggs appear → pick one → tap-tap-tap → it hatches (a species not yet owned)
+        │   gift: tap-tap → a new hat / glasses / scarf, or a new place to live
         ▼
 more dinos that play with each other → more to care for → …
 ```
+
+The very first thing in a new game is the egg scene, so play starts with a baby of his own.
 
 ## Interactions (all work with a sloppy finger)
 
 | Gesture | Result |
 | --- | --- |
-| Tap a dino | It reacts (hop, roar, spin, giggle…), becomes the "selected" dino |
-| Rub a dino | Petting: eyes close, purr, hearts |
-| Touch / drag on the ground | Dinos look and run after the finger |
-| Tap a food in the tray (or drag it in) | Food drops in; dinos that like it run over and eat |
-| Tap ball / bubbles | Toy appears; dinos chase it. Tap the ball to kick it, pop bubbles |
-| Tap the moon | Night falls, everyone yawns and sleeps; tap the sun to wake them |
-| Shout / call (microphone, optional) | All dinos come running and answer |
-| Tap wardrobe | Dress the selected dino: hats, glasses, scarves |
-| Tap scenery button | Change the place (jungle, beach, snow…) and decorations |
+| Tap a dino | It reacts (hop, roar, spin, giggle…), is selected, its name is shown and spoken |
+| Rub or hold a dino | Petting: eyes close, purr, hearts |
+| Tap the ground | A ripple; the nearest free dino walks over to look |
+| Hold / drag on the ground | All dinos run after the finger |
+| Tap a food in the tray (or drag it in) | Food drops in; dinos that like it run over and eat. Others sniff, shake their head and think of what they do eat |
+| Tap ball / bubbles / music | Ball to chase and kick (tap it to kick it yourself), bubbles to pop, a dance party |
+| Tap the moon | Night falls, everyone yawns and sleeps; the only button left is the sun |
+| Megaphone, or a shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
+| Tap the party hat | Dress-up: camera goes to one dino, tray of outfits, arrows switch dino |
+| Tap the landscape picture | Change the place (valley, beach, snow, desert) – appears once a second place is unlocked |
+| Tap the paw | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes |
+| Tap the name banner | The name and a fact are spoken (and shown, for whoever reads along) |
+
+## Decisions worth remembering
+
+- **One dinosaur per species.** Collecting "all the names" is the goal; duplicates would
+  only crowd the park. More species = more content (see roadmap).
+- **Needs never punish.** `food / fun / love` drift down slowly and only produce thought
+  bubbles (plus a wiggle of the helpful button). Being away lowers them a little, never
+  below "would like something".
+- **Wrong food is funny, not wrong.** The dino sniffs, shakes its head and shows a bubble
+  of what it likes – that is the diet lesson.
+- **Presents are physical.** The reward drops into the park and waits; the star meter
+  bounces too. Tapping either opens it. Reward scenes also advance by themselves if nobody
+  taps, so nothing can get stuck.
+- **The paddock grows with the family** (camera closer for one baby, wider for a herd).
+- **Trays unfold inside the bottom bar** (the open category's button stays as the way back)
+  so the view never jumps and nothing covers the park.
+- **Night hides every button except the sun**: night is for cuddling sleepers, and there is
+  exactly one way forward.
+- **Microphone is opt-in** in the grown-ups panel (the permission prompt needs reading). It
+  only measures loudness; the megaphone button always works without it.
+- **Speech uses the device voices.** Quality varies per device; there is a switch for it.
 
 ## Toddler-UX rules
 

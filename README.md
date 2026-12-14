@@ -1,1 +1,71 @@
-# My-dino
+# My Dino 🦖
+
+A gentle dinosaur pet game for a three-year-old dinosaur expert. Pick an egg, help it hatch,
+and look after whoever comes out: feed them, cuddle them, play ball, dress them up, put them
+to bed. Care earns stars, stars bring presents, presents bring new eggs, hats and places.
+
+- **No reading needed.** Every button is a picture; names and facts are spoken (English or Dutch).
+- **Nothing can go wrong.** Nobody dies, gets hurt or is sad. Everyone is friends.
+- **Real dinosaurs.** Eight species with believable shapes, three ages each, correct diets.
+- **Private.** A static page: no accounts, no servers, no API keys, no tracking. Works offline.
+
+Built with three.js. Models, textures, animation, sounds and music are all generated in the
+browser – there are no asset files.
+
+## Play
+
+Open the page on a tablet or phone and tap the big play button.
+
+| | |
+| --- | --- |
+| Tap a dinosaur | it reacts and says who it is |
+| Rub a dinosaur | cuddles |
+| Hold a finger on the ground | everybody follows |
+| 🍖 | food – each dinosaur only eats what its kind ate |
+| ⚽ | ball, bubbles, dance music |
+| 🎉 hat | dress-up |
+| 🏞 | change the place (appears when a second place is unlocked) |
+| 🌙 / ☀️ | bedtime / morning |
+| 📣 | call everyone |
+| 🐾 | album of all species |
+| ⭐ top left | fills up as you care; when full a present drops into the park |
+
+### For grown-ups
+
+Hold the small gear (top right) for a second: language, sound, music, spoken names, calling
+the dinosaurs by voice (microphone loudness only – nothing is recorded), full screen, moving
+the park to another device and starting over.
+
+**Moving to another device:** open the grown-ups panel and scan the QR code with the other
+device (or copy the link / save a file). Progress is stored in the browser of each device.
+
+**Install as an app:** "Add to Home Screen" in Safari or Chrome. It then runs full screen
+and offline.
+
+## Run locally
+
+```sh
+npm install        # only needed for the dev tools (Playwright)
+npm start          # http://localhost:8123
+npm test           # headless smoke test (server must be running)
+```
+
+There is no build step: the repository is the site.
+
+## Publish on GitHub Pages
+
+1. Repository **Settings → Pages**.
+2. **Source:** "Deploy from a branch".
+3. Pick the branch (for example `main`) and the folder `/ (root)`, then **Save**.
+
+A minute later the game is at `https://<user>.github.io/<repository>/`.
+
+## For developers
+
+Read [`notes/README.md`](notes/README.md) first – the `notes/` folder holds the design
+decisions, the architecture, how the procedural dinosaurs work, lessons learned and the
+roadmap.
+
+## Licence
+
+See [LICENSE](LICENSE). Third-party: three.js (MIT), qrcode-generator (MIT) in `vendor/`.

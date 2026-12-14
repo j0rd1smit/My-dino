@@ -29,3 +29,30 @@ Add to this list whenever something surprising costs time.
   out behind the head.
 - Limbs borrow the body's texture coordinates near the top (side projection) so stripes run
   across the thigh instead of stopping at a visible seam.
+
+## Game layer
+
+- **Camera framing decides how big the dinosaurs feel.** The first version sized the paddock
+  for eight adults and a lone baby was ~60 px on a tablet. Now `World._layout()` sizes the
+  paddock from the herd and fits the camera to it. A small node script that sweeps
+  fov / pitch / bounds and prints pixels-per-metre was quicker than eyeballing screenshots.
+- A tray that opens *above* the bar forces the camera to zoom out (or covers the front of
+  the park). Unfolding the tray inside the bar costs no screen space.
+- Fire HUD buttons on `pointerdown`, not `click`: small children press, hold and smear.
+  Tray items use pointer capture: release on the button = use, drag onto the canvas = place.
+- A second small WebGL renderer for thumbnails is simpler than render targets (same tone
+  mapping and colour space as the game, just `drawImage` its canvas). Geometries and
+  materials can be shared between renderers.
+- Reward scenes happen on a "stage" just outside the paddock ellipse: actors can never walk
+  through it, and the others line up at the edge to watch.
+- `Actor` clamps softly to the paddock (`lerp` towards the clamped point) so a baby hatched
+  on the stage, or a shrinking paddock, never teleports anybody.
+- On unload the game saves. Anything that replaces the save and reloads (import, reset, the
+  test harness) must first set `game.persist = () => {}` or the old state wins.
+- Headless software rendering runs at a few fps and game dt is clamped, so game time runs
+  slow in tests. `?fast=N` steps the simulation N times per frame; `?q=1` stops the adaptive
+  quality code from reacting to the slow renderer.
+- Web Audio can be sanity-checked headlessly by hanging an `AnalyserNode` on the output and
+  reading peak / RMS while a sound plays (no ears needed to catch silence or clipping).
+- The microphone hears the game's own roars. `AudioSys.loudUntil` marks when the game is
+  being loud and `Mic.update(dt, muted)` ignores input during that time.
