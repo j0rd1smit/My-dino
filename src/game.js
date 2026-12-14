@@ -152,6 +152,7 @@ export class Game {
     this.speech.prime();
     // browsers differ in which event may start sound: keep nudging the audio context awake
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
+    window.addEventListener('pointerdown', () => { this.idle = 0; }, { passive: true, capture: true });
     this.setMode('play');
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
     if (!this.save.dinos.length) this.after(0.5, () => this.rewards.startEgg(this._eggChoices()));
@@ -749,6 +750,9 @@ export class Game {
     this.ring.material.opacity += (ro - this.ring.material.opacity) * Math.min(1, dt * 8);
     this.ring.visible = this.ring.material.opacity > 0.01;
     this.hud.update(dt);
+    // a forgotten dress-up close-up goes back to the park by itself (no dead ends)
+    this.idle = (this.idle ?? 0) + dt;
+    if (this.mode === 'dress' && this.idle > 45) { if (this.hud.open === 'dress') this.hud.closeTray(); else this.closeDress(); }
 
     // autosave
     this.saveT += dt;

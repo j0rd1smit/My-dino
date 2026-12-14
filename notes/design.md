@@ -120,3 +120,6 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - Growing up is shown in a short close-up so it is not missed.
 - Feeding only earns a star when the dinosaur was actually hungry; a full dinosaur shakes
   its head. Otherwise the fastest way to presents is to pour food on the floor.
+- No dead ends: every screen goes back to the park by itself. Reward scenes auto-advance,
+  the album closes after 20 s without a touch (dress-up after 45 s), and a tap next to a
+  sheet closes it too.

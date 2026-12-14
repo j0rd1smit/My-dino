@@ -142,6 +142,7 @@ svg { width: 100%; height: 100%; display: block; }
 /* ------------------------------------------------------- album / parents */
 .overlay { position: absolute; inset: 0; background: #1d2a4488; display: grid; place-items: center; padding: calc(var(--pad) + var(--st)) var(--pad) calc(var(--pad) + var(--sb)); }
 .overlay.hidden { display: none; }
+.overlay.album .close { --btn: clamp(52px, 11vmin, 84px); animation: breathe 2.4s ease-in-out infinite; }
 .sheet {
   width: min(100%, 980px); max-height: 100%; display: flex; flex-direction: column; background: #f4f9ff; border-radius: 28px;
   box-shadow: 0 2vmin 6vmin #0006; color: var(--ink); overflow: hidden; animation: rise .25s ease-out;

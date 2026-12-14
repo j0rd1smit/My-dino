@@ -12,4 +12,5 @@ Quick start:
 - `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
 - `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
 - `npm test` runs the Playwright smoke test (server must be running).
+- `node tools/monkey.mjs 200` mashes the screen like a toddler (taps, smears, whole hands) and checks the game survives; slow (~2 s per action in software WebGL).
 - The audience cannot read: never add UI that needs reading, failing, or precise touches.

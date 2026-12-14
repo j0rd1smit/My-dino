@@ -75,3 +75,12 @@ Add to this list whenever something surprising costs time.
   with it the paddock) grows.
 - The pointing hand (`Hud.pointAt`) replaces every text hint. A hint is shown until the
   child actually did the thing once (`save.tips`), not just once.
+- **Test like the audience plays.** `tools/monkey.mjs` sends random taps, smears, long
+  presses and 3–5 finger "whole hand" presses through CDP touch events, then checks for page
+  errors, NaN positions, dinosaurs outside the park, needs out of range, and that the game
+  gets back to normal play. Watching its log also shows traps: the album stayed open for
+  dozens of random touches because only a small X closed it (now: bigger X, and a tap on the
+  dimmed park around a sheet closes it).
+- Playwright closes the browser when the node process gets SIGTERM (e.g. from `timeout`),
+  which shows up as "Target page, context or browser has been closed" in the middle of a
+  script. It looks like a page crash and is not one. Budget ~2 s per action instead.

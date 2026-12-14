@@ -45,9 +45,12 @@ and offline.
 ## Run locally
 
 ```sh
-npm install        # only needed for the dev tools (Playwright)
-npm start          # http://localhost:8123
-npm test           # headless smoke test (server must be running)
+npm start          # http://localhost:8123 – that is all the game needs
+
+# only for the tests and screenshot tools:
+npm install && npx playwright install chromium
+npm test                      # headless smoke test (server must be running)
+node tools/monkey.mjs 200     # "toddler test": random taps, smears and whole-hand presses
 ```
 
 There is no build step: the repository is the site.

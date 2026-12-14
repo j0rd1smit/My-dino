@@ -79,6 +79,8 @@ export class Hud {
     this.layer = el('div', 'layer');
     this.flashEl = el('div', 'flash');
     this.overlay = el('div', 'overlay hidden');
+    // a tap on the dimmed park around a sheet closes it (small hands miss the X)
+    this.overlay.addEventListener('pointerdown', (e) => { this.albumIdle = 0; if (e.target === this.overlay) this.closeOverlay(); });
     this.tip = el('div', 'tip hidden');
     this.bar.append(this.tray); // an open tray unfolds inside the bar, next to its button
     root.append(this.top, this.bar, this.layer, this.flashEl, this.overlay, this.tip);
@@ -309,6 +311,8 @@ export class Hud {
 
   update(dt) {
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0 && this.game.mode !== 'dress') this.banner.classList.add('hidden'); }
+    // nobody touched the album for a while: back to the dinosaurs (never a dead end)
+    if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
   }
 
   // ---------------------------------------------------------------- album
@@ -316,6 +320,7 @@ export class Hud {
     const G = this.game;
     this.closeTray();
     this.albumOpen = true;
+    this.albumIdle = 0;
     G.audio.sfx('pop');
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay album';
@@ -323,7 +328,7 @@ export class Hud {
     const head = el('div', 'head');
     this.albumTitle = el('div', 'title');
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
-    const x = el('button', 'round small close', svgIcon('close'));
+    const x = el('button', 'round close', svgIcon('close'));
     onPress(x, () => this.closeOverlay());
     head.append(this.albumTitle, x);
     this.albumGrid = el('div', 'cards');
