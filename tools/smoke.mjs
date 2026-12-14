@@ -58,6 +58,17 @@ await state('game.setNight(false)');
 await until('game.actors[0].state !== "sleep"');
 check('dinosaur wakes in the morning', true);
 
+// decorations: the nest is there from the start, balloons can be put in and taken out again
+check('park starts with a nest', await state('game.decor.has("nest") && !game.decor.has("balloons")'));
+await state('(game.hud._cat("place"), 1)'); await page.waitForTimeout(300);
+const thumbs = await state('document.querySelectorAll(".tray .item").length');
+await state('game.usePlace("balloons")');
+check('a decoration can be put in the park', await state('game.decor.has("balloons") && game.save.decor.includes("balloons")'), `(${thumbs} pictures in the tray)`);
+await state('(game.decor.poke("balloons"), game.decor.poke("nest"), game.hud.closeTray(), 1)'); await page.waitForTimeout(500);
+await state('game.usePlace("balloons")');
+check('…and taken out again', await state('!game.decor.has("balloons") && !game.save.decor.includes("balloons")'));
+await state('game.usePlace("balloons")');
+
 // a full star meter drops a present; opening it starts a reward scene
 await state('(game.save.stars = game.starsNeeded, game._checkMeter())');
 await until('game.present && game.present.prop.landed');
@@ -67,7 +78,10 @@ await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself', true);
 
 // album and grown-ups panel build without errors
-await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(600);
+await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
+await page.click('.overlay .card.have');
+check('album card names the dinosaur', (await state('document.querySelector(".overlay .title b").textContent')).length > 2);
+await page.click('.overlay .card.unknown');
 await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(600);
 check('transfer QR code is drawn', await state('!!document.querySelector(".qr canvas")'));
 await state('(game.hud.closeOverlay(), 1)');
@@ -78,11 +92,11 @@ await state('game.persist()');
 const before = await state('game.save.dinos.length');
 await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('progress survives a reload', await state('game.actors.length') === before);
+check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
 await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', '?autostart=1&q=1&nosw=1&fast=8#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('transfer link restores the park', await state('game.actors.length') === before);
+check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("balloons")'));
 
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();

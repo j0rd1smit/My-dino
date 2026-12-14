@@ -56,3 +56,22 @@ Add to this list whenever something surprising costs time.
   reading peak / RMS while a sound plays (no ears needed to catch silence or clipping).
 - The microphone hears the game's own roars. `AudioSys.loudUntil` marks when the game is
   being loud and `Mic.update(dt, muted)` ignores input during that time.
+- **iOS only counts `pointerup` / `touchend` / `click` as a user gesture**, not `pointerdown`.
+  The start button therefore starts on release, and `Game.start()` keeps global listeners
+  that call `audio.unlock()` and `speech.prime()` on every release (cheap, idempotent).
+  `speechSynthesis` additionally wants one utterance spoken inside a gesture before timed
+  ones work (`Speech.prime()` speaks an empty one). Not yet confirmed on a real iPad.
+- `speechSynthesis.cancel()` directly followed by `speak()` drops the new utterance in some
+  browsers: cancel only when something is speaking, and speak after a short timeout.
+- **Ids are one namespace across outfits, places and decorations** (`save.unlocked` and
+  `UNLOCK_ORDER` are flat lists). A decoration called `flowers` silently collided with the
+  `flowers` necklace; it is `flowerbed` now. Check all three catalogues before naming.
+- Anything a child can repeat for a reward will be repeated forever: feeding a dinosaur that
+  is already full made stars rain. Rewards are only paid when the action met a need
+  (`wasFull` in `Actor`), plus a per-kind cooldown.
+- Decorations stand on fixed spots on the back rim, outside the walkable ellipse: nothing
+  to aim, nothing to collide with, and the front of the park stays free for fingers.
+  `Decor.spot()` derives the spot from the paddock bounds, so they slide when the herd (and
+  with it the paddock) grows.
+- The pointing hand (`Hud.pointAt`) replaces every text hint. A hint is shown until the
+  child actually did the thing once (`save.tips`), not just once.

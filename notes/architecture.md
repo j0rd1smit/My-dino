@@ -122,3 +122,16 @@ file to its `CORE` list) to force a clean switch.
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
   `nosw` (no service worker). `window.game` is exposed for poking from the console.
+
+## Decorations (`src/world/decor.js`)
+
+- `BUILD[id]()` returns a small group built from primitives; `userData.low` (pond: lies flat,
+  sits further out), `userData.far` (rainbow: stands behind the park, not tappable),
+  `userData.poke` (which reaction a tap sets off: pop / splash / petals / spin / sparkle /
+  wobble) and `userData.tick(obj, time, dt)` (idle animation, called from `Decor.update()`).
+- `Decor` owns the placed set: `sync(ids)` at load, `toggle(id)` from the tray
+  (`Game.usePlace`), `layout()` after the paddock changed, `pick(ray)` / `poke(id)` for taps,
+  `spot(id)` for where it stands. `save.decor` is the list of placed ids; what is *owned* is
+  `STARTER_DECOR` plus whatever is in `save.unlocked`.
+- To add one: write a builder in `BUILD` (set `userData.poke`), and put its id in
+  `UNLOCK_ORDER` in `game.js`. The tray picture is generated.

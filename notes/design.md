@@ -99,3 +99,24 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - Realistic silhouettes and features; correct diets (herbivore / carnivore / fish-eater).
 - Species name spoken at hatch and on the info card, in English or Dutch.
 - One spoken fun fact per species; babies look like babies.
+
+## Decorations ("customise the room")
+
+- Nine decorations (balloons, nest, flower bed, mushrooms, pond, pinwheel, snowman,
+  sandcastle, rainbow). The nest stands in a new park from the start, balloons are in the
+  tray, the rest come out of gift boxes and are put in the park automatically when unwrapped.
+- The place button opens one tray with the places and the decorations. A tap on a
+  decoration picture puts it in the park (pop + stars) or takes it out (puff). Each one has
+  its own spot, so there is no placing, rotating or overlapping to get wrong.
+- Every decoration does something when tapped (balloons bob and squeak, pond splashes,
+  pinwheel spins, snowman wobbles…), and dinosaurs wander over now and then to sniff one
+  and set it off themselves.
+
+## Hints without words
+
+- A big pointing hand taps on the thing to press: the food button when the first dinosaur
+  gets hungry, the toy button when it gets bored, the first present when it has landed.
+  It comes back each time until the child has done it once.
+- Growing up is shown in a short close-up so it is not missed.
+- Feeding only earns a star when the dinosaur was actually hungry; a full dinosaur shakes
+  its head. Otherwise the fastest way to presents is to pour food on the floor.

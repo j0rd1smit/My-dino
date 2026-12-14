@@ -17,7 +17,7 @@ export function freshSave() {
     stars: 0,
     rewards: 0,
     unlocked: [],
-    decor: [], // decorations standing in the park
+    decor: ['nest'], // decorations standing in the park (the nest is there from the start)
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,

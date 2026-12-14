@@ -14,7 +14,8 @@ Done:
 - dress-up with 15 pieces in 3 slots
 - album, spoken names and facts (EN / NL), grown-ups panel
 - save in localStorage, transfer by link / QR / file
-- PWA (installable, offline), smoke test
+- pointing-hand hints for the first steps (no text)
+- PWA (installable, offline), smoke test (19 checks)
 
 ## Not verified on real hardware yet
 
@@ -48,3 +49,5 @@ tablet and phone:
 - Dress-up close-up of the Brachiosaurus is far away because it is so tall.
 - Dinosaurs crowd in the middle after a call; they spread out again by themselves.
 - Stale-while-revalidate service worker: a new deploy shows on the second visit.
+- Phone portrait: the park is limited by the screen width, so the lower third is empty grass.
+- Trays with many pictures scroll sideways; a toddler may need to be shown that once.
