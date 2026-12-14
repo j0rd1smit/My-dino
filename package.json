@@ -1,0 +1,12 @@
+{
+  "name": "my-dino",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A gentle dinosaur pet game for toddlers. Static site, no build step.",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "shot": "node tools/shot.mjs",
+    "test": "node tools/smoke.mjs"
+  }
+}
