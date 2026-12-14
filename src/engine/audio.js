@@ -1,0 +1,286 @@
+// Audio: everything is synthesised with the Web Audio API – no sound files.
+//
+//  - voice(): dinosaur vocalisations. One generic "vocal tract" (oscillators +
+//    noise → formant filters → soft clip) is driven by per-species presets and
+//    scaled by age, so babies squeak and adults rumble.
+//  - sfx(): little UI / world sounds (pop, munch, star ding…)
+//  - music: a quiet generative tune by day, a music-box lullaby by night.
+//
+// Nobody knows what dinosaurs sounded like; these aim for "big friendly animal"
+// (low, breathy, a bit bird-like for the small ones) rather than movie monsters.
+// The context can only start after a user gesture: call unlock() from one.
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/** Species voice presets (adult). f = base pitch in Hz. */
+const VOICES = {
+  roar: { f: 78, wave: 'sawtooth', noise: 0.55, rough: 34, formants: [[420, 3, 1], [1100, 4, 0.5], [2400, 5, 0.2]], dur: 1.25, drive: 2.4, glide: [[0, 0.8], [0.18, 1.25], [0.6, 1.0], [1, 0.6]] },
+  bellow: { f: 92, wave: 'sawtooth', noise: 0.25, rough: 22, formants: [[330, 4, 1], [820, 5, 0.5], [1900, 6, 0.12]], dur: 1.1, drive: 1.8, glide: [[0, 0.75], [0.25, 1.15], [0.7, 1.05], [1, 0.7]] },
+  grunt: { f: 84, wave: 'sawtooth', noise: 0.3, rough: 26, formants: [[380, 4, 1], [900, 5, 0.4]], dur: 0.6, drive: 1.8, glide: [[0, 1.1], [0.3, 1.0], [1, 0.7]] },
+  rumble: { f: 56, wave: 'triangle', noise: 0.12, rough: 9, formants: [[240, 3, 1], [620, 4, 0.5], [1300, 6, 0.1]], dur: 1.8, drive: 1.5, glide: [[0, 0.8], [0.3, 1.12], [0.7, 1.2], [1, 0.75]] },
+  honk: { f: 150, wave: 'square', noise: 0.06, rough: 0, vibrato: [6, 0.03], formants: [[520, 6, 1], [1040, 8, 0.6], [1560, 8, 0.25]], dur: 0.9, drive: 1.3, glide: [[0, 0.9], [0.12, 1.0], [0.75, 1.04], [1, 0.82]] },
+  chirp: { f: 520, wave: 'sawtooth', noise: 0.25, rough: 45, formants: [[1500, 4, 1], [2900, 5, 0.6]], dur: 0.5, drive: 1.6, glide: [[0, 0.8], [0.2, 1.5], [0.5, 1.1], [1, 1.6]] },
+};
+const STAGE_PITCH = [2.6, 1.6, 1];
+const STAGE_DUR = [0.5, 0.75, 1];
+
+export class AudioSys {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.musicOn = true;
+    this.mode = 'day';
+    this.musicTimer = null;
+    this.step = 0;
+    this.danceUntil = 0;
+  }
+
+  /** Create / resume the context. Must be called from a user gesture at least once. */
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      const c = this.ctx;
+      this.master = c.createGain(); this.master.gain.value = this.enabled ? 0.9 : 0;
+      this.comp = c.createDynamicsCompressor();
+      this.comp.threshold.value = -16; this.comp.knee.value = 12; this.comp.ratio.value = 6; this.comp.attack.value = 0.004; this.comp.release.value = 0.2;
+      this.master.connect(this.comp); this.comp.connect(c.destination);
+      this.musicGain = c.createGain(); this.musicGain.gain.value = 0.5; this.musicGain.connect(this.master);
+      // shared one-second white noise buffer
+      const len = c.sampleRate;
+      this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      // soft-clip curve
+      this.clip = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = (i / 511.5) - 1; this.clip[i] = Math.tanh(x * 2.2); }
+      this._startMusic();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  setEnabled(on) { this.enabled = on; if (this.master) this.master.gain.setTargetAtTime(on ? 0.9 : 0, this.ctx.currentTime, 0.05); }
+  setMusic(on) { this.musicOn = on; }
+  setMode(mode) { this.mode = mode; }
+  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+
+  get ready() { return this.ctx && this.ctx.state === 'running' && this.enabled; }
+
+  // ------------------------------------------------------------- voices
+  /**
+   * One vocalisation.
+   * p: { f, wave, dur, noise, rough, vibrato:[rate,depth], formants:[[f,Q,g]], glide:[[u,mult]], drive, gain }
+   */
+  _vocal(p, t0, out = this.master) {
+    const c = this.ctx;
+    const dur = p.dur;
+    const env = c.createGain();
+    const a = Math.min(0.08, dur * 0.2), r = Math.min(0.25, dur * 0.4);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.exponentialRampToValueAtTime(p.gain ?? 0.5, t0 + a);
+    env.gain.setValueAtTime(p.gain ?? 0.5, t0 + dur - r);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    const shaper = c.createWaveShaper(); shaper.curve = this.clip;
+    const pre = c.createGain(); pre.gain.value = p.drive ?? 1.5;
+    const mix = c.createGain(); mix.gain.value = 1;
+    // parallel formant band-passes
+    for (const [f, q, g] of p.formants) {
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const gg = c.createGain(); gg.gain.value = g;
+      mix.connect(bp); bp.connect(gg); gg.connect(pre);
+    }
+    pre.connect(shaper); shaper.connect(env); env.connect(out);
+    const stop = t0 + dur + 0.05;
+    const setGlide = (param, base) => {
+      const g = p.glide ?? [[0, 1], [1, 1]];
+      param.setValueAtTime(base * g[0][1], t0);
+      for (let i = 1; i < g.length; i++) param.exponentialRampToValueAtTime(Math.max(20, base * g[i][1]), t0 + g[i][0] * dur);
+    };
+    // two detuned oscillators + a sub
+    const src = c.createGain(); src.gain.value = 0.6;
+    for (const [mult, gain, type] of [[1, 0.6, p.wave], [1.012, 0.4, p.wave], [0.5, 0.35, 'triangle']]) {
+      const o = c.createOscillator(); o.type = type;
+      setGlide(o.frequency, p.f * mult);
+      if (p.vibrato) {
+        const l = c.createOscillator(); l.frequency.value = p.vibrato[0];
+        const lg = c.createGain(); lg.gain.value = p.f * mult * p.vibrato[1];
+        l.connect(lg); lg.connect(o.frequency); l.start(t0); l.stop(stop);
+      }
+      const og = c.createGain(); og.gain.value = gain;
+      o.connect(og); og.connect(src); o.start(t0); o.stop(stop);
+    }
+    // roughness: amplitude modulation gives the growl
+    if (p.rough) {
+      const l = c.createOscillator(); l.type = 'sawtooth'; l.frequency.value = p.rough * rand(0.9, 1.1);
+      const lg = c.createGain(); lg.gain.value = 0.45;
+      l.connect(lg); lg.connect(src.gain); l.start(t0); l.stop(stop);
+    }
+    src.connect(mix);
+    if (p.noise) {
+      const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+      const ng = c.createGain(); ng.gain.value = p.noise;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = p.noiseLP ?? 3500;
+      n.connect(lp); lp.connect(ng); ng.connect(mix); n.start(t0, Math.random()); n.stop(stop);
+    }
+  }
+
+  /**
+   * Dinosaur voice.
+   * @param {string} type  key of VOICES
+   * @param {number} stage 0 baby … 2 adult
+   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry
+   */
+  voice(type, stage, kind, delay = 0, seed = 0) {
+    if (!this.ready) return;
+    const v = VOICES[type] ?? VOICES.grunt;
+    const c = this.ctx;
+    const t = c.currentTime + delay + 0.01;
+    const own = 1 + (((seed % 17) / 17) - 0.5) * 0.16; // every individual has its own pitch
+    const pitch = STAGE_PITCH[stage] * own * rand(0.96, 1.04);
+    const durK = STAGE_DUR[stage];
+    const base = { ...v, f: v.f * pitch, formants: v.formants.map(([f, q, g]) => [f * Math.pow(STAGE_PITCH[stage], 0.55), q, g]) };
+    const quiet = stage === 2 ? 1 : 0.85;
+    switch (kind) {
+      case 'roar':
+        this._vocal({ ...base, dur: v.dur * durK + 0.15, gain: 0.5 * quiet }, t);
+        break;
+      case 'happy':
+        this._vocal({ ...base, dur: 0.22, gain: 0.32, noise: v.noise * 0.5, glide: [[0, 1.2], [1, 1.9]] }, t);
+        this._vocal({ ...base, dur: 0.26, gain: 0.32, noise: v.noise * 0.5, glide: [[0, 1.5], [1, 2.3]] }, t + 0.2);
+        break;
+      case 'chirp':
+        this._vocal({ ...base, dur: 0.2, gain: 0.26, noise: v.noise * 0.4, glide: [[0, 1.3], [1, 2.0]] }, t);
+        break;
+      case 'hungry':
+        this._vocal({ ...base, dur: 0.5, gain: 0.26, noise: v.noise * 0.4, rough: 0, vibrato: [7, 0.04], glide: [[0, 1.7], [0.5, 1.9], [1, 1.3]] }, t);
+        break;
+      case 'giggle':
+        for (let i = 0; i < 5; i++) this._vocal({ ...base, dur: 0.1, gain: 0.26, noise: v.noise * 0.4, glide: [[0, 1.9 - i * 0.08], [1, 1.5 - i * 0.08]] }, t + i * 0.13);
+        break;
+      case 'purr':
+        this._vocal({ ...base, f: base.f * 0.8, dur: 0.75, gain: 0.2, rough: 24, noise: 0.15, wave: 'triangle', glide: [[0, 1], [0.5, 1.08], [1, 0.95]] }, t);
+        break;
+      case 'yawn':
+        this._vocal({ ...base, dur: 1.1 * (0.6 + 0.4 * durK), gain: 0.24, rough: 0, noise: 0.5, noiseLP: 1800, glide: [[0, 1.1], [0.3, 1.9], [1, 0.8]] }, t);
+        break;
+      case 'no':
+        this._vocal({ ...base, dur: 0.18, gain: 0.3, glide: [[0, 1.3], [1, 1.0]] }, t);
+        this._vocal({ ...base, dur: 0.24, gain: 0.3, glide: [[0, 1.05], [1, 0.75]] }, t + 0.24);
+        break;
+      case 'sniff':
+        for (let i = 0; i < 3; i++) this._noise(t + i * 0.22, 0.09, 2600, 1.2, 0.12, 'bandpass');
+        break;
+      case 'burp':
+        this._vocal({ ...base, f: base.f * 0.7, dur: 0.32, gain: 0.4, rough: 38, noise: 0.5, glide: [[0, 0.8], [0.4, 1.25], [1, 0.7]] }, t);
+        break;
+      case 'snore':
+        this._vocal({ ...base, f: base.f * 0.6, dur: 0.9, gain: 0.1, rough: 16, noise: 0.5, noiseLP: 900, wave: 'triangle', glide: [[0, 0.9], [0.6, 1.1], [1, 0.9]] }, t);
+        break;
+      default:
+        this._vocal({ ...base, dur: 0.3, gain: 0.3 }, t);
+    }
+  }
+
+  // ---------------------------------------------------------------- sfx
+  _tone(t, f0, f1, dur, gain = 0.3, type = 'sine', out = this.master) {
+    const c = this.ctx;
+    const o = c.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  _noise(t, dur, freq, q, gain, type = 'lowpass', out = this.master) {
+    const c = this.ctx;
+    const n = c.createBufferSource(); n.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
+  }
+
+  /** Bell / marimba-like note. */
+  _bell(t, f, dur = 0.6, gain = 0.2, out = this.master) {
+    this._tone(t, f, f, dur, gain, 'sine', out);
+    this._tone(t, f * 2.01, f * 2.01, dur * 0.5, gain * 0.3, 'sine', out);
+    this._tone(t, f * 3.98, f * 3.98, dur * 0.25, gain * 0.12, 'sine', out);
+  }
+
+  sfx(name, o = {}) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime + 0.005 + (o.delay ?? 0);
+    const g = o.gain ?? 1;
+    switch (name) {
+      case 'tap': this._tone(t, 520, 340, 0.07, 0.22 * g, 'triangle'); break;
+      case 'pop': this._tone(t, 500 * rand(0.9, 1.2), 1500, 0.06, 0.3 * g); this._noise(t, 0.04, 4000, 1, 0.12 * g, 'highpass'); break;
+      case 'plop': this._tone(t, 330, 110, 0.14, 0.32 * g); break;
+      case 'munch': this._noise(t, 0.09, 1400, 1.5, 0.5 * g); this._noise(t + 0.11, 0.07, 1900, 1.5, 0.35 * g); break;
+      case 'boing': this._tone(t, 200, 520, 0.16, 0.3 * g, 'triangle'); this._tone(t + 0.02, 400, 260, 0.2, 0.12 * g); break;
+      case 'bounce': this._tone(t, 240, 130, 0.09, 0.2 * g, 'triangle'); break;
+      case 'star': this._bell(t, 1318, 0.45, 0.16 * g); this._bell(t + 0.07, 1760, 0.5, 0.14 * g); break;
+      case 'heart': this._bell(t, 880, 0.3, 0.12 * g); this._bell(t + 0.1, 1108, 0.35, 0.12 * g); break;
+      case 'crack': this._noise(t, 0.05, 2500, 0.8, 0.5 * g, 'highpass'); this._tone(t, 900 * rand(0.8, 1.2), 300, 0.05, 0.2 * g, 'square'); break;
+      case 'wobble': this._tone(t, 180, 240, 0.12, 0.16 * g, 'triangle'); break;
+      case 'whoosh': { const c = this.ctx; const n = c.createBufferSource(); n.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.22); const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.18 * g, t + 0.08); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + 0.3); break; }
+      case 'hatch': [523, 659, 784, 1047, 1319].forEach((f, i) => this._bell(t + i * 0.09, f, 0.7, 0.16 * g)); break;
+      case 'grow': this._tone(t, 300, 1200, 0.5, 0.14 * g, 'triangle'); [784, 988, 1175, 1568].forEach((f, i) => this._bell(t + 0.3 + i * 0.08, f, 0.6, 0.14 * g)); break;
+      case 'gift': [659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._bell(t + i * 0.1, f, 0.5, 0.15 * g)); break;
+      case 'egg': [392, 494, 587].forEach((f, i) => this._bell(t + i * 0.12, f, 0.6, 0.14 * g)); break;
+      case 'night': [784, 659, 523, 392].forEach((f, i) => this._bell(t + i * 0.22, f, 1.0, 0.12 * g)); break;
+      case 'morning': [523, 659, 784, 1047].forEach((f, i) => this._bell(t + i * 0.12, f, 0.6, 0.13 * g)); for (let i = 0; i < 3; i++) this._tone(t + 0.6 + i * 0.13, 2400, 3300, 0.08, 0.07 * g); break;
+      case 'whistle': this._tone(t, 1300, 2100, 0.18, 0.2 * g); this._tone(t + 0.2, 1700, 2500, 0.25, 0.2 * g); break;
+      case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
+      case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
+      default: break;
+    }
+  }
+
+  // -------------------------------------------------------------- music
+  /** Make everybody dance: a bouncy tune for a few seconds. */
+  dance(seconds = 4.2) { if (this.ctx) this.danceUntil = this.ctx.currentTime + seconds; }
+
+  _startMusic() {
+    const c = this.ctx;
+    const PENT = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 784.0];
+    let next = c.currentTime + 0.3;
+    let note = 4;
+    const tick = () => {
+      if (c.state !== 'running') return;
+      while (next < c.currentTime + 0.25) {
+        const dancing = c.currentTime < this.danceUntil;
+        const night = this.mode === 'night';
+        const beat = dancing ? 0.16 : night ? 0.62 : 0.36;
+        const s = this.step++;
+        if (this.musicOn || dancing) {
+          const out = this.musicGain;
+          if (dancing) {
+            const pat = [0, 2, 4, 2, 5, 4, 2, 4];
+            this._bell(next, PENT[pat[s % 8]] * 2, 0.22, 0.16, out);
+            if (s % 2 === 0) this._tone(next, 130.8 * (s % 8 < 4 ? 1 : 1.335), 60, 0.14, 0.22, 'triangle', out);
+            if (s % 2 === 1) this._noise(next, 0.04, 6000, 1, 0.07, 'highpass', out);
+          } else if (night) {
+            // sparse music box
+            if (s % 2 === 0 || Math.random() < 0.3) {
+              note = Math.max(0, Math.min(PENT.length - 1, note + Math.floor(rand(-2, 2.99))));
+              this._bell(next, PENT[note] * 2, 1.6, 0.07, out);
+            }
+            if (s % 8 === 0) this._tone(next, [130.8, 98, 110, 98][(s / 8) % 4 | 0], 60, 2.4, 0.06, 'sine', out);
+            if (Math.random() < 0.18) { for (let i = 0; i < 4; i++) this._tone(next + i * 0.07, 4200, 4300, 0.04, 0.012, 'sine', out); } // crickets
+          } else {
+            if (Math.random() < 0.62) {
+              note = Math.max(0, Math.min(PENT.length - 1, note + Math.floor(rand(-2, 2.99))));
+              this._bell(next, PENT[note], 0.7, 0.075, out);
+            }
+            if (s % 8 === 0) this._tone(next, [130.8, 174.6, 146.8, 196][(s / 8) % 4 | 0], 80, 1.4, 0.07, 'triangle', out);
+            if (Math.random() < 0.05) { const f = rand(2200, 3200); this._tone(next, f, f * 1.3, 0.07, 0.03, 'sine', out); this._tone(next + 0.1, f * 1.2, f * 1.5, 0.07, 0.03, 'sine', out); } // bird
+          }
+        }
+        next += beat;
+      }
+    };
+    this.musicTimer = setInterval(tick, 80);
+  }
+}

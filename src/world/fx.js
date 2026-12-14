@@ -1,0 +1,215 @@
+// FX: pooled sprite particles (hearts, stars, sparkles, Zzz…), ground ripples
+// and the thought bubbles that float above a dinosaur's head.
+import * as THREE from '../three.js';
+
+const V3 = THREE.Vector3;
+
+function draw(size, fn) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  fn(g, size);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function heartPath(g, s) {
+  g.beginPath();
+  g.moveTo(s * 0.5, s * 0.86);
+  g.bezierCurveTo(s * 0.05, s * 0.55, s * 0.08, s * 0.16, s * 0.32, s * 0.16);
+  g.bezierCurveTo(s * 0.43, s * 0.16, s * 0.5, s * 0.25, s * 0.5, s * 0.32);
+  g.bezierCurveTo(s * 0.5, s * 0.25, s * 0.57, s * 0.16, s * 0.68, s * 0.16);
+  g.bezierCurveTo(s * 0.92, s * 0.16, s * 0.95, s * 0.55, s * 0.5, s * 0.86);
+  g.closePath();
+}
+
+export function starPath(g, cx, cy, R, r, n = 5) {
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / n, rr = i % 2 ? r : R;
+    g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  g.closePath();
+}
+
+const TEX = {};
+function textures() {
+  if (TEX.heart) return TEX;
+  TEX.heart = draw(96, (g, s) => {
+    heartPath(g, s); g.fillStyle = '#ff4f7b'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(s * 0.33, s * 0.32, s * 0.07, s * 0.045, -0.6, 0, 7); g.fill();
+  });
+  TEX.star = draw(96, (g, s) => {
+    starPath(g, s / 2, s / 2 + 2, s * 0.44, s * 0.2); g.fillStyle = '#ffd53d'; g.fill(); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.stroke();
+  });
+  TEX.spark = draw(64, (g, s) => {
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,244,180,0.9)'); gr.addColorStop(1, 'rgba(255,220,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(s / 2, 4); g.lineTo(s / 2, s - 4); g.moveTo(4, s / 2); g.lineTo(s - 4, s / 2); g.stroke();
+  });
+  TEX.zzz = draw(96, (g, s) => {
+    g.font = `bold ${s * 0.8}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.strokeText('z', s / 2, s / 2); g.fillStyle = '#6aa6ff'; g.fillText('z', s / 2, s / 2);
+  });
+  TEX.note = draw(96, (g, s) => {
+    g.fillStyle = '#7a5cff'; g.strokeStyle = '#fff'; g.lineWidth = 5;
+    g.beginPath(); g.ellipse(s * 0.36, s * 0.72, s * 0.15, s * 0.11, -0.4, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.rect(s * 0.47, s * 0.18, s * 0.06, s * 0.55); g.fill();
+    g.beginPath(); g.moveTo(s * 0.5, s * 0.16); g.quadraticCurveTo(s * 0.8, s * 0.2, s * 0.76, s * 0.48); g.quadraticCurveTo(s * 0.68, s * 0.34, s * 0.5, s * 0.34); g.closePath(); g.fill();
+  });
+  TEX.puff = draw(64, (g, s) => {
+    const gr = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  });
+  TEX.crumb = draw(32, (g, s) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(s / 2, s / 2, s * 0.4, 0, 7); g.fill(); });
+  TEX.shell = draw(48, (g, s) => {
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(s * 0.1, s * 0.7); g.lineTo(s * 0.3, s * 0.15); g.lineTo(s * 0.6, s * 0.3); g.lineTo(s * 0.9, s * 0.2); g.lineTo(s * 0.8, s * 0.85); g.closePath(); g.fill();
+  });
+  TEX.confetti = draw(32, (g, s) => { g.fillStyle = '#fff'; g.fillRect(s * 0.2, s * 0.3, s * 0.6, s * 0.4); });
+  TEX.bubble = draw(96, (g, s) => {
+    const gr = g.createRadialGradient(s * 0.5, s * 0.5, s * 0.25, s * 0.5, s * 0.5, s * 0.47);
+    gr.addColorStop(0, 'rgba(190,235,255,0.08)'); gr.addColorStop(0.85, 'rgba(170,225,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0.95)');
+    g.fillStyle = gr; g.beginPath(); g.arc(s / 2, s / 2, s * 0.47, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(s * 0.34, s * 0.3, s * 0.1, s * 0.06, -0.7, 0, 7); g.fill();
+  });
+  TEX.ring = draw(128, (g, s) => {
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.beginPath(); g.arc(s / 2, s / 2, s * 0.42, 0, 7); g.stroke();
+  });
+  return TEX;
+}
+export function fxTexture(name) { return textures()[name]; }
+
+const CONFETTI = [0xff5e7e, 0xffd23f, 0x4fd1ff, 0x7be07b, 0xb18cff, 0xff9f43];
+
+export class Fx {
+  constructor(scene, camera) {
+    this.scene = scene;
+    this.camera = camera;
+    this.pool = [];
+    this.live = [];
+    this.rings = [];
+    this.bubbles = [];
+    textures();
+    this.ringGeo = new THREE.PlaneGeometry(1, 1); this.ringGeo.rotateX(-Math.PI / 2);
+  }
+
+  _sprite(tex) {
+    let s = this.pool.pop();
+    if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); s.renderOrder = 20; }
+    s.material.map = tex; s.material.color.set(0xffffff); s.material.opacity = 1; s.material.rotation = 0;
+    s.material.blending = THREE.NormalBlending;
+    this.scene.add(s);
+    return s;
+  }
+
+  /**
+   * Spawn n particles of a kind at pos.
+   * opts: speed, up, gravity, life, size, spread, color(s), spin, grow
+   */
+  burst(kind, pos, n = 6, o = {}) {
+    if (this.live.length > 220) return;
+    const tex = textures()[kind];
+    for (let i = 0; i < n; i++) {
+      const s = this._sprite(tex);
+      const a = Math.random() * Math.PI * 2;
+      const sp = (o.speed ?? 1.2) * (0.5 + Math.random() * 0.8);
+      const spread = o.spread ?? 0.25;
+      s.position.set(pos.x + (Math.random() - 0.5) * spread, pos.y + (Math.random() - 0.5) * spread, pos.z + (Math.random() - 0.5) * spread);
+      const size = (o.size ?? 0.4) * (0.7 + Math.random() * 0.6);
+      s.scale.setScalar(size * 0.01);
+      if (o.colors) s.material.color.set(o.colors[Math.floor(Math.random() * o.colors.length)]);
+      else if (o.color != null) s.material.color.set(o.color);
+      if (o.additive) s.material.blending = THREE.AdditiveBlending;
+      this.live.push({
+        s, size, age: -(o.stagger ?? 0) * i, life: (o.life ?? 1.2) * (0.8 + Math.random() * 0.4),
+        vx: Math.cos(a) * sp * (o.flat ?? 1), vy: (o.up ?? 1.6) * (0.7 + Math.random() * 0.6), vz: Math.sin(a) * sp * (o.flat ?? 1) * 0.6,
+        g: o.gravity ?? 0, spin: (o.spin ?? 0) * (Math.random() - 0.5) * 2, grow: o.grow ?? 0, sway: o.sway ?? 0, phase: Math.random() * 6,
+      });
+    }
+  }
+
+  hearts(pos, n = 4) { this.burst('heart', pos, n, { speed: 0.5, up: 1.3, life: 1.4, size: 0.5, sway: 0.5, stagger: 0.09 }); }
+  stars(pos, n = 6) { this.burst('star', pos, n, { speed: 1.8, up: 2.6, gravity: -5, life: 1.1, size: 0.42, spin: 4 }); }
+  sparkle(pos, n = 8, size = 0.4) { this.burst('spark', pos, n, { speed: 1.2, up: 0.8, life: 0.7, size, additive: true, spread: 0.5 }); }
+  puff(pos, n = 6, color = 0xffffff, size = 0.8) { this.burst('puff', pos, n, { speed: 0.9, up: 0.5, life: 0.7, size, color, grow: 1.2 }); }
+  zzz(pos) { this.burst('zzz', pos, 1, { speed: 0.15, up: 0.7, life: 2.2, size: 0.5, sway: 0.4, grow: 0.5 }); }
+  notes(pos, n = 2) { this.burst('note', pos, n, { speed: 0.5, up: 1.2, life: 1.5, size: 0.5, sway: 0.6, colors: [0x7a5cff, 0xff5e9e, 0x2fb8ff, 0xffa53d] }); }
+  crumbs(pos, color, n = 5) { this.burst('crumb', pos, n, { speed: 1.2, up: 1.6, gravity: -7, life: 0.6, size: 0.13, color }); }
+  confetti(pos, n = 40) { this.burst('confetti', pos, n, { speed: 3, up: 5, gravity: -6, life: 2.2, size: 0.22, colors: CONFETTI, spin: 9, spread: 0.4 }); }
+  shells(pos, color, n = 10) { this.burst('shell', pos, n, { speed: 2.4, up: 3.6, gravity: -9, life: 1.3, size: 0.3, color, spin: 7 }); }
+
+  /** Expanding ring on the ground where a finger landed. */
+  ripple(pos, color = 0xffffff, size = 1.6) {
+    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ map: textures().ring, transparent: true, depthWrite: false, color, fog: false }));
+    m.position.set(pos.x, 0.04, pos.z);
+    m.renderOrder = 5;
+    this.scene.add(m);
+    this.rings.push({ m, age: 0, size });
+  }
+
+  /**
+   * Thought bubble above an actor. icon = canvas / image to draw inside.
+   * Returns a handle; bubbles remove themselves after `time` seconds.
+   */
+  bubble(actor, icon, time = 3.5) {
+    for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2);
+    const tex = draw(160, (g, s) => {
+      g.fillStyle = '#fff'; g.strokeStyle = 'rgba(40,60,90,0.35)'; g.lineWidth = 4;
+      g.beginPath(); g.arc(s * 0.5, s * 0.42, s * 0.38, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.arc(s * 0.3, s * 0.86, s * 0.075, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.arc(s * 0.2, s * 0.96, s * 0.035, 0, 7); g.fill(); g.stroke();
+      if (icon) g.drawImage(icon, s * 0.22, s * 0.14, s * 0.56, s * 0.56);
+    });
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+    s.renderOrder = 30;
+    this.scene.add(s);
+    const b = { s, actor, age: 0, time, tex };
+    this.bubbles.push(b);
+    return b;
+  }
+
+  clearBubble(actor) { for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2); }
+
+  update(dt) {
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const p = this.live[i];
+      p.age += dt;
+      if (p.age < 0) { p.s.visible = false; continue; }
+      p.s.visible = true;
+      const u = p.age / p.life;
+      if (u >= 1) { this.scene.remove(p.s); this.pool.push(p.s); this.live.splice(i, 1); continue; }
+      p.vy += p.g * dt;
+      p.s.position.x += (p.vx + Math.sin(p.age * 3 + p.phase) * p.sway) * dt;
+      p.s.position.y += p.vy * dt;
+      p.s.position.z += p.vz * dt;
+      if (p.g && p.s.position.y < 0.05) { p.s.position.y = 0.05; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
+      const pop = Math.min(1, p.age * 8);
+      p.s.scale.setScalar(p.size * pop * (1 + p.grow * u));
+      p.s.material.opacity = u > 0.7 ? (1 - u) / 0.3 : 1;
+      p.s.material.rotation += p.spin * dt;
+    }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.age += dt;
+      const u = r.age / 0.6;
+      if (u >= 1) { this.scene.remove(r.m); r.m.material.dispose(); this.rings.splice(i, 1); continue; }
+      r.m.scale.setScalar(r.size * (0.3 + u));
+      r.m.material.opacity = 1 - u;
+    }
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const b = this.bubbles[i];
+      b.age += dt;
+      if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.tex.dispose(); b.s.material.dispose(); this.bubbles.splice(i, 1); continue; }
+      const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 6);
+      const pop = k * (1 + 0.12 * Math.sin(b.age * 5));
+      const top = b.actor.bubbleAnchor(_v);
+      const size = 1.05;
+      b.s.position.set(top.x + 0.35, top.y + 0.6 + Math.sin(b.age * 2) * 0.05, top.z);
+      b.s.scale.setScalar(size * pop);
+    }
+  }
+}
+
+const _v = new V3();

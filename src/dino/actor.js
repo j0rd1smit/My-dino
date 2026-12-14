@@ -1,0 +1,533 @@
+// Actor: one living dinosaur in the park. Owns a DinoModel, moves it around
+// the play area and decides what to do next (a small state machine).
+//
+// Design rules baked in here (see notes/design.md):
+//  - needs only ever make a dino *ask* (thought bubble); nothing bad happens
+//  - dinos are always friendly to each other
+//  - every touch gets an immediate, visible reaction
+import * as THREE from '../three.js';
+import { DinoModel } from './model.js';
+import { SPECIES } from './species.js';
+import { EMOTES, TAP_REACTIONS } from './emotes.js';
+import { applyOutfit } from './outfits.js';
+
+const V3 = THREE.Vector3;
+const TAU = Math.PI * 2;
+const clamp = THREE.MathUtils.clamp;
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+export const XP_KID = 10;
+export const XP_ADULT = 34;
+export const stageForXp = (xp) => (xp >= XP_ADULT ? 2 : xp >= XP_KID ? 1 : 0);
+
+export class Actor {
+  /**
+   * @param {object} game
+   * @param {{id:number, sp:string, seed:number, xp:number, outfit:object, needs:object}} data  the save record (mutated in place)
+   */
+  constructor(game, data) {
+    this.game = game;
+    this.data = data;
+    data.needs ??= { food: 0.6, fun: 0.6, love: 0.7 };
+    data.outfit ??= {};
+    this.spec = SPECIES[data.sp];
+    this.pos = new V3();
+    this.heading = Math.random() * TAU;
+    this.speed = 0;
+    this.turnRate = 0;
+    this.hopY = 0;
+    this.target = null;
+    this.arriveR = 0.3;
+    this.run = false;
+    this.onArrive = null;
+    this.faceTo = null;
+    this.lookTarget = null; // world point the head should follow
+    this.lookTime = 0;
+    this.state = 'idle';
+    this.stateT = 0;
+    this.idleFor = rand(0.5, 2);
+    this.emote = null;
+    this.emoteT = 0;
+    this.emoteQueue = [];
+    this.tapIndex = Math.floor(Math.random() * TAP_REACTIONS.length);
+    this.cool = {}; // reward cooldown timers
+    this.bubbleT = rand(6, 14);
+    this.petT = 0; this.petAcc = 0; this.petHeartT = 0;
+    this.zT = 0;
+    this.refused = new Set();
+    this.removed = false;
+    this.frozen = false; // true while the hatch / dress-up scenes own this actor
+    this.sayCool = 0;
+    this.ring = null;
+    this._buildModel(stageForXp(data.xp ?? 0));
+  }
+
+  _buildModel(stage) {
+    if (this.model) { this.game.scene.remove(this.model.group); this.model.dispose(); }
+    this.model = new DinoModel(this.data.sp, { seed: this.data.seed }, stage);
+    this.stage = stage;
+    const s = this.model.scale;
+    this.radius = Math.max(0.35, this.model.dims.bodyR * s * 1.9);
+    this.reach = Math.max(0.3, (this.model.dims.front - 0.1) * s * 0.92);
+    this.hopHeight = 0.45 * s + 0.15;
+    this.walkSpeed = (this.spec.speed ?? 1) * s * [2.3, 1.9, 1.6][stage];
+    this.turnSpeed = [4.2, 3.4, 2.6][stage];
+    applyOutfit(this.model, this.data.outfit);
+    this.game.scene.add(this.model.group);
+    this._place();
+  }
+
+  get id() { return this.data.id; }
+  get asleep() { return this.state === 'sleep'; }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'pet'].includes(this.state); }
+
+  // ----------------------------------------------------------- helpers
+  _place() {
+    const g = this.model.group;
+    g.position.set(this.pos.x, this.hopY, this.pos.z);
+    g.rotation.y = this.heading;
+  }
+
+  /** Where thought bubbles and hearts appear (just above the head). */
+  bubbleAnchor(out = new V3()) {
+    this.model.boneWorld('head', out);
+    out.y += this.model.dims.headLen * 0.55 * this.model.scale + 0.1;
+    return out;
+  }
+
+  mouthPos(out = new V3()) {
+    this.model.boneWorld('jaw', out);
+    const f = this.model.dims.headLen * 0.5 * this.model.scale;
+    out.x += Math.sin(this.heading) * f; out.z += Math.cos(this.heading) * f;
+    return out;
+  }
+
+  centre(out = new V3()) { return this.model.boneWorld('chest', out); }
+
+  say(kind, delay = 0) {
+    if (this.sayCool > 0 && kind !== 'roar') return;
+    this.sayCool = 0.25;
+    this.game.audio.voice(this.spec.voice, this.stage, kind, delay, this.data.seed);
+  }
+
+  setState(s) { this.state = s; this.stateT = 0; }
+
+  goTo(p, { run = false, arrive = 0.3, then = null, state = 'walk' } = {}) {
+    this.target = this.game.world.clamp(new V3(p.x, 0, p.z), this.radius * 0.6);
+    this.run = run; this.arriveR = arrive; this.onArrive = then;
+    this.setState(state);
+  }
+
+  stop() { this.target = null; this.onArrive = null; this.run = false; }
+
+  play(name, force = false) {
+    if (!EMOTES[name]) return;
+    if (this.emote && !force) { if (this.emoteQueue.length < 2) this.emoteQueue.push(name); return; }
+    if (this.emote?.end) this.emote.end(this);
+    this.emote = EMOTES[name]; this.emoteName = name; this.emoteT = 0;
+    this.emote.start?.(this);
+  }
+
+  faceCamera() { this.faceTo = Math.atan2(this.game.camera.position.x - this.pos.x, this.game.camera.position.z - this.pos.z); }
+  facePoint(p) { this.faceTo = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
+  distTo(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
+
+  reward(kind, xp = 1, coolTime = 0) {
+    if ((this.cool[kind] ?? 0) > 0) return false;
+    this.cool[kind] = coolTime;
+    this.game.reward(this, kind, xp);
+    return true;
+  }
+
+  // ------------------------------------------------ player interactions
+  /** A finger tapped this dino. */
+  tap() {
+    if (this.frozen) return;
+    const D = this.data;
+    D.needs.love = Math.min(1, D.needs.love + 0.06);
+    if (this.asleep) { // sleepy peek, then back to sleep
+      this.play('yawn', true);
+      this.game.fx.zzz(this.bubbleAnchor());
+      return;
+    }
+    if (this.state === 'eat') { this.game.fx.hearts(this.bubbleAnchor(), 1); return; }
+    this.stop();
+    this.setState('idle'); this.idleFor = 2.2;
+    this.faceCamera();
+    const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
+    this.play(name, true);
+    this.game.fx.stars(this.centre(), 3);
+    this.reward('tap', 1, 14);
+  }
+
+  /** A finger is rubbing this dino (called every frame while it does). */
+  pet(dt) {
+    if (this.frozen) return;
+    if (this.asleep) { this.petHeartT -= dt; if (this.petHeartT < 0) { this.petHeartT = 0.9; this.game.fx.hearts(this.bubbleAnchor(), 1); } return; }
+    if (this.state !== 'pet') {
+      if (this.state === 'eat') return;
+      this.stop(); this.setState('pet'); this.petAcc = 0; this.petHeartT = 0;
+      if (this.emote) { this.emote.end?.(this); this.emote = null; }
+      this.say('purr');
+    }
+    this.petT = 0.45;
+    this.petAcc += dt;
+    this.petHeartT -= dt;
+    this.data.needs.love = Math.min(1, this.data.needs.love + dt * 0.22);
+    if (this.petHeartT < 0) { this.petHeartT = 0.55; this.game.fx.hearts(this.bubbleAnchor(), 1); if (Math.random() < 0.5) this.say('purr'); }
+    if (this.petAcc > 1.4) { this.petAcc = -1.5; this.reward('pet', 1, 6); }
+  }
+
+  /** The finger is on the ground: come here! */
+  follow(p) {
+    if (this.frozen || this.asleep || this.state === 'eat' || this.state === 'pet') return;
+    this.lookTarget = p; this.lookTime = 0.6;
+    if (this.emote && this.state !== 'follow') return;
+    const d = this.distTo(p);
+    this.target = this.game.world.clamp(new V3(p.x, 0, p.z), this.radius * 0.6);
+    this.arriveR = this.radius + 0.35; this.run = d > 2.2; this.onArrive = null;
+    if (this.state !== 'follow') { this.setState('follow'); if (Math.random() < 0.5) this.say('chirp'); }
+    this.followT = 0.5;
+  }
+
+  /** Everyone, come to the front! (microphone / call button) */
+  call() {
+    if (this.frozen) return;
+    if (this.asleep) { this.play('yawn', true); return; }
+    if (this.state === 'eat') return;
+    const b = this.game.world.bounds;
+    const p = new V3(rand(-b.rx * 0.55, b.rx * 0.55), 0, rand(b.rz * 0.35, b.rz * 0.8));
+    this.goTo(p, { run: true, state: 'called', then: () => { this.faceCamera(); this.play(pick(['roar', 'cheer', 'hop'])); this.setState('idle'); this.idleFor = 2.5; } });
+    this.say('chirp', rand(0, 0.4));
+  }
+
+  sleep() {
+    if (this.frozen || this.asleep) return;
+    this.stop();
+    if (this.emote) { this.emote.end?.(this); this.emote = null; this.emoteQueue.length = 0; }
+    this.setState('drowsy');
+    this.play('yawn');
+  }
+
+  wakeUp() {
+    if (!this.asleep && this.state !== 'drowsy') return;
+    this.setState('idle'); this.idleFor = rand(2.4, 3.4);
+    this.play('wake', true);
+    if (this.reward('sleep', 3, 45)) this.data.needs.fun = Math.max(this.data.needs.fun, 0.5);
+  }
+
+  // ------------------------------------------------------------ thinking
+  think() {
+    const G = this.game, D = this.data;
+    if (G.night) { this.sleep(); return; }
+    // food on the ground?
+    const food = G.items.findFood(this);
+    if (food) {
+      if (food.likedBy(this)) { this._goEat(food); return; }
+      if (!this.refused.has(food.uid) && this.distTo(food.pos) < 5 && Math.random() < 0.7) { this._goSniff(food); return; }
+    }
+    const ball = G.items.findToy(this);
+    if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
+
+    const r = Math.random();
+    const others = G.actors.filter((o) => o !== this && !o.busy && !o.asleep);
+    if (r < 0.28) {
+      this.goTo(G.world.randomPoint(Math.random, this.radius + 0.4), { then: () => { this.setState('idle'); this.idleFor = rand(1, 3); } });
+    } else if (r < 0.44 && others.length) {
+      this._goMeet(pick(others));
+    } else if (r < 0.58) {
+      const mood = (D.needs.food + D.needs.fun + D.needs.love) / 3;
+      this.play(mood > 0.5 ? pick(['hop', 'roar', 'giggle', 'sniff', 'spin', 'peek']) : pick(['sniff', 'peek', 'yawn']));
+      this.setState('idle'); this.idleFor = rand(1.5, 3);
+    } else if (r < 0.68) {
+      this.setState('sit'); this.idleFor = rand(3, 6);
+    } else if (r < 0.78) {
+      // come and look at the player
+      const b = G.world.bounds;
+      this.goTo(new V3(rand(-b.rx * 0.5, b.rx * 0.5), 0, rand(b.rz * 0.3, b.rz * 0.75)), { then: () => { this.faceCamera(); this.play('peek'); this.setState('idle'); this.idleFor = rand(2, 3.5); } });
+    } else {
+      this.setState('idle'); this.idleFor = rand(1.2, 3);
+      this.lookTarget = Math.random() < 0.5 ? G.camera.position : null; this.lookTime = 2;
+    }
+  }
+
+  _goEat(food) {
+    food.claim(this);
+    this.food = food;
+    const dir = new V3(this.pos.x - food.pos.x, 0, this.pos.z - food.pos.z);
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+    dir.normalize();
+    const p = food.pos.clone().addScaledVector(dir, this.reach);
+    this.goTo(p, { run: true, arrive: 0.18, then: () => { this.facePoint(food.pos); this.setState('eat'); this.bites = 0; this.biteT = 0.55; } });
+    this.say('chirp');
+    this.lookTarget = food.pos; this.lookTime = 5;
+  }
+
+  _goSniff(food) {
+    this.refused.add(food.uid);
+    const dir = new V3(this.pos.x - food.pos.x, 0, this.pos.z - food.pos.z).normalize();
+    const p = food.pos.clone().addScaledVector(dir, this.reach + 0.15);
+    this.lookTarget = food.pos; this.lookTime = 4;
+    this.goTo(p, { arrive: 0.25, then: () => {
+      this.facePoint(food.pos); this.setState('refuse');
+      this.play('sniff'); this.play('shakeNo');
+    } });
+  }
+
+  _goPlay(ball) {
+    this.toy = ball;
+    this.setState('play');
+    this.run = true; this.arriveR = this.radius + ball.radius + 0.05; this.onArrive = null;
+    this.target = ball.pos.clone();
+    this.playKicks = this.playKicks ?? 0;
+  }
+
+  _goMeet(other) {
+    const dir = new V3(this.pos.x - other.pos.x, 0, this.pos.z - other.pos.z);
+    if (dir.lengthSq() < 0.01) dir.set(1, 0, 0);
+    dir.normalize();
+    const p = other.pos.clone().addScaledVector(dir, this.radius + other.radius + 0.3);
+    this.lookTarget = other.pos; this.lookTime = 4;
+    this.goTo(p, { then: () => {
+      this.facePoint(other.pos);
+      this.setState('idle'); this.idleFor = 2.6;
+      if (other.busy || other.asleep) { this.play('peek'); return; }
+      const act = pick(['nuzzle', 'dance', 'roar', 'hop', 'giggle']);
+      other.stop(); other.setState('idle'); other.idleFor = act === 'dance' ? 4.6 : 2.6; other.facePoint(this.pos);
+      this.play(act); other.play(act === 'roar' ? 'roar' : act);
+      this.game.fx.hearts(this.centre().lerp(other.centre(), 0.5).setY(this.bubbleAnchor().y), 2);
+      this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.12);
+      other.data.needs.fun = Math.min(1, other.data.needs.fun + 0.12);
+    } });
+  }
+
+  // -------------------------------------------------------------- update
+  update(dt) {
+    const G = this.game, D = this.data, P = this.model.pose;
+    this.stateT += dt;
+    this.sayCool -= dt;
+    for (const k in this.cool) this.cool[k] -= dt;
+
+    // reset pose targets; states and emotes fill them in below
+    for (const k in P) P[k] = 0;
+    this.hopY = 0;
+
+    if (!this.frozen) this._needs(dt);
+    const mood = (D.needs.food + D.needs.fun + D.needs.love) / 3;
+    P.tailWag = mood > 0.75 ? 0.25 : 0;
+
+    if (!this.frozen) this._behave(dt);
+
+    // emotes play on top of whatever state we are in
+    if (this.emote) {
+      this.emoteT += dt;
+      const u = this.emoteT / this.emote.dur;
+      if (u >= 1) {
+        this.emote.end?.(this); this.emote = null;
+        if (this.emoteQueue.length) this.play(this.emoteQueue.shift());
+      } else this.emote.tick(this, u, dt);
+    }
+
+    this._move(dt);
+    this._look(dt);
+    this._place();
+    this.model.update(dt);
+    if (this.ring) { this.ring.position.set(this.pos.x, 0.03, this.pos.z); this.ring.scale.setScalar(this.radius * 2.6 * (1 + 0.05 * Math.sin(G.time * 5))); }
+  }
+
+  _needs(dt) {
+    const N = this.data.needs;
+    if (!this.asleep) {
+      N.food = Math.max(0, N.food - dt / 300);
+      N.fun = Math.max(0, N.fun - dt / 260);
+      N.love = Math.max(0, N.love - dt / 380);
+    }
+    // now and then, ask for what is missing with a picture bubble
+    this.bubbleT -= dt;
+    if (this.bubbleT < 0 && !this.busy && !this.game.night) {
+      this.bubbleT = rand(9, 18);
+      const low = Object.entries(N).filter(([, v]) => v < 0.4).sort((a, b) => a[1] - b[1])[0];
+      if (low) {
+        const icon = low[0] === 'food' ? this.game.icon(this.spec.likes[0]) : low[0] === 'fun' ? this.game.icon('ball') : this.game.icon('heart');
+        this.game.fx.bubble(this, icon, 4);
+        this.say(low[0] === 'food' ? 'hungry' : 'chirp');
+      }
+    }
+  }
+
+  _behave(dt) {
+    const G = this.game, D = this.data, P = this.model.pose;
+    switch (this.state) {
+      case 'idle':
+        if (this.stateT > this.idleFor && !this.emote) this.think();
+        break;
+      case 'sit':
+        P.sit = 1; P.tailWag = 0.3;
+        if (this.stateT > this.idleFor) { this.setState('idle'); this.idleFor = 0.6; }
+        break;
+      case 'walk': case 'called':
+        if (this.stateT > 14) { this.stop(); this.setState('idle'); this.idleFor = 1; }
+        if (this.state === 'walk' && G.night) { this.stop(); this.sleep(); }
+        break;
+      case 'follow':
+        this.followT -= dt;
+        P.tailWag = 0.8;
+        if (this.followT < 0) { this.stop(); this.setState('idle'); this.idleFor = rand(1.5, 2.5); if (Math.random() < 0.6) this.play(pick(['hop', 'giggle', 'peek'])); }
+        break;
+      case 'pet':
+        this.petT -= dt;
+        P.lidU = 0.55; P.lidL = 0.85; P.tailWag = 1; P.headTilt = 0.2 * Math.sin(G.time * 3); P.lookPitch = 0.12; P.wiggle = 0.25;
+        if (this.petT < 0) { this.setState('idle'); this.idleFor = 2; this.play('giggle'); }
+        break;
+      case 'eat': {
+        const f = this.food;
+        if (!f || f.gone) { this.setState('idle'); this.idleFor = 1; break; }
+        P.headDown = 1;
+        const chew = this.stateT > 0.5;
+        if (chew) P.jaw = 0.5 + 0.5 * Math.sin(this.stateT * 14);
+        this.biteT -= dt;
+        if (this.biteT < 0 && chew) {
+          this.biteT = 0.55; this.bites++;
+          G.audio.sfx('munch');
+          G.fx.crumbs(f.pos.clone().setY(0.25), f.def.crumb, 5);
+          f.bite();
+          if (this.bites >= 3) {
+            const wasFull = D.needs.food > 0.9;
+            D.needs.food = Math.min(1, D.needs.food + 0.45);
+            f.consume();
+            this.food = null;
+            this.setState('idle'); this.idleFor = 2.8;
+            this.faceCamera();
+            G.fx.hearts(this.bubbleAnchor(), 3);
+            this.play(wasFull || Math.random() < 0.3 ? 'burp' : 'hop', true);
+            if (!wasFull) this.play('giggle');
+            this.reward('feed', 2, 0);
+          }
+        }
+        break;
+      }
+      case 'refuse':
+        if (!this.emote) {
+          G.fx.bubble(this, G.icon(this.spec.likes[0]), 3.2);
+          this.setState('idle'); this.idleFor = 2.4;
+        }
+        break;
+      case 'play': {
+        const b = this.toy;
+        if (!b || b.gone || G.night) { this.stop(); this.setState('idle'); this.idleFor = 0.5; this.playKicks = 0; break; }
+        this.target = b.pos.clone(); this.target.y = 0;
+        this.lookTarget = b.pos; this.lookTime = 0.5;
+        P.tailWag = 1;
+        if (this.distTo(b.pos) < this.radius + b.radius + 0.25 && b.pos.y < this.model.dims.height * this.model.scale) {
+          const a = this.heading + rand(-0.7, 0.7);
+          b.kick(Math.sin(a), Math.cos(a), rand(3.2, 5), rand(2.5, 4.5));
+          G.audio.sfx('boing');
+          D.needs.fun = Math.min(1, D.needs.fun + 0.22);
+          this.playKicks++;
+          this.reward('play', 1, 7);
+          this.stop(); this.setState('idle'); this.idleFor = this.playKicks >= 3 ? 3 : 0.7;
+          this.play(pick(['hop', 'cheer', 'giggle']));
+          if (this.playKicks >= 3) this.playKicks = 0;
+        } else if (this.stateT > 9) { this.stop(); this.setState('idle'); this.idleFor = 1; }
+        break;
+      }
+      case 'drowsy':
+        if (!this.emote) { this.setState('sleep'); this.zT = rand(0.5, 2); }
+        break;
+      case 'sleep':
+        P.crouch = 1; P.lidU = 1;
+        this.zT -= dt;
+        if (this.zT < 0) { this.zT = rand(2.2, 3.6); G.fx.zzz(this.bubbleAnchor()); if (Math.random() < 0.35) this.say('snore'); }
+        if (!G.night && this.stateT > 1) this.wakeUp();
+        break;
+      default: break;
+    }
+  }
+
+  _move(dt) {
+    const G = this.game;
+    let want = 0, turnTo = null;
+    const moving = this.target && !this.emote && !['eat', 'pet', 'sleep', 'drowsy', 'sit', 'refuse'].includes(this.state);
+    if (moving) {
+      const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > this.arriveR) {
+        turnTo = Math.atan2(dx, dz);
+        const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
+        want = Math.min(this.walkSpeed * (this.run ? 2 : 1), (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
+      } else if (this.state !== 'follow' && this.state !== 'play') {
+        const cb = this.onArrive; this.target = null; this.onArrive = null;
+        if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
+      }
+    }
+    if (turnTo == null && this.faceTo != null && !this.asleep) {
+      turnTo = this.faceTo;
+      if (Math.abs(angDiff(turnTo, this.heading)) < 0.04) this.faceTo = null;
+    }
+    if (moving) this.faceTo = null;
+    let step = 0;
+    if (turnTo != null && !(this.emoteName === 'spin' && this.emote)) {
+      const d = angDiff(turnTo, this.heading);
+      step = clamp(d, -this.turnSpeed * dt, this.turnSpeed * dt);
+      this.heading += step;
+    }
+    this.turnRate = dt > 0 ? step / dt : 0;
+    const acc = this.walkSpeed * 5;
+    this.speed += clamp(want - this.speed, -acc * dt, acc * dt);
+    this.pos.x += Math.sin(this.heading) * this.speed * dt;
+    this.pos.z += Math.cos(this.heading) * this.speed * dt;
+
+    // keep a little personal space; sleeping dinos are happy to cuddle up
+    for (const o of G.actors) {
+      if (o === this || o.removed) continue;
+      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz), min = (this.radius + o.radius) * (this.asleep || o.asleep ? 0.75 : 1);
+      if (d < min && d > 1e-4) {
+        const push = (min - d) * Math.min(1, dt * 6) * (this.asleep ? 0.2 : 0.6);
+        this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push;
+      }
+    }
+    G.world.clamp(this.pos, this.radius * 0.5);
+    this.model.pose.speed = this.speed;
+    this.model.pose.turn = this.turnRate;
+  }
+
+  _look(dt) {
+    const P = this.model.pose;
+    this.lookTime -= dt;
+    if (this.lookTime < 0) this.lookTarget = null;
+    if (!this.lookTarget || this.asleep || this.state === 'eat') return;
+    const head = this.model.boneWorld('head', _v);
+    const dx = this.lookTarget.x - head.x, dy = this.lookTarget.y - head.y, dz = this.lookTarget.z - head.z;
+    const yaw = angDiff(Math.atan2(dx, dz), this.heading);
+    const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+    P.lookYaw += clamp(yaw, -1.25, 1.25);
+    P.lookPitch += clamp(pitch, -0.6, 0.7);
+    this.model.eyeLook.set(clamp(yaw, -1, 1) * 0.3, clamp(-pitch, -1, 1) * 0.3);
+    // if the thing is behind us, turn the body too
+    if (Math.abs(yaw) > 1.1 && !this.target && this.faceTo == null && this.state === 'idle') this.faceTo = this.heading + yaw;
+  }
+
+  /** Grow up to the next stage with a little celebration. */
+  growTo(stage) {
+    if (stage === this.stage) return;
+    const pose = { ...this.model.pose };
+    this._buildModel(stage);
+    Object.assign(this.model.pose, pose);
+    this.model.snap();
+    this.play('grow', true);
+    this.game.fx.sparkle(this.centre(), 14, 0.7);
+    this.game.fx.stars(this.bubbleAnchor(), 6);
+  }
+
+  dispose() {
+    this.removed = true;
+    this.game.scene.remove(this.model.group);
+    this.model.dispose();
+    if (this.ring) this.game.scene.remove(this.ring);
+  }
+}
+
+const _v = new V3();

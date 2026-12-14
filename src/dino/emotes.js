@@ -1,0 +1,190 @@
+// Emotes: short scripted performances layered on the procedural rig.
+// Each emote is { dur, start?(actor), tick(actor, u, dt), end?(actor) } where
+// u runs 0 → 1. They only write pose *targets*; the model's smoothing makes
+// the motion organic. Keep them friendly and readable – this is how a
+// three-year-old learns what the dinosaur feels.
+
+const TAU = Math.PI * 2;
+const bump = (u, a, b) => (u < a || u > b ? 0 : Math.sin(((u - a) / (b - a)) * Math.PI));
+const ramp = (u, a, b) => Math.min(1, Math.max(0, (u - a) / (b - a)));
+
+export const EMOTES = {
+  hop: {
+    dur: 0.9,
+    start(a) { a.say('happy'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      a.hopY = Math.abs(Math.sin(u * TAU)) * a.hopHeight * (u < 0.5 ? 1 : 0.7);
+      P.squash = Math.sin(u * TAU * 2) * 0.08;
+      P.tailWag = 1; P.jaw = 0.35; P.lidL = 0.5; P.tailLift = 0.6;
+    },
+  },
+
+  roar: {
+    dur: 1.7,
+    start(a) { a.say('roar', 0.22); },
+    tick(a, u) {
+      const P = a.model.pose;
+      const on = bump(u, 0.1, 0.95);
+      P.bodyPitch = 0.16 * on;
+      P.lookPitch = -0.42 * on;
+      P.jaw = ramp(u, 0.1, 0.22) * (1 - ramp(u, 0.82, 0.98));
+      P.shake = u > 0.2 && u < 0.8 ? 0.18 : 0;
+      P.tailLift = on; P.armWave = on * 0.6;
+      if (u > 0.2 && u < 0.3 && a.model.stage === 2) a.game.world.shake = Math.max(a.game.world.shake, 0.5);
+    },
+  },
+
+  giggle: {
+    dur: 1.3,
+    start(a) { a.say('giggle'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.wiggle = 1; P.lidL = 0.85; P.lidU = 0.25; P.tailWag = 1;
+      P.jaw = 0.3 + 0.25 * Math.sin(u * 40);
+      a.hopY = Math.abs(Math.sin(u * TAU * 3)) * a.hopHeight * 0.3;
+    },
+  },
+
+  spin: {
+    dur: 1.0,
+    start(a) { a.say('happy'); a._spinFrom = a.heading; },
+    tick(a, u) {
+      const P = a.model.pose;
+      const e = u * u * (3 - 2 * u);
+      a.heading = a._spinFrom + e * TAU;
+      a.hopY = Math.sin(u * Math.PI) * a.hopHeight * 0.8;
+      P.tailWag = 1; P.jaw = 0.4; P.lidL = 0.6; P.tailLift = 0.5;
+    },
+    end(a) { a.heading = a._spinFrom; },
+  },
+
+  nuzzle: {
+    dur: 1.6,
+    start(a) { a.say('purr'); a.game.fx.hearts(a.bubbleAnchor(), 3); },
+    tick(a, u) {
+      const P = a.model.pose;
+      const on = bump(u, 0, 1);
+      P.lookPitch = 0.25 * on; P.headTilt = 0.35 * Math.sin(u * TAU * 1.5) * on;
+      P.lidU = 0.6 * on; P.lidL = 0.7 * on; P.tailWag = 0.8;
+    },
+  },
+
+  wave: {
+    dur: 1.3,
+    start(a) { a.say('chirp'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.armWave = 1; P.headTilt = 0.25 * Math.sin(u * TAU * 2); P.jaw = 0.25; P.lidL = 0.5; P.tailWag = 0.7;
+      P.nod = 0.6;
+    },
+  },
+
+  yawn: {
+    dur: 2.0,
+    start(a) { a.say('yawn', 0.25); },
+    tick(a, u) {
+      const P = a.model.pose;
+      const on = bump(u, 0.05, 0.95);
+      P.jaw = Math.pow(on, 0.7) * 0.95; P.lidU = 0.5 + 0.5 * on; P.lookPitch = -0.3 * on; P.bodyPitch = 0.05 * on;
+    },
+  },
+
+  shakeNo: {
+    dur: 1.3,
+    start(a) { a.say('no'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.shake = bump(u, 0, 0.8) > 0.2 ? 0.9 : 0; P.lidU = 0.4; P.jaw = 0.15; P.lookPitch = 0.1;
+    },
+  },
+
+  sniff: {
+    dur: 1.4,
+    start(a) { a.say('sniff'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.headDown = 0.75 * bump(u, 0, 1); P.nod = 0.5;
+    },
+  },
+
+  burp: {
+    dur: 0.9,
+    start(a) { a.say('burp', 0.12); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.jaw = bump(u, 0.1, 0.6) * 0.8; P.lookPitch = -0.15; P.squash = bump(u, 0.05, 0.4) * 0.06; P.lidU = 0.3 * bump(u, 0.1, 0.9);
+      if (!a._burped && u > 0.15) { a._burped = true; a.game.fx.puff(a.mouthPos(), 3, 0xd6f5c8, 0.5); }
+    },
+    end(a) { a._burped = false; },
+  },
+
+  dance: {
+    dur: 4.2,
+    start(a) { a.say('happy'); },
+    tick(a, u, dt) {
+      const P = a.model.pose;
+      const t = u * 4.2;
+      const beat = t * (TAU * 2); // two bounces per second
+      a.hopY = Math.max(0, Math.sin(beat)) * a.hopHeight * 0.35;
+      P.bodyRoll = 0.14 * Math.sin(beat * 0.5);
+      P.headTilt = 0.3 * Math.sin(beat * 0.5 + 0.8);
+      P.wiggle = 0.6; P.tailWag = 1; P.jaw = 0.3; P.lidL = 0.6; P.armWave = 0.7;
+      a._noteT = (a._noteT ?? 0) - dt;
+      if (a._noteT < 0) { a._noteT = 0.7; a.game.fx.notes(a.bubbleAnchor(), 1); }
+    },
+  },
+
+  wake: {
+    dur: 2.2,
+    start(a) { a.say('yawn', 0.5); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.crouch = 1 - ramp(u, 0, 0.35);
+      const st = bump(u, 0.3, 1);
+      P.bodyPitch = -0.14 * st; P.tailLift = st; P.jaw = bump(u, 0.45, 0.95) * 0.85; P.lidU = 1 - ramp(u, 0.1, 0.5) * 0.7 - ramp(u, 0.8, 1) * 0.3;
+    },
+  },
+
+  grow: {
+    dur: 1.6,
+    start(a) { a.game.audio.sfx('grow'); },
+    tick(a, u, dt) {
+      const P = a.model.pose;
+      P.squash = Math.sin(u * TAU * 3) * 0.14 * (1 - u);
+      P.tailWag = 1; P.lidL = 0.6; P.jaw = 0.4;
+      a._gT = (a._gT ?? 0) - dt;
+      if (a._gT < 0) { a._gT = 0.12; const p = a.bubbleAnchor(); p.y -= Math.random() * a.model.dims.height * a.model.scale; a.game.fx.sparkle(p, 3, 0.5); }
+    },
+  },
+
+  cheer: {
+    dur: 1.2,
+    start(a) { a.say('happy'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      a.hopY = Math.abs(Math.sin(u * TAU * 1.5)) * a.hopHeight;
+      P.lookPitch = -0.3; P.jaw = 0.5; P.tailWag = 1; P.lidL = 0.7; P.armWave = 1; P.tailLift = 0.8;
+    },
+  },
+
+  peek: { // curious look straight at the player
+    dur: 1.8,
+    start(a) { if (Math.random() < 0.5) a.say('chirp'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.headTilt = 0.32 * Math.sin(u * Math.PI * 2); P.tailWag = 0.5;
+    },
+  },
+
+  shiver: { // shaking off water / snow – also used after a bath
+    dur: 1.1,
+    tick(a, u) {
+      const P = a.model.pose;
+      P.wiggle = 1; P.shake = 0.5; P.lidU = 0.7; P.squash = 0.03 * Math.sin(u * 60);
+    },
+  },
+};
+
+/** Reactions when the child taps a dinosaur, cycled so each tap is a surprise. */
+export const TAP_REACTIONS = ['hop', 'roar', 'giggle', 'spin', 'wave', 'roar', 'nuzzle', 'cheer'];

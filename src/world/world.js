@@ -1,0 +1,441 @@
+// World: sky, ground, scenery, lighting, day/night and camera framing.
+// The playable area is an ellipse on the ground plane (y = 0) centred on the
+// origin; the camera looks at it from +Z. Themes only change colours and the
+// plant mix, so switching place is instant.
+import * as THREE from '../three.js';
+import { GeoBuf, fern, palm, conifer, rock, bush, grassTuft, flower, hill, makeRng, col } from './props.js';
+
+const V3 = THREE.Vector3;
+const lerp = THREE.MathUtils.lerp;
+
+/**
+ * Themes. Colours are sRGB hex. `plants` weights choose what grows around the
+ * paddock; `ground` = [base, dark, light] used by the ground texture.
+ */
+export const THEMES = {
+  valley: {
+    sky: [0x3f93dd, 0xbfe6f7], fog: 0xcdeaf2, ground: [0x7db557, 0x5f9a42, 0x9ccc6e], dirt: 0xb99a6b,
+    hills: [0x5d9a5f, 0x8fbf7a], far: [0x7fa6b8, 0xa9c7d1], volcano: true,
+    leaf: 0x58a646, leafDark: 0x2f6e35, pine: 0x3d7f4a, pineDark: 0x245238, bark: 0x6b4c33, barkLight: 0x9a7a55,
+    rock: [0x7c7a74, 0xa9a69c], grass: [0x4f9440, 0x9ad06a], flowers: [0xff7aa8, 0xffe066, 0xffffff, 0xc58bff],
+    plants: { palm: 3, conifer: 2, fern: 4, bush: 2, rock: 2 },
+  },
+  beach: {
+    sky: [0x2f9fe6, 0xc9f1ff], fog: 0xd8f3fb, ground: [0xecd9a0, 0xdcc486, 0xf7eac0], dirt: 0xe2cc94,
+    hills: [0x6fb072, 0xa4d08a], far: [0x86b9d6, 0xb6dbe8], water: true,
+    leaf: 0x5cb04c, leafDark: 0x2f7a3a, pine: 0x3d7f4a, pineDark: 0x245238, bark: 0x7a5a3c, barkLight: 0xa88962,
+    rock: [0x9a8f80, 0xc7bca8], grass: [0x7fae58, 0xbcd98a], flowers: [0xff9f5a, 0xff6f91, 0xffffff],
+    plants: { palm: 6, fern: 1, bush: 1, rock: 3 },
+  },
+  snow: {
+    sky: [0x6aa9e0, 0xe6f4fb], fog: 0xe9f5fb, ground: [0xf3f8fb, 0xdde9f0, 0xffffff], dirt: 0xcfdde6,
+    hills: [0xcfe0ea, 0xffffff], far: [0xb4cbe0, 0xe2eef5], snowfall: true,
+    leaf: 0x4b8f5e, leafDark: 0x2b5a45, pine: 0x3c7a5e, pineDark: 0x234a40, bark: 0x5e4a3a, barkLight: 0x8a7460,
+    rock: [0x8b949c, 0xdfe8ee], grass: [0xa8c8b8, 0xe6f2ee], flowers: [0xffffff, 0xbfe3ff],
+    plants: { conifer: 7, rock: 3, bush: 1 },
+  },
+  desert: {
+    sky: [0x4aa0de, 0xfbe3b8], fog: 0xf6e2c0, ground: [0xe0b071, 0xc9955a, 0xf0c98e], dirt: 0xd19e62,
+    hills: [0xc98654, 0xe8b27a], far: [0xd9a37c, 0xf0cfa6], volcano: true,
+    leaf: 0x7fa650, leafDark: 0x4d7a3a, pine: 0x6d8f4e, pineDark: 0x46653a, bark: 0x7d5a3a, barkLight: 0xa98560,
+    rock: [0xa8704a, 0xdba070], grass: [0x9aa65a, 0xd6d28a], flowers: [0xff7a5a, 0xffd94a],
+    plants: { rock: 6, palm: 2, bush: 2, fern: 1 },
+  },
+};
+export const THEME_IDS = Object.keys(THEMES);
+
+const SKY_VERT = `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const SKY_FRAG = `
+uniform vec3 top; uniform vec3 bottom; varying vec3 vDir;
+void main(){ float h = clamp(vDir.y * 1.6 + 0.08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.7)), 1.0); }`;
+
+function softCircleTexture(inner = 0.0, color = '255,255,255') {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 64 * inner, 64, 64, 64);
+  gr.addColorStop(0, `rgba(${color},1)`); gr.addColorStop(1, `rgba(${color},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function cloudTexture() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const g = cv.getContext('2d');
+  const blobs = [[70, 78, 44], [118, 62, 56], [170, 76, 46], [140, 88, 40], [96, 90, 36], [200, 90, 30], [44, 92, 28]];
+  for (const [x, y, r] of blobs) {
+    const gr = g.createRadialGradient(x, y - r * 0.2, r * 0.2, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function groundTexture(theme) {
+  const N = 512;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const hex = (h) => '#' + h.toString(16).padStart(6, '0');
+  g.fillStyle = hex(theme.ground[0]); g.fillRect(0, 0, N, N);
+  const rnd = makeRng(99);
+  // wrap-around dabs so the texture tiles seamlessly
+  const dab = (x, y, rx, ry, rot, style) => {
+    g.fillStyle = style;
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      if (x + ox < -rx * 2 || x + ox > N + rx * 2 || y + oy < -ry * 2 || y + oy > N + ry * 2) continue;
+      g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, rot, 0, 7); g.fill();
+    }
+  };
+  for (let i = 0; i < 260; i++) dab(rnd() * N, rnd() * N, 14 + rnd() * 40, 10 + rnd() * 26, rnd() * 3, hex(theme.ground[rnd() < 0.5 ? 1 : 2]) + '30');
+  for (let i = 0; i < 2600; i++) {
+    const c = theme.ground[1 + Math.floor(rnd() * 2)];
+    dab(rnd() * N, rnd() * N, 1 + rnd() * 2.2, 2 + rnd() * 5, (rnd() - 0.5) * 0.9, hex(c) + '66');
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.anisotropy = 4;
+  return t;
+}
+
+export class World {
+  /**
+   * @param {THREE.Scene} scene
+   * @param {THREE.PerspectiveCamera} camera
+   */
+  constructor(scene, camera) {
+    this.scene = scene;
+    this.camera = camera;
+    this.bounds = { rx: 7.5, rz: 4.2 };
+    this.themeId = null;
+    this.night = 0; // 0 day … 1 night (smoothed)
+    this.nightTarget = 0;
+    this.time = 0;
+    this.camBase = new V3(0, 5, 14);
+    this.camLook = new V3(0, 0.9, 0);
+    this.camFocus = null; // {pos, look} temporary close-up
+    this.camPos = new V3(0, 5, 14);
+    this.camLookCur = new V3(0, 0.9, 0);
+    this.shake = 0;
+
+    // --- sky dome
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
+      vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), this.skyMat);
+    this.sky.renderOrder = -10;
+    scene.add(this.sky);
+    scene.fog = new THREE.Fog(0xffffff, 40, 110);
+
+    // --- lights
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.4);
+    this.sun = new THREE.DirectionalLight(0xffffff, 2.4);
+    this.sun.position.set(6, 12, 7);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 40 });
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.03;
+    scene.add(this.hemi, this.sun, this.sun.target);
+
+    // --- sun, moon, stars, clouds
+    const glow = softCircleTexture(0.15);
+    this.sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xfff3c4, fog: false, depthWrite: false }));
+    this.sunSprite.scale.setScalar(26); this.sunSprite.position.set(-38, 46, -80); scene.add(this.sunSprite);
+    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: softCircleTexture(0.72), color: 0xfdfbe8, fog: false, depthWrite: false, transparent: true, opacity: 0 }));
+    this.moon.scale.setScalar(12); this.moon.position.set(30, 44, -80); scene.add(this.moon);
+    const starPos = [];
+    const sr = makeRng(5);
+    for (let i = 0; i < 260; i++) {
+      const a = sr() * Math.PI * 2, e = 0.08 + sr() * 1.3;
+      starPos.push(Math.cos(a) * Math.cos(e) * 100, Math.sin(e) * 100, Math.sin(a) * Math.cos(e) * 100 - 10);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, sizeAttenuation: true, transparent: true, opacity: 0, fog: false, depthWrite: false, map: glow }));
+    scene.add(this.stars);
+    this.clouds = [];
+    const ct = cloudTexture();
+    for (let i = 0; i < 7; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, fog: false, depthWrite: false, transparent: true, opacity: 0.9 }));
+      const sc = 22 + sr() * 22;
+      s.scale.set(sc, sc * 0.5, 1);
+      s.position.set(-90 + i * 30 + sr() * 12, 26 + sr() * 22, -85 - sr() * 10);
+      s.userData.speed = 0.25 + sr() * 0.35;
+      scene.add(s); this.clouds.push(s);
+    }
+    // fireflies for cosy nights
+    const fp = [];
+    for (let i = 0; i < 40; i++) fp.push((sr() - 0.5) * 22, 0.4 + sr() * 2.6, (sr() - 0.5) * 14);
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
+    this.fireflyBase = fp.slice();
+    this.fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xfff6a0, size: 0.22, transparent: true, opacity: 0, depthWrite: false, map: glow, blending: THREE.AdditiveBlending, fog: false }));
+    scene.add(this.fireflies);
+
+    // --- ground + scenery (rebuilt per theme)
+    this.groundMat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+    this.ground = null;
+    this.sceneryMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+    this.scenery = null;
+    this.farMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
+    this.far = null;
+    this.water = null;
+    this.snow = null;
+    this.smoke = [];
+    this.decor = new THREE.Group();
+    scene.add(this.decor);
+
+    this.dayCol = { hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color(), top: new THREE.Color(), bottom: new THREE.Color(), fog: new THREE.Color() };
+    this.nightCol = {
+      hemiSky: new THREE.Color(0x6f86c9), hemiGround: new THREE.Color(0x2c3550), sun: new THREE.Color(0xa9c0ff),
+      top: new THREE.Color(0x0e1a44), bottom: new THREE.Color(0x3b4f8f), fog: new THREE.Color(0x2c3d73),
+    };
+  }
+
+  setTheme(id) {
+    if (!THEMES[id]) id = 'valley';
+    if (id === this.themeId) return;
+    this.themeId = id;
+    const T = THEMES[id];
+    this.theme = T;
+    for (const k of ['ground', 'scenery', 'far', 'water', 'snow']) {
+      if (this[k]) { this.scene.remove(this[k]); this[k].geometry.dispose(); this[k] = null; }
+    }
+    for (const s of this.smoke) this.scene.remove(s);
+    this.smoke = [];
+
+    this.dayCol.top.set(T.sky[0]); this.dayCol.bottom.set(T.sky[1]); this.dayCol.fog.set(T.fog);
+    this.dayCol.hemiSky.set(0xffffff).lerp(new THREE.Color(T.sky[1]), 0.35);
+    this.dayCol.hemiGround.set(T.ground[0]).multiplyScalar(0.75);
+    this.dayCol.sun.set(0xfff1d8);
+
+    // ground: big disc, vertex colours darken it away from the clearing
+    if (this.groundMat.map) this.groundMat.map.dispose();
+    this.groundMat.map = groundTexture(T);
+    this.groundMat.needsUpdate = true;
+    const gg = new THREE.CircleGeometry(80, 48);
+    gg.rotateX(-Math.PI / 2);
+    const uv = gg.attributes.uv; // CircleGeometry maps 0..1 across the disc – fine for tiling via texture.repeat
+    const gc = new Float32Array(gg.attributes.position.count * 3);
+    for (let i = 0; i < gg.attributes.position.count; i++) {
+      const r = Math.hypot(gg.attributes.position.getX(i), gg.attributes.position.getZ(i));
+      const k = r < 1 ? 1.06 : 0.86;
+      gc[i * 3] = gc[i * 3 + 1] = gc[i * 3 + 2] = k;
+    }
+    gg.setAttribute('color', new THREE.BufferAttribute(gc, 3));
+    void uv;
+    this.ground = new THREE.Mesh(gg, this.groundMat);
+    this.ground.receiveShadow = true;
+    this.scene.add(this.ground);
+
+    this._buildScenery(T);
+    this._applyLight();
+  }
+
+  _buildScenery(T) {
+    const rnd = makeRng(THEME_IDS.indexOf(this.themeId) * 977 + 11);
+    const pal = {
+      leaf: col(T.leaf), leafDark: col(T.leafDark), pine: col(T.pine), pineDark: col(T.pineDark), bark: col(T.bark), barkLight: col(T.barkLight),
+      grassDark: col(T.grass[0]), grassLight: col(T.grass[1]),
+    };
+    const rockA = col(T.rock[0]), rockB = col(T.rock[1]);
+    const buf = new GeoBuf();
+    const kinds = Object.entries(T.plants);
+    const total = kinds.reduce((a, [, w]) => a + w, 0);
+    const pick = () => { let r = rnd() * total; for (const [k, w] of kinds) { r -= w; if (r <= 0) return k; } return kinds[0][0]; };
+    const RX = 9.4, RZ = 6.2; // scenery keeps clear of the largest play ellipse
+    for (let i = 0; i < 150; i++) {
+      const a = rnd() * Math.PI * 2;
+      const ring = 1.06 + Math.pow(rnd(), 1.6) * 2.4;
+      const x = Math.cos(a) * RX * ring, z = Math.sin(a) * RZ * ring - 0.5;
+      const front = z > 2.5; // towards the camera: keep things low so nothing hides the dinos
+      if (front && (Math.abs(x) < 8 || z > 9)) continue;
+      const at = new V3(x, 0, z);
+      let k = pick();
+      if (front && (k === 'palm' || k === 'conifer')) k = rnd() < 0.5 ? 'fern' : 'rock';
+      const depth = Math.max(0, Math.min(1, (-z + 4) / 16));
+      if (k === 'palm') palm(buf, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
+      else if (k === 'conifer') conifer(buf, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
+      else if (k === 'fern') fern(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
+      else if (k === 'bush') bush(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
+      else rock(buf, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
+    }
+    // grass tufts + flowers sprinkled everywhere, including the play area edge
+    for (let i = 0; i < 420; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 2.6;
+      const x = Math.cos(a) * RX * r, z = Math.sin(a) * RZ * r;
+      if (z > 8.5) continue;
+      const inside = (x * x) / (RX * RX) + (z * z) / (RZ * RZ) < 0.85;
+      if (inside && rnd() < 0.55) continue;
+      if (rnd() < 0.14 && T.flowers) flower(buf, new V3(x, 0, z), 0.16 + rnd() * 0.14, rnd, pal, col(T.flowers[Math.floor(rnd() * T.flowers.length)]));
+      else grassTuft(buf, new V3(x, 0, z), 0.14 + rnd() * 0.2, rnd, pal);
+    }
+    // mid-distance hills
+    const hl = col(T.hills[0]), hh = col(T.hills[1]);
+    for (let i = 0; i < 9; i++) {
+      const x = -52 + i * 13 + rnd() * 6;
+      hill(buf, new V3(x, -0.5, -30 - rnd() * 14), 10 + rnd() * 8, 4 + rnd() * 5, rnd, hl, hh);
+    }
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) hill(buf, new V3(sx * (30 + i * 12 + rnd() * 6), -0.5, -14 + i * 4 - rnd() * 8), 9 + rnd() * 6, 3 + rnd() * 4, rnd, hl, hh);
+    this.scenery = new THREE.Mesh(buf.build(), this.sceneryMat);
+    this.scenery.castShadow = true;
+    this.scenery.receiveShadow = true;
+    this.scene.add(this.scenery);
+
+    // far mountains: unlit so they stay hazy
+    const far = new GeoBuf();
+    const fl = col(T.far[0]), fh = col(T.far[1]);
+    for (let i = 0; i < 8; i++) hill(far, new V3(-84 + i * 24 + rnd() * 8, -1, -78 - rnd() * 10), 20 + rnd() * 12, 12 + rnd() * 12, rnd, fl, fh, this.themeId === 'snow' || rnd() < 0.4 ? col(0xffffff) : null);
+    if (T.volcano) {
+      const at = new V3(26, -1, -70);
+      hill(far, at, 22, 26, rnd, col(0x6d5a58).lerp(fl, 0.4), col(0x4f4040).lerp(fl, 0.3), null, 0.2);
+      this.volcanoTop = new V3(at.x, 20.5, at.z);
+      const puff = softCircleTexture(0.1);
+      for (let i = 0; i < 6; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xf3ece6, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+        s.userData.t = i / 6;
+        this.scene.add(s); this.smoke.push(s);
+      }
+    }
+    this.far = new THREE.Mesh(far.build(), this.farMat);
+    this.scene.add(this.far);
+
+    if (T.water) {
+      const wg = new THREE.PlaneGeometry(260, 60, 1, 1); wg.rotateX(-Math.PI / 2);
+      this.water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x3fb6d8, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }));
+      this.water.position.set(0, 0.03, -42);
+      this.scene.add(this.water);
+    }
+    if (T.snowfall) {
+      const n = 320, p = [];
+      for (let i = 0; i < n; i++) p.push((rnd() - 0.5) * 40, rnd() * 14, (rnd() - 0.5) * 26);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      this.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false, map: softCircleTexture(0.3) }));
+      this.snow.frustumCulled = false;
+      this.scene.add(this.snow);
+    }
+  }
+
+  setNight(on, instant = false) {
+    this.nightTarget = on ? 1 : 0;
+    if (instant) { this.night = this.nightTarget; this._applyLight(); }
+  }
+
+  _applyLight() {
+    const n = this.night, D = this.dayCol, N = this.nightCol;
+    this.skyMat.uniforms.top.value.copy(D.top).lerp(N.top, n);
+    this.skyMat.uniforms.bottom.value.copy(D.bottom).lerp(N.bottom, n);
+    this.scene.fog.color.copy(D.fog).lerp(N.fog, n);
+    this.hemi.color.copy(D.hemiSky).lerp(N.hemiSky, n);
+    this.hemi.groundColor.copy(D.hemiGround).lerp(N.hemiGround, n);
+    this.hemi.intensity = lerp(1.5, 1.0, n);
+    this.sun.color.copy(D.sun).lerp(N.sun, n);
+    this.sun.intensity = lerp(2.5, 0.9, n);
+    this.sunSprite.material.opacity = 1 - n;
+    this.moon.material.opacity = n;
+    this.stars.material.opacity = n * 0.95;
+    this.fireflies.material.opacity = n * 0.95;
+    for (const c of this.clouds) c.material.opacity = lerp(0.9, 0.25, n);
+    this.farMat.color.setScalar(lerp(1, 0.32, n));
+  }
+
+  /** Pick play-area size and camera distance for the current viewport. */
+  resize(width, height, bottomInset = 0) {
+    const aspect = width / height;
+    const cam = this.camera;
+    const small = Math.min(width, height) < 520; // phones: zoom in a little
+    const t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
+    this.bounds.rx = lerp(3.6, small ? 6.2 : 7.4, t);
+    this.bounds.rz = lerp(5.2, small ? 3.3 : 4.2, t);
+    cam.aspect = aspect;
+    cam.fov = lerp(46, 32, t);
+    cam.updateProjectionMatrix();
+    const { rx, rz } = this.bounds;
+    const pitch = lerp(0.42, 0.36, t);
+    const look = new V3(0, 0.8, -0.2);
+    const pts = [
+      [-rx - 0.6, 0, 0], [rx + 0.6, 0, 0], [0, 0, rz + 0.5], [-rx * 0.75, 0, rz * 0.75], [rx * 0.75, 0, rz * 0.75],
+      [0, 3.4, -rz], [-rx * 0.7, 2.6, -rz * 0.7], [rx * 0.7, 2.6, -rz * 0.7],
+    ].map((p) => new V3(...p));
+    const lowY = -1 + (2 * (bottomInset + 12)) / height;
+    const v = new V3();
+    let d = 7;
+    for (; d < 60; d += 0.25) {
+      cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
+      cam.lookAt(look);
+      cam.updateMatrixWorld();
+      let ok = true;
+      for (const p of pts) {
+        v.copy(p).project(cam);
+        if (Math.abs(v.x) > 0.97 || v.y > 0.86 || v.y < lowY) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+    this.camBase.copy(cam.position);
+    this.camLook.copy(look);
+    if (!this.camFocus) { this.camPos.copy(this.camBase); this.camLookCur.copy(look); }
+  }
+
+  /** Temporarily move the camera (close-ups). Pass null to return to the overview. */
+  focus(pos, look) { this.camFocus = pos ? { pos: pos.clone(), look: look.clone() } : null; }
+
+  /** Clamp a point into the play ellipse (optionally shrunk by a margin). */
+  clamp(p, margin = 0) {
+    const rx = Math.max(0.5, this.bounds.rx - margin), rz = Math.max(0.5, this.bounds.rz - margin);
+    const k = (p.x * p.x) / (rx * rx) + (p.z * p.z) / (rz * rz);
+    if (k > 1) { const s = 1 / Math.sqrt(k); p.x *= s; p.z *= s; }
+    return p;
+  }
+
+  randomPoint(rnd = Math.random, margin = 0.8) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
+    return new V3(Math.cos(a) * (this.bounds.rx - margin) * r, 0, Math.sin(a) * (this.bounds.rz - margin) * r);
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (this.night !== this.nightTarget) {
+      const dir = Math.sign(this.nightTarget - this.night);
+      this.night = THREE.MathUtils.clamp(this.night + dir * dt * 0.6, 0, 1);
+      this._applyLight();
+    }
+    for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 110) c.position.x = -110; }
+    if (this.smoke.length) {
+      for (const s of this.smoke) {
+        s.userData.t = (s.userData.t + dt * 0.07) % 1;
+        const u = s.userData.t;
+        s.position.set(this.volcanoTop.x + u * 9 + Math.sin(u * 9) * 1.2, this.volcanoTop.y + u * 16, this.volcanoTop.z);
+        s.scale.setScalar(5 + u * 12);
+        s.material.opacity = 0.55 * Math.sin(Math.PI * u) * lerp(1, 0.4, this.night);
+      }
+    }
+    if (this.night > 0.01) {
+      const p = this.fireflies.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        p.setXYZ(i, this.fireflyBase[i * 3] + Math.sin(this.time * 0.5 + i) * 0.7, this.fireflyBase[i * 3 + 1] + Math.sin(this.time * 0.8 + i * 2.1) * 0.35, this.fireflyBase[i * 3 + 2] + Math.cos(this.time * 0.4 + i * 1.3) * 0.7);
+      }
+      p.needsUpdate = true;
+    }
+    if (this.snow) {
+      const p = this.snow.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        let y = p.getY(i) - dt * (0.9 + (i % 5) * 0.12);
+        if (y < 0) y += 14;
+        p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(this.time + i) * dt * 0.25);
+      }
+      p.needsUpdate = true;
+    }
+    if (this.water) this.water.position.y = 0.03 + Math.sin(this.time * 0.8) * 0.015;
+
+    // camera easing + gentle idle drift so the diorama feels alive
+    const target = this.camFocus ?? { pos: this.camBase, look: this.camLook };
+    const k = 1 - Math.exp(-dt * 3.2);
+    this.camPos.lerp(target.pos, k);
+    this.camLookCur.lerp(target.look, k);
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    const sh = this.shake * this.shake * 0.12;
+    this.camera.position.set(
+      this.camPos.x + Math.sin(this.time * 0.23) * 0.12 + Math.sin(this.time * 47) * sh,
+      this.camPos.y + Math.sin(this.time * 0.31) * 0.06 + Math.sin(this.time * 53) * sh,
+      this.camPos.z,
+    );
+    this.camera.lookAt(this.camLookCur);
+  }
+}
