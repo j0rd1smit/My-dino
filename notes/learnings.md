@@ -97,3 +97,12 @@ Add to this list whenever something surprising costs time.
 - A 404 for an optional file is logged by the browser as a console error, and the smoke test
   counts console errors. Optional files (`version.json`) therefore exist in the repo with a
   placeholder instead of being "maybe there".
+- **Pages deploy flakes seen on day one.** (1) `deploy-pages` failed with "No artifacts named
+  github-pages were found" half a second after `upload-pages-artifact` succeeded: the
+  artifact list lags behind the upload. The workflow now pauses 10 s and tries a second
+  time after 45 s. (2) "Re-run failed jobs" then failed with "Multiple artifacts named
+  github-pages": each attempt uploads again and the old one is still there. The artifact
+  name now contains `github.run_attempt`, so re-runs work.
+- Read a failed job with `gh api repos/<owner>/<repo>/actions/jobs/<job id>/logs` and grep
+  for `##[error]`; job ids come from `…/actions/runs/<run id>/jobs` (re-runs:
+  `…/runs/<run id>/attempts/<n>/jobs`).
