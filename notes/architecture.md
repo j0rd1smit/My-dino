@@ -223,3 +223,27 @@ the paddock ellipse; deterministic, so everybody finds the same place every nigh
 after morning. `Actor.sleep()` → state `tobed` (walk) → `_lieDown()` → `drowsy` → `sleep`;
 a sleeping actor keeps gliding to its bed spot, so beds may move (new baby, rotated
 screen). Without beds (`spot()` returns null) the old sleep-where-you-stand still works.
+
+## Close-up visit (`src/scenes/visit.js`), mode `visit`
+
+`Game.openVisit()` → `Visit.open(actor)`: the actor is `frozen` (its own brain is off) and
+gets a `poseHook` that `Actor.update` calls after `_behave` – that is how a scene poses a
+dinosaur it holds. Fingers arrive through the normal pointer code: `_pickActor` also reports
+the part that was hit (`game.pickPart`: 0 hips, 1 chest, 2 head) → `visit.tap(part)` /
+`visit.rubbing(part, dt)`. `visit.feed(type)` runs the hand-feeding sequence
+(`fly → bite ×3` or `no`). The HUD treats it like dress-up: a tray (`data-open="visit"`)
+whose own button closes it.
+
+`Game._closeUp(actor, turn, tight, lookK)` is the one close-up camera (dress-up, growing,
+visit). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
+`Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
+close-up through `Game._endCloseUp()`.
+
+## Toys (`src/world/items.js`)
+
+`TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in game.js). Each toy that
+dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampoline`,
+`findToy` = ball) that `Actor.think()` asks in order, and one or two actor states:
+`chase` (bubble), `fetch` → `carry` (stick), `tobounce` → `bounce` (trampoline), `play`
+(ball). A toy claims its user (`claimedBy` / `user` / `carrier`) and lets go by itself when
+the actor's `toy` or state no longer matches, so a tap or a call never leaves a toy stuck.

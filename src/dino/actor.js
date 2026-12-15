@@ -85,7 +85,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry'].includes(this.state); }
 
   // ----------------------------------------------------------- helpers
   _place() {
@@ -243,6 +243,12 @@ export class Actor {
       if (food.likedBy(this)) { this._goEat(food); return; }
       if (!this.refused.has(food.uid) && this.distTo(food.pos) < 5 && Math.random() < 0.7) { this._goSniff(food); return; }
     }
+    const bub = G.items.findBubble(this);
+    if (bub) { this._goChase(bub); return; }
+    const stick = G.items.findStick(this);
+    if (stick) { this._goFetch(stick); return; }
+    const tramp = G.items.findTrampoline(this);
+    if (tramp && (this.cool.tramp ?? 0) <= 0 && (D.needs.fun < 0.95 || Math.random() < 0.6)) { this._goBounce(tramp); return; }
     const ball = G.items.findToy(this);
     if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
 
@@ -293,6 +299,12 @@ export class Actor {
         d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z) - o.sepR - o.sepOff);
       }
       for (const o of G.obstacles ?? []) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius);
+      const Z = G.zone;
+      if (Z) { // not into the camera's view of a close-up
+        const ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez || 1;
+        const u = clamp(((p.x - Z.a.x) * ex + (p.z - Z.a.z) * ez) / el, 0, 1);
+        d = Math.min(d, Math.hypot(p.x - Z.a.x - ex * u, p.z - Z.a.z - ez * u) - Z.r - this.sepR);
+      }
       if (d > bd) { bd = d; best = p; }
       if (d > this.sepR + this.sepOff + 0.6) break; // roomy enough: no need to look further
     }
@@ -328,6 +340,53 @@ export class Actor {
     this.run = true; this.arriveR = this.radius + ball.radius + 0.05; this.onArrive = null;
     this.target = ball.pos.clone();
     this.playKicks = this.playKicks ?? 0;
+  }
+
+  /** Run after a soap bubble and pop it with a jump. */
+  _goChase(bubble) {
+    bubble.claimedBy = this;
+    this.toy = bubble;
+    this.setState('chase');
+    this.run = true; this.arriveR = 0.08; this.onArrive = null;
+    this.target = new V3(bubble.pos.x, 0, bubble.pos.z);
+    if (Math.random() < 0.5) this.say('chirp');
+  }
+
+  /** Climb onto the trampoline and bounce. */
+  _goBounce(tramp) {
+    tramp.user = this;
+    this.toy = tramp;
+    this.lookTarget = tramp.pos; this.lookTime = 3;
+    this.goTo(tramp.pos, { run: true, arrive: 0.15, state: 'tobounce', then: () => {
+      if (tramp.gone || tramp.user !== this) { this.setState('idle'); this.idleFor = 0.5; return; }
+      this.setState('bounce'); this.bounces = 0; this.bounceT = 0;
+      this.say('happy');
+    } });
+  }
+
+  /** Run for the stick, carry it back to the child and drop it there. */
+  _goFetch(stick) {
+    stick.claimedBy = this;
+    this.toy = stick;
+    this.lookTarget = stick.pos; this.lookTime = 6;
+    this.say('chirp');
+    this.goTo(stick.pos, { run: true, arrive: this.reach * 0.75, state: 'fetch', then: () => {
+      if (stick.gone || stick.carrier || stick.claimedBy !== this) { this.toy = null; this.setState('idle'); this.idleFor = 0.5; return; }
+      stick.carrier = this;
+      this.game.audio.sfx('pop', { gain: 0.5 });
+      const b = this.game.world.bounds;
+      const home = this.game.world.clamp(new V3(clamp(this.pos.x * 0.35, -b.rx * 0.5, b.rx * 0.5), 0, b.rz * 0.82), this.radius * 0.6);
+      this.goTo(home, { run: true, arrive: 0.25, state: 'carry', then: () => {
+        // "here you are!"
+        this.faceCamera();
+        this.setState('idle'); this.idleFor = 3.2;
+        this.toy = null;
+        if (stick.carrier === this) stick.drop(this);
+        this.play('cheer', true); this.play('hop');
+        this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.3);
+        this.reward('play', 2, 18);
+      } });
+    } });
   }
 
   /** Wander over to one of the decorations, sniff it and set it off. Returns false if there is none. */
@@ -382,6 +441,7 @@ export class Actor {
     P.tailWag = mood > 0.75 ? 0.25 : 0;
 
     if (!this.frozen) this._behave(dt);
+    this.poseHook?.(P, dt); // a scene that holds this dinosaur (close-up visit) poses it here
 
     // emotes play on top of whatever state we are in
     if (this.emote) {
@@ -505,6 +565,58 @@ export class Actor {
         } else if (this.stateT > 9) { this.stop(); this.setState('idle'); this.idleFor = 1; }
         break;
       }
+      case 'tobounce': case 'fetch': case 'carry': {
+        const t = this.toy;
+        P.tailWag = 1;
+        if (this.state === 'carry') { P.lookPitch = -0.16; P.jaw = 0.3; P.tailLift = 0.7; }
+        if (!t || t.gone || G.night || this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
+        break;
+      }
+      case 'bounce': {
+        const tr = this.toy;
+        if (!tr || tr.gone || tr.user !== this || G.night) { this.toy = null; this.setState('idle'); this.idleFor = 0.5; break; }
+        this.pos.x += (tr.pos.x - this.pos.x) * Math.min(1, dt * 6); this.pos.z += (tr.pos.z - this.pos.z) * Math.min(1, dt * 6);
+        const T = 0.74;
+        this.bounceT += dt;
+        const n = Math.floor(this.bounceT / T), u = (this.bounceT % T) / T;
+        this.hopY = tr.top + Math.sin(u * Math.PI) * Math.max(0.75, this.hopHeight * 2.3);
+        P.squash = u < 0.12 || u > 0.9 ? -0.14 : 0.07;
+        P.tailWag = 1; P.jaw = 0.45; P.lidL = 0.6; P.armWave = 1; P.tailLift = 0.6;
+        this.heading += dt * 1.5; // turn a little with every bounce: show all sides
+        if (n > this.bounces) {
+          this.bounces = n;
+          tr.bounce(0.7 + this.stage * 0.3);
+          G.audio.sfx('boing', { gain: 0.8 });
+          if (this.stage === 2) G.world.shake = Math.max(G.world.shake, 0.3);
+          if (Math.random() < 0.45) this.say('giggle');
+          if (n >= 5) { // that was fun: make room for the next one
+            D.needs.fun = Math.min(1, D.needs.fun + 0.3);
+            this.reward('play', 1, 18);
+            this.cool.tramp = 14;
+            tr.user = null; this.toy = null;
+            this.goTo(this._freeSpot(), { run: true, then: () => { this.faceCamera(); this.play('cheer'); this.setState('idle'); this.idleFor = 2; } });
+          }
+        }
+        break;
+      }
+      case 'chase': {
+        const b = this.toy;
+        if (!b || b.gone || b.claimedBy !== this || G.night) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.3; break; }
+        // aim so that the nose (not the tummy) ends up under the bubble
+        const dx = b.pos.x - this.pos.x, dz = b.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
+        const back = Math.min(d, this.reach * 0.75);
+        this.target.set(b.pos.x - (dx / d) * back, 0, b.pos.z - (dz / d) * back);
+        this.lookTarget = b.pos; this.lookTime = 0.5;
+        P.tailWag = 1; P.jaw = 0.2;
+        if (d < this.reach + b.radius + 0.3) {
+          this.stop(); this.toy = null;
+          this.facePoint(b.pos);
+          this.setState('idle'); this.idleFor = 0.85;
+          this._pounce = b;
+          this.play('pounce', true);
+        } else if (this.stateT > 7) { b.claimedBy = null; this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.6; }
+        break;
+      }
       case 'drowsy':
         if (!this.emote && (this.faceTo == null || this.stateT > 3)) { this.setState('sleep'); this.zT = rand(0.5, 2); }
         break;
@@ -536,7 +648,7 @@ export class Actor {
         turnTo = Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
         want = Math.min(this.walkSpeed * (this.run ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play') {
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }
@@ -559,7 +671,7 @@ export class Actor {
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
 
     // keep some personal space (shoulder and hip circles); whoever sleeps or is held still stays put
-    if (!this.asleep && !this.frozen) {
+    if (!this.asleep && !this.frozen && this.state !== 'bounce') {
       const sx = Math.sin(this.heading) * this.sepOff, sz = Math.cos(this.heading) * this.sepOff;
       const k = Math.min(1, dt * 6) * 0.5;
       for (const o of G.actors) {
@@ -580,6 +692,25 @@ export class Actor {
       const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
       const d = Math.hypot(dx, dz), min = this.radius * 0.7 + o.radius;
       if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
+    }
+    for (const o of G.items.tramps) { // walk round the trampoline unless it is your turn
+      if (this.toy === o || o.gone) continue;
+      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz), min = this.radius * 0.7 + o.radius;
+      if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
+    }
+    // a close-up is going on: keep out of the strip between the camera and its star
+    const Z = G.zone;
+    if (Z && Z.owner !== this && !this.asleep && !this.frozen) {
+      const ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez || 1;
+      const u = clamp(((this.pos.x - Z.a.x) * ex + (this.pos.z - Z.a.z) * ez) / el, 0, 1);
+      let dx = this.pos.x - (Z.a.x + ex * u), dz = this.pos.z - (Z.a.z + ez * u), d = Math.hypot(dx, dz);
+      const min = Z.r + this.sepR;
+      if (d < min) {
+        if (d < 1e-3) { dx = -ez; dz = ex; d = Math.hypot(dx, dz) || 1; }
+        const push = (min - d) * Math.min(1, dt * 5);
+        this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push;
+      }
     }
     // stay inside the paddock; glide (not jump) back in if we start outside it
     if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5); this.pos.lerp(c, Math.min(1, dt * 5)); }

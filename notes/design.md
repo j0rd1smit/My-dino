@@ -163,3 +163,19 @@ over. Decisions that came out of it:
   long bodies stay out of each other; idle dinosaurs standing in somebody's way walk to a free
   spot; a call lines everybody up side by side across the front; following a finger ends in
   a ring of noses around the finger instead of bodies on top of it.
+- **Bubbles are a chase.** "The bubbles have little impact on them." Bubbles now hang about
+  at nose height for a quarter of a minute; every free dinosaur picks its own bubble, runs
+  after it and pops it with a jump (`chase` state + `pounce` emote).
+- **A visit with one dinosaur.** "Zoom in on a specific one and feed it, give it a belly rub,
+  pet it." The bar has a button that shows the *face of the dinosaur it goes to* (the one
+  touched last) with a heart. It brings the camera right up to that animal: stroking the
+  head makes it purr and close its eyes, rubbing the body makes it flop down and wriggle,
+  taps do tricks (a tap on the nose can make it sneeze), and the food pictures hand food
+  straight to its mouth (wrong food: sniff, head shake, thought bubble with the right food).
+  Arrows go to the next dinosaur; the same button (or 45 s of nothing) goes back. While any
+  close-up is on screen the strip between camera and star is kept free of other dinosaurs
+  (`game.zone`).
+- **More toys that change what they do**, handed out by gift boxes so they do not all come
+  at once: a trampoline (they queue up, bounce five times, big ones shake the ground) and a
+  stick (one runs for it, carries it back in its mouth and drops it at the child's side;
+  tap the stick to throw it again).

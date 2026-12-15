@@ -61,7 +61,8 @@ svg { width: 100%; height: 100%; display: block; }
   transition: opacity .3s;
 }
 .cat.food { --c: #ff9d3c; } .cat.toys { --c: #3f9bff; } .cat.dress { --c: #b57bff; }
-.cat.place { --c: #45c46a; } .cat.sleep { --c: #4a5fc4; } .cat.call { --c: #ff5d7a; }
+.cat.place { --c: #45c46a; } .cat.sleep { --c: #4a5fc4; } .cat.call { --c: #ff5d7a; } .cat.visit { --c: #ffd166; }
+.cat.visit > canvas { width: 96%; height: 96%; }
 #hud[data-night="1"] .cat:not(.sleep) { display: none; }
 #hud[data-night="1"] .cat.sleep { --c: #ffb43c; --btn: clamp(72px, calc(17 * var(--vmin)), 128px); animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.07); } }

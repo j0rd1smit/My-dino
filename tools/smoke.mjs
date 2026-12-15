@@ -62,6 +62,30 @@ check('dress-up opens', await state('(game.hud._cat("dress"), game.mode)') === '
 await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
 await state('game.hud.closeTray()');
+
+// bubbles are chased and popped; a visit feeds one dinosaur by hand
+await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("bubbles"), window.__n = game.items.bubbles.length)');
+await until('game.actors[0].state === "chase" || game.actors[0].emoteName === "pounce"');
+await until('game.items.bubbles.length < window.__n');
+check('bubbles are chased and popped', true);
+await state('game.items.clear()');
+check('a visit opens', await state('(game.hud._cat("visit"), game.mode)') === 'visit' && await state('game.visit.actor === game.actors[0] && game.actors[0].frozen'));
+await state('(game.actors[0].data.needs.food = 0.2, window.__xp = game.actors[0].data.xp, game.visit.feed(game.actors[0].spec.likes[0]))');
+await until('!game.visit.food && game.actors[0].data.needs.food > 0.5');
+check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > window.__xp'));
+await state('game.hud.closeTray()');
+check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
+
+// new toys: trampoline and fetching stick (they come out of gift boxes)
+await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
+await until('game.actors[0].state === "bounce"');
+check('the trampoline is bounced on', true);
+await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');
+await until('game.items.sticks[0]?.carrier === game.actors[0]');
+await until('game.items.sticks[0]?.home === true');
+check('the stick is fetched and brought back', true);
+await state('game.items.clear()');
+
 // zoom: the wheel (or a pinch) comes closer, and night brings back the overview
 await page.mouse.move(512, 420); await page.mouse.wheel(0, -400);
 await page.waitForTimeout(200);

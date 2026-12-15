@@ -7,6 +7,7 @@ import { SPECIES } from '../dino/species.js';
 import { resolvePalette, mulberry32 } from '../dino/skin.js';
 import { outfitPreview, OUTFITS } from '../dino/outfits.js';
 import { makeDecor, DECOR_IDS } from '../world/decor.js';
+import { makeItemMesh, TOY_IDS } from '../world/items.js';
 
 const V3 = THREE.Vector3;
 const hex = (h) => '#' + (h >>> 0).toString(16).padStart(6, '0').slice(-6);
@@ -390,8 +391,8 @@ export class RewardScene {
     this.lidV = new V3((Math.random() - 0.5) * 2, 6.5, -2.5);
     // what was inside?
     let obj;
-    if (OUTFITS[id] || DECOR_IDS.includes(id)) {
-      obj = OUTFITS[id] ? outfitPreview(id) : makeDecor(id);
+    if (OUTFITS[id] || DECOR_IDS.includes(id) || TOY_IDS.includes(id)) {
+      obj = OUTFITS[id] ? outfitPreview(id) : DECOR_IDS.includes(id) ? makeDecor(id) : makeItemMesh(id);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new V3()), c = box.getCenter(new V3());
       const holder = new THREE.Group();

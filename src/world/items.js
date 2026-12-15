@@ -58,6 +58,25 @@ const BUILDERS = {
       return cols[Math.floor(a * 6) % 6];
     });
   },
+  stick(b) { // a fetching stick with one last leaf on it
+    const wood = col(0xa5733f), dark = col(0x7a4f28);
+    const cyl = new THREE.CylinderGeometry(0.05, 0.06, 0.9, 8);
+    b.add(cyl, M4([0, 0.06, 0], [1, 1, 1], [0, 0, Math.PI / 2]), (v) => (Math.abs(v.y) > 0.4 ? dark : wood));
+    const twig = new THREE.CylinderGeometry(0.025, 0.035, 0.24, 6);
+    b.add(twig, M4([0.16, 0.15, 0], [1, 1, 1], [0, 0, -0.7]), () => wood);
+    frond(b, new V3(0.24, 0.23, 0), new V3(0.7, 0.7, 0.15).normalize(), new V3(0, 0, 1), 0.22, 0.08, 2.5, col(0x2f7a35), col(0x6fc24e), 3);
+    cyl.dispose(); twig.dispose();
+  },
+  trampoline(b) {
+    const blue = col(0x2f7fe0), white = col(0xffffff), yellow = col(0xffd23f), red = col(0xff6f5e), grey = col(0x8a93a3);
+    const mat = new THREE.CylinderGeometry(0.78, 0.78, 0.04, 24);
+    b.add(mat, M4([0, 0.26, 0], [1, 1, 1]), (v) => (Math.hypot(v.x, v.z) < 0.28 ? white : blue));
+    const rim = new THREE.TorusGeometry(0.82, 0.09, 8, 24);
+    b.add(rim, M4([0, 0.26, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), (v) => (Math.floor(((Math.atan2(v.y, v.x) + Math.PI) / Math.PI) * 4) % 2 ? yellow : red));
+    const leg = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(leg, M4([Math.cos(a) * 0.74, 0.13, Math.sin(a) * 0.74], [1, 1, 1]), () => grey); }
+    mat.dispose(); rim.dispose(); leg.dispose();
+  },
 };
 
 /** A fresh mesh for an item type (shared geometry). */
@@ -74,6 +93,9 @@ export const FOODS = {
   fish: { crumb: 0x8fd0f0, scale: 1 },
 };
 export const FOOD_IDS = Object.keys(FOODS);
+/** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick'];
+export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
 
 let UID = 1;
 
@@ -174,11 +196,14 @@ class Bubble {
   constructor(items, pos) {
     this.items = items; this.type = 'bubble';
     this.pos = pos.clone();
-    this.vel = new V3(rand(-0.6, 0.6), rand(0.5, 1.1), rand(-0.4, 0.4));
+    this.vel = new V3(rand(-0.9, 0.9), rand(0.5, 1.1), rand(-0.6, 0.6));
     this.radius = rand(0.22, 0.4);
+    this.floatY = rand(0.6, 1.5); // bubbles hang about at nose height, so they can be chased
+    this.claimedBy = null; // the dinosaur that is after this one
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('bubble'), transparent: true, depthWrite: false, fog: false }));
+    this.sprite.material.color.setHSL(Math.random(), 0.55, 0.86); // soap-bubble shimmer, so they show against the trees
     this.sprite.renderOrder = 15;
-    this.gone = false; this.age = 0; this.life = rand(7, 12); this.phase = Math.random() * 6;
+    this.gone = false; this.age = 0; this.life = rand(14, 22); this.phase = Math.random() * 6;
     items.game.scene.add(this.sprite);
   }
 
@@ -194,13 +219,14 @@ class Bubble {
   update(dt) {
     const g = this.items.game;
     this.age += dt;
-    this.vel.y += (0.25 - this.vel.y) * dt * 0.8;
+    this.vel.y += ((this.floatY - this.pos.y) * 0.9 + Math.sin(this.age * 1.7 + this.phase) * 0.25 - this.vel.y) * dt * 1.6;
     this.pos.x += (this.vel.x + Math.sin(this.age * 1.3 + this.phase) * 0.3) * dt;
     this.pos.y += this.vel.y * dt;
-    this.pos.z += this.vel.z * dt;
-    this.vel.x *= Math.exp(-dt * 0.4); this.vel.z *= Math.exp(-dt * 0.4);
-    if (this.pos.y > 5.5 || this.age > this.life) { this.pop(); return; }
-    g.world.clamp(this.pos, -1);
+    this.pos.z += (this.vel.z + Math.cos(this.age * 1.1 + this.phase) * 0.2) * dt;
+    this.vel.x *= Math.exp(-dt * 0.5); this.vel.z *= Math.exp(-dt * 0.5);
+    if (this.age > this.life) { this.pop(); return; }
+    if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
+    g.world.clamp(this.pos, 0.5);
     const s = this.radius * 2 * Math.min(1, this.age * 5) * (1 + 0.05 * Math.sin(this.age * 6 + this.phase));
     this.sprite.position.copy(this.pos);
     this.sprite.scale.set(s, s, 1);
@@ -219,12 +245,148 @@ class Bubble {
   }
 }
 
+/** A little trampoline: dinosaurs take turns to bounce on it. */
+class Trampoline {
+  constructor(items, pos) {
+    this.items = items; this.type = 'trampoline';
+    this.pos = pos.clone(); this.pos.y = 0;
+    this.radius = 0.85; this.top = 0.28;
+    this.mesh = makeItemMesh('trampoline');
+    this.mesh.position.copy(this.pos);
+    this.y = 4; this.vy = 0; this.landed = false;
+    this.user = null; this.dip = 0; this.idle = 0; this.gone = false; this.pop = 0.01;
+    items.game.scene.add(this.mesh);
+  }
+
+  /** A dinosaur landed on the mat. */
+  bounce(strength = 1) { this.dip = Math.min(1, 0.6 * strength); this.idle = 0; }
+
+  update(dt) {
+    const g = this.items.game;
+    if (!this.landed) {
+      this.vy -= 18 * dt; this.y += this.vy * dt;
+      if (this.y <= 0) { this.y = 0; this.landed = true; g.audio.sfx('boing'); g.fx.puff(this.pos.clone().setY(0.15), 5); this.dip = 0.5; }
+    }
+    this.pop += (1 - this.pop) * Math.min(1, dt * 9);
+    this.dip *= Math.exp(-dt * 7);
+    if (this.user && (this.user.removed || this.user.toy !== this || !['tobounce', 'bounce'].includes(this.user.state))) this.user = null;
+    this.idle = this.user ? 0 : this.idle + dt;
+    const s = this.pop;
+    this.mesh.position.set(this.pos.x, this.y, this.pos.z);
+    this.mesh.scale.set(s * (1 + this.dip * 0.06), s * (1 - this.dip * 0.5), s * (1 + this.dip * 0.06));
+  }
+
+  remove() { this.gone = true; this.items.game.scene.remove(this.mesh); }
+}
+
+/** A stick to fetch: a dinosaur runs for it, carries it back in its mouth and drops it at the front. */
+class Stick {
+  constructor(items, pos) {
+    this.items = items; this.type = 'stick';
+    this.radius = 0.35;
+    this.pos = new V3(); this.vel = new V3();
+    this.mesh = makeItemMesh('stick');
+    this.mesh.rotation.order = 'YXZ';
+    this.carrier = null; this.claimedBy = null; this.gone = false; this.idle = 0; this.spin = 0; this.flying = true;
+    items.game.scene.add(this.mesh);
+    this.throwTo(pos);
+  }
+
+  /** Fly in a high arc from the child's side of the park to a spot. */
+  throwTo(p) {
+    const w = this.items.game.world;
+    const from = new V3(p.x * 0.3, 1.2, w.bounds.rz + 1.5);
+    this.carrier = null; this.claimedBy = null; this.home = false;
+    this.pos.copy(from);
+    const T = 1.0;
+    this.vel.set((p.x - from.x) / T, 13 * T * 0.5 - from.y / T, (p.z - from.z) / T);
+    this.flying = true; this.idle = 0; this.spin = 9;
+  }
+
+  update(dt) {
+    const g = this.items.game;
+    if (this.carrier) {
+      const a = this.carrier;
+      if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.flying = true; this.vel.set(0, 0, 0); }
+      else { // held across the mouth
+        a.mouthPos(this.pos);
+        this.pos.y -= 0.03;
+        this.mesh.position.copy(this.pos);
+        this.mesh.rotation.set(0, a.heading, 0.12);
+        this.mesh.scale.setScalar(Math.min(1.1, Math.max(0.5, a.model.scale * 1.15)));
+        return;
+      }
+    }
+    if (this.flying) {
+      this.vel.y -= 13 * dt;
+      this.pos.addScaledVector(this.vel, dt);
+      this.mesh.rotation.z += this.spin * dt;
+      if (this.pos.y <= 0.02) {
+        this.pos.y = 0.02;
+        if (this.vel.y < -3) { this.vel.y *= -0.3; this.vel.x *= 0.5; this.vel.z *= 0.5; this.spin *= 0.4; g.audio.sfx('plop', { gain: 0.6 }); }
+        else { this.flying = false; this.mesh.rotation.z = 0; g.world.clamp(this.pos, 0.6); }
+      }
+    } else this.idle += dt;
+    if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
+    this.mesh.position.copy(this.pos);
+    this.mesh.scale.setScalar(1);
+  }
+
+  /** The carrier lets go: the stick plops down in front of it and waits to be thrown again. */
+  drop(actor) {
+    this.carrier = null; this.claimedBy = null; this.home = true;
+    this.flying = true; this.spin = 3; this.idle = 0;
+    this.vel.set(Math.sin(actor.heading) * 1.3, 1.6, Math.cos(actor.heading) * 1.3);
+  }
+
+  remove() { this.gone = true; this.items.game.scene.remove(this.mesh); }
+}
+
 export class Items {
   constructor(game) {
     this.game = game;
     this.foods = [];
     this.balls = [];
     this.bubbles = [];
+    this.tramps = [];
+    this.sticks = [];
+  }
+
+  /** Put the trampoline down (there is only one: a second tap moves it). */
+  spawnTrampoline(pos = null) {
+    const w = this.game.world;
+    const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.4, w.bounds.rx * 0.4), 0, rand(-w.bounds.rz * 0.3, w.bounds.rz * 0.3));
+    w.clamp(p, 1.1);
+    for (const t of this.tramps) t.remove();
+    this.tramps = [new Trampoline(this, p)];
+    this._wake(0.4, 1.4);
+    return this.tramps[0];
+  }
+
+  /** Throw the stick (there is only one: a second tap throws it again). */
+  spawnStick(pos = null) {
+    const w = this.game.world;
+    const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.6, w.bounds.rx * 0.6), 0, rand(-w.bounds.rz * 0.6, w.bounds.rz * 0.2));
+    w.clamp(p, 0.8);
+    if (this.sticks.length) this.sticks[0].throwTo(p); else this.sticks.push(new Stick(this, p));
+    for (const a of this.game.actors) if (!a.busy) { a.lookTarget = this.sticks[0].pos; a.lookTime = 3; }
+    this._wake(0.9, 1.5);
+    return this.sticks[0];
+  }
+
+  /** Idle dinosaurs look up from what they were (not) doing. */
+  _wake(a, b) { for (const o of this.game.actors) if (o.state === 'idle' || o.state === 'sit') o.idleFor = Math.min(o.idleFor, o.stateT + rand(a, b)); }
+
+  /** The trampoline, if nobody is on it. */
+  findTrampoline(actor) {
+    const t = this.tramps[0];
+    return t && !t.gone && t.landed && (!t.user || t.user === actor) ? t : null;
+  }
+
+  /** The stick, if it lies about and nobody else is fetching it. */
+  findStick(actor) {
+    const s = this.sticks[0];
+    return s && !s.gone && !s.flying && !s.carrier && !s.home && (!s.claimedBy || s.claimedBy === actor) ? s : null;
   }
 
   /** Drop food at a point (defaults to a random spot towards the front). */
@@ -256,7 +418,22 @@ export class Items {
     const w = this.game.world;
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.4, w.bounds.rx * 0.4), 0, rand(0, w.bounds.rz * 0.5));
     for (let i = 0; i < n && this.bubbles.length < 30; i++) this.bubbles.push(new Bubble(this, new V3(p.x + rand(-0.8, 0.8), 0.5 + rand(0, 1.2), p.z + rand(-0.6, 0.6))));
-    for (const a of this.game.actors) { if (!a.busy) { a.lookTarget = this.bubbles[this.bubbles.length - 1].pos; a.lookTime = 4; } }
+    for (const a of this.game.actors) {
+      if (a.busy) continue;
+      a.lookTarget = this.bubbles[this.bubbles.length - 1].pos; a.lookTime = 4;
+      if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.3, 1.3)); // "ooh, bubbles!"
+    }
+  }
+
+  /** A bubble for this dinosaur to run after: the nearest one nobody else is chasing. */
+  findBubble(actor) {
+    let best = null, bd = 1e9;
+    for (const b of this.bubbles) {
+      if (b.gone || b.age < 0.5 || (b.claimedBy && b.claimedBy !== actor)) continue;
+      const d = actor.distTo(b.pos);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
   }
 
   /** Nearest food this actor could care about: liked + free first, else anything unclaimed. */
@@ -289,23 +466,26 @@ export class Items {
     };
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone) test(b, b.radius * 1.5 + 0.1, 'ball');
+    for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     return best;
   }
 
   update(dt) {
-    for (const list of [this.foods, this.balls, this.bubbles]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     // a ball nobody has touched for a long while rolls away to keep the park tidy
     const b = this.balls[0];
     if (b && b.idle > 90) { this.game.fx.puff(b.pos, 6); b.remove(); }
+    for (const t of [...this.tramps, ...this.sticks]) if (t.idle > 120) { this.game.fx.puff(t.pos.clone().setY(0.3), 6); t.remove(); }
   }
 
   clear() {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    this.foods = []; this.balls = []; this.bubbles = [];
+    for (const t of [...this.tramps, ...this.sticks]) t.remove();
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = [];
   }
 }
 

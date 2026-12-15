@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
-import { Items, FOOD_IDS } from './world/items.js';
+import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor } from './dino/actor.js';
@@ -18,6 +18,7 @@ import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
+import { Visit } from './scenes/visit.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -30,9 +31,9 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  */
 const STAR_STEPS = [4, 7, 10, 12, 14, 16, 18, 20, 22, 24];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
-/** Gift boxes hand these out in this order (outfits and places, mixed). */
+/** Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed). */
 export const UNLOCK_ORDER = [
-  'cowboy', 'flowerbed', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'mushrooms', 'snow', 'flower', 'pond',
+  'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
@@ -45,7 +46,7 @@ export class Game {
     this.save = save;
     this.params = params ?? new URLSearchParams();
     this.time = 0;
-    this.mode = 'intro'; // intro → play ⇄ dress / reward
+    this.mode = 'intro'; // intro → play ⇄ dress / visit / reward
     this.started = false;
     this.night = false;
     this.actors = [];
@@ -90,6 +91,7 @@ export class Game {
     this.items = new Items(this);
     this.icons = new Icons();
     this.rewards = new RewardScene(this);
+    this.visit = new Visit(this);
     this.mic = new Mic(() => this.callAll(true));
     this.raycaster = new THREE.Raycaster();
 
@@ -158,7 +160,7 @@ export class Game {
   setMode(mode) {
     this.mode = mode;
     this.hud.setMode(mode);
-    if (mode !== 'play') this.pointers.clear();
+    if (mode !== 'play' && mode !== 'visit') this.pointers.clear();
   }
 
   /** Called once from the first tap on the start screen (unlocks sound). */
@@ -189,6 +191,7 @@ export class Game {
     this.decor?.layout();
     if (this.beds?.on) this.beds.layout();
     if (this.dressing) this._dressCamera();
+    this.visit?.frame();
   }
 
   // ------------------------------------------------------------ dinosaurs
@@ -253,6 +256,7 @@ export class Game {
     if (this.selected && this.selected !== actor) this.selected.ring = null;
     this.selected = actor;
     this.zoomFollow = actor; // a zoomed-in camera goes along with whoever was touched last
+    this.hud.refreshVisit?.();
     if (!actor) { this.ring.material.opacity = 0; this.scene.remove(this.ring); return; }
     actor.ring = this.ring;
     this.scene.add(this.ring);
@@ -308,16 +312,20 @@ export class Game {
     const d = dinoText(actor.data.sp);
     this.hud.showBanner(actor, d.name, t('growing', { name: d.name }));
     this.speech.say(t('growing', { name: d.say }));
-    // the others make room and watch from the back, so the star of the show is not hidden behind a big friend
+    this.makeRoom(actor, 8);
+  }
+
+  /** The others step back and watch, so the star of a close-up is not hidden behind a big friend. */
+  makeRoom(actor, seconds = 8) {
     for (const o of this.actors) {
       if (o === actor || o.busy || o.asleep) continue;
-      o.stop(); o.setState('idle'); o.idleFor = 8; o.lookTarget = actor.pos; o.lookTime = 8;
-      const room = actor.radius + o.radius + 1.6;
+      o.stop(); o.setState('idle'); o.idleFor = seconds; o.lookTarget = actor.pos; o.lookTime = seconds;
+      const room = actor.sepR + actor.sepOff + o.sepR + o.sepOff + 1.2;
       const dx = o.pos.x - actor.pos.x, dz = o.pos.z - actor.pos.z, d = Math.hypot(dx, dz) || 1;
       if (d < room || dz > -0.2) {
         const side = dx >= 0 ? 1 : -1;
         const p = new V3(actor.pos.x + side * room * (0.75 + Math.random() * 0.4), 0, actor.pos.z - room * (0.5 + Math.random() * 0.4));
-        o.goTo(p, { run: true, then: () => { o.facePoint(actor.pos); o.setState('idle'); o.idleFor = 6; } });
+        o.goTo(p, { run: true, then: () => { o.facePoint(actor.pos); o.setState('idle'); o.idleFor = seconds * 0.75; } });
       } else o.facePoint(actor.pos);
     }
   }
@@ -370,7 +378,7 @@ export class Game {
       a.frozen = false; a.growing = false;
       a.setState('idle'); a.idleFor = 1.5;
       this.growShow = null;
-      if (this.mode === 'play' && !this.rewards.active) this.world.focus(null);
+      if (this.mode === 'play' && !this.rewards.active) this._endCloseUp();
       // more than one step at once (a long cuddle while it waited)? then the next show follows
       if (stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(2, () => this._grow(a)); }
     }
@@ -479,6 +487,9 @@ export class Game {
     } else if (DECOR_IDS.includes(id)) {
       if (!this.decor.has(id)) { this.decor.toggle(id); this.save.decor = [...this.decor.items.keys()]; }
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
+    } else if (TOY_IDS.includes(id)) { // a new toy: straight into the park, so it is clear what it does
+      for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
+      this.after(0.8, () => this.useItem(id));
     }
     this.persist();
   }
@@ -498,6 +509,7 @@ export class Game {
   // ----------------------------------------------------------- HUD actions
   get outfitsOwned() { return Object.keys(OUTFITS).filter((id) => STARTER_OUTFITS.includes(id) || this.save.unlocked.includes(id)); }
   get themesOwned() { return Object.keys(THEMES).filter((id) => id === 'valley' || this.save.unlocked.includes(id)); }
+  get toysOwned() { return TOY_IDS.filter((id) => STARTER_TOYS.includes(id) || this.save.unlocked.includes(id)); }
   get decorOwned() { return DECOR_IDS.filter((id) => STARTER_DECOR.includes(id) || this.save.unlocked.includes(id)); }
 
   /** Place tray: a picture of a place switches the scenery, a decoration is put in / taken out. */
@@ -531,6 +543,12 @@ export class Game {
     } else if (id === 'bubbles') {
       this.items.spawnBubbles(pos, 9);
       this.audio.sfx('pop', { gain: 0.6 });
+    } else if (id === 'trampoline') {
+      this.items.spawnTrampoline(pos);
+      this.audio.sfx('whoosh');
+    } else if (id === 'stick') {
+      this.items.spawnStick(pos);
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.party();
     }
@@ -556,6 +574,7 @@ export class Game {
     this.audio.sfx(on ? 'night' : 'morning');
     this.hud.setNight(on);
     this.hud.closeTray();
+    if (this.mode === 'visit') this.closeVisit();
     this.world.resetZoom();
     this.beds.show(on);
     if (on) {
@@ -653,16 +672,21 @@ export class Game {
   _dressCamera() { if (this.dressing) this._closeUp(this.dressing, 0.55); }
 
   /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
-  _closeUp(a, turn = 0.7) {
+  _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28) {
     const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
     const cam = this.camera;
     const vf = Math.tan((cam.fov * Math.PI) / 360), hf = vf * cam.aspect;
-    const d = Math.max((L * 0.62) / hf, (h * 1.25) / vf, 2.6);
-    const look = new V3(a.pos.x, h * 0.28, a.pos.z);
+    const d = Math.max((L * 0.62) / hf, (h * 1.25) / vf, 2.6) * tight;
+    const look = new V3(a.pos.x, h * lookK, a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
     this.world.focus(pos, look);
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
+    // nobody may stroll through the picture: the strip between the camera and its star is kept free
+    this.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
   }
+
+  /** Back from a close-up to the park view. */
+  _endCloseUp() { this.zone = null; this.world.focus(null); }
 
   dressNext(dir) {
     const awake = this.actors.filter((a) => !a.asleep);
@@ -695,8 +719,40 @@ export class Game {
   closeDress() {
     if (this.dressing) { this.dressing.frozen = false; this.dressing.lookTime = 1; this.dressing = null; }
     this.ringT = 3;
-    this.world.focus(null);
+    this._endCloseUp();
     if (this.mode === 'dress') this.setMode('play');
+  }
+
+  // ------------------------------------------------------- close-up visit
+  /** Who the visit button would go to: the one touched last, else whoever stands nearest the child. */
+  visitCandidate() {
+    const awake = this.actors.filter((a) => !a.asleep && !a.removed);
+    if (!awake.length) return null;
+    return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
+  }
+
+  openVisit() {
+    const a = this.visitCandidate();
+    if (!a || this.growShow || this.rewards.active) return false;
+    this.setMode('visit');
+    this.visit.open(a);
+    return true;
+  }
+
+  visitNext(dir) {
+    const awake = this.actors.filter((a) => !a.asleep);
+    if (awake.length < 2) return;
+    const i = awake.indexOf(this.visit.actor);
+    this.visit.open(awake[(i + dir + awake.length) % awake.length]);
+    this.audio.sfx('whoosh');
+    this.hud.refreshVisit();
+  }
+
+  closeVisit() {
+    this.visit.close();
+    this.ringT = 3;
+    this._endCloseUp();
+    if (this.mode === 'visit') this.setMode('play');
   }
 
   // ----------------------------------------------------------------- input
@@ -714,15 +770,18 @@ export class Game {
     return inside ? this.world.clamp(p, 0.4) : p;
   }
 
+  /** The dinosaur under a ray (and in this.pickPart which part of it: 0 hips, 1 chest, 2 head). */
   _pickActor(ray) {
     let best = null, bt = Infinity;
     for (const a of this.actors) {
-      for (const s of a.model.hitSpheres()) {
+      const spheres = a.model.hitSpheres();
+      for (let i = 0; i < spheres.length; i++) {
+        const s = spheres[i];
         _v.set(s.x, s.y, s.z).sub(ray.origin);
         const tt = _v.dot(ray.direction);
         if (tt < 0) continue;
         const d2 = _v.lengthSq() - tt * tt, r = s.r * 1.15 + 0.12;
-        if (d2 < r * r && tt < bt) { bt = tt; best = a; }
+        if (d2 < r * r && tt < bt) { bt = tt; best = a; this.pickPart = i; }
       }
     }
     return best;
@@ -818,6 +877,7 @@ export class Game {
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
+        else if (it.kind === 'stick') { this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again
         else {
           const dx = ray.direction.x + rand(-0.35, 0.35), dz = ray.direction.z;
           const n = Math.hypot(dx, dz) || 1;
@@ -829,7 +889,8 @@ export class Game {
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
     const a = this._pickActor(ray);
-    if (a) { P.kind = 'dino'; P.actor = a; return; }
+    if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
+    if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
     if (this.mode !== 'play') return;
     const dc = this.decor.pick(ray);
     if (dc) { P.kind = 'decor'; this.decor.poke(dc); return; }
@@ -858,6 +919,10 @@ export class Game {
       if (a === this.dressing) { if (!a.emote) a.play('giggle', true); } else if (!a.asleep) { this._dressTarget(a); this.audio.sfx('pop'); }
       return;
     }
+    if (this.mode === 'visit') {
+      if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this.visit.open(a); this.audio.sfx('pop'); this.hud.refreshVisit(); }
+      return;
+    }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }
@@ -866,7 +931,12 @@ export class Game {
     this._pinch();
     for (const P of this.pointers.values()) {
       P.t += dt;
-      if (P.kind === 'dino' && this.mode === 'play') {
+      if (P.kind === 'dino' && this.mode === 'visit') {
+        if (P.moved > 22 || P.t > 0.32) {
+          const a = this._pickActor(this._ray(P.x, P.y));
+          if (a && a === this.visit.actor) { this.visit.rubbing(this.pickPart, dt); P.petted = true; }
+        }
+      } else if (P.kind === 'dino' && this.mode === 'play') {
         if (P.moved > 22 || P.t > 0.32) {
           const a = this._pickActor(this._ray(P.x, P.y));
           if (a && a !== P.actor) P.actor = a; // slid over to a friend
@@ -923,6 +993,7 @@ export class Game {
     this.beds.update(dt);
     this._zoomFollowStep(dt);
     this.rewards.update(dt);
+    this.visit.update(dt);
     if (this.present) {
       const P = this.present;
       P.t += dt;
@@ -951,6 +1022,7 @@ export class Game {
     // a forgotten dress-up close-up goes back to the park by itself (no dead ends)
     this.idle = (this.idle ?? 0) + dt;
     if (this.mode === 'dress' && this.idle > 45) { if (this.hud.open === 'dress') this.hud.closeTray(); else this.closeDress(); }
+    if (this.mode === 'visit' && this.idle > 45) { if (this.hud.open === 'visit') this.hud.closeTray(); else this.closeVisit(); }
 
     // autosave
     this.saveT += dt;

@@ -28,7 +28,6 @@ function copyCanvas(src, cls = '') {
   return c;
 }
 
-const TOYS = ['ball', 'bubbles', 'music'];
 
 export class Hud {
   constructor(root, game) {
@@ -68,7 +67,7 @@ export class Hud {
     this.tray = el('div', 'tray hidden');
     this.bar = el('div', 'bar');
     this.cats = {};
-    for (const id of ['food', 'toys', 'dress', 'place', 'sleep', 'call']) {
+    for (const id of ['food', 'toys', 'dress', 'place', 'visit', 'sleep', 'call']) {
       const b = el('button', `round cat ${id}`);
       this.cats[id] = b;
       this.bar.append(b);
@@ -88,7 +87,7 @@ export class Hud {
   }
 
   _labels() {
-    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', call: 'a_call' };
+    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', visit: 'a_visit', call: 'a_call' };
     for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
@@ -102,6 +101,7 @@ export class Hud {
   setMode(mode) {
     this.root.dataset.mode = mode;
     if (mode !== 'dress' && this.open === 'dress') this._closeTrayDom();
+    if (mode !== 'visit' && this.open === 'visit') this._closeTrayDom();
     if (mode === 'reward') this.closeTray();
   }
 
@@ -124,9 +124,27 @@ export class Hud {
     this._setPic(this.cats.dress, I.outfit('party'));
     this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
+    this.refreshVisit();
     this._labels();
     if (this.open) this._fillTray(this.open);
     if (this.albumOpen) this._fillAlbum();
+  }
+
+  /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
+  refreshVisit() {
+    const G = this.game, b = this.cats.visit;
+    const a = G.visit?.actor ?? G.visitCandidate?.();
+    b.hidden = !G.actors.length;
+    if (!a) return;
+    const key = `${a.id}:${a.stage}`;
+    if (b.dataset.who === key) return;
+    b.dataset.who = key;
+    const src = G.icons.dino(a.data.sp, a.data.seed, a.stage);
+    const cv = el('canvas'); cv.width = cv.height = 192;
+    const g = cv.getContext('2d');
+    g.drawImage(src, -10, -4, 212, 212);
+    g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
+    this._setPic(b, cv);
   }
 
   _setPic(btn, canvas) {
@@ -142,6 +160,7 @@ export class Hud {
     if (this.open === id) { this.closeTray(); return; }
     this.closeTray();
     if (id === 'dress' && !G.openDress()) return;
+    if (id === 'visit' && !G.openVisit()) return;
     this.open = id;
     this.root.dataset.open = id;
     this.cats[id].classList.add('on');
@@ -163,6 +182,7 @@ export class Hud {
     const was = this.open;
     this._closeTrayDom();
     if (was === 'dress') this.game.closeDress();
+    if (was === 'visit') this.game.closeVisit();
   }
 
   _fillTray(cat) {
@@ -178,10 +198,16 @@ export class Hud {
       return b;
     };
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
-    if (cat === 'toys') for (const id of TOYS) add(id, id === 'ball' ? I.item('ball') : I.symbol(id), { drag: id !== 'music' });
+    if (cat === 'toys') for (const id of G.toysOwned) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
     if (cat === 'place') {
       for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
       for (const id of G.decorOwned) add(id, I.decor(id), { on: G.decor.has(id) });
+    }
+    if (cat === 'visit') { // hand-feeding: every food, straight to the mouth
+      const many = G.actors.filter((a) => !a.asleep).length > 1;
+      if (many) add('<', svgIcon('left'), { cls: 'arrow' });
+      for (const f of FOOD_IDS) add(f, I.item(f));
+      if (many) add('>', svgIcon('right'), { cls: 'arrow' });
     }
     if (cat === 'dress') {
       const o = G.dressing?.data.outfit ?? {};
@@ -208,6 +234,8 @@ export class Hud {
     const G = this.game;
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
+    } else if (this.open === 'visit') {
+      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else G.visit.feed(id);
     } else if (this.open === 'place') G.usePlace(id);
     else G.useItem(id);
   }

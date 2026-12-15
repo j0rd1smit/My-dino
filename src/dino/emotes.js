@@ -177,6 +177,38 @@ export const EMOTES = {
     },
   },
 
+  pounce: { // jump up and snap at a soap bubble (actor._pounce = the bubble)
+    dur: 0.75,
+    tick(a, u) {
+      const P = a.model.pose;
+      a.hopY = Math.sin(Math.min(1, u / 0.85) * Math.PI) * a.hopHeight * 1.35;
+      P.lookPitch = -0.5 * bump(u, 0, 0.8); P.bodyPitch = 0.14 * bump(u, 0, 0.7);
+      P.jaw = u < 0.42 ? 0.8 * ramp(u, 0.05, 0.35) : 0.1; P.tailLift = 1; P.tailWag = 1; P.armWave = 0.8;
+      P.squash = u < 0.12 ? -0.1 : u > 0.85 ? -0.08 : 0.06;
+      const b = a._pounce;
+      if (b && u > 0.42) {
+        a._pounce = null;
+        if (!b.gone) {
+          b.pop();
+          a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.08);
+          a.reward('play', 1, 14);
+          a.say('giggle');
+        }
+      }
+    },
+    end(a) { a._pounce = null; },
+  },
+
+  tickle: { // belly rub: flop down, wriggle and kick
+    dur: 1.2,
+    start(a) { a.say('giggle'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.sit = 1; P.wiggle = 1; P.bodyRoll = 0.22 * Math.sin(u * TAU * 3); P.headTilt = 0.3 * Math.sin(u * TAU * 2 + 1);
+      P.jaw = 0.4 + 0.25 * Math.sin(u * 44); P.lidU = 0.3; P.lidL = 0.9; P.tailWag = 1; P.armWave = 1; P.lookPitch = -0.2;
+    },
+  },
+
   // ---- the not-so-sunny feelings: short, mild, and every one of them ends well ----
   grumble: { // cross: stamp, snort, frown
     dur: 1.5,
