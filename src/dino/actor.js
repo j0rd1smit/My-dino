@@ -611,7 +611,12 @@ export class Actor {
         if (this.stateT > this.idleFor) { this.setState('idle'); this.idleFor = 0.6; }
         break;
       case 'walk': case 'called':
-        if (this.stateT > 14) { this.stop(); this.setState('idle'); this.idleFor = 1; }
+        if (this.stateT > 14) {
+          this.stop(); this.setState('idle'); this.idleFor = 1;
+          // on its way to a meal and its spot is taken (a friend, a decoration): close enough, it eats from here; else it lets go
+          const f = this.food;
+          if (f && !f.gone) { if (this.distTo(f.pos) < this.reach + 1.2) { this.facePoint(f.pos); this.setState('eat'); this.bites = 0; this.biteT = 0.55; } else this.food = null; }
+        }
         if (this.state === 'walk' && G.night) { this.stop(); this.sleep(); }
         break;
       case 'tobed': { // sleepy walk to the own bed (the bed may still shift a little while the family settles)

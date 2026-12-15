@@ -120,6 +120,7 @@ export class Squabble {
       const p = this._mid(); p.y = 0;
       const cam = G.camera.position, to = new V3(cam.x - p.x, 0, cam.z - p.z);
       if (to.lengthSq() > 0.01) p.addScaledVector(to.normalize(), 0.45 + 0.25 * Math.min(a.model.scale, b.model.scale));
+      G.world.clamp(p, 0.5); // (nudged toward the camera it could land outside the park, where nobody can reach it)
       this.spawning = true; this.food = G.items.spawnFood(this.about, p); this.spawning = false;
       this.food.waitT = 1e9; this.food.contested = this;
       for (const x of [a, b]) { x.data.needs.food = Math.min(x.data.needs.food, 0.3); x.lookTarget = this.food.pos; x.lookTime = 30; }

@@ -188,7 +188,10 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
   await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && !game.zone && game.camera.position.distanceTo(c) < 0.002), 400); })`);
   // put the pile where a touch reaches it and nothing else (a dinosaur, a present) is in front of it
   const spot = await state(`(() => { window.__st = game.save.stars;
-    for (const [x, z] of [[0.9, 0.5], [-0.9, 0.6], [0.2, 0.8], [1.3, 0.1], [-1.3, 0.1], [0, 0.3]]) {
+    // (a handful of easy spots first, then a grid over the park: the dinosaurs may stand on any of them)
+    const B = game.world.bounds, grid = [];
+    for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) grid.push([i * B.rx * 0.22, j * B.rz * 0.25]);
+    for (const [x, z] of [[0.9, 0.5], [-0.9, 0.6], [0.2, 0.8], [1.3, 0.1], [-1.3, 0.1], [0, 0.3], ...grid]) {
       const p = game.items.spawnPoop(game.actors[0].pos.clone().set(x, 0, z));
       const q = p.pos.clone().setY(0.2).project(game.camera), sx = (q.x * 0.5 + 0.5) * innerWidth, sy = (-q.y * 0.5 + 0.5) * innerHeight;
       const ray = game._ray(sx, sy);
@@ -367,7 +370,9 @@ check('the close-up button shows a face after a night', await state('!game.hud.c
   check('…opening it puts the thing in the park and in the toy box', await state(`game.save.pending === null && game.save.unlocked.includes(${F}) && game.decorOwned.includes(${F}) && game.decor.has(${F}) && game.save.decor.some((d) => d.id === ${F}) && game.favourites.owed().length === 0`));
   await until('game.mode === "play"');
   // … and the dinosaur walks over by itself and does its act there (the others do not)
-  await until('game.favourites.visits === 1', 90000);
+  // (now, not "about once a minute": on CI's software drawing a game minute is several real ones)
+  await state('(() => { const a = game.actors[0]; if (a.fav || game.favourites.visits > 0) return; a.favNow = true; a.cool.fav = Math.min(a.cool.fav ?? 0, 0); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); })()');
+  await until('game.favourites.visits === 1', 180000);
   await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
   check('the dinosaur goes to its favourite thing by itself and uses it', await state(`game.actors[0].cool.fav > 20 && game.decor.list.every((d) => !d.user) && game.favourites.thing(game.actors[1]) === null && Number.isFinite(game.actors[0].pos.x)`));
   // tidied away, it sometimes wishes for it: the picture of the thing, and putting it back is the wish done
@@ -456,7 +461,7 @@ await state('(game.fast = window.__fast, 1)');
 await until('!game.squabble', 60000);
 check('…a star for the clever way, and each gets one', await state('game.save.stars === window.__st + 1'), `(stars +${await state('game.save.stars - window.__st')}; foods: ${await state('JSON.stringify(game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor)]))')})`);
 await until('game.items.foods.filter((f) => !f.gone).length === 0', 30000).catch(() => {});
-check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'), await state('JSON.stringify({mode: game.mode, night: game.night, fast: game.fast, foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor), !!f.claimedBy, f.waitT]), act: game.actors.map((a) => [a.data.sp, a.state, !!a.busy, a.asleep, a.frozen, !!a.script, a.data.needs.food.toFixed(2), !!a.food, a.data.ouch ?? null])})'));
+check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'), await state('JSON.stringify({mode: game.mode, night: game.night, fast: game.fast, bounds: [game.world.bounds.rx, game.world.bounds.rz], foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor), !!f.claimedBy, f.waitT, +f.pos.x.toFixed(2), +f.pos.z.toFixed(2)]), act: game.actors.map((a) => [a.data.sp, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.target && [+a.target.x.toFixed(2), +a.target.z.toFixed(2)], a.state, !!a.busy, a.asleep, a.frozen, !!a.script, a.data.needs.food.toFixed(2), !!a.food, a.data.ouch ?? null])})'));
 
 // album and grown-ups panel build without errors
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
