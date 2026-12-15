@@ -102,7 +102,7 @@ check('food it does not eat is refused', await state('game.actors[0].data.xp ===
   const [fx, fy] = await state('(() => { const p = game.items.foods[0].pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
   const under = await state(`(() => { const e = document.elementFromPoint(${fx}, ${fy}); return e === game.canvas ? 'canvas' : e ? e.tagName + '.' + e.className : 'nothing'; })()`);
   await page.mouse.click(fx, fy);
-  const picked = await state('game.held?.id') === bad && await state('game.items.foods.length') === 0;
+  const picked = await state('game.held?.id') === bad && await state('game.items.foods.filter((f) => !f.gone).length') === 0; // (a taken food leaves the list on the next frame)
   check('…and can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
   await state('(game._clearHeld(), 1)');
 }
