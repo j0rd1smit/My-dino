@@ -108,7 +108,7 @@ export class Wishes {
   update(dt) {
     const G = this.game;
     // wishes rest (and their bubbles hide) while something else has the stage
-    const live = G.started && !G.night && !G.rewards.active && !G.growShow && ['play', 'visit', 'dress'].includes(G.mode);
+    const live = G.started && !G.night && !G.rewards.active && !G.growShow && ['play', 'visit'].includes(G.mode);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
@@ -266,7 +266,7 @@ export class Wishes {
     const G = this.game, a = w.actor, N = a.data.needs;
     const i = this.list.indexOf(w);
     if (i >= 0) this.list.splice(i, 1);
-    if (w.kind === 'teeth' || w.kind === 'trick') G.hud?.refreshVisit?.();
+    G.hud?.refreshVisit?.(); // (whatever the door showed for this wish – a hat, a sponge, a toothbrush – goes: review of #52)
     if (w.actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(false); // (and stops beckoning when it is done)
     G.fx.clearBubble(a);
     a.wishAt = G.time;

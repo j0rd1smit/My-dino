@@ -1083,8 +1083,7 @@ export class Game {
     // (an ouch, a hat: both live in the close-up now, so the door wiggles)
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
-    // another park pocket is open: fold it, so the eye goes to the one that helps
-    if (this.hud.open && this.hud.open !== cat && !this.held) this.hud.foldPocket();
+    // (an open pocket stays open: the tiles never hide, so the one that helps can wiggle beside it – review of #52)
     this.hud.nudge(cat);
     if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
     if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);

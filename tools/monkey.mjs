@@ -102,7 +102,6 @@ const health = await page.evaluate(() => {
 const back = await page.evaluate(async () => {
   const g = window.game;
   g.hud.closeOverlay?.(); g.hud.closeTray?.();
-  if (g.mode === 'dress') g.closeDress();
   const t0 = performance.now();
   while (g.mode !== 'play' && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 250));
   return g.mode;

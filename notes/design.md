@@ -79,7 +79,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   goes back. A tile opens a **pocket** above itself: nothing on the ledge ever moves, a
   tile that has not arrived yet is an empty socket in the wood. A pocket never grows rows:
   a handful of pictures and a box that tips out the next handful. A tap on the tile again,
-  a touch on the park, or 25 s folds it. In the close-up the pocket of what it wants is
+  a touch on the park, or 25 s folds it (in the park; a close-up keeps its pocket). The door
+  shows where it goes: a dinosaur's face in the park, the park in the close-up. In the close-up the pocket of what it wants is
   open already (two taps for a wish, as in the park). The watering can is not in the bar:
   it stands beside the drooping flowers, one tap and it waters them. There is no megaphone
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.

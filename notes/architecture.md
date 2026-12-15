@@ -425,8 +425,12 @@ ledge itself is hidden until its first tile arrives (`_ledge`). `hud.cats` maps 
 the rest; at most `_pocketN()` (3–5) and a `#box` item that shows the next handful (`page`).
 `_placePocket` puts it above its tile with the tip (`--tip`) at the tile's middle, clamped to
 the screen. `foldPocket()` folds; `closeTray()` folds and leaves a close-up. Folded by: the
-same tile, a touch on the park (`Game._down`, unless food is in the hand), 25 s idle, a mode
-change. In the close-up `enterVisit()` (from `Game.openVisit` and `_visitTo`) fills the faces
+same tile, a mode change, and in the park also a touch on the park (`Game._down`, unless food is
+in the hand) and 25 s idle; in the close-up a pocket stays until the close-up ends (45 s idle
+ends it). A wish elsewhere only wiggles its tile (`Game.hint`), it never folds an open pocket.
+The can hides while a pocket is open (it would cover a picture). The door keeps its face
+(`doorActor`) until somebody needs the close-up more or he touches another one, and a tap opens
+exactly that one; in the close-up it shows the park (where it goes). In the close-up `enterVisit()` (from `Game.openVisit` and `_visitTo`) fills the faces
 and calls `autoPocket()`: care for an ouch / mud / teeth wish, play for a trick or ball wish,
 dress for a hat wish, eat for a food wish. `wishes.js` calls `hud.wishChanged(started)` when the
 close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocket.
@@ -497,7 +501,7 @@ so nothing changes there). It also sets `game.zone` (a capsule from the actor to
 close-up through `Game._endCloseUp()`.
 
 **The audience (#43).** `Game.gatherAudience(star)` (after `_closeUp`, from `openVisit`,
-`_visitTo` – the arrows and a tap on another dinosaur – and `_dressTarget`) gives every other awake dinosaur `watching = star` and a
+`_visitTo` – a face at the top or a tap on another dinosaur) gives every other awake dinosaur `watching = star` and a
 `watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
 close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
 the star (half its length: it faces the star) projects off the picture; otherwise the spot
@@ -907,7 +911,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     `_leaver()` out = the longest in (`since`, then id), not pinned, not in a script or
     growing, and calm (not `busy`, state idle / walk / sit / follow / called) unless the
     director has waited 8 s for it.
-  - `callIn(d)` (the album): only in play, visit or dress mode (closes the visit / dress-up);
+  - `callIn(d)` (the album): only in play or visit mode (closes the close-up);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
   - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
     in 90 s of game time).

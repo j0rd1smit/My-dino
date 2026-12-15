@@ -52,7 +52,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star | the mud dries and drops off (about 3 min) |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
-| thirsty plant | droopy flowers (a bed, or the poop-flower row) and the watering can in the bar | takes the can, touches the flowers: they stand up, a star | after 1½ min a rain cloud passes and waters them (no star) |
+| thirsty plant | droopy flowers (a bed, or the poop-flower row) and a watering can beside them (#52) | taps the can, or the flowers: they stand up, a star | after 1½ min a rain cloud passes and waters them (no star) |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
 | favourite place | its favourite thing (the pond, the tall tree …) | puts that decoration in the park | it forgets |
 
@@ -225,7 +225,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | first gift box (3 stars) | **binoculars** (his favourite): the looking button | early, because he loves them | 4 min |
 | second gift box | a hat → the **dress-up** button | | 7 min |
 | third gift box | a decoration → the **place** button | | 10 min |
-| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two | |
+| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52) | things that need two | |
 | after his fourth wish | poop; **thirsty flowers** (a bed or the flower row); with the close-up also **rain showers** (a puddle: mud → a wash) | something new once the basics sit; each comes now and then, never two care tasks over the limit | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |

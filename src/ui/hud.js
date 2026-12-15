@@ -128,7 +128,12 @@ export class Hud {
   }
 
   /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
-  get bottomInset() { return Math.max(this.ledge.getBoundingClientRect().height, this.door.getBoundingClientRect().height) + 24 || 112; }
+  get bottomInset() {
+    // (at night only the sun shows: keep the day's value, or the park slides under the ledge in the morning – review of #52)
+    const h = Math.max(this.ledge.getBoundingClientRect().height, this.door.getBoundingClientRect().height);
+    if (h > 0 && this.root.dataset.night !== '1') this._inset = h + 24;
+    return this._inset ?? 112;
+  }
 
   setMode(mode) {
     const was = this.root.dataset.mode;
@@ -206,7 +211,7 @@ export class Hud {
     if (on) { this._placeCan(); this.can.classList.remove('arrive'); void this.can.offsetWidth; this.can.classList.add('arrive', 'want'); }
   }
 
-  _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry; }
+  _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry && !this.open; } // (not over an open pocket's pictures)
 
   /** Beside the drooping flowers, kept on the screen and above the ledge. */
   _placeCan() {
@@ -241,22 +246,36 @@ export class Hud {
   refreshVisit() {
     const G = this.game, b = this.door;
     // (everybody asleep: there is no one to visit, but the button still shows a face, never an empty circle: #42)
-    const a = G.visit?.actor ?? G.visitCandidate?.() ?? G.actors.find((x) => !x.removed);
+    // The door keeps the face it shows until somebody needs the close-up more (an ouch, a wish
+    // done there) or he touches another one, and a tap goes to exactly that face: before, the
+    // nearest one changed as they walked and the door opened somebody else (review of #52).
+    let a = G.visit?.actor;
+    if (!a) {
+      const c = G.visitCandidate?.(), d = this.doorActor;
+      const keep = d && !d.removed && !d.asleep && G.actors.includes(d);
+      const needs = c && (c === G.selected || c.data.ouch || ['wash', 'teeth', 'trick', 'outfit'].includes(G.wishes?.of(c)?.kind));
+      a = !keep || needs ? c : d;
+      if (a) this.doorActor = a;
+    }
+    a ??= G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
     const wv = G.wishes?.of(a), need = G.visit?.actor ? null : a.needsCare ?? (wv?.kind === 'wash' ? 'sponge' : wv?.kind === 'teeth' ? 'toothbrush' : wv?.kind === 'trick' ? wv.item : wv?.kind === 'outfit' ? 'outfit' : null); // an ouch, a wash, a toothbrush, a trick or a hat: the door shows what helps, and beckons
     b.classList.toggle('want', !!need);
     if (G.mode === 'visit' && (this._need ?? '') !== (G.visit?.actor?.needsCare ?? '')) { this._need = G.visit?.actor?.needsCare ?? ''; this.autoPocket(); } // an ouch came (or went) during the visit
-    const key = `${a.id}:${a.stage}:${need ?? ''}:${G.mode === 'visit'}`;
+    const key = G.mode === 'visit' ? 'park' : `${a.id}:${a.stage}:${need ?? ''}`;
     if (b.dataset.who === key) return;
     b.dataset.who = key;
+    // in the close-up the door shows where it goes: the park (its face is already the ringed one at the top)
+    if (G.mode === 'visit') { b.querySelector('canvas')?.remove(); b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', svgIcon('meadow')); return; }
+    b.querySelector('svg')?.remove();
     const src = G.icons.dino(a.data.sp, a.data.seed, a.stage);
     const cv = el('canvas'); cv.width = cv.height = 192;
     const g = cv.getContext('2d');
     g.drawImage(src, -10, -4, 212, 212);
     if (need === 'outfit') g.drawImage(G.icons.outfit(wv.item), 96, 88, 100, 100);
     else if (need) g.drawImage(G.icons.get(need), 96, 88, 100, 100);
-    else if (G.mode !== 'visit') g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
+    else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
     this._setPic(b, cv);
   }
 
@@ -300,7 +319,7 @@ export class Hud {
     if (id === 'sleep') { G.setNight(!G.night); return; }
     if (id === 'water') { G.waterHere(); return; }
     if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
-    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(); } return; } // the door: in, and the same door out
+    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(this.doorActor); } return; } // (the one whose face is on the door) // the door: in, and the same door out
     if (id === 'dress' && G.mode !== 'visit') { G.openDress(); return; }
     if (this.open === id) { this.foldPocket(); return; }
     this.openPocket(id);
@@ -315,6 +334,7 @@ export class Hud {
     this.root.dataset.open = id;
     b.classList.add('on');
     b.classList.remove('fresh');
+    this._W = innerWidth; this._H = innerHeight; // (a rebuild under the finger would lose the tap: only a real resize rebuilds)
     this._fillTray(id);
     this.pocket.classList.remove('hidden', 'still');
     this._placePocket();
@@ -367,12 +387,15 @@ export class Hud {
     const add = (id, pic, o = {}) => out.push({ id, pic, ...o });
     const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
-    if (cat === 'toys') for (const id of order(G.toysOwned)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
+    // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
+    const pw = (kind) => G.wishes.list.find((x) => x.kind === kind && !x.hidden)?.item ?? null;
+    if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want }); }
     if (cat === 'place') {
       // the place: one tile that goes to the next place on each tap (nothing to choose)
       const th = G.themesOwned;
       if (th.length > 1) add('#place', I.theme(th[(th.indexOf(G.world.themeId) + 1) % th.length]), { cls: 'theme' });
-      for (const id of order(G.decorOwned)) add(id, I.decor(id), { drag: true }); // tap: one more on the rim · drag: put it right there
+      const want = pw('place');
+      for (const id of order(G.decorOwned, want)) add(id, I.decor(id), { drag: true, want: id === want }); // tap: one more on the rim · drag: put it right there
     }
     if (cat === 'eat') for (const f of order(FOOD_IDS, w?.kind === 'food' && !w.hidden ? w.item : null)) add(f, I.item(f), { want: w?.kind === 'food' && !w.hidden && w.item === f });
     if (cat === 'play') {
@@ -434,6 +457,7 @@ export class Hud {
 
   /** The close-up has begun (or moved to another dinosaur). */
   enterVisit() {
+    this.page = 0; // (the next dinosaur's wished-for thing is on the first handful)
     this._need = this.game.visit?.actor?.needsCare ?? '';
     this._fillFaces();
     this.refreshVisit();
@@ -448,7 +472,7 @@ export class Hud {
     const id = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care'
       : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play'
         : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : null;
-    if (id && !this.cats[id].hidden) { if (this.open === id) this.refreshTray(); else this.openPocket(id); }
+    if (id && !this.cats[id].hidden) { if (this.open === id) { this.page = 0; this.refreshTray(); } else this.openPocket(id); }
     else if (this.open) this.refreshTray();
   }
 
@@ -624,6 +648,12 @@ export class Hud {
     // the watering can follows its flowers on the screen (the camera glides)
     if (this._canOn() === this.can.classList.contains('hidden')) this.refreshWater();
     if (!this.can.hidden) this._placeCan();
+    if ((this._doorT = (this._doorT ?? 0) + dt) > 1) { this._doorT = 0; if (this.game.mode === 'play') this.refreshVisit(); } // (a need can come without an event)
+    if (this.faces.firstChild) { // the faces sit below whatever the top row holds (a long name banner on an upright phone)
+      const r = this.banner.classList.contains('hidden') ? this.meter.getBoundingClientRect() : this.banner.getBoundingClientRect();
+      const top = Math.round(Math.max(r.bottom, this.meter.getBoundingClientRect().bottom) + 8);
+      if (this._facesTop !== top) { this._facesTop = top; this.faces.style.top = `${top}px`; }
+    }
     if (this.open && (this._W !== innerWidth || this._H !== innerHeight)) { this._W = innerWidth; this._H = innerHeight; this._fillTray(this.open); this._placePocket(); }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
