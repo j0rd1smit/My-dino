@@ -128,7 +128,22 @@ might quit before seeing it"). So:
 - gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
   first session.
 
-These are estimates; issue #7 measures them.
+**Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, two runs per child; minutes of
+play, so "session 2" starts at minute 4 or 5):
+
+| | keen (answers every wish) | casual (half, slowly) | ignoring (never) |
+| --- | --- | --- | --- |
+| first gift box (binoculars) | 1.0 | 0.8–1.4 | 1.6–1.7 |
+| second dinosaur | 2.4–2.6 | 3.1–5.7 | 4.2–5.5 |
+| third dinosaur | 8.3–9.0 | 12.9–13.5 | 14.5–14.9 |
+| fourth dinosaur | 18.5–20.5 | 23.3–25.5 | 26.2–28.7 |
+| gift boxes in 30 min | 11–12 | 13–14 | 12 |
+| longest stretch with nothing new | 4.0–4.4 | 2.8–3.1 | 3.0–3.4 |
+
+So: the two dinosaurs meet in the first or second short session; each later baby takes
+longer (2½ → 6 → 11 minutes for a keen child), as the owner asked; every 4-minute stretch
+has something new. A child who ignores every bubble is never stuck, only about half as fast.
+Re-measure after changing `BABY_RATE`, `STAR_STEPS`, xp per act or the wish timing.
 
 Free play (tapping, petting, ball) keeps earning a star now and then, so a child who
 ignores every bubble still gets presents. Wishes are simply four times as fast.
