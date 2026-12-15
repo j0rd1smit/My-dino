@@ -431,31 +431,58 @@ export class World {
     cam.fov = lerp(46, 40, t);
     this.baseFov = cam.fov;
     cam.updateProjectionMatrix();
-    const { rx, rz } = this.bounds;
     const pitch = lerp(0.36, 0.32, t);
-    const look = new V3(0, 0.5 + 0.3 * k, -0.2 * k);
     // Head room for thought bubbles, up to the height of an ordinary big dinosaur. One that is
     // much taller (Brachiosaurus) only has to keep its head in the picture: stepping back until
     // its bubble fitted as well made everybody else small (fx.js slides that bubble beside the head).
     const tall = Math.max(Math.min(herd.tall, TALL_CAP) * 1.1 + 0.9, herd.tall + 0.3);
-    const pts = [
+    const ptsFor = (rx, rz) => [
       [-rx - 0.3, 0, 0], [rx + 0.3, 0, 0], [0, 0, rz + 0.3], [-rx * 0.72, 0, rz * 0.72], [rx * 0.72, 0, rz * 0.72],
       [0, tall, -rz], [-rx * 0.7, tall, -rz * 0.7], [rx * 0.7, tall, -rz * 0.7],
     ].map((p) => new V3(...p));
     const lowY = -1 + (2 * (inset + 8)) / height;
     const v = new V3();
-    let d = 4;
-    for (; d < 80; d += 0.1) {
+    const place = (d, look) => {
       cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
       cam.lookAt(look);
       cam.updateMatrixWorld();
-      let ok = true;
-      for (const p of pts) {
-        v.copy(p).project(cam);
-        if (Math.abs(v.x) > 0.98 || v.y > 0.95 || v.y < lowY) { ok = false; break; }
-      }
-      if (ok) break;
+    };
+    const fits = (pts) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= 0.98 && v.y <= 0.95 && v.y >= lowY; });
+    // the nearest camera that shows all of it
+    const nearest = (pts, look) => {
+      let lo = 2, hi = 90;
+      for (let i = 0; i < 24; i++) { const d = (lo + hi) / 2; place(d, look); if (fits(pts)) hi = d; else lo = d; }
+      return hi;
+    };
+    // Where the camera aims decides how the park sits in the frame. With a fixed aim the front
+    // edge reached the buttons while the top half of the screen was trees, so the camera stayed
+    // far away and the park was a thin band (#41). Try aim points from the back to the front of
+    // the park and keep the one that lets the camera come nearest.
+    let pts = ptsFor(this.bounds.rx, this.bounds.rz);
+    const look = new V3(0, 0.5 + 0.3 * k, -0.2 * k);
+    let d = nearest(pts, look);
+    // (what counts is how near the camera comes to the middle of the park, not to its aim point)
+    const away = (dd, L) => Math.hypot(L.z + Math.cos(pitch) * dd, L.y + Math.sin(pitch) * dd - look.y);
+    let best = away(d, look);
+    const z0 = look.z;
+    for (let dz = -1; dz <= 1.001; dz += 0.05) {
+      const L = new V3(0, look.y, z0 + dz * this.bounds.rz);
+      const dd = nearest(pts, L), a = away(dd, L);
+      if (a < best - 1e-3) { best = a; d = dd; look.copy(L); }
     }
+    // Lawn left over at the sides (a wide screen) or in front (an upright phone, #26): the
+    // park takes it, with a margin so that a dinosaur at the edge is still whole, and never
+    // further than the scenery leaves free (trees stand beyond 9.4 m across, 6 m deep).
+    place(d, look);
+    const roomy = (pts, side) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= side && v.y <= 0.95 && v.y >= lowY; });
+    const capX = Math.max(this.bounds.rx, Math.min(8.2, maxRx * 1.15)), capZ = Math.max(this.bounds.rz, Math.min(5.4, maxRz * 1.15));
+    for (let grew = true; grew;) {
+      grew = false;
+      const rx = Math.min(capX, this.bounds.rx + 0.05), rz = Math.min(capZ, this.bounds.rz + 0.05);
+      if (rx > this.bounds.rx && roomy(ptsFor(rx, this.bounds.rz), 0.9)) { this.bounds.rx = rx; grew = true; }
+      if (rz > this.bounds.rz && roomy(ptsFor(this.bounds.rx, rz), 0.98)) { this.bounds.rz = rz; grew = true; }
+    }
+    place(d, look);
     this.camBase.copy(cam.position);
     this.camLook.copy(look);
     // first layout snaps; later changes (tray opening, rotation, new babies) ease in via update()

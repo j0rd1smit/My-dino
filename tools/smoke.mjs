@@ -277,6 +277,8 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
     }
     throw new Error('no nest can be touched: something stands in front of every one of them');
   };
+  // (aim only once the camera stands still: it glides back from a zoom or a close-up)
+  await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && game.camera.position.distanceTo(c) < 0.002), 400); })`);
   const [x, y, u0, v0] = await freeNest();
   await page.mouse.move(x, y); await page.mouse.down();
   await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300);
@@ -506,7 +508,7 @@ await page.waitForTimeout(500);
 check('start screen: the page for parents opens (and the game has not started)', await state('!!document.querySelector(".sheet.pg .pg-badge") && !game.started'));
 check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 8 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
 await page.click('.sheet.pg .close');
-await page.waitForTimeout(900);
+await until('!document.querySelector(".sheet") && !document.getElementById("start").classList.contains("reading")').catch(() => {}); // (the sheet slides away: slow on a slow machine)
 check('…and closes back to the start screen, still not started', await state('!document.querySelector(".sheet") && !game.started && !document.getElementById("start").classList.contains("reading")'));
 await page.mouse.click(512, 300);
 await until('game.started');

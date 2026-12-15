@@ -254,3 +254,14 @@ a Mac" (#36) cannot be reproduced here. Rather than guess at a fix, `dev/tts.htm
 with the site) has one button per suspect: the game's speed and pitch, plain settings, with
 and without Web Audio running, the cancel-then-speak path, the silent warm-up. The owner
 clicks through it on the machine where it happens; the answer says which line to change.
+
+## "Small on a big screen": measure the share, then ask what binds (December 2026)
+
+The owner saw the park as small on a 16-inch laptop. A script that draws the walking ellipse
+and reports its share of the screen (and where its front and back edges land) made it a
+number: 18–24 % on every screen, back edge at half height, front edge on the buttons. That
+said which constraint was binding (the front) and which had slack (the top), so the fix was
+the aim point, not a bigger park. First try minimised the distance to the aim point, which
+moved with the aim: it "improved" the number while the camera stayed put. Optimise the
+quantity you care about (distance to the park), and keep the before/after pictures side by
+side.

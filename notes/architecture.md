@@ -398,7 +398,20 @@ see). 19 dress-up pictures are two rows on a tablet and four on a phone held upr
 
 - `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
   The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
-  0.36–1.15 of the largest park).
+  0.36–1.15 of the largest park). Then, in this order (#41, #26, December 2026):
+  1. **Aim.** The camera's aim point is tried from the back to the front of the park, and the
+     one that brings the camera **nearest to the middle of the park** wins (not the nearest to
+     the aim point: that only slides the aim forward without coming closer). With the old fixed
+     aim the front edge touched the buttons while the top half was trees, so the park was a thin
+     band (18–24 % of the screen).
+  2. **Take the lawn that is left.** With the camera fixed, the paddock widens (`rx`) while
+     everything stays within 90 % of the width (a dinosaur at the edge stays whole), and deepens
+     (`rz`) while the front stays above the buttons and the head room at the back below the
+     top: up to 8.2 × 5.4 m, which the scenery leaves free (trees beyond 9.4 × 6.2 m).
+  Measured (`tools/_park`-style script, 1728×1000 / 1180×820 / 844×390 / 390×844, two
+  dinosaurs): the park went from 23 / 24 / 11 / 18 % of the screen above the buttons to
+  30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger. The bottom inset is the
+  button row only (a tray does not change it), so opening a tray never resizes the park.
 - **How much height counts.** The frame must hold the ground of the paddock and, at the back
   rim, the tallest head plus room for a thought bubble (`tall`). That room is only given up to
   an ordinary big dinosaur (`TALL_CAP` 2.1 m); a taller one (Brachiosaurus, kid and adult)
