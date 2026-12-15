@@ -63,7 +63,8 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
 5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
-   (Triceratops: under the frill).
+   (Triceratops: under the frill; Ankylosaurus: right behind the head), `head.hatT` /
+   `head.hatS` place and size the hat; a hat sits on top of a tube crest automatically.
 
 `node tools/check-geometry.mjs [species]` prints triangle counts and the signed volume per
 part. Negative = inside-out winding for closed parts; open sheets (palate, cheeks, teeth,

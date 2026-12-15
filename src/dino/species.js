@@ -282,6 +282,7 @@ export const SPECIES = {
       [1.2, 0.52, 0.28, 0.15, 0.16],
     ],
     hip: 5, chest: 7,
+    scarfAt: 0.92, // neck wear right behind the head, where the short neck is narrowest
     bones: { tail: 5, spine: 2, neck: 1 },
     head: {
       len: 0.46, pitch: 10, sq: 3,
@@ -371,7 +372,7 @@ export const SPECIES = {
       eye: { t: 0.32, y: 0.45, r: 0.052, fwd: 12 },
       beak: { t: 0.86, color: 0x8a5a2a },
       nostril: { t: 0.8, v: 0.72 },
-      hatT: 0.5,
+      hatT: 0.4, hatS: 1.25,
     },
     hind: {
       at: 5, x: 0.62, y: -0.2,
