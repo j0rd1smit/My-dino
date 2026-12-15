@@ -312,7 +312,8 @@ How it plays (decisions the issue left open, each easy to turn back):
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
   ones that are in) come in, oldest out first, so each morning brings different faces. Not
   more often than once in 90 s of play.
-- **The gate** only stands at the fence when the family is bigger than the park, so a small
+- **The gate** stands on the left, a little behind the middle, and on a screen held upright
+  further towards the back so the walk out is in the picture (#55). It only stands at the fence when the family is bigger than the park, so a small
   family never sees it.
 - **The meadow through the binoculars**: they graze (head down, chewing) on the long-necks'
   hill, step aside when a long-neck walks by, sleep at night. Each counts as a medium find:

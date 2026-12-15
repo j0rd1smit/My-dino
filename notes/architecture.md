@@ -905,8 +905,10 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     `over <= 0`.
   - `Icons.symbol('meadow')` draws the album's sunny hill (`svgIcon('meadow')`) with an ink
     outline for the white bubble.
-- `Gate` (meadow.js) stands on the fence at `GATE_DEG` (166°, left side, slightly behind the
-  middle) and is only shown while `dinos > parkRoom` or someone walks (pops in with a puff).
+- `Gate` (meadow.js) stands on the fence at `gate.deg` = `gateDeg(innerWidth, innerHeight)`,
+  chosen once when the park is built (#55): 166° (left side, slightly behind the middle) from a
+  width : height of 1.4 on, 115° (left at the back) at 0.5 and below, in between in proportion
+  (768×1024 → 129°). `Decor._freeSpot` keeps new decorations 1.2 m clear of it. It is only shown while `dinos > parkRoom` or someone walks (pops in with a puff).
   `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for
   2.2 s (a walker knocks within 3.2 m).
 - `Meadow` (meadow.js): one real `Actor` per dinosaur out (`frozen`, `meadow` flag, built

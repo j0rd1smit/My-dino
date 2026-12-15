@@ -289,6 +289,9 @@ side.
   1180×820 and 1728×1000 – but **not on screens held upright** (the review found it at x 23 of
   390 px, and x 55 of 768 px; see the issue tracker). Earlier wording claimed every
   size. Check a new thing at the fence at 844×390, 1180×820, 1728×1000 **and 390×844, 768×1024**.
+  Fixed in #55: the angle now comes from the screen's shape (115° upright, 166° wide). A table of
+  the gate's screen point (and a point 4 m out) for every angle 100…166° at all five sizes chose
+  the numbers in one run; screenshots only confirmed them.
 - **A test that finds a meadow dinosaur** aims the glass at it (`fov` 9, `lookout.idle` low so
   the drift does not take over) and waits for `lookout.said` to have its `far:<id>`, never for
   a fixed time (they are built lazily and settle on the ridge first).

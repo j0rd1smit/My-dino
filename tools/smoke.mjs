@@ -776,6 +776,18 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
+// the gate to the meadow is in the picture on a screen held upright too (#55): its place round the park is chosen
+// from the screen's shape when the park is built (166° on a wide screen, towards the back when held upright)
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  const g = await state('(() => { const G = game, p = G.gate.pos.clone().setY(0.6).project(G.camera); return { deg: G.gate.deg, x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; })()');
+  check('a phone held upright: the gate stands towards the back, well inside the picture', g.deg < 130 && g.x > 0.15 && g.x < 0.85 && g.y > 0.1 && g.y < 0.9, JSON.stringify(g));
+  check('…and on wide screens where it always was', await state('import("./src/world/meadow.js").then((m) => m.gateDeg(844, 390) === 166 && m.gateDeg(1180, 820) === 166 && m.gateDeg(1728, 1000) === 166 && m.gateDeg(768, 1024) < 140)'));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game
 await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });
 await until('window.game && !document.getElementById("about").hidden');

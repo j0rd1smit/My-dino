@@ -19,8 +19,19 @@ const clamp = THREE.MathUtils.clamp;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-/** Where the gate stands on the rim of the paddock: degrees round the park (0 = right, 90 = straight behind, 180 = left). */
-const GATE_DEG = 166; // (left, a little behind the middle: well inside the picture, towards the lane to the meadow)
+/**
+ * Where the gate stands on the rim of the paddock: degrees round the park (0 = right, 90 = straight
+ * behind, 180 = left). On a wide screen at 166° (left, a little behind the middle: well inside the
+ * picture, towards the lane to the meadow). A screen held upright cuts the sides of the park off, so
+ * there the gate moves towards the back (#55): chosen from the screen's shape when the park is built.
+ */
+export function gateDeg(w, h) {
+  const r = w / Math.max(1, h);
+  return Math.round(GATE_UPRIGHT + (GATE_WIDE - GATE_UPRIGHT) * clamp((r - 0.5) / (1.4 - 0.5), 0, 1));
+}
+// (measured, #55: at 115° on a phone held upright the gate stands a third in from the left and the
+// first 4 m of the walk out are on screen; 768×1024 gets 129°; 166° from 1.4 : 1 on, as before)
+const GATE_WIDE = 166, GATE_UPRIGHT = 115;
 /** Half the width of the opening (m): the widest grown-up walks through without touching the posts. */
 const HALF = 1.15;
 
@@ -93,12 +104,13 @@ export class Gate {
     this.group.visible = false;
     game.scene.add(this.group);
     this.pos = new V3(); this.out = new V3(); this.side = new V3();
+    this.deg = gateDeg(window.innerWidth, window.innerHeight); // (fixed for the session, like the park's size: a turned tablet does not move the gate)
     this.layout();
   }
 
   /** The paddock changed size: the gate stays on its rim. */
   layout() {
-    const b = this.game.world.bounds, th = (GATE_DEG * Math.PI) / 180;
+    const b = this.game.world.bounds, th = (this.deg * Math.PI) / 180;
     const c = Math.cos(th), s = Math.sin(th);
     this.pos.set(c * (b.rx + 0.25), 0, -s * (b.rz + 0.25));
     this.out.set(c / b.rx, 0, -s / b.rz).normalize(); // the outward normal of the ellipse there

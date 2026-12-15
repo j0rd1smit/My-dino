@@ -469,6 +469,8 @@ export class Decor {
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
       for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
+      const gp = this.game.gate?.pos; // (not in front of the gate to the meadow: on a screen held upright it stands at the back, #55)
+      if (gp) d = Math.min(d, Math.hypot(u * b.rx - gp.x, v * b.rz - gp.z) - 1.2);
       d -= Math.abs(i - 6) * 0.05; // all else equal: nearer the middle
       if (d > bd) { bd = d; best = [u, v]; }
     }
