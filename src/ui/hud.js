@@ -474,6 +474,7 @@ export class Hud {
     this.closeTray();
     this.albumOpen = true;
     this.albumIdle = 0;
+    this.albumCalled = false; // (one dinosaur called home per album: a hand on all the cards is not a parade)
     G.audio.sfx('pop');
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay album';
@@ -496,7 +497,9 @@ export class Hud {
     const jobs = [];
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
-      const card = el('button', `card ${d ? 'have' : 'unknown'}`);
+      // out in the far meadow (#5): the card shows it standing in a meadow, with the meadow picture in the corner
+      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}`);
+      card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
       jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
@@ -505,11 +508,23 @@ export class Hud {
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
         const st = stageForXp(d.xp);
         const pips = el('span', 'pips', [0, 1, 2].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join(''));
-        card.append(row, pips);
+        card.append(row, pips, el('span', 'away', svgIcon('meadow')));
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
+        if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
         const txt = dinoText(sp);
+        if (!d.in && G.callIn(d)) { // called home: the card comes home too, and the album makes way so he can watch it run in
+          this.albumCalled = true;
+          card.classList.remove('out');
+          this.albumTitle.children[0].textContent = txt.name;
+          this.albumTitle.children[1].textContent = '';
+          G.speech.say(t('come_home', { name: txt.say }));
+          G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
+          clearTimeout(this.albumBye);
+          this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
+          return;
+        }
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
         const fact = txt.facts[d._fact] ?? '';
         this.albumTitle.children[0].textContent = txt.name;

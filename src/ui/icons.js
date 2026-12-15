@@ -305,6 +305,9 @@ const SVG = {
   shield: P('M32 6l21 8v15c0 14-9 23-21 29C20 52 11 43 11 29V14z', 'fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"') + P('M22 31l8 8 13-15', 'fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"'),
   lock: '<rect x="14" y="28" width="36" height="27" rx="7" fill="#fff"/>' + P('M22 28v-8a10 10 0 0 1 20 0v8', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"'),
   clock: '<circle cx="32" cy="32" r="23" fill="none" stroke="#fff" stroke-width="5"/>' + P('M32 18v14l9 6', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"'),
+  // the far meadow (#5): a sunny green hill with a flower; on an album card it means "out in the meadow"
+  meadow: '<circle cx="46" cy="17" r="8" fill="#ffd53d" stroke="#fff" stroke-width="3"/>' + P('M3 58c4-20 18-30 32-24 8-6 20-3 26 8v16z', 'fill="#6cc24a" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"')
+    + P('M14 50l-2-7M19 49l1-8M40 46l-1-7M46 47l3-6', 'stroke="#3f8f2f" stroke-width="2.6" stroke-linecap="round"') + '<circle cx="29" cy="43" r="4.2" fill="#ff7aa8" stroke="#fff" stroke-width="1.8"/><circle cx="29" cy="43" r="1.6" fill="#ffe066"/>',
   mic: '<rect x="24" y="8" width="16" height="30" rx="8" fill="#fff"/>' + P('M16 30a16 16 0 0 0 32 0M32 46v10M22 56h20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
 };
 

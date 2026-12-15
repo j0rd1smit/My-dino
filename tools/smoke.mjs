@@ -587,6 +587,49 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('game.persist()');
 }
 
+// a park that never gets crowded (#5): a family of eight on a phone held sideways has three in the park and
+// five out in the far meadow (where the binoculars find them); a tap on one of them in the album calls it home,
+// and the one who has been in longest waves and walks out through the gate
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const sp = ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus'];
+  const xp = [120, 90, 60, 40, 25, 85, 30, 5]; // (three grown-ups who already have their favourite things, and the newest is a baby)
+  const eight = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'ferns', 'log'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: sp.map((x, i) => ({ id: i + 1, sp: x, seed: i + 3, xp: xp[i], in: true })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(eight))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, 1)');
+  const park = 'JSON.stringify({ room: game.parkRoom, park: game.actors.map((a) => a.data.sp), out: game.save.dinos.filter((d) => !d.in).map((d) => d.sp), walkers: game.walkers.map((a) => [a.data.sp, a.walk, a.leg]), comers: game.comers.length, mode: game.mode })';
+  check('eight dinosaurs on a phone: three in the park, five out in the far meadow', await state('game.parkRoom === 3 && game.actors.length === 3 && game.save.dinos.length === 8 && game.save.dinos.filter((d) => !d.in).length === 5'), await state(park));
+  check('…the newest baby is one of the three, and nobody else gets wishes', await state('game.actors.some((a) => a.data.sp === "spinosaurus") && game.wishes.list.every((w) => game.actors.includes(w.actor))'));
+  await until('game.meadow.list.length === 5 && game.meadow.list.every((m) => m.actor)');
+  { // the binoculars find one of them grazing on the far hill
+    await state('(game.openLook(), 1)');
+    await until('game.mode === "look" && game.camera.fov < 20');
+    await state(`(() => { const m = game.meadow.list[0], v = m.actor.centre().sub(game.camera.position), B = game.world.binoc, L = game.lookout;
+      window.__far = 'far:' + m.data.id; B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 9; L.idle = -1.5; L.aim = null; game.idle = 0; })()`);
+    await until('game.lookout.said.has(window.__far)', 20000);
+    check('…the binoculars find one of the five on the far hill, and it is named', await state('game.meadow.list.some((m) => m.phase === "hello") && game.save.dinos.some((d) => !d.in && document.querySelector(".banner b").textContent.length > 2)'));
+    await state('(game.closeLook(), 1)');
+  }
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
+  check('…the album shows the five who are out', await state('document.querySelectorAll(".overlay .card.out").length') === 5);
+  const called = await state('document.querySelector(".overlay .card.out").dataset.sp');
+  const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(...card);
+  await until('game.walkers.some((w) => w.walk === "out")', 30000);
+  check('…a tap on one calls it home: it sets off, and the one in longest waves and walks out', await state(`game.save.dinos.find((d) => d.sp === ${JSON.stringify(called)}).in && game.walkers.some((w) => w.walk === "out" && w.data.sp === "trex")`), await state(park));
+  await until('game.walkers.length === 0 && game.comers.length === 0', 120000);
+  check('…and then they have swapped: still three in the park, nothing lost', await state(`game.actors.length === 3 && game.actors.some((a) => a.data.sp === ${JSON.stringify(called)}) && !game.actors.some((a) => a.data.sp === "trex") && game.save.dinos.length === 8 && game.save.dinos.filter((d) => !d.in).length === 5 && game.meadow.list.some((m) => m.data.sp === "trex")`), await state(park));
+  await state('game.persist()');
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  check('…the swap survives a reload', await state(`game.actors.length === 3 && game.actors.some((a) => a.data.sp === ${JSON.stringify(called)}) && game.save.dinos.length === 8`), await state(park));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game
 await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });
 await until('window.game && !document.getElementById("about").hidden');

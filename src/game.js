@@ -24,6 +24,7 @@ import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js
 import { Visit } from './scenes/visit.js';
 import { Lookout } from './scenes/lookout.js';
 import { Sights } from './world/sights.js';
+import { Gate, Meadow } from './world/meadow.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -70,7 +71,9 @@ export class Game {
     this.mode = 'intro'; // intro → play ⇄ dress / visit / reward
     this.started = false;
     this.night = false;
-    this.actors = [];
+    this.actors = []; // the dinosaurs in the park (only they ask, squabble, get hurt, poop …)
+    this.walkers = []; // … and the ones walking through the gate, out to the far meadow or home (#5)
+    this.comers = []; // the ones called home who still have to set off (one after the other)
     this.obstacles = [];
     this.pointers = new Map();
     this.timers = [];
@@ -145,7 +148,10 @@ export class Game {
     this._catchUp();
     this.decor = new Decor(this);
     this.beds = new Beds(this);
+    this._fitPark(); // 3 to 5 in the park, the rest of the family in the far meadow (#5)
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
+    this.gate = new Gate(this); // the way out to the meadow …
+    this.meadow = new Meadow(this); // … and the meadow on the far hill, where the binoculars find them
     this.decor.load(save.decor.filter((d) => this.decorOwned.includes(d.id)));
     if (this.night) { // everybody is already tucked up in their own bed
       this.beds.show(true, true);
@@ -233,6 +239,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0);
     this.decor?.layout();
+    this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
     if (this.dressing) this._dressCamera();
     this.visit?.frame();
@@ -249,22 +256,26 @@ export class Game {
     return a;
   }
 
-  /** Tell the world how much room the family needs (the paddock grows with it). */
+  /**
+   * Tell the world how much room the family needs (the paddock grows with it). Who is walking
+   * through the gate counts too: while two swap places the park (and the camera) stays put.
+   */
   _herdChanged() {
     let area = 6, tall = 1;
-    for (const a of this.actors) {
+    for (const a of [...this.actors, ...(this.walkers ?? [])]) {
       const s = a.model.scale, L = a.model.dims.length * s;
       area += 2.0 * L * L;
       tall = Math.max(tall, a.model.dims.height * s);
     }
     this.world.setHerd(area, tall);
     this.decor?.layout();
+    this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
   }
 
   /** A brand-new baby: creates the save record and the actor. */
   addDino(sp, seed, pos) {
-    const data = { id: this.save.nextId++, sp, seed, xp: 0, in: true, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
+    const data = { id: this.save.nextId++, sp, seed, xp: 0, in: true, since: Date.now(), outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
     this.save.dinos.push(data);
     if (this.save.dinos.length >= 2) { this.openUp('album'); this.openUp('call'); } // things that need two
     const a = this._spawn(data, pos);
@@ -316,6 +327,198 @@ export class Game {
   }
 
   actorById(id) { return this.actors.find((a) => a.id === id) ?? null; }
+
+  // ------------------------------------------------ the park and the far meadow (#5)
+  /**
+   * How many dinosaurs the park holds. A three-year-old can follow three to five animals,
+   * fewer on a small screen (owner, December 2026: "the right amount depends on both the screen
+   * size and his ability to track x things"). `?room=N` sets it (tests).
+   */
+  get parkRoom() {
+    const n = Math.floor(Number(this.params.get('room')));
+    if (n >= 1) return Math.min(8, n);
+    const w = window.innerWidth, h = window.innerHeight, s = Math.min(w, h), l = Math.max(w, h);
+    return s < 560 ? 3 : s >= 860 && l >= 1400 ? 5 : 4; // phone · tablet · big screen
+  }
+
+  /** The newest baby is always in the park (it is the one that needs him most). */
+  _pinned() {
+    let n = null;
+    for (const d of this.save.dinos) if (!n || d.id > n.id) n = d;
+    return n && stageForXp(n.xp ?? 0) === 0 ? n : null;
+  }
+
+  /**
+   * As the park opens: as many in it as it holds, quietly (no walking). Too many: the newest
+   * baby stays, then whoever came in last (an old park, where nobody ever went out: the first
+   * dinosaurs, his oldest friends); too few: whoever has been out longest comes in.
+   */
+  _fitPark() {
+    const S = this.save, room = this.parkRoom, now = Date.now(), pin = this._pinned();
+    if (pin && !pin.in) { pin.in = true; pin.since = now; }
+    const ins = S.dinos.filter((d) => d.in);
+    if (ins.length > room) {
+      const keep = [...ins].sort((a, b) => (b === pin) - (a === pin) || (b.since ?? 0) - (a.since ?? 0) || a.id - b.id).slice(0, room);
+      for (const d of ins) if (!keep.includes(d)) { d.in = false; d.since = now; }
+    } else if (ins.length < room) {
+      const outs = S.dinos.filter((d) => !d.in).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id - b.id);
+      for (const d of outs.slice(0, room - ins.length)) { d.in = true; d.since = now; }
+    }
+  }
+
+  /** Who goes out when there is one too many: the one who has been in longest (never the baby, never somebody in the middle of a show). */
+  _leaver(force = false) {
+    const pin = this._pinned();
+    const list = this.actors.filter((a) => a.data !== pin && !a.removed && !a.frozen && !a.script && !a.growing)
+      .sort((a, b) => (a.data.since ?? 0) - (b.data.since ?? 0) || a.id - b.id);
+    const a = list[0];
+    if (!a) return null;
+    // it may finish what it is doing first (a meal, a cuddle, a bounce) – but not for ever
+    const calm = !a.busy && ['idle', 'walk', 'sit', 'follow', 'called'].includes(a.state);
+    return calm || force ? a : null;
+  }
+
+  /** Wave goodbye and walk out through the gate to the meadow. */
+  _goOut(a) {
+    const d = a.data;
+    this.wishes.quiet(a); this.fx.clearBubble(a);
+    if (this.squabble && (this.squabble.a === a || this.squabble.b === a)) this.squabble.cancel();
+    if (d.ouch) a.heal(false);
+    if (this.selected === a) this.select(null);
+    if (this.zoomFollow === a) this.zoomFollow = null;
+    if (a.emote) { a.emote.end?.(a); a.emote = null; }
+    a.emoteQueue.length = 0;
+    a.food = null; a.toy = null; a.watching = a.watchSpot = null; a.poseHook = null; a.ring = null;
+    a.stop(); a.setState('idle'); a.idleFor = 1e9;
+    a.frozen = true; // from now on nothing in the park reaches it (and the paddock does not hold it)
+    this.actors.splice(this.actors.indexOf(a), 1);
+    d.in = false; d.since = Date.now();
+    a.walk = 'out'; a.leg = 0; a.legT = 0; a.lane = -0.45;
+    a.faceCamera(); a.play('wave', true);
+    this.walkers.push(a); // (it still counts for the size of the park until it is out of sight)
+    this.hud.refreshVisit();
+    this.speech.say(t('to_meadow', { name: dinoText(d.sp).say }));
+    this.persistSoon();
+  }
+
+  /** Set off from the far side of the gate, towards home. */
+  _comeIn(d) {
+    const a = new Actor(this, d);
+    a.frozen = true;
+    a.walk = 'in'; a.leg = 1; a.legT = 0; a.lane = 0.45;
+    this.gate.at(9, a.pos).addScaledVector(this.gate.side, a.lane);
+    a.heading = Math.atan2(-this.gate.out.x, -this.gate.out.z);
+    a._place(); a.model.snap();
+    this.walkers.push(a);
+    this._herdChanged();
+    this._leg(a);
+  }
+
+  /** The next stretch of a walk through the gate. */
+  _leg(a) {
+    const G = this.gate, p = new V3();
+    a.legT = 0; a.onArrive = null;
+    if (a.walk === 'out') {
+      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else G.at(9.5, p);
+      a.run = a.leg === 3;
+    } else {
+      if (a.leg === 1) G.at(1.7, p); else if (a.leg === 2) G.at(-1.3, p);
+      else p.copy(a._freeSpot(true)); // in: somewhere at the front, where he can see it is home
+      a.run = a.leg < 3;
+    }
+    if (a.leg < 3 || a.walk === 'out') p.addScaledVector(G.side, a.lane);
+    a.target = p; a.arriveR = 0.3;
+    a.setState('walk');
+  }
+
+  /** A dinosaur on its way through the gate (every frame). */
+  _walkStep(a, dt) {
+    a.legT += dt;
+    if (a.leg === 0) { // waving goodbye
+      if (a.legT > 1.5 && !a.emote) { a.leg = 1; this._leg(a); }
+    } else if (!a.target || a.legT > 25) { // (a stretch that takes far too long: it is there anyway)
+      if (a.target) { a.pos.copy(a.target); a.target = null; }
+      if (a.leg < 3) { a.leg++; this._leg(a); } else this._walkDone(a);
+    }
+    if (a.walk && a.pos.distanceTo(this.gate.pos) < 3.2) this.gate.knock();
+    if (!a.removed) a.update(dt);
+  }
+
+  _walkDone(a) {
+    this.walkers.splice(this.walkers.indexOf(a), 1);
+    if (a.walk === 'out') { // out of sight: from now on it is in the meadow (world/meadow.js)
+      a.dispose();
+      this._herdChanged();
+      if ((this.save.tips.meadow ?? 0) < 2 && this.opened('album') && this.mode === 'play') { // "they are in here": the album
+        this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
+        const r = this.hud.albumBtn.getBoundingClientRect();
+        if (r.width) this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6);
+      }
+    } else { // home: one of the family again
+      a.walk = null; a.frozen = false; a.run = false;
+      this.actors.push(a);
+      if (this.beds.on) this.beds.layout(); // (home at night: its bed pops up)
+      a.stop(); a.setState('idle'); a.idleFor = 2.5;
+      a.faceCamera(); a.play('cheer', true); a.play('hop');
+      this.fx.hearts(a.bubbleAnchor(), 2);
+      this.speech.say(t('back_home', { name: dinoText(a.data.sp).say }));
+      if (this.night) this.after(1.2, () => { if (this.night && !a.removed) a.sleep(); });
+      this.hud.refreshVisit();
+    }
+    this.persistSoon();
+  }
+
+  /**
+   * The album: a tap on somebody who is out calls it home. It sets off at once; the one who
+   * has been in longest waves and goes out (at night only in the morning: everybody is asleep).
+   */
+  callIn(d) {
+    if (!d || d.in || !this.started || !['play', 'visit', 'dress'].includes(this.mode)) return false;
+    if (this.mode === 'visit') this.closeVisit(); else if (this.mode === 'dress') this.closeDress();
+    d.in = true; d.since = Date.now();
+    const w = this.walkers.find((x) => x.data === d);
+    if (w && w.leg <= 1) { // it had not got far: it simply stays
+      this.walkers.splice(this.walkers.indexOf(w), 1);
+      w.walk = null; w.frozen = false; w.stop(); w.setState('idle'); w.idleFor = 1.5; w.faceCamera(); w.play('hop', true);
+      this.actors.push(w);
+    } else if (w) { w.walk = 'in'; w.leg = w.leg === 2 ? 2 : 1; w.lane = 0.45; this._leg(w); } // turn round
+    else this.comers.push(d);
+    this.parkT = 0;
+    this.persistSoon();
+    return true;
+  }
+
+  /** Morning: the family changes over. Whoever has been out longest comes home; the director sends the others out. */
+  _changeOver() {
+    if (this.night || this.time - (this.changedAt ?? -1e9) < 90) return; // (sun, moon, sun: one change-over, not a parade)
+    this.changedAt = this.time;
+    const S = this.save, pin = this._pinned(), room = this.parkRoom;
+    const ins = S.dinos.filter((d) => d.in), outs = S.dinos.filter((d) => !d.in && !this.walkers.some((w) => w.data === d)).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id - b.id);
+    const n = Math.min(outs.length, ins.filter((d) => d !== pin).length + Math.max(0, room - ins.length));
+    const now = Date.now();
+    for (const d of outs.slice(0, n)) { d.in = true; d.since = now; this.comers.push(d); }
+    if (n) this.persistSoon();
+  }
+
+  /** Every frame: the walkers, the gate, the meadow; and now and then: is the park too full? */
+  _parkStep(dt) {
+    for (const a of [...this.walkers]) this._walkStep(a, dt);
+    this.gate.update(dt, this.save.dinos.length > this.parkRoom || this.walkers.length > 0);
+    this.meadow.update(dt);
+    if (!this.started) return;
+    this.parkT = (this.parkT ?? 2) - dt;
+    if (this.parkT > 0 || this.mode !== 'play' || this.rewards.active || this.growShow || this.presentFlying) return;
+    this.parkT = 0.5;
+    // somebody called home sets off (one after the other, a few steps apart)
+    if (this.comers.length && !this.walkers.some((w) => w.walk === 'in' && w.leg === 1 && w.legT < 2.5)) this._comeIn(this.comers.shift());
+    // one too many (a new baby, somebody called home, the morning): the one in longest goes out, one at a time
+    const over = this.save.dinos.filter((d) => d.in).length - this.parkRoom;
+    if (over <= 0 || this.night) { this.outWait = 0; return; }
+    if (this.walkers.some((w) => w.walk === 'out' && w.leg <= 1)) return;
+    this.outWait = (this.outWait ?? 0) + 0.5;
+    const a = this._leaver(this.outWait > 8);
+    if (a) { this.outWait = 0; this._goOut(a); }
+  }
 
   // --------------------------------------------------------------- rewards
   get starsNeeded() { return STAR_STEPS[Math.min(this.save.rewards, STAR_STEPS.length - 1)]; }
@@ -777,6 +980,7 @@ export class Game {
     this.world.resetZoom();
     this.beds.show(on);
     this.wishes.dayT = 0;
+    if (!on) this.after(4.5, () => this._changeOver()); // a new day: the family changes over (#5)
     if (on) {
       this._tip('sleep');
       this.wishes.nightfall();
@@ -1291,7 +1495,7 @@ export class Game {
     }
     if (P.kind === 'ball' || P.kind === 'vball') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
-    if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
+    if (P.kind !== 'dino' || !P.actor || P.actor.removed || P.actor.walk) return; // (walk: it is on its way through the gate)
     const a = P.actor;
     if (this.mode === 'dress') {
       if (a === this.dressing) { if (!a.emote) a.play('giggle', true); } else if (!a.asleep) { this._dressTarget(a); this.audio.sfx('pop'); }
@@ -1470,6 +1674,7 @@ export class Game {
     this.mic.update(dt, performance.now() < (this.audio.loudUntil ?? 0));
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
     for (const a of this.actors) a.update(dt);
+    this._parkStep(dt);
     this._growStep(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);

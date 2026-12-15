@@ -83,6 +83,11 @@ const STR = {
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
     trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', // tricks (#46)
+    // the far meadow (#5): who goes out, who comes home, who is found out there
+    to_meadow: 'Bye bye, {name}! Off to the meadow.',
+    come_home: '{name}, come home!',
+    back_home: '{name} is home!',
+    in_meadow: 'There is {name}, in the meadow!',
     // counting the bounces of a game of catch (#45)
     n1: 'one!',
     n2: 'two!',
@@ -179,6 +184,11 @@ const STR = {
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
     trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', // kunstjes (#46)
+    // de wei (#5): wie gaat er naar buiten, wie komt er thuis, wie zie je daar
+    to_meadow: 'Dag dag, {name}! Naar de wei.',
+    come_home: '{name}, kom maar naar huis!',
+    back_home: '{name} is weer thuis!',
+    in_meadow: 'Daar is {name}, in de wei!',
     // de stuiters van een potje overgooien tellen (#45)
     n1: 'een!',
     n2: 'twee!',

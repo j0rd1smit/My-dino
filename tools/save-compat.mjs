@@ -74,6 +74,17 @@ for (const file of files) {
   check(same(sanitize({ v: SAVE_VERSION, dinos: [] }).found, []), 'a save without a found list does not get an empty one');
 }
 
+// who is in the park and who is out in the far meadow (#5) is kept and travels with the save: a family of eight keeps all eight
+{
+  const sp = ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus'];
+  const s = sanitize({ v: SAVE_VERSION, dinos: sp.map((x, i) => ({ id: i + 1, sp: x, seed: i + 3, xp: 30, in: i < 3, since: i === 0 ? 'soon' : 1765000000000 + i })) });
+  check(s.dinos.length === 8 && same(s.dinos.map((d) => d.in), [true, true, true, false, false, false, false, false]), 'who is out in the meadow is not kept');
+  check(s.dinos[0].since === 0 && s.dinos[1].since === 1765000000001, `"since" is not cleaned up: ${JSON.stringify(s.dinos.map((d) => d.since))}`);
+  check(same(sanitize(migrate({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }] })).dinos[0].in, true) && sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }] }).dinos[0].since === 0, 'a dinosaur from before the meadow is not in the park');
+  const moved = await decodeSave(await encodeSave(s));
+  check(moved.dinos.length === 8 && same(moved.dinos.map((d) => [d.in, d.since]), s.dinos.map((d) => [d.in, d.since])), 'who is out in the meadow does not survive a transfer link');
+}
+
 // nonsense in the save slot must never crash the game
 for (const junk of [null, 42, 'x', [], {}, { dinos: 'no' }, { v: 99, dinos: [{ sp: 'unicorn' }, null, { sp: 'trex', xp: 'many' }] }]) {
   try { const s = sanitize(migrate(junk)); check(Array.isArray(s.dinos) && s.v === SAVE_VERSION, `junk ${JSON.stringify(junk)} did not become a clean save`); }

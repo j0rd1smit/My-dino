@@ -40,10 +40,11 @@ function installBot(P, minutes) {
     for (const k of Object.keys(S.open)) mark('button: ' + k);
     if (S.stars > 0 || S.rewards > 0) mark('first star');
     for (let i = 1; i <= S.rewards; i++) mark('gift box ' + i);
-    if (G.actors.length > hatched) { hatched = G.actors.length; mark('dinosaur ' + hatched + ' hatched'); }
-    G.actors.forEach((a, i) => { if (a.stage >= 1) mark('dinosaur ' + (i + 1) + ' is a kid'); if (a.stage >= 2) mark('dinosaur ' + (i + 1) + ' is adult'); });
+    // (counted in the save: from the fourth or fifth on, some of the family is out in the far meadow, #5)
+    if (S.dinos.length > hatched) { hatched = S.dinos.length; mark('dinosaur ' + hatched + ' hatched'); }
+    S.dinos.forEach((d, i) => { const a = G.actors.find((x) => x.data === d); if (!a) return; if (a.stage >= 1) mark('dinosaur ' + (i + 1) + ' is a kid'); if (a.stage >= 2) mark('dinosaur ' + (i + 1) + ' is adult'); });
     if (S.flowers > 0) mark('first pile scooped');
-    for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: G.actors.map((a) => a.data.sp + ':' + a.stage + ':' + Math.round(a.data.xp)).join(' ') }); }
+    for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: S.dinos.map((d) => d.sp + ':' + Math.round(d.xp) + (d.in ? '' : ':out')).join(' ') }); }
     if (B.t >= minutes * 60) { B.done = true; return; }
     // ---- the child
     actT -= dt;

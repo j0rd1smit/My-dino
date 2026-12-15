@@ -105,8 +105,8 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead.
 - At most one present stands in the park (`game.present`, `save.pending`); a nest that is
   due waits until the gift box has been opened, and the other way round.
-- One dinosaur per species (8 today). `save.dinos[].in` is reserved for "who is in the
-  park" (issue #5).
+- One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
+  far meadow" below.
 
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
@@ -117,9 +117,13 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   tips: { food, toys, present, dress, visit, … }, theme, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop }, t /* ms timestamp */,
-  dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster }] }
+  dinos: [{ id, sp, seed, xp, in, since, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster }] }
 ```
 
+- `in` (default true) = in the park, false = in the far meadow; `since` = ms timestamp of the
+  last time it came in or went out (default 0, "long ago"). Both need no version: an old save
+  has everybody in, and the park trims itself on load. The transfer array carries `since` at
+  index 8 of a dinosaur.
 - `sanitize()` in save.js accepts anything and returns a valid save (unknown species are
   dropped), so old or hand-edited saves cannot crash the game. Bump `v` and migrate there
   if the shape ever changes.
@@ -699,7 +703,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `camera.fov` to `binoc.fov`; without it the fov eases back to `World.baseFov` (set in
   `_layout`). Yaw 0 = straight into the park (−Z), pitch = elevation.
 - `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`. `update` finds the target nearest the
-  middle that **can be seen** (`_targets()` = `Sights.all()` + every actor), counts how long
+  middle that **can be seen** (`_targets()` = `Sights.all()` + every actor + `meadow.targets()`), counts how long
   it stays there (`aim`, `aimT`), calls `_found` after `FIND_TIME`, holds on to it (`aimAt`)
   when no finger steers, and after `DRIFT_AFTER` seconds of no steering drifts at
   `DRIFT_SPEED` to the next thing not yet `toured`. The field of view is the vertical one,
@@ -758,3 +762,53 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `_lookPointers()`, `giveStar(worldPos)` pays a star that does not belong to a dinosaur.
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),
   `.lookx` (the big button that puts them down), `showSight(name, say)`, `pingGlass()`.
+
+## The park and the far meadow (`Game` park section, `src/world/meadow.js`, issue #5)
+
+- `G.actors` is **the park only**: everything that loops over the family in play (wishes,
+  squabbles, ouches, poop, beds, the paddock size, the camera) sees only the ones in.
+  `save.dinos` is the whole family; `d.in === false` = out in the meadow.
+- `Game.parkRoom` = 3 / 4 / 5 from the screen (shortest side < 560 → 3; shortest ≥ 860 and
+  longest ≥ 1400 → 5; else 4; `?room=N` overrides). `_pinned()` = the newest dinosaur while
+  it is a baby: never sent out.
+- `_fitPark()` (constructor, before spawning) trims or fills the park silently. From then on
+  only walks change it:
+  - `_goOut(a)`: the actor leaves `actors` at once (wish dropped quietly, squabble cancelled,
+    bump healed, close-up target cleared), `frozen`, `walk = 'out'`, into `G.walkers`; legs:
+    wave → to the gate's inside → through it → 9.5 m out (run) → `dispose`.
+  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts 9 m outside the gate; legs:
+    to the outside of the gate → through it (run) → `_freeSpot(true)` → unfrozen, pushed into
+    `actors`, cheers. A leg that takes more than 25 s ends with a jump to its point (nothing
+    can trap it).
+  - `G.walkers` counts in `_herdChanged`, so the paddock and the camera do not breathe during
+    a swap: the herd changes when one comes in and when one has finished walking out.
+  - `G.comers` = data waiting to come in (the morning change-over sends several, one by one).
+  - `_parkStep(dt)` (every frame, after the actors): walkers, gate, meadow; twice a second in
+    `play` (no reward scene, no growing, no flying present): start the next comer; if more are
+    in than `parkRoom` (and it is day and nobody is still near the gate going out) send
+    `_leaver()` out = the longest in (`since`, then id), not pinned, not in a script or
+    growing, and calm (not `busy`, state idle / walk / sit / follow / called) unless the
+    director has waited 8 s for it.
+  - `callIn(d)` (the album): only in play, visit or dress mode (closes the visit / dress-up);
+    a walker on its way out turns round (or just stays if it has not reached the gate yet).
+  - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
+    in 90 s of game time).
+- `Gate` (meadow.js) stands on the fence at `GATE_DEG` (166°, left side, slightly behind the
+  middle) and is only shown while `dinos > parkRoom` or someone walks (pops in with a puff).
+  `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for
+  2.2 s (a walker knocks within 3.2 m).
+- `Meadow` (meadow.js): one real `Actor` per dinosaur out (`frozen`, `meadow` flag, built
+  lazily one per 0.15 s), on the long-necks' ridge (sights.js `RIDGE`, `ridgeAt(x, d)`, just
+  in front of their path), hidden and not updated unless `G.mode === 'look'`. `_settle()`
+  picks spots along the ridge that the scenery does not hide from `camBase` (re-run when the
+  theme, the camera or the number changes). They graze (`poseHook`: head down, chewing),
+  step aside and look up when a long-neck passes, sleep at night. `targets()` hands them to
+  the lookout as `{ id: 'far:<id>', far, level: 2 }`; `_found` calls `hello()` (face the
+  glass, wave, hop) instead of the sight's banner + fact.
+- **A lane through the trees** (`MEADOW_AT`, `inLane` in world.js): from a small park the tree
+  ring hid the ridge almost everywhere. `_buildScenery` builds every tree as before (so the
+  random sequence, and with it every other tree, stays the same) and then drops the
+  triangles and occluder of any palm or conifer whose crown stands in a 2 m lane from the
+  camera side to `MEADOW_AT`. Bushes, rocks and hills stay.
+- HUD: an album card of a dinosaur that is out gets class `out` (sky-and-grass background, the
+  `meadow` icon top left); a tap on it calls `G.callIn(d)` and closes the album.

@@ -2,7 +2,7 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
+// { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
 //   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
 //   settings:{lang,sound,music,voice,mic,ouch}, t }
 //
@@ -129,7 +129,9 @@ export function sanitize(raw) {
     const id = Number(d.id) || maxId + 1;
     maxId = Math.max(maxId, id);
     s.dinos.push({
-      id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp: Math.max(0, Number(d.xp) || 0), in: d.in !== false,
+      id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp: Math.max(0, Number(d.xp) || 0),
+      // in: in the park (false: out in the far meadow); since: when it last came in or went out (ms, 0 = long ago). Optional, no version: #5
+      in: d.in !== false, since: Math.max(0, Number(d.since) || 0),
       outfit: { hat: o.hat ?? null, eyes: o.eyes ?? null, neck: o.neck ?? null },
       needs: { food: clamp01(n.food, 0.6), fun: clamp01(n.fun, 0.6), love: clamp01(n.love, 0.7) },
       // a small ouch that waits for the child's help, and the seconds a plaster still stays on (both optional)
@@ -186,7 +188,7 @@ export async function encodeSave(save) {
   const slim = {
     v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, f: save.found, dc: save.decor.map((d) => [d.id, d.u, d.v]),
     x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], k: save.know ?? {}, p: save.pending ?? null,
-    d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0]),
+    d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0, Math.round(d.since ?? 0)]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
   if (typeof CompressionStream !== 'undefined') {
@@ -205,7 +207,7 @@ export async function decodeSave(code) {
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,
     ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), know: slim.k, pending: slim.p ?? null,
     decor: (slim.dc ?? []).map((d) => (Array.isArray(d) ? { id: d[0], u: d[1], v: d[2] } : d)), // links made before v3 carry plain ids
-    dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
+    dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], since: a[8], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   }));
 }
 

@@ -411,11 +411,12 @@ const RIM = [
 const TURTLE_OUT = 1.75; // the turtle walks in front of them (and behind the decorations, which reach about a metre out)
 
 // the far hill of the long-necks: a long ridge behind the trees, high enough to show above them
-const RIDGE = { x0: -58, x1: 8, z: -55, w: 13, h: 14 };
-const ridgeY = (x) => { const s = (x - RIDGE.x0) / (RIDGE.x1 - RIDGE.x0); return RIDGE.h * smooth(s / 0.22) * smooth((1 - s) / 0.22) * (1 + 0.07 * Math.sin(s * 9)); };
-const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along its back
+// (the family's far meadow is on it too: world/meadow.js)
+export const RIDGE = { x0: -58, x1: 8, z: -55, w: 13, h: 14 };
+export const ridgeY = (x) => { const s = (x - RIDGE.x0) / (RIDGE.x1 - RIDGE.x0); return RIDGE.h * smooth(s / 0.22) * smooth((1 - s) / 0.22) * (1 + 0.07 * Math.sin(s * 9)); };
+export const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along its back
 /** The height of the hill, `d` metres in front of (+) or behind the line along its back. */
-const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1, 1) * Math.PI / 2); return ridgeY(x) * k * k - 0.6; };
+export const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1, 1) * Math.PI / 2); return ridgeY(x) * k * k - 0.6; };
 const HERD = [{ k: 1, back: 0 }, { k: 0.52, back: 8.5 }, { k: 0.88, back: 17 }]; // size, metres behind the leader
 // the rock of the Pteranodon nest: it stands among the trees and is taller than any of them
 // (to the right, clear of the volcano and the moon; the Pteranodon's loop passes right over it)

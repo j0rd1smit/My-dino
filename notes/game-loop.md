@@ -231,15 +231,44 @@ A save that already has progress simply has everything open.
 ## A park that never gets crowded
 
 He can follow about three to five animals, fewer on a phone. So the park holds **3 on a
-phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the far meadow.
+phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the far meadow
+(built, #5).
 
 - The newest baby is always in the park.
 - When there is one too many, the one who has been in longest waves and walks out through
-  the gate; in the morning the family changes over.
+  a gate at the side; in the morning the family changes over.
 - The album shows who is home; a tap on somebody who is out calls it in (and the one who has
   been in longest goes out).
 - Through the binoculars the ones in the meadow can be seen grazing on the far hill.
-- Only dinosaurs in the park have wishes.
+- Only dinosaurs in the park have wishes, squabbles, bumps and poop.
+
+How it plays (decisions the issue left open, each easy to turn back):
+
+- **Screen size**: shortest side under 560 px = phone (3); shortest side 860+ and longest
+  1400+ = big screen (5); everything else = tablet (4). `?room=N` overrides it.
+- **On load** a park that is too full is trimmed without a walk (the newest baby, then the
+  ones that came in last stay; ties: the first dinosaurs he had); one that has room brings in
+  whoever has been out longest. Nobody walks at the start of a session.
+- **Leaving waits for calm**: the one going out does not leave in the middle of a wish, a
+  squabble, a meal or a close-up; after about 8 s of waiting it goes anyway (its wish is
+  quietly dropped, a bump is healed). It waves, the gate swings open, it walks out to the
+  side; the voice says "Bye bye, Rex! Off to the meadow." The first two times a hand points
+  at the album button.
+- **Coming in**: through the same gate, it runs the last bit, cheers, hearts; "Rex is home!"
+  A tap on an out card in the album: the card turns into an in card, "Rex, come home!", the
+  album closes and it comes. Calling one in at night: it comes and goes to bed; nobody goes
+  out at night (the park holds one more until the morning).
+- **The morning change-over**: as many as are out (but not the newest baby, and at most the
+  ones that are in) come in, oldest out first, so each morning brings different faces. Not
+  more often than once in 90 s of play.
+- **The gate** only stands at the fence when the family is bigger than the park, so a small
+  family never sees it.
+- **The meadow through the binoculars**: they graze (head down, chewing) on the long-necks'
+  hill, step aside when a long-neck walks by, sleep at night. Each counts as a medium find:
+  it waves and hops, the banner shows its name, the voice says "There is Rex, in the
+  meadow!", and a find pays a star (like every sight: not while the glass drifts by itself,
+  at most once in 3 minutes per dinosaur; no growth). The drift tour shows them too. They are
+  not in `save.found` (that list is for the 14 sights).
 
 ## One-on-one (Nintendogs)
 
