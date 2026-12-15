@@ -10,6 +10,7 @@ import { Actor } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
+import { Squabble } from './dino/care.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
@@ -92,6 +93,10 @@ export class Game {
     this.icons = new Icons();
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
+    // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
+    this.squabble = null;
+    this.careK = Math.max(1, Math.min(60, Number(this.params.get('care')) || 1)); // ?care=N: N times as often (for tests)
+    this.tiffT = rand(140, 220) / this.careK; this.coldT = rand(300, 480) / this.careK; this.ouchCool = 120 / this.careK;
     this.mic = new Mic(() => this.callAll(true));
     this.raycaster = new THREE.Raycaster();
 
@@ -155,6 +160,8 @@ export class Game {
     const away = Math.max(0, Date.now() - (this.save.t || Date.now())) / 3600000; // hours
     const k = Math.min(0.45, away * 0.08);
     for (const d of this.save.dinos) for (const n of ['food', 'fun', 'love']) d.needs[n] = Math.max(0.25, d.needs[n] - k);
+    // a small ouch from last time is long forgotten
+    if (away > 0.25) for (const d of this.save.dinos) { d.ouch = null; d.plaster = 0; }
   }
 
   setMode(mode) {
@@ -593,6 +600,7 @@ export class Game {
     this.beds.show(on);
     if (on) {
       this.items.clear();
+      this.squabble?.cancel();
       for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
     }
     this.persistSoon();
@@ -652,7 +660,7 @@ export class Game {
 
   /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
   hint(need) {
-    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : null;
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : null;
     if (!cat || this.mode !== 'play') return;
     this.hud.nudge(cat);
     if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);
@@ -738,10 +746,12 @@ export class Game {
   }
 
   // ------------------------------------------------------- close-up visit
-  /** Who the visit button would go to: the one touched last, else whoever stands nearest the child. */
+  /** Who the visit button would go to: somebody with an ouch first, then the one touched last, else whoever stands nearest the child. */
   visitCandidate() {
     const awake = this.actors.filter((a) => !a.asleep && !a.removed);
     if (!awake.length) return null;
+    const sore = awake.find((a) => a.data.ouch);
+    if (sore) return sore;
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
 
@@ -767,6 +777,43 @@ export class Game {
     this.ringT = 3;
     this._endCloseUp();
     if (this.mode === 'visit') this.setMode('play');
+  }
+
+  // ------------------------------------------- squabbles and small ouches
+  /** Two dinosaurs have a little tiff (it always ends with friends). ouch: the bump leaves a sore spot. */
+  startSquabble(a, b, { ouch = false } = {}) {
+    if (this.squabble || !a || !b || a === b || a.asleep || b.asleep || a.frozen || b.frozen) return null;
+    this.squabble = new Squabble(this, a, b, { ouch });
+    return this.squabble;
+  }
+
+  /** The grown-ups switched squabbles and ouches off: everybody is fine at once. */
+  calmDown() {
+    this.squabble?.cancel();
+    for (const a of this.actors) { if (a.data.ouch) a.heal(false); }
+    this.hud.refreshVisit();
+  }
+
+  _careStep(dt) {
+    if (this.squabble && !this.squabble.update(dt)) this.squabble = null;
+    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.rewards.active || this.growShow) return;
+    this.tiffT -= dt; this.coldT -= dt; this.ouchCool -= dt;
+    if (this.tiffT > 0 && this.coldT > 0) return;
+    const sore = this.actors.some((a) => a.data.ouch);
+    const free = this.actors.filter((a) => !a.busy && !a.removed && !a.growing && !a.data.ouch && ['idle', 'walk', 'sit'].includes(a.state));
+    if (this.tiffT <= 0) {
+      this.tiffT = 20 / this.careK; // nobody free just now: try again soon
+      if (!this.squabble && free.length >= 2) {
+        const a = pick(free);
+        const b = free.filter((o) => o !== a).reduce((m, o) => (a.distTo(o.pos) < a.distTo(m.pos) ? o : m));
+        if (this.startSquabble(a, b, { ouch: !sore && this.ouchCool <= 0 && Math.random() < 0.5 })) this.tiffT = rand(210, 330) / this.careK;
+      }
+    }
+    if (this.coldT <= 0) {
+      this.coldT = 30 / this.careK;
+      // the sniffles: also for a park with one dinosaur (but not in a child's very first minutes)
+      if (!sore && !this.squabble && this.ouchCool <= 0 && this.save.rewards >= 1 && free.length && pick(free).hurt('cold')) this.coldT = rand(540, 840) / this.careK;
+    }
   }
 
   // ----------------------------------------------------------------- input
@@ -948,6 +995,12 @@ export class Game {
       if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this.visit.open(a); this.audio.sfx('pop'); this.hud.refreshVisit(); }
       return;
     }
+    if (a.data.ouch && !a.asleep && !a.script && !P.petted) { // "it hurts!" → straight to the close-up, where the plaster is
+      this.select(a, true);
+      this.audio.sfx('pop', { gain: 0.5 });
+      if (this.hud.open !== 'visit') this.hud._cat('visit');
+      if (this.mode === 'visit') return;
+    }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }
@@ -1028,6 +1081,7 @@ export class Game {
     this._zoomFollowStep(dt);
     this.rewards.update(dt);
     this.visit.update(dt);
+    this._careStep(dt);
     if (this.present) {
       const P = this.present;
       P.t += dt;

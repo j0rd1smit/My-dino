@@ -14,7 +14,7 @@ const N = +nArg, W = +w, H = +h;
 let seed = +seedArg >>> 0;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const base = process.env.BASE || 'http://localhost:8123';
-const url = base + '/?autostart=1&q=1&nosw=1&fast=4';
+const url = base + '/?autostart=1&q=1&nosw=1&fast=4' + (process.env.CARE ? `&care=${process.env.CARE}` : ''); // CARE=N: squabbles and ouches N times as often
 
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
@@ -92,7 +92,7 @@ const health = await page.evaluate(() => {
     else if ((p.x / (b.rx + 4)) ** 2 + (p.z / (b.rz + 4)) ** 2 > 1) bad.push(`${a.data.sp}: far outside the park (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     for (const [k, v] of Object.entries(a.data.needs)) if (!(v >= 0 && v <= 1)) bad.push(`${a.data.sp}: need ${k} = ${v}`);
   }
-  if (!['intro', 'play', 'dress', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
+  if (!['intro', 'play', 'dress', 'visit', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
   try { JSON.parse(JSON.stringify(g.save)); } catch (e) { bad.push('save does not serialise'); }
   return { bad, mode: g.mode, dinos: g.actors.length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.save.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
 });

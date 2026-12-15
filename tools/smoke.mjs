@@ -47,6 +47,9 @@ if (process.env.SW === '1') {
   check('service worker is in control', await state('!!navigator.serviceWorker.controller'));
 }
 
+// squabbles and ouches come when they like: off for this test, which asks for them by hand further down
+await state('(game.save.settings.ouch = false, 1)');
+
 // first run: three eggs, choose one, crack it
 await until('game.rewards.phase === "choose"');
 check('egg choice appears', await state('game.rewards.eggs.length') === 3);
@@ -88,6 +91,18 @@ check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > wind
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
+// a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
+check('a bump asks for a plaster', await state('(game.actors[0].hurt("bump"), game.actors[0].needsCare)') === 'plaster' && await state('game.visitCandidate() === game.actors[0] && game.hud.cats.visit.classList.contains("want")'));
+await state('(game.hud._cat("visit"), 1)');
+check('…the visit has plaster and medicine ready', await state('game.mode === "visit" && game.hud.tray.querySelectorAll(".item.care").length') === 2);
+await state('(window.__xp = game.actors[0].data.xp, game.visit.treat("medicine"))');
+await until('!game.visit.cure');
+check('…medicine is not what a bump needs', await state('game.actors[0].data.ouch') === 'bump');
+await state('game.visit.treat("plaster")');
+await until('!game.actors[0].data.ouch');
+check('…a plaster makes it better', await state('game.actors[0].data.plaster > 0 && game.actors[0].data.xp > window.__xp && !!game.actors[0].model.careObj && game.hud.tray.querySelectorAll(".item.care").length === 0'));
+await state('game.hud.closeTray()');
+
 // new toys: trampoline and fetching stick (they come out of gift boxes)
 await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
 await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
@@ -118,27 +133,37 @@ await state('(game.usePlace("nest"), game.usePlace("nest"), game.usePlace("nest"
 check('…up to three of a kind', await state('game.decor.count("nest")') === 3);
 await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.world.resetZoom(), 1)'); await page.waitForTimeout(600);
 { // drag one nest to the middle of the park, then another one onto the toy box
-  // (the nests furthest to the side: a touch behind a waiting present would open the present instead)
-  const at = (i) => state(`(() => { const it = game.decor.list.filter((d) => d.id === "nest").sort((p, q) => Math.abs(q.u) - Math.abs(p.u) || p.v - q.v)[${i}]; const p = it.pos.clone().setY(0.4).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight, it.u, it.v]; })()`);
-  const [x, y, u0, v0] = await at(0);
+  // A touch goes to whatever is in front: a ball, a waiting present, a dinosaur. So look for a
+  // spot on a nest that the game itself would give to that nest (and wait if there is none yet).
+  const freeNest = async () => {
+    for (let n = 0; n < 60; n++) {
+      const hit = await state(`(() => {
+        for (const it of game.decor.list.filter((d) => d.id === 'nest' && Math.hypot(d.u, d.v) > 0.7)) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
+          const p = it.pos.clone().setY(0.4).project(game.camera);
+          const x = (p.x * 0.5 + 0.5) * innerWidth + ox, y = (-p.y * 0.5 + 0.5) * innerHeight + oy;
+          if (x < 20 || x > innerWidth - 20 || y < 70 || y > innerHeight - 150) continue;
+          const ray = game._ray(x, y);
+          if (game.items.pick(ray) || (game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81) || game._pickActor(ray)) continue;
+          if (game.decor.pick(ray) === it) return [x, y, it.u, it.v];
+        }
+        return null; })()`);
+      if (hit) return hit;
+      await page.waitForTimeout(200);
+    }
+    throw new Error('no nest can be touched: something stands in front of every one of them');
+  };
+  const [x, y, u0, v0] = await freeNest();
   await page.mouse.move(x, y); await page.mouse.down();
   await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300);
   check('a decoration is picked up by dragging', await state('document.getElementById("hud").dataset.carry === "1"'));
   await page.mouse.up(); await page.waitForTimeout(200);
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
-  // (a dinosaur standing in front of a nest gets the touch, as it should: take a nest that is free)
-  const what = (x, y) => state(`(() => { const ray = game._ray(${x}, ${y}); return game.items.pick(ray) ? 'item' : game._pickActor(ray) ? 'dino' : game.decor.pick(ray)?.id ?? 'ground'; })()`);
-  let x2 = 0, y2 = 0, under = '';
-  for (let n = 0; n < 40 && under !== 'nest'; n++) {
-    [x2, y2] = await at(n % 2);
-    under = await what(x2, y2);
-    if (under !== 'nest') await page.waitForTimeout(150);
-  }
+  const [x2, y2] = await freeNest();
   await page.mouse.move(x2, y2); await page.mouse.down();
   await page.mouse.move(512, 740, { steps: 8 }); await page.waitForTimeout(300);
   await page.mouse.up(); await page.waitForTimeout(200);
-  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'), `(touched: ${under})`);
+  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
 }
 
 // a full star meter turns into a present that flies into the park; opening it starts a reward scene
@@ -157,6 +182,19 @@ check('opening it clears the saved present', await state('game.save.pending === 
 check('present opens a reward scene', await state('game.rewards.active'));
 await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself', true);
+
+// two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
+await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
+await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, 1)');
+check('two dinosaurs can squabble', await state('!!game.startSquabble(game.actors[0], game.actors[1]) && game.actors.every((a) => a.state === "tiff")'));
+const tiff = await state(`new Promise((done) => { const t0 = Date.now(); const i = setInterval(() => {
+  const s = game.squabble;
+  if (!s || Date.now() - t0 > 40000) { clearInterval(i); done('over before a touch'); }
+  else if (['grumble', 'bonk', 'sulk'].includes(s.phase) && game.fx.badges.length) { clearInterval(i); const ph = s.phase; game.actors[0].tap(); done(ph + ' → ' + s.phase); }
+}, 20); })`);
+check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff})`);
+await until('!game.squabble');
+check('…and they are friends again', await state('game.actors.every((a) => !a.script && a.state !== "tiff" && !a.data.ouch) && game.save.stars > window.__st'));
 
 // album and grown-ups panel build without errors
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);

@@ -4,6 +4,7 @@
 import { svgIcon } from './icons.js';
 import { FOOD_IDS } from '../world/items.js';
 import { OUTFITS } from '../dino/outfits.js';
+import { CARE_ITEMS } from '../dino/care.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
@@ -138,14 +139,17 @@ export class Hud {
     const a = G.visit?.actor ?? G.visitCandidate?.();
     b.hidden = !G.actors.length;
     if (!a) return;
-    const key = `${a.id}:${a.stage}`;
+    const need = a.needsCare; // somebody with an ouch: the button shows what helps, and beckons
+    b.classList.toggle('want', !!need && !G.visit?.actor);
+    if (this.open === 'visit' && (this.tray.dataset.need ?? '') !== (G.visit?.actor?.needsCare ?? '')) this.refreshTray(); // food ⇄ the doctor's things
+    const key = `${a.id}:${a.stage}:${need ?? ''}`;
     if (b.dataset.who === key) return;
     b.dataset.who = key;
     const src = G.icons.dino(a.data.sp, a.data.seed, a.stage);
     const cv = el('canvas'); cv.width = cv.height = 192;
     const g = cv.getContext('2d');
     g.drawImage(src, -10, -4, 212, 212);
-    g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
+    if (need) g.drawImage(G.icons.item(need), 96, 88, 100, 100); else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
     this._setPic(b, cv);
   }
 
@@ -207,8 +211,12 @@ export class Hud {
     }
     if (cat === 'visit') { // hand-feeding: every food, straight to the mouth
       const many = G.actors.filter((a) => !a.asleep).length > 1;
+      const need = G.visit.actor?.needsCare;
+      this.tray.dataset.need = need ?? '';
       if (many) add('<', svgIcon('left'), { cls: 'arrow' });
-      for (const f of FOOD_IDS) add(f, I.item(f));
+      // somebody with an ouch gets the doctor's things instead (the one that helps beckons)
+      if (need) for (const c of CARE_ITEMS) add(c, I.item(c), { cls: c === need ? 'care want' : 'care' });
+      else for (const f of FOOD_IDS) add(f, I.item(f));
       if (many) add('>', svgIcon('right'), { cls: 'arrow' });
     }
     if (cat === 'dress') {
@@ -237,7 +245,7 @@ export class Hud {
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
     } else if (this.open === 'visit') {
-      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else G.visit.feed(id);
+      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else G.visit.feed(id);
     } else if (this.open === 'place') G.usePlace(id);
     else G.useItem(id);
   }
@@ -510,6 +518,8 @@ export class Hud {
     const micNote = el('p', 'note', t('mic_hint'));
     row(t('mic'), toggle('mic', async (on) => { const ok = await G.setMic(on); S.mic = ok; if (on && !ok) micNote.textContent = t('mic_denied'); }));
     body.append(micNote);
+    row(t('ouch'), toggle('ouch', () => { G.applySettings(); if (S.ouch === false) G.calmDown(); }));
+    body.append(el('p', 'note', t('ouch_hint')));
     if (document.documentElement.requestFullscreen) {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }

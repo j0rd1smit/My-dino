@@ -3,13 +3,15 @@
 //
 // Design rules baked in here (see notes/design.md):
 //  - needs only ever make a dino *ask* (thought bubble); nothing bad happens
-//  - dinos are always friendly to each other
+//  - dinos are friends; now and then two of them squabble a little, and they
+//    always make up (care.js). A small ouch only ever asks for help, never gets worse
 //  - every touch gets an immediate, visible reaction
 import * as THREE from '../three.js';
 import { DinoModel } from './model.js';
 import { SPECIES } from './species.js';
 import { EMOTES, TAP_REACTIONS } from './emotes.js';
 import { applyOutfit } from './outfits.js';
+import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 
 const V3 = THREE.Vector3;
@@ -60,6 +62,10 @@ export class Actor {
     this.frozen = false; // true while the hatch / dress-up scenes own this actor
     this.sayCool = 0;
     this.ring = null;
+    this.script = null; // a squabble that is directing this dinosaur (care.js)
+    this.lunge = 0; this.lungeDist = 0;
+    this.soreT = 0; this.askT = 1.5;
+    if (data.ouch && !CARE[data.ouch]) data.ouch = null;
     this._buildModel(stageForXp(data.xp ?? 0));
   }
 
@@ -79,18 +85,22 @@ export class Actor {
     this.walkSpeed = (this.spec.speed ?? 1) * s * [2.3, 1.9, 1.6][stage];
     this.turnSpeed = [4.2, 3.4, 2.6][stage];
     applyOutfit(this.model, this.data.outfit);
+    applyCare(this.model, this.data);
     this.game.scene.add(this.model.group);
     this._place();
   }
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff'].includes(this.state); }
+  /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
+  get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
   // ----------------------------------------------------------- helpers
   _place() {
     const g = this.model.group;
-    g.position.set(this.pos.x, this.hopY, this.pos.z);
+    const l = this.lunge * this.lungeDist; // leaning in for a head bump
+    g.position.set(this.pos.x + Math.sin(this.heading) * l, this.hopY, this.pos.z + Math.cos(this.heading) * l);
     g.rotation.y = this.heading;
   }
 
@@ -109,6 +119,7 @@ export class Actor {
   }
 
   centre(out = new V3()) { return this.model.boneWorld('chest', out); }
+  sorePos(out = new V3()) { return sorePos(this.model, out); }
 
   say(kind, delay = 0) {
     if (this.sayCool > 0 && kind !== 'roar') return;
@@ -149,6 +160,7 @@ export class Actor {
   /** A finger tapped this dino. */
   tap() {
     if (this.frozen) return;
+    if (this.script?.touched(this)) return; // stepping into a squabble makes peace
     const D = this.data;
     D.needs.love = Math.min(1, D.needs.love + 0.06);
     if (this.asleep) { // sleepy peek, then back to sleep
@@ -160,6 +172,7 @@ export class Actor {
     this.stop();
     this.setState('idle'); this.idleFor = 2.2;
     this.faceCamera();
+    if (D.ouch) { this._ask(); return; } // not in the mood for tricks: "it hurts, look!"
     const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
     this.play(name, true);
     this.game.fx.stars(this.centre(), 3);
@@ -169,6 +182,7 @@ export class Actor {
   /** A finger is rubbing this dino (called every frame while it does). */
   pet(dt) {
     if (this.frozen) return;
+    if (this.script?.touched(this)) return;
     if (this.asleep) { this.petHeartT -= dt; if (this.petHeartT < 0) { this.petHeartT = 0.9; this.game.fx.hearts(this.bubbleAnchor(), 1); } return; }
     if (this.state !== 'pet') {
       if (this.state === 'eat') return;
@@ -231,6 +245,45 @@ export class Actor {
     this.setState('idle'); this.idleFor = rand(2.4, 3.4);
     this.play('wake', true);
     if (this.reward('sleep', 3, 150)) this.data.needs.fun = Math.max(this.data.needs.fun, 0.5);
+    if (this.data.ouch) this.heal(false); // a good night's sleep makes everything better
+  }
+
+  // ------------------------------------------------------- small ouches
+  /** A small ouch: 'bump' (wants a plaster) or 'cold' (wants medicine). One at a time, and it never gets worse. */
+  hurt(kind) {
+    const G = this.game;
+    if (!CARE[kind] || this.data.ouch || this.asleep) return false;
+    this.data.ouch = kind; this.data.plaster = 0;
+    this.soreT = 0; this.askT = 2.2;
+    applyCare(this.model, this.data);
+    G.ouchCool = 300 / (G.careK ?? 1);
+    G.hud?.refreshVisit();
+    G.persistSoon?.();
+    return true;
+  }
+
+  /** All better. byChild: the child did it (a plaster stays on for a while as a medal). */
+  heal(byChild = true) {
+    const G = this.game, kind = this.data.ouch;
+    if (!kind) return false;
+    this.data.ouch = null;
+    this.data.plaster = byChild && kind === 'bump' ? PLASTER_TIME : 0;
+    applyCare(this.model, this.data);
+    G.fx.clearBubble(this);
+    G.fx.sparkle(this.sorePos(), byChild ? 9 : 6, 0.26);
+    G.hud?.refreshVisit();
+    G.persistSoon?.();
+    return true;
+  }
+
+  /** "It hurts!" – show what would help, and point the child to it. */
+  _ask() {
+    const G = this.game, item = this.needsCare;
+    if (!item) return;
+    G.fx.bubble(this, G.icon(item), 4.5);
+    if (this.data.ouch === 'cold') this.play('achoo', true);
+    else { this.play('ouch', true); G.fx.tears(this.model.boneWorld('head', _v), 2); }
+    G.hint?.('care');
   }
 
   // ------------------------------------------------------------ thinking
@@ -242,6 +295,13 @@ export class Actor {
     if (food) {
       if (food.likedBy(this)) { this._goEat(food); return; }
       if (!this.refused.has(food.uid) && this.distTo(food.pos) < 5 && Math.random() < 0.7) { this._goSniff(food); return; }
+    }
+    if (D.ouch) { // not up to playing: mope a little, or come and show the child
+      const r = Math.random();
+      if (r < 0.45) this.goTo(this._freeSpot(true), { then: () => { this.faceCamera(); this.setState('idle'); this.idleFor = rand(2.5, 4); this.askT = Math.min(this.askT, 0.3); } });
+      else if (r < 0.8) { this.setState('sit'); this.idleFor = rand(3, 5); }
+      else { this.setState('idle'); this.idleFor = rand(1.5, 3); this.lookTarget = G.camera.position; this.lookTime = 2.5; }
+      return;
     }
     const bub = G.items.findBubble(this);
     if (bub) { this._goChase(bub); return; }
@@ -287,7 +347,7 @@ export class Actor {
   /** A place to wander to with room around it. front = somewhere near the child's side of the park. */
   _freeSpot(front = false) {
     const G = this.game, b = G.world.bounds;
-    let best = null, bd = -1;
+    let best = null, bd = -Infinity; // (in a packed little paddock every spot may be "too close": still take the roomiest)
     for (let i = 0; i < 7; i++) {
       const p = front
         ? G.world.clamp(new V3(rand(-b.rx * 0.7, b.rx * 0.7), 0, rand(b.rz * 0.15, b.rz * 0.8)), this.radius + 0.3)
@@ -448,6 +508,12 @@ export class Actor {
 
     if (!this.frozen) this._behave(dt);
     this.poseHook?.(P, dt); // a scene that holds this dinosaur (close-up visit) poses it here
+    if (D.ouch && !this.asleep) { // feeling sorry for itself (emotes still play on top)
+      P.brow = -1; P.lidU = Math.max(P.lidU, 0.22); P.tailLift = -0.5; P.tailWag = 0; P.lookPitch += 0.1;
+      if (this.speed > 0.05) P.bodyRoll += 0.05 * Math.sin(G.time * 7); // a small limp
+    }
+    const co = this.model.careObj;
+    if (co?.userData.pulse) co.scale.setScalar(co.userData.base * (1 + 0.14 * Math.sin(G.time * 6)));
 
     // emotes play on top of whatever state we are in
     if (this.emote) {
@@ -473,6 +539,20 @@ export class Actor {
       N.fun = Math.max(0, N.fun - dt / 260);
       N.love = Math.max(0, N.love - dt / 380);
     }
+    const D = this.data, G = this.game;
+    if (D.plaster > 0 && !this.asleep) { // the plaster has done its work: off it pops
+      D.plaster -= dt;
+      if (D.plaster <= 0) { D.plaster = 0; const p = this.sorePos(); applyCare(this.model, D); G.fx.sparkle(p, 8, 0.45); G.fx.puff(p, 3, 0xffffff, 0.4); G.audio.sfx('pop', { gain: 0.5 }); }
+    }
+    if (D.ouch && !this.asleep) {
+      this.soreT += dt;
+      if (this.soreT > 200) { this.heal(false); this.play('hop'); } // nobody helped: it got better by itself
+      else if (!this.busy && !G.night) {
+        this.askT -= dt;
+        if (this.askT < 0) { this.askT = rand(7, 11); this._ask(); }
+      }
+      return; // one bubble at a time: the ouch comes first
+    }
     // now and then, ask for what is missing with a picture bubble
     this.bubbleT -= dt;
     if (this.bubbleT < 0 && !this.busy && !this.game.night) {
@@ -492,6 +572,9 @@ export class Actor {
     switch (this.state) {
       case 'idle':
         if (this.stateT > this.idleFor && !this.emote) this.think();
+        break;
+      case 'tiff': // a squabble is directing this dinosaur (care.js)
+        if (!this.script) { this.stop(); this.setState('idle'); this.idleFor = 0.5; } else this.script.pose(this, P, dt);
         break;
       case 'sit':
         P.sit = 1; P.tailWag = 0.3;
@@ -646,14 +729,14 @@ export class Actor {
     const G = this.game;
     let want = 0, turnTo = null;
     const moving = this.target && !this.emote && !['eat', 'pet', 'sleep', 'drowsy', 'sit', 'refuse'].includes(this.state);
-    const slow = this.state === 'tobed' ? 0.7 : 1;
+    const slow = (this.state === 'tobed' ? 0.7 : 1) * (this.data.ouch ? 0.62 : 1);
     if (moving) {
       const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > this.arriveR) {
         turnTo = Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
-        want = Math.min(this.walkSpeed * (this.run ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
+        want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
       } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
@@ -663,7 +746,7 @@ export class Actor {
       turnTo = this.faceTo;
       if (Math.abs(angDiff(turnTo, this.heading)) < 0.04) this.faceTo = null;
     }
-    if (moving) this.faceTo = null;
+    if (moving && this.target) this.faceTo = null; // (not on the step of arriving: "then" may have said where to look)
     let step = 0;
     if (turnTo != null && !(this.emoteName === 'spin' && this.emote)) {
       const d = angDiff(turnTo, this.heading);

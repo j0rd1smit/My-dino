@@ -77,6 +77,38 @@ const BUILDERS = {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(leg, M4([Math.cos(a) * 0.74, 0.13, Math.sin(a) * 0.74], [1, 1, 1]), () => grey); }
     mat.dispose(); rim.dispose(); leg.dispose();
   },
+  // ---- the doctor's things (see dino/care.js): a plaster for a bump, a spoon of syrup for the sniffles ----
+  plaster(b) { // two crossed strips with a soft pad, a little bent so it hugs a snout
+    const strip = col(0xf6cfa4), edge = col(0xe9b382), pad = col(0xfff6ea), heart = col(0xff6f8f);
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    for (const ry of [Math.PI / 4, -Math.PI / 4]) {
+      const R = new THREE.Matrix4().makeRotationY(ry);
+      const part = (x, y, rz, len) => b.add(box, new THREE.Matrix4().multiplyMatrices(R, M4([x, y, 0], [len, 0.035, 0.3], [0, 0, rz])), (v) => (Math.abs(v.z) > 0.36 ? edge : strip));
+      part(0, 0.03, 0, 0.5);
+      part(0.42, -0.02, -0.34, 0.42); part(-0.42, -0.02, 0.34, 0.42);
+    }
+    b.add(box, M4([0, 0.055, 0], [0.34, 0.03, 0.34], [0, Math.PI / 4, 0]), () => pad);
+    b.add(ico, M4([0, 0.075, 0], [0.07, 0.02, 0.07]), () => heart);
+    box.dispose();
+  },
+  medicine(b) { // a bottle of pink syrup and its spoon
+    const glass = col(0xff8fb1), dark = col(0xe8588a), cap = col(0xffffff), label = col(0xfff6ea), heart = col(0xff4f7b), steel = col(0xcfd8e3);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+    b.add(cyl, M4([-0.12, 0.24, 0], [0.2, 0.44, 0.2]), (v) => (Math.abs(v.y) < 0.22 && v.z > 0.2 ? label : v.y > 0.38 ? dark : glass));
+    b.add(cyl, M4([-0.12, 0.5, 0], [0.11, 0.1, 0.11]), () => glass);
+    b.add(cyl, M4([-0.12, 0.59, 0], [0.14, 0.1, 0.14]), () => cap);
+    b.add(ico, M4([-0.12, 0.25, 0.2], [0.06, 0.06, 0.02]), () => heart);
+    b.add(cyl, M4([0.3, 0.2, 0.05], [0.025, 0.42, 0.025], [0, 0, -0.5]), () => steel);
+    b.add(ico, M4([0.42, 0.4, 0.05], [0.12, 0.05, 0.09], [0, 0, -0.5]), (v) => (v.y > 0.1 ? glass : steel));
+    cyl.dispose();
+  },
+  spoon(b) { // the spoon on its own, full of syrup (this is what goes to the mouth); bowl at +X
+    const glass = col(0xff8fb1), steel = col(0xcfd8e3);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+    b.add(cyl, M4([-0.3, 0, 0], [0.035, 0.6, 0.035], [0, 0, Math.PI / 2]), () => steel);
+    b.add(ico, M4([0.16, 0, 0], [0.22, 0.08, 0.16]), (v) => (v.y > 0.15 ? glass : steel));
+    cyl.dispose();
+  },
 };
 
 /** A fresh mesh for an item type (shared geometry). */

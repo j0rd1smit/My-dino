@@ -251,3 +251,27 @@ dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampolin
 `chase` (bubble), `fetch` → `carry` (stick), `tobounce` → `bounce` (trampoline), `play`
 (ball). A toy claims its user (`claimedBy` / `user` / `carrier`) and lets go by itself when
 the actor's `toy` or state no longer matches, so a tap or a call never leaves a toy stuck.
+
+## Squabbles and small ouches (`src/dino/care.js`)
+
+- `Squabble(game, a, b, { ouch })` is a little director for two actors: phases
+  `meet → grumble → bonk → sulk → makeup`, or `bonk → oops` when the bump leaves a sore
+  spot. Both actors are in state `tiff` with `actor.script` pointing at it; the squabble
+  gives their base pose (`script.pose`) and plays emotes on top (`grumble`, `bonk`, `ouch`,
+  `sorry`, `sulk`, `nuzzle`). Anything else that takes an actor away (a call, bedtime, a
+  close-up) just ends it: `update()` notices the state changed and cleans up the clouds.
+  `Actor.tap()/pet()` ask `script.touched(actor)` first: that is how the child makes peace.
+- `game.squabble` holds the only one; `game.startSquabble(a, b, opts)` starts it;
+  `game._careStep(dt)` schedules them (and the sniffles) with `tiffT`, `coldT`, `ouchCool`.
+  `?care=N` makes all of it N times as frequent (tests; `CARE=N node tools/monkey.mjs`).
+- An ouch lives in the save record: `dino.ouch` (`'bump' | 'cold' | null`) and
+  `dino.plaster` (seconds a plaster still stays on). `Actor.hurt(kind)`, `heal(byChild)`,
+  `needsCare` ('plaster' | 'medicine'), `_ask()` (bubble + whimper/sneeze + hint).
+  `applyCare(model, data)` shows the bump or the plaster at the model's `anchors.sore`
+  (top of the snout, from build.js; `spec.head.soreT` can move it).
+- The visit does the healing: `Visit.treat('plaster' | 'medicine')`; the HUD shows these two
+  instead of the food when `visit.actor.needsCare` is set, and the visit button carries the
+  remedy as its badge (`.want` = beckoning) while somebody is waiting.
+- `settings.ouch === false` stops new squabbles and ouches (`game.calmDown()` heals at once).
+- Fixed on the way: an arrival callback that said `faceCamera()` / `facePoint()` lost the
+  order on the same step (`_move` cleared `faceTo` whenever it had been moving).

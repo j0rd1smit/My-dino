@@ -680,6 +680,16 @@ export function buildDino(spec) {
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
   };
   for (const k of ['neck', 'back']) anchors[k].pos.sub(bones[anchors[k].bone].pos);
+  // a sore spot (and later its plaster) sits on top of the snout, in front of the eyes
+  {
+    const st = H.soreT ?? lerp(E.t, 1, 0.42);
+    const r = topAt(st), r0 = topAt(st - 0.08), r1 = topAt(st + 0.08);
+    const slope = (r1.top - r0.top) / Math.max(1e-4, (r1.t - r0.t) * H.len);
+    anchors.sore = {
+      bone: B.head, pos: hl(0, r.top, r.t * H.len).sub(headJoint), size: Math.min(r.w * 1.5, r.top * 2.4),
+      up: hu.clone().addScaledVector(hf, -slope).normalize(), fwd: hf.clone().addScaledVector(hu, slope).normalize(),
+    };
+  }
 
   const geometry = mb.build();
   geometry.userData.mb = mb;

@@ -88,7 +88,28 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 
 ## Safety / emotional rules
 
-- Dinosaurs never die, get hurt, get sick, fight, or look frightened or angry.
+- Dinosaurs never die, never get badly hurt or really ill, and are never frightened.
+- **Small bad feelings are part of life** (owner, December 2026: "fine if they fight a
+  little or get slightly angry in a kid-friendly way … also fine if they get hurt a little,
+  they can get a bandage and my nephew can heal them"). So, rarely and mildly:
+  - *A squabble.* Two dinosaurs get cross: storm-cloud badges over their heads, stamping
+    and snorting, a gentle head bump (stars, "bonk"), then they sulk back to back and peek
+    over their shoulders. After a few seconds they say sorry and nuzzle. **A child who
+    touches one of them makes peace at once** and gets stars for it. A giant and a baby only
+    stamp at each other (no bump).
+  - *A small ouch.* Sometimes the bump leaves a sore spot (a pink bump on the snout), or
+    somebody catches the sniffles (sneezes). The dinosaur mopes, comes to the front and
+    shows a thought bubble with what would help. Touching it opens the close-up visit,
+    where the food tray has turned into **a plaster and a bottle of syrup**; the one that
+    helps beckons. Plaster on the bump / spoon to the mouth → sparkles, a cheer, three
+    stars, and the plaster stays on the snout for a couple of minutes like a medal. The
+    other remedy gets the same gentle "no" as food it does not eat.
+  - The limits: at most one ouch in the whole park, never in a child's first minutes, at
+    least five minutes apart, **nothing ever gets worse**, and an ouch nobody treats is gone
+    after about three minutes or a night's sleep. The one who bumped is sorry straight away.
+  - Grown-ups can switch all of it off (panel: "Squabbles and small ouches").
+- Cross = brow down + cloud; sad/sore = brow up, tail low, slow walk, a tear. A three-year-old
+  must be able to tell the two apart without sound.
 - Carnivores are goofy and gentle. Roars are playful and volume-limited.
 - Neglect has no penalty. Needs bottom out at "would like some food", never lower.
 - Night is cosy (fireflies, moon, lullaby), not dark-scary.

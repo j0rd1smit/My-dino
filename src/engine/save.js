@@ -2,9 +2,9 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}}],
+// { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
 //   nextId, stars, rewards, pending, unlocked:[ids], decor:[{id, u, v}], tips:{}, theme, night,
-//   settings:{lang,sound,music,voice,mic}, t }
+//   settings:{lang,sound,music,voice,mic,ouch}, t }
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
 // version of the game first opens it. The rules:
@@ -72,7 +72,7 @@ export function freshSave() {
     theme: 'valley',
     night: false,
     pending: null, // a present that left the star meter and waits in the park: { kind, sp:[species] }
-    settings: { lang: null, sound: true, music: true, voice: true, mic: false },
+    settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true }, // ouch: squabbles and small ouches happen
     t: Date.now(),
   };
 }
@@ -106,6 +106,8 @@ export function sanitize(raw) {
       id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp: Math.max(0, Number(d.xp) || 0), in: d.in !== false,
       outfit: { hat: o.hat ?? null, eyes: o.eyes ?? null, neck: o.neck ?? null },
       needs: { food: clamp01(n.food, 0.6), fun: clamp01(n.fun, 0.6), love: clamp01(n.love, 0.7) },
+      // a small ouch that waits for the child's help, and the seconds a plaster still stays on (both optional)
+      ouch: d.ouch === 'bump' || d.ouch === 'cold' ? d.ouch : null, plaster: num(d.plaster, 0, 600),
     });
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);
