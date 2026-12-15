@@ -42,7 +42,7 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 ### What your child earns
 
 - **Stars become gift boxes.** A wish fulfilled is a star. A full star is a gift box: binoculars, hats, toys, new places.
-- **Care becomes a new egg.** Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives.
+- **Care becomes a new egg.** Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives. A dinosaur that grows up gets a big blue present: the thing its kind loves most.
 
 ### Things to ask
 
@@ -93,7 +93,7 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 ### Wat je kind verdient
 
 - **Sterren worden cadeaus.** Een vervulde wens is een ster. Een volle ster is een cadeau: een verrekijker, hoedjes, speelgoed, nieuwe plekken.
-- **Zorgen wordt een nieuw ei.** Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren.
+- **Zorgen wordt een nieuw ei.** Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren. Wordt een dino volwassen, dan krijgt hij een groot blauw cadeau: waar zijn soort het meest van houdt.
 
 ### Om te vragen
 
