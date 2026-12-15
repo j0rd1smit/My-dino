@@ -76,7 +76,7 @@ await state('(game.wishes.dayT = 200, 1)');
 check('and after a good while it gets sleepy: the moon', await nextWish() === 'sleepy' && await shown() === 'food toys visit sleep');
 // (from here on the test asks for wishes by hand)
 const wish = (kind, item = null) => state(`(() => { const W = game.wishes, a = game.actors[0]; W.off = true; for (const w of [...W.list]) W._end(w, false, true);
-  a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0;
+  a.stop(); a.pos.set(0, 0, -0.2); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0;
   window.__st = game.save.stars; window.__xp = a.data.xp; const w = W.start(a, ${JSON.stringify(kind)}, ${JSON.stringify(item)}); w.actT = 1e9; return w.item; })()`);
 const xy = (js) => state(`(() => { const r = (${js}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 const onActor = (i = 0) => state(`(() => { const p = game.actors[${i}].centre().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()`);
@@ -100,8 +100,10 @@ await until('game.actors[0].refused.size > 0 && game.items.foods.every((f) => !f
 check('food it does not eat is refused', await state('game.actors[0].data.xp === window.__xp && game.save.stars === window.__st && !!game.wishes.of(game.actors[0]) && game.items.foods.every((f) => !f.forActor)'));
 { // …and it can be picked up from the ground again, for somebody else
   const [fx, fy] = await state('(() => { const p = game.items.foods[0].pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+  const under = await state(`(() => { const e = document.elementFromPoint(${fx}, ${fy}); return e === game.canvas ? 'canvas' : e ? e.tagName + '.' + e.className : 'nothing'; })()`);
   await page.mouse.click(fx, fy);
-  check('…and can be picked up again from the ground', await state('game.held?.id') === bad && await state('game.items.foods.length') === 0);
+  const picked = await state('game.held?.id') === bad && await state('game.items.foods.length') === 0;
+  check('…and can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
   await state('(game._clearHeld(), 1)');
 }
 
