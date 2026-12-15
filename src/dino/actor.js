@@ -376,7 +376,8 @@ export class Actor {
       stick.carrier = this;
       this.game.audio.sfx('pop', { gain: 0.5 });
       const b = this.game.world.bounds;
-      const home = this.game.world.clamp(new V3(clamp(this.pos.x * 0.35, -b.rx * 0.5, b.rx * 0.5), 0, b.rz * 0.82), this.radius * 0.6);
+      // to the child's side of the park (but not into a present that stands there)
+      const home = this.game.items.clearSpot(new V3(clamp(this.pos.x * 0.35, -b.rx * 0.5, b.rx * 0.5), 0, b.rz * 0.82), this.radius, this.radius * 0.6);
       this.goTo(home, { run: true, arrive: 0.25, state: 'carry', then: () => {
         // "here you are!"
         this.faceCamera();
