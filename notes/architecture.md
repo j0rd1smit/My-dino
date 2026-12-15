@@ -227,6 +227,14 @@ address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not 
 - `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
   The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
   0.36–1.15 of the largest park).
+- **How much height counts.** The frame must hold the ground of the paddock and, at the back
+  rim, the tallest head plus room for a thought bubble (`tall`). That room is only given up to
+  an ordinary big dinosaur (`TALL_CAP` 2.1 m); a taller one (Brachiosaurus, kid and adult)
+  only has to keep its head in the picture. Before, an adult Brachiosaurus pushed the camera
+  back 15–24 % on a landscape tablet in a park of one to three (in a bigger park, and on every
+  portrait screen, the width of the paddock decides and nothing changed). A bubble that has
+  no room above a head slides down beside it (`Fx.update`, `BUBBLE_TOP`), on the side where
+  the screen has room: that also keeps bubbles out from under the top buttons.
 - The player's zoom sits on top: `world.zoom` (1 = overview) and `world.pan` (ground offset
   of the look point, only non-zero when zoomed in; `_clampPan`). `zoomBy(factor, ground)`
   keeps the pinched spot in place, `panBy`, `panToward` (follow), `resetZoom`.
@@ -256,7 +264,11 @@ the part that was hit (`game.pickPart`: 0 hips, 1 chest, 2 head) → `visit.tap(
 whose own button closes it.
 
 `Game._closeUp(actor, turn, tight, lookK)` is the one close-up camera (dress-up, growing,
-visit). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
+visit). Its distance comes from the length and the height, but a height above 0.6 × the
+length (a long neck) does not count: the camera comes as close as for a body of that height
+and the look point rises so the head stays where it would have been on the screen (a
+Brachiosaurus fills 1.3 × more of a landscape screen; a portrait screen is fitted on the length,
+so nothing changes there). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
 `Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
 close-up through `Game._endCloseUp()`.
 

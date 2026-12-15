@@ -9,6 +9,8 @@ const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp;
 /** How far fingers (or the mouse wheel) may zoom: 1 = the whole park fits the screen. */
 export const ZOOM_MIN = 0.8, ZOOM_MAX = 3.2;
+/** Height (m) up to which the overview leaves room for a thought bubble above the head (`_layout`). */
+const TALL_CAP = 2.1;
 
 /**
  * Themes. Colours are sRGB hex. `plants` weights choose what grows around the
@@ -381,7 +383,10 @@ export class World {
     const { rx, rz } = this.bounds;
     const pitch = lerp(0.36, 0.32, t);
     const look = new V3(0, 0.5 + 0.3 * k, -0.2 * k);
-    const tall = herd.tall * 1.1 + 0.9; // head room for thought bubbles
+    // Head room for thought bubbles, up to the height of an ordinary big dinosaur. One that is
+    // much taller (Brachiosaurus) only has to keep its head in the picture: stepping back until
+    // its bubble fitted as well made everybody else small (fx.js slides that bubble beside the head).
+    const tall = Math.max(Math.min(herd.tall, TALL_CAP) * 1.1 + 0.9, herd.tall + 0.3);
     const pts = [
       [-rx - 0.3, 0, 0], [rx + 0.3, 0, 0], [0, 0, rz + 0.3], [-rx * 0.72, 0, rz * 0.72], [rx * 0.72, 0, rz * 0.72],
       [0, tall, -rz], [-rx * 0.7, tall, -rz * 0.7], [rx * 0.7, tall, -rz * 0.7],
