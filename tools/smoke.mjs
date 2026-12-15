@@ -81,9 +81,8 @@ await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.
 await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
 check('the trampoline is bounced on', true);
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');
-await until('game.items.sticks[0]?.carrier === game.actors[0]');
-await until('game.items.sticks[0]?.home === true');
-check('the stick is fetched and brought back', true);
+await until('game.items.sticks[0]?.home === true'); // (carrying takes a blink at test speed: only the result is checked)
+check('the stick is fetched and brought back', await state('game.items.sticks[0].pos.z > game.world.bounds.rz * 0.4'));
 await state('game.items.clear()');
 
 // zoom: the wheel (or a pinch) comes closer, and night brings back the overview
