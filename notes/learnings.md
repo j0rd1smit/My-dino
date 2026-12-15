@@ -145,3 +145,14 @@ thing underneath deaf for ~400 ms after closing (`#start.reading` in `src/main.j
 `game.idle` (close-ups shut after 40–45 s of nothing) is reset by `pointerdown` and, since
 December 2026, by `setMode`. Code or a test that opens a close-up without a touch used to
 inherit a stale clock and the close-up shut at once.
+
+## A picture of a long animal: frame a part, not the whole (December 2026)
+
+`Icons.dino` fitted the whole bounding box in a square, so a long tail decided the size: a
+T. rex covered 8 % of its album card, the head was a few pixels. Now the frame is the box from
+one body radius behind the hips to the snout, trimmed to at most 1.15 : 1 either way (the tail
+side goes first, for a tall animal the feet): 23–37 % for every species and stage. The same
+picture is the name plate and the close-up button, so those got readable too. To judge all of
+them at once, draw every `icons.dino(sp, 7, stage)` into one canvas in the page and save it
+(count the opaque pixels per picture: a number says more than "looks small").
+
