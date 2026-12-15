@@ -183,13 +183,15 @@ await state(calm);
 check('no piles in the first minutes of a new game', await state('(game.save.wishes = 0, game.canPoop(game.actors[0]))') === false && await state('(game.save.wishes = 9, game.canPoop(game.actors[0]))') === true, `(${await state('JSON.stringify({ mode: game.mode, night: game.night, state: game.actors[0].state, busy: !!game.actors[0].busy, piles: game.items.poops.length })')})`);
 {
   await state(calm);
+  // the camera may still be flying back from the close-up (slow on CI): aim only once it stands still
+  await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && !game.zone && game.camera.position.distanceTo(c) < 0.002), 400); })`);
   // put the pile where a touch reaches it and nothing else (a dinosaur, a present) is in front of it
   const spot = await state(`(() => { window.__st = game.save.stars;
     for (const [x, z] of [[0.9, 0.5], [-0.9, 0.6], [0.2, 0.8], [1.3, 0.1], [-1.3, 0.1], [0, 0.3]]) {
       const p = game.items.spawnPoop(game.actors[0].pos.clone().set(x, 0, z));
       const q = p.pos.clone().setY(0.2).project(game.camera), sx = (q.x * 0.5 + 0.5) * innerWidth, sy = (-q.y * 0.5 + 0.5) * innerHeight;
       const ray = game._ray(sx, sy);
-      if (game.items.pick(ray)?.item === p && !game._pickActor(ray) && !(game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81)) return [sx, sy];
+      if (sx > 20 && sx < innerWidth - 20 && sy > 80 && sy < innerHeight - 140 && game.items.pick(ray)?.item === p && !game._pickActor(ray) && !(game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81)) return [sx, sy];
       game.items.clearPoops();
     } return null; })()`);
   check('…a pile counts as one of the things asked', !!spot && await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
