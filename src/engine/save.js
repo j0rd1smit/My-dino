@@ -3,7 +3,7 @@
 //
 // Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
-//   nextId, stars, rewards, pending, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], tips:{}, theme, night,
+//   nextId, stars, rewards, pending, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
 //   settings:{lang,sound,music,voice,mic,ouch}, t }
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
@@ -81,6 +81,7 @@ export function freshSave() {
     open: {}, // which buttons have arrived (OPEN_KEYS); a new game starts with none
     intro: 0, playT: 0, wishes: 0, flowers: 0,
     decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], // decorations in the park: what and where (u, v = fractions of the paddock)
+    found: [], // what he has found with the binoculars so far (ids from world/sights.js), in the order he found them
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
@@ -101,6 +102,7 @@ export function sanitize(raw) {
   const num = (x, lo, hi) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : 0);
   s.decor = (Array.isArray(raw.decor) ? raw.decor : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
     .map((d) => ({ id: d.id, u: num(d.u, -3, 3), v: num(d.v, -3, 3) }));
+  s.found = [...new Set((Array.isArray(raw.found) ? raw.found : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 60);
   if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 20)) s.tips[k] = Number(v) || 0;
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
@@ -177,7 +179,7 @@ async function pipe(bytes, stream) {
 /** Compact, URL-safe text for a save. "z…" = deflate-compressed JSON, "j…" = plain JSON. */
 export async function encodeSave(save) {
   const slim = {
-    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, dc: save.decor.map((d) => [d.id, d.u, d.v]),
+    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, f: save.found, dc: save.decor.map((d) => [d.id, d.u, d.v]),
     d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
@@ -194,7 +196,7 @@ export async function decodeSave(code) {
   else if (kind !== 'j') throw new Error('unknown save code');
   const slim = JSON.parse(new TextDecoder().decode(bytes));
   return sanitize(migrate({
-    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp,
+    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,
     decor: (slim.dc ?? []).map((d) => (Array.isArray(d) ? { id: d[0], u: d[1], v: d[2] } : d)), // links made before v3 carry plain ids
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   }));
