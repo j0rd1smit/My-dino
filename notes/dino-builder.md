@@ -169,3 +169,10 @@ piece fits every species. Three slots: `hat`, `eyes`, `neck`. `applyOutfit(model
 re-attaches after a rebuild (growth). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
 After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.
+
+Neck pieces take their size from `pieceSize(anchor)`: the *thin* side of the neck (the smaller
+of half-width and half-height), and never more than 0.3 × the head length. Only the ring
+itself follows the real neck section. Sizing from the half-width alone made the scarf a tyre
+on the Ankylosaurus (neck twice as wide as high) and a horse collar on the Triceratops (neck
+nearly as big as the body). The flower necklace spaces its flowers by distance along the
+ring, so a wide neck gets more of them.

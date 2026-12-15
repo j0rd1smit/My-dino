@@ -249,8 +249,24 @@ export class Fx {
       const size = 1.05;
       b.s.position.set(top.x + 0.35, top.y + 0.6 + Math.sin(b.age * 2) * 0.05, top.z);
       b.s.scale.setScalar(size * pop);
+      // No room above a very tall head (the overview does not step back for a Brachiosaurus's
+      // bubble, world.js `_layout`): the bubble slides down and sits beside the head instead,
+      // on the side where the screen has room.
+      const hi = _w.copy(b.s.position).setY(b.s.position.y + 0.5).project(this.camera).y;
+      if (hi > BUBBLE_TOP) {
+        const side = 1 - 2 * THREE.MathUtils.smoothstep(_w.x, 0.45, 0.7);
+        const perM = hi - _w.copy(b.s.position).setY(b.s.position.y - 0.5).project(this.camera).y; // screen height of 1 m there
+        if (perM > 1e-3) {
+          const drop = Math.min(1.5, (hi - BUBBLE_TOP) / perM), e = this.camera.matrixWorld.elements;
+          const dx = (side * (0.35 + 0.55 * drop) - 0.35) * Math.min(1, drop * 2); // along the screen's right
+          b.s.position.y -= drop;
+          b.s.position.x += e[0] * dx; b.s.position.z += e[2] * dx;
+        }
+      }
     }
   }
 }
 
-const _v = new V3();
+const _v = new V3(), _w = new V3();
+/** Highest a thought bubble's top edge may be on the screen (1 = top edge). */
+const BUBBLE_TOP = 0.9;

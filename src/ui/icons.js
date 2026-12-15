@@ -38,8 +38,11 @@ export class Icons {
     this.scene.add(this.holder);
   }
 
-  /** Render any Object3D to a new square canvas, framed to fit. */
-  snapshot(obj, { dir = [0.55, 0.4, 1], margin = 1.08, size = this.size } = {}) {
+  /**
+   * Render any Object3D to a new square canvas, framed to fit. `pts` (world points) frames a
+   * part of it instead; `trim(x0, x1, y0, y1)` may still change the frame (view space: x right, y up).
+   */
+  snapshot(obj, { dir = [0.55, 0.4, 1], margin = 1.08, size = this.size, pts = null, trim = null } = {}) {
     this._init();
     const out = document.createElement('canvas');
     out.width = out.height = size;
@@ -53,13 +56,15 @@ export class Icons {
       cam.up.set(0, 1, 0);
       cam.lookAt(c);
       cam.updateMatrixWorld(true);
-      // fit the 8 box corners in view space
+      // fit the 8 box corners in view space (or the given world points: a part of the object)
       let mx = 1e-3, my = 1e-3, cx0 = 1e9, cx1 = -1e9, cy0 = 1e9, cy1 = -1e9;
       const p = new V3();
-      for (let i = 0; i < 8; i++) {
-        p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+      for (let i = 0; i < (pts ? pts.length : 8); i++) {
+        if (pts) p.copy(pts[i]); else p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+        p.applyMatrix4(cam.matrixWorldInverse);
         cx0 = Math.min(cx0, p.x); cx1 = Math.max(cx1, p.x); cy0 = Math.min(cy0, p.y); cy1 = Math.max(cy1, p.y);
       }
+      if (trim) [cx0, cx1, cy0, cy1] = trim(cx0, cx1, cy0, cy1);
       mx = (cx1 - cx0) / 2; my = (cy1 - cy0) / 2;
       const half = Math.max(mx, my, 1e-3) * margin;
       const ox = (cx0 + cx1) / 2, oy = (cy0 + cy1) / 2;
@@ -97,13 +102,29 @@ export class Icons {
     return this._cached('decor:' + id, () => this.snapshot(makeDecor(id), { dir: id === 'pond' ? [0.3, 0.8, 1] : [0.35, 0.3, 1] }));
   }
 
-  /** Portrait of a dinosaur. silhouette = mystery card for the album. */
+  /**
+   * Portrait of a dinosaur: the head and the front half in three-quarter view, so that every
+   * species fills its picture about equally (fitted whole, a long tail made the animal small).
+   * The tail leaves the picture, and so do the feet of a very tall one.
+   * silhouette = mystery card for the album.
+   */
   dino(sp, seed, stage = 2, silhouette = false) {
     return this._cached(`dino:${sp}:${seed}:${stage}:${silhouette ? 1 : 0}`, () => {
       const m = new DinoModel(sp, { seed }, stage);
-      m.group.rotation.y = 0.95;
+      m.group.rotation.y = 0.95; // head to the right of the picture
       m.update(0.016); m.snap(); m.update(0.016);
-      const cv = this.snapshot(m.group, { dir: [0.25, 0.22, 1], margin: 1.04 });
+      // the part to fit: from one body radius behind the hips to the snout, in the model's own axes
+      m.group.updateMatrixWorld(true);
+      const d = m.dims, z0 = Math.max(d.back, m.built.bones[m.built.B.hips].pos.z - d.bodyR);
+      const pts = [];
+      for (let i = 0; i < 8; i++) pts.push(new V3((i & 1 ? 0.5 : -0.5) * d.width, i & 2 ? d.height : 0, i & 4 ? d.front : z0).applyMatrix4(m.inner.matrixWorld));
+      // …and never much longer than high (cut at the tail side) or much higher than long (cut at the feet)
+      const trim = (x0, x1, y0, y1) => {
+        const w = x1 - x0, h = y1 - y0;
+        if (w > h * 1.15) x0 = x1 - h * 1.15; else if (h > w * 1.15) y0 = y1 - w * 1.15;
+        return [x0, x1, y0, y1];
+      };
+      const cv = this.snapshot(m.group, { dir: [0.25, 0.22, 1], margin: 1.04, pts, trim });
       m.dispose();
       if (silhouette) {
         const g = cv.getContext('2d');

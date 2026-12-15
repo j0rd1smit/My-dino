@@ -24,7 +24,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Binoculars: Pteranodon, dragonfly, volcano | yes | |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
-| Album with spoken names and facts | yes | English / Dutch, follows the device |
+| Album with spoken names and facts | yes | English / Dutch, follows the device. The pictures show the head and the front half, so every species is about as big in its card |
 | Washing, watering plants | **no** | milestone 2 |
 | A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description |
 | A page about the game, outside the game | yes | `about/` (English) and `about/nl/` (Dutch): what it is, what a child does, safety, playing together, home screen; three pictures and a big *Play*. Made so search engines and parents can read something (the game is a canvas). Links shared in chat apps show a picture of three dinosaurs and one line of text |

@@ -873,8 +873,12 @@ export class Game {
     const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
     const cam = this.camera;
     const vf = Math.tan((cam.fov * Math.PI) / 360), hf = vf * cam.aspect;
-    const d = Math.max((L * 0.62) / hf, (h * 1.25) / vf, 2.6) * tight;
-    const look = new V3(a.pos.x, h * lookK, a.pos.z);
+    // A long neck does not count in full: fitted to its whole height a Brachiosaurus stood far
+    // away, a thin pole in an empty picture. The camera comes closer and the look point goes up,
+    // so the head stays where it was on the screen; for everybody else nothing changes.
+    const fit = (hh) => Math.max((L * 0.62) / hf, (hh * 1.25) / vf, 2.6) * tight;
+    const d = fit(Math.min(h, L * 0.6));
+    const look = new V3(a.pos.x, h - h * (1 - lookK) * (d / fit(h)), a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
     this.world.focus(pos, look);
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
