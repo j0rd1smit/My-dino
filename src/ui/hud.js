@@ -540,6 +540,39 @@ export class Hud {
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.openParents(); });
   }
 
+  /** A page for parents: what the pictures mean and how to play it together (no words anywhere else in the game). */
+  openGuide() {
+    const G = this.game, I = G.icons;
+    this.overlay.innerHTML = '';
+    this.overlay.className = 'overlay parents guide';
+    const sheet = el('div', 'sheet text');
+    const head = el('div', 'head');
+    const back = el('button', 'round small close', svgIcon('close'));
+    onPress(back, () => this.openParents());
+    head.append(el('div', 'title', `<b>${t('guide')}</b>`), back);
+    const body = el('div', 'body');
+    body.append(el('p', 'note', t('guide_intro')));
+    const pic = (...srcs) => { const p = el('span', 'gpic'); for (const c of srcs) { if (typeof c === 'string') p.insertAdjacentHTML('beforeend', c); else p.append(copyCanvas(c)); } return p; };
+    const pics = [
+      pic(I.item('meat')), pic(I.item('fern'), svgIcon('hand')), pic(I.symbol('heart'), I.item('ball'), I.symbol('moon')), pic(I.symbol('star')),
+      pic(svgIcon('paw')), pic(I.item('plaster'), I.item('medicine')), pic(svgIcon('binoculars')), pic(I.symbol('heart')),
+    ];
+    pics.forEach((p, i) => {
+      const [title, text] = t(`g${i + 1}`).split('|');
+      const r = el('div', 'grow');
+      const tx = el('div', 'gtext');
+      tx.append(el('b', '', title), el('span', '', text));
+      r.append(p, tx);
+      body.append(r);
+    });
+    body.append(el('h3', '', t('guide_ask')));
+    const ul = el('ul', 'gask');
+    for (const q of t('guide_qs').split('|')) ul.append(el('li', '', q));
+    body.append(ul);
+    sheet.append(head, body);
+    this.overlay.append(sheet);
+  }
+
   _tip(text) {
     this.tip.textContent = text;
     this.tip.classList.remove('hidden');
@@ -576,6 +609,10 @@ export class Hud {
       b.classList.toggle('on', S[key] !== false && !!S[key]);
       return b;
     };
+
+    // how to play together (the game itself has no words: this is where a parent finds them)
+    const guideB = btn(`${t('guide')}  ›`, () => this.openGuide(), 'wide');
+    body.append(guideB);
 
     // language
     const langs = LANGS.map((l) => {

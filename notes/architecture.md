@@ -330,6 +330,14 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   star at most every 45 s. Food eaten off the ground = 1 xp, no star. Free play (tap, stroke,
   ball) still pays a star, but only every 36–60 s per dinosaur.
 
+## The guide for parents
+
+`hud.openGuide()` (a button at the top of the grown-ups panel) shows eight picture-and-text
+rows and a list of questions to ask the child. The words are the i18n keys `guide`,
+`guide_intro`, `g1` … `g8` ("Title|Text"), `guide_ask`, `guide_qs` (questions separated by
+`|`). `GUIDE.md` in the repository root carries the same text for reading on GitHub: **when
+the loop changes, change both** (and `notes/state.md`).
+
 ## Buttons that arrive one at a time (`save.open`)
 
 A new game shows the star meter and the gear, nothing else (why and when: `notes/game-loop.md`,

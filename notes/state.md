@@ -24,7 +24,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
 | Album with spoken names and facts | yes | English / Dutch, follows the device |
 | Washing, poop, watering plants | **no** | milestone 2 |
-| A guide for parents | **no** | milestone 1 |
+| A guide for parents | yes | grown-ups panel → *How to play together* (English / Dutch); the same text is `GUIDE.md` in the repository |
 
 ## How progress works right now
 

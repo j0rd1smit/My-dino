@@ -223,6 +223,17 @@ svg { width: 100%; height: 100%; display: block; }
 .note { font-size: 13.5px; opacity: .8; margin: 6px 0 10px; line-height: 1.4; }
 .note.warn { opacity: 1; font-weight: 700; width: 100%; }
 .sheet h3 { margin: 18px 0 2px; font-size: 17px; }
+.btn.wide { width: 100%; margin: 2px 0 10px; text-align: left; font-weight: 800; }
+/* the guide for parents: a picture, a bold line, a few words */
+.grow { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #d5e2f3; }
+.gpic { flex: 0 0 64px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; min-height: 56px; }
+.gpic canvas, .gpic svg { width: 56px; height: 56px; }
+.gpic svg { background: #4f86d6; border-radius: 50%; padding: 16%; box-sizing: border-box; } /* (the line icons are white: give them a button to sit on) */
+.gpic canvas:nth-last-child(n+2), .gpic svg:nth-last-child(n+2), .gpic canvas:nth-last-child(n+2) ~ *, .gpic svg:nth-last-child(n+2) ~ * { width: 30px; height: 30px; }
+.gtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
+.gtext b { font-size: 16.5px; }
+.gtext span { font-size: 14.5px; opacity: .88; }
+.gask { margin: 6px 0 0; padding-left: 20px; line-height: 1.7; font-size: 15px; }
 .qr { display: grid; place-items: center; padding: 8px; }
 .qr canvas { width: min(60vw, 240px); height: auto; border-radius: 12px; image-rendering: pixelated; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
