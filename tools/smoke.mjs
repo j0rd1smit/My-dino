@@ -356,9 +356,12 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
         }
         return null; })()`);
       if (hit) return hit;
+      // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge)
+      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; }); })()`);
       await page.waitForTimeout(200);
     }
-    throw new Error('no nest can be touched: something stands in front of every one of them');
+    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: !!game.present, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
+    throw new Error('no nest can be touched: something stands in front of every one of them ' + why);
   };
   // (aim only once the camera stands still: it glides back from a zoom or a close-up)
   await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && game.camera.position.distanceTo(c) < 0.002), 400); })`);
@@ -558,6 +561,7 @@ check('…and they are friends again', await state('game.actors.every((a) => !a.
 // a squabble about something: one snack drops between them; a second snack is the clever way out (a star, both eat)
 await until('game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 await state('(game.items.clear(), game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, window.__fast = game.fast, game.fast = 1, 1)');
+await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()'); // (close together, as above: seen 4.4 m apart and the squabble ran out while they walked over; #59 merge)
 const about = await state('game.actors[0].spec.likes[0]'), snack2 = await state('game.actors[1].spec.likes[0]');
 check('two dinosaurs can squabble about a snack', !!await state(`!!game.startSquabble(game.actors[0], game.actors[1], { about: ${JSON.stringify(about)} })`));
 await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)');
@@ -704,7 +708,8 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const called = await state('document.querySelector(".overlay .card.out").dataset.sp');
   const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
   await page.mouse.click(...card);
-  await until('game.walkers.some((w) => w.walk === "out")', 30000);
+  await until('game.keep.on', 60000); // (#59: once it is home the others ask who stays; nobody taps here, so after about 20 s the rule decides)
+  await until('game.walkers.some((w) => w.walk === "out")', 60000);
   // (who goes follows the rules checked just above, but at the moment of leaving: one that is busy then is skipped for a calm one)
   check('…a tap on one calls it home: it sets off, and another one waves and walks out', await state(`(() => { const w = game.walkers.find((x) => x.walk === "out"); window.__leaver = w?.data.sp; return game.save.dinos.find((d) => d.sp === ${JSON.stringify(called)}).in && !!w && w.data.sp !== ${JSON.stringify(called)}; })()`), await state(park));
   await until('game.walkers.length === 0 && game.comers.length === 0', 120000);
@@ -713,6 +718,111 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.reload({ waitUntil: 'load' });
   await until('window.game && window.game.started');
   check('…the swap survives a reload', await state(`game.actors.length === 3 && game.actors.some((a) => a.data.sp === ${JSON.stringify(called)}) && game.save.dinos.length === 8`), await state(park));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// park full: he chooses who stays (#59). A phone held sideways (a park of three) and a family of four: an egg
+// hatches into the full park, the three that may go show the meadow bubble, a tap keeps one; the untapped one
+// walks out. Then one is called home from the album and he does nothing: after about 20 s of play the longest-in
+// of the ones asking goes. The morning change-over still goes by itself, without bubbles.
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const four = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'ferns'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [['trex', 120], ['triceratops', 90], ['stegosaurus', 60], ['velociraptor', 12]].map(([x, xp], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(four))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, 1)');
+  const keep = 'JSON.stringify({ on: game.keep.on, t: +game.keep.t.toFixed(1), asked: game.keep.cands.map((a) => a.data.sp), kept: [...game.keep.kept].map((a) => a.data.sp), park: game.actors.map((a) => [a.data.sp, a.state]), out: game.save.dinos.filter((d) => !d.in).map((d) => d.sp), walkers: game.walkers.map((a) => [a.data.sp, a.walk, a.leg]), mode: game.mode, hold: +(game.leaveHold ?? 0).toFixed(1) })';
+  check('a family of four on a phone: three in the park, one out', await state('game.parkRoom === 3 && game.actors.length === 3 && game.save.dinos.filter((d) => !d.in).length === 1'), await state(keep));
+  // the baby grows, a nest arrives, an egg hatches: four in a park for three
+  await state('(() => { const a = game.actors.find((x) => x.data.sp === "velociraptor"); a.data.xp = 19.99; game.reward(a, "test", 1, 0); })()');
+  await until('!game.growShow && game.present && game.present.kind === "egg" && game.present.prop.landed', 120000);
+  await state('game.openPresent()');
+  await until('!game.rewards.active && game.save.dinos.length === 5', 120000);
+  const baby = await state('game.save.dinos[4].sp');
+  await until('game.keep.on', 60000);
+  check('a hatch into a full park: the three that may go each show the meadow bubble (not the new baby), and nobody has gone yet',
+    await state(`game.keep.cands.length === 3 && !game.keep.cands.some((a) => a.data.sp === ${JSON.stringify(baby)}) && game.keep.cands.every((a) => game.fx.bubbles.some((b) => b.actor === a)) && !game.walkers.length && game.actors.length === 4`), await state(keep));
+  // he taps the two that have been in longest (so the rule alone would not have chosen the one that goes)
+  const asked = await state('game.keep.cands.map((a) => a.data.sp)');
+  await state('(() => { window.__kept = []; const k = game.keep.keep.bind(game.keep); game.keep.keep = (a, q) => { const r = k(a, q); if (r && !q) window.__kept.push(a.data.sp); return r; }; })()'); // (who he kept: the choosing may be over before the next look)
+  const tapOn = async (sp) => { // a real touch on it; the game's own picking says the touch reaches it (another one may walk in front: try again)
+    for (let i = 0; i < 15; i++) {
+      // (the 20 s "he did not choose" clock is held while the test looks for a free spot: what is checked here is the keep, not the wait)
+      const xy = await state(`(() => { game.keep.t = 0; const a = game.actors.find((x) => x.data.sp === ${JSON.stringify(sp)}); for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, 12], [0, -28], [24, -10], [-24, -10]]) { const p = a.centre().project(game.camera), x = (p.x + 1) / 2 * innerWidth + dx, y = (1 - p.y) / 2 * innerHeight + dy; if (game._pickActor(game._ray(x, y)) === a) return [x, y]; } return null; })()`);
+      if (xy) { await page.mouse.click(...xy); if (await state(`window.__kept.includes(${JSON.stringify(sp)})`)) return true; }
+      await page.waitForTimeout(400);
+    }
+    return false;
+  };
+  const k1 = await tapOn(asked[0]);
+  check('…a tap on one keeps it: its bubble is gone, a heart stays over it, its name is shown', k1 && await state(`(() => { const a = game.actors.find((x) => x.data.sp === ${JSON.stringify(asked[0])}); return game.keep.kept.has(a) && game.fx.badges.some((b) => b.actor === a && b.kind === 'heart') && !game.fx.bubbles.some((b) => b.actor === a && b.age < b.time - 0.25) && game.selected === a; })()`), await state(keep));
+  const k2 = await tapOn(asked[1]);
+  await until('game.walkers.some((w) => w.walk === "out")', 30000);
+  check('…tapping all but one: that one waves and walks out, the kept ones stay', k2 && await state(`(() => { const w = game.walkers.find((x) => x.walk === "out"); return w?.data.sp === ${JSON.stringify(asked[2])} && [${JSON.stringify(asked[0])}, ${JSON.stringify(asked[1])}].every((s) => game.save.dinos.find((d) => d.sp === s).in && game.actors.some((a) => a.data.sp === s)); })()`), await state(keep));
+  await until('!game.walkers.length && !game.keep.on', 120000);
+  check('…and the choosing is over: three in the park, the new baby among them, nothing lost', await state(`game.actors.length === 3 && game.actors.some((a) => a.data.sp === ${JSON.stringify(baby)}) && game.save.dinos.length === 5 && !game.fx.badges.some((b) => b.kind === 'heart' && b.age < b.time - 0.25)`), await state(keep));
+  // he calls one home from the album and then does nothing: the longest-in of those asking goes, after about 20 s
+  await state('(game.leaveHold = 0, window.__called = game.save.dinos.find((d) => !d.in).sp, game.callIn(game.save.dinos.find((d) => !d.in)), 1)');
+  await until('game.keep.on', 90000);
+  const longest = await state('(window.__k0 = game.time, game.keep.cands.slice().sort((a, b) => (a.data.since ?? 0) - (b.data.since ?? 0) || b.id - a.id)[0].data.sp)');
+  check('…a call-in from the album: once it is home the others are asked, not the one he called', await state('!game.keep.cands.some((a) => a.data.sp === window.__called) && game.keep.cands.length >= 2 && game.actors.some((a) => a.data.sp === window.__called)'), await state(keep));
+  await until('game.walkers.some((w) => w.walk === "out")', 90000);
+  check('…ignored: after about 20 s of play the longest-in of the ones asking walks out', await state(`game.walkers.find((x) => x.walk === "out")?.data.sp === ${JSON.stringify(longest)} && game.time - window.__k0 >= 19`), `(${await state('(game.time - window.__k0).toFixed(1)')} s; ${await state(keep)})`);
+  await until('!game.walkers.length && !game.keep.on', 120000);
+  // the morning change-over: he did not cause it, so it goes by itself (no bubbles)
+  await state('(window.__asked = false, window.__ki = setInterval(() => { if (game.keep.on) window.__asked = true; }, 50), game.setNight(true), 1)');
+  await page.waitForTimeout(500);
+  await state('(game.setNight(false), 1)');
+  await until('game.comers.length || game.walkers.length', 30000);
+  await until('!game.comers.length && !game.walkers.length && game.actors.length === 3', 180000);
+  check('…the morning change-over still goes by itself, without asking', await state('(clearInterval(window.__ki), !window.__asked && game.save.dinos.filter((d) => d.in).length === 3)'), await state(keep));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// the gate to the meadow is in the picture on a screen held upright too (#55): its place round the park is chosen
+// from the screen's shape when the park is built (166° on a wide screen, towards the back when held upright)
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  const g = await state('(() => { const G = game, p = G.gate.pos.clone().setY(0.6).project(G.camera); return { deg: G.gate.deg, x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; })()');
+  check('a phone held upright: the gate stands towards the back, well inside the picture', g.deg < 130 && g.x > 0.15 && g.x < 0.85 && g.y > 0.1 && g.y < 0.9, JSON.stringify(g));
+  check('…and on wide screens where it always was', await state('import("./src/world/meadow.js").then((m) => m.gateDeg(844, 390) === 166 && m.gateDeg(1180, 820) === 166 && m.gateDeg(1728, 1000) === 166 && m.gateDeg(768, 1024) < 140)'));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// no call-ins at night (#54): out in the meadow everybody is asleep, so an out card in the album only yawns; one
+// called home just before the night still comes and goes to bed, and nobody is asked who stays until the morning
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const five = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'ferns'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [['trex', 120], ['triceratops', 90], ['stegosaurus', 60], ['ankylosaurus', 45], ['velociraptor', 12]].map(([x, xp], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(five))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, game.setNight(true), 1)');
+  await until('game.actors.every((a) => a.asleep)', 60000);
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
+  check('at night the album shows the ones out asleep', await state('document.querySelectorAll(".overlay .card.out").length === 2 && document.querySelectorAll(".overlay .card.out.asleep").length === 2'));
+  const sleeper = await state('document.querySelector(".overlay .card.out").dataset.sp');
+  const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(...card);
+  await page.waitForTimeout(600);
+  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning)', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn')`));
+  await state('(game.hud.closeOverlay(), game.setNight(false), 1)');
+  await until('game.walkers.length === 0 && game.comers.length === 0 && !game.keep.on', 120000);
+  // called home by day, and the moon straight after: it still comes, and goes to bed
+  const late = await state('(() => { const d = game.save.dinos.find((x) => !x.in); game.leaveHold = 0; game.callIn(d); game.setNight(true); return d.sp; })()');
+  await until(`game.actors.some((a) => a.data.sp === ${JSON.stringify(late)} && a.asleep)`, 120000);
+  await page.waitForTimeout(1500);
+  check('…one called home just before the night still comes and goes to bed, and nobody is asked who stays at night', await state('game.save.dinos.filter((d) => d.in).length > game.parkRoom && !game.keep.on && !game.walkers.length'), await state('JSON.stringify({ park: game.actors.map((a) => [a.data.sp, a.state]), keep: game.keep.on, night: game.night })'));
+  await state('(game.setNight(false), 1)');
+  await until('game.save.dinos.filter((d) => d.in).length === game.parkRoom && !game.walkers.length && !game.comers.length', 180000);
+  check('…in the morning the park is back to its size, nobody lost', await state('game.actors.length === game.parkRoom && game.save.dinos.length === 5'));
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 

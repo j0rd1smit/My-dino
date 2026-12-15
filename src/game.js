@@ -28,6 +28,7 @@ import { Visit } from './scenes/visit.js';
 import { Lookout } from './scenes/lookout.js';
 import { Sights } from './world/sights.js';
 import { Gate, Meadow } from './world/meadow.js';
+import { Keep } from './dino/keep.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -119,6 +120,7 @@ export class Game {
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
     this.wishes = new Wishes(this);
+    this.keep = new Keep(this); // park full: he chooses who stays (dino/keep.js, #59)
     this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
     this.mud = new Mud(this); // muddy dinosaurs and their wash (dino/mud.js, #9)
     this.weather = new Weather(this); // a rain shower now and then, and the puddle it leaves (world/weather.js)
@@ -469,6 +471,7 @@ export class Game {
     } else { // home: one of the family again
       a.walk = null; a.frozen = false; a.run = false;
       this.actors.push(a);
+      if (a.data === this.lastIn) this.leaveHold = Math.max(this.leaveHold ?? 0, 30); // (called home: its "hello" first; the others ask who stays about 6 s later, #59 review)
       if (this.beds.on) this.beds.layout(); // (home at night: its bed pops up)
       a.stop(); a.setState('idle'); a.idleFor = 2.5;
       a.faceCamera(); a.play('cheer', true); a.play('hop');
@@ -481,13 +484,15 @@ export class Game {
   }
 
   /**
-   * The album: a tap on somebody who is out calls it home. It sets off at once; the one who
-   * has been in longest waves and goes out (at night only in the morning: everybody is asleep).
+   * The album: a tap on somebody who is out calls it home. It sets off at once; then he chooses
+   * who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
    */
   callIn(d) {
     if (!d || d.in || !this.started || !['play', 'visit'].includes(this.mode)) return false;
+    if (this.night) return false; // (#54: everybody in the meadow is asleep; the album card yawns, and in the morning it can be called)
     if (this.mode === 'visit') this.closeVisit();
     d.in = true; d.since = Date.now();
+    this.lastIn = d; this.lastInAt = this.time; // (#59: he chose who comes; it is not asked whether it goes)
     const w = this.walkers.find((x) => x.data === d);
     if (w && w.leg <= 1) { // it had not got far: it simply stays
       this.walkers.splice(this.walkers.indexOf(w), 1);
@@ -510,6 +515,7 @@ export class Game {
     const n = Math.min(outs.length, ins.filter((d) => d !== pin).length + Math.max(0, room - ins.length));
     const now = Date.now();
     for (const d of outs.slice(0, n)) { d.in = true; d.since = now; this.comers.push(d); }
+    this.autoOut = (this.autoOut ?? 0) + n; // (#59: he did not cause this one: as many go out by the old rule, no choosing)
     if (n) this.persistSoon();
   }
 
@@ -519,6 +525,7 @@ export class Game {
     this.gate.update(dt, this.save.dinos.length > this.parkRoom || this.walkers.length > 0);
     this.meadow.update(dt);
     if (!this.started) return;
+    this.keep.update(dt); // a full park he caused (a hatch, a call-in): he chooses who stays (dino/keep.js, #59)
     this.parkT = (this.parkT ?? 2) - dt;
     // a new baby, a gift, a growth: nobody leaves during it or for half a minute after (not "hello" and "bye bye" in one breath)
     if (this.rewards.active || this.growShow || this.presentFlying) this.leaveHold = 30;
@@ -529,11 +536,14 @@ export class Game {
     if (this.comers.length && !this.walkers.some((w) => w.walk === 'in' && w.leg === 1 && w.legT < 2.5)) this._comeIn(this.comers.shift());
     // one too many (a new baby, somebody called home, the morning): the one in longest goes out, one at a time
     const over = this.save.dinos.filter((d) => d.in).length - this.parkRoom;
+    if (over <= 0) this.autoOut = 0;
+    // … unless he chooses (#59): then the bubbles decide, or the longest-in after a while (dino/keep.js)
+    if (this.keep.on || (!(this.autoOut > 0) && this.keep.wants(over))) { this.outWait = 0; return; }
     if (over <= 0 || this.night || this.leaveHold > 0) { this.outWait = 0; return; }
     if (this.walkers.some((w) => w.walk === 'out' && w.leg <= 1)) return;
     this.outWait = (this.outWait ?? 0) + 0.5;
     const a = this._leaver(this.outWait > 8);
-    if (a) { this.outWait = 0; this._goOut(a); }
+    if (a) { this.outWait = 0; this.autoOut = Math.max(0, (this.autoOut ?? 0) - 1); this._goOut(a); }
   }
 
   // --------------------------------------------------------------- rewards
@@ -898,7 +908,7 @@ export class Game {
     return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow
       && this.items.poops.length < 2 && (S.wishes ?? 0) >= 4
       && (this.wishes.off || this.wishes.asked < this.wishes.max) // a pile is one of the things asked: never more at once
-      && !a.busy && !a.frozen && !a.script && !a.data.ouch && ['idle', 'sit'].includes(a.state);
+      && !a.busy && !a.frozen && !a.script && !a.data.ouch && !this.keep.holds(a) && ['idle', 'sit'].includes(a.state);
   }
 
   /** The nearest dinosaur that is awake and close enough for "I put it right under your nose". */
@@ -1298,7 +1308,7 @@ export class Game {
 
   _careStep(dt) {
     if (this.squabble && !this.squabble.update(dt)) this.squabble = null;
-    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.rewards.active || this.growShow) return;
+    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.rewards.active || this.growShow || this.keep.on) return; // (#59: not while he chooses who stays)
     this.tiffT -= dt; this.coldT -= dt; this.ouchCool -= dt;
     if (this.tiffT > 0 && this.coldT > 0) return;
     const sore = this.actors.some((a) => a.data.ouch);
@@ -1523,6 +1533,7 @@ export class Game {
       if (this.mode !== 'visit') this.hud._cat('visit');
       if (this.mode === 'visit') return;
     }
+    if (this.keep.asks(a)) { this.keep.keep(a); this.select(a, false); return; } // the park is full and it could go: a tap (or a stroke) keeps it (#59)
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }

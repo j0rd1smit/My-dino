@@ -289,6 +289,9 @@ side.
   1180×820 and 1728×1000 – but **not on screens held upright** (the review found it at x 23 of
   390 px, and x 55 of 768 px; see the issue tracker). Earlier wording claimed every
   size. Check a new thing at the fence at 844×390, 1180×820, 1728×1000 **and 390×844, 768×1024**.
+  Fixed in #55: the angle now comes from the screen's shape (115° upright, 166° wide). A table of
+  the gate's screen point (and a point 4 m out) for every angle 100…166° at all five sizes chose
+  the numbers in one run; screenshots only confirmed them.
 - **A test that finds a meadow dinosaur** aims the glass at it (`fov` 9, `lookout.idle` low so
   the drift does not take over) and waits for `lookout.said` to have its `far:<id>`, never for
   a fixed time (they are built lazily and settle on the ridge first).
@@ -422,3 +425,28 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   the last real measurement for anything sized from an element that can disappear.
 - **Floating buttons need a no-fly zone.** The watering can, placed beside the flowers, landed
   on an open pocket's pictures; it now hides while a pocket is open.
+
+## He chooses who stays (#59, December 2026)
+
+- **Stage a moment in the real game before building it.** The design sketches for the
+  choosing were real frames: a save with the right family, the dinosaurs posed by hand, and the
+  game's own `fx.bubble`, `fx.badge`, `hud.pointAt` and `_goOut` called from the page. An hour,
+  no new code, and the owner saw what it would look like (and one gap showed at once: the
+  `meadow` symbol existed only as SVG for the album; `Icons.symbol('meadow')` drew an empty
+  canvas inside the bubble).
+- **A test that taps twice can be overtaken by the rule it is not about.** The second tap
+  looked for a free spot (another dinosaur stood in front) while the 20 s "he did not choose"
+  clock ran at eight times speed: the rule sent the wrong one out and the check failed. Hold
+  the clock that the check is not about (`keep.t = 0` while looking), and record what the tap
+  did (wrap `keep.keep`) instead of reading state that the next frame may have cleared
+  (`keep.end()` empties `kept` the moment the last one is decided).
+- **A tap that finishes the choosing ends it in the same frame.** Code that reads "is it
+  kept?" after a tap must also accept "the choosing is over"; the smoke test now logs keeps.
+- **The review of #59 found the choosing broke at its edges, not in its middle.** The happy
+  path (one hatch, he taps) was right; what was wrong: a second hatch while choosing made the
+  "decided" branch send dinosaurs out at once, skipping the reward hold the old rule keeps; the
+  deciding tap was cut off by the goodbye in the same frame; the close-up "kept" whichever
+  dinosaur the door had picked (after the menu redesign that is not his choice); the album
+  open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
+  new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
+  walkers in), and an answer to a tap needs a beat before the next event.

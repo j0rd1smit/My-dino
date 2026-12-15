@@ -689,7 +689,7 @@ export class Hud {
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
       // out in the far meadow (#5): the card shows it standing in a meadow, with the meadow picture in the corner
-      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}`);
+      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}${d && !d.in && G.night ? ' asleep' : ''}`); // (asleep: out at night, #54)
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
@@ -699,11 +699,16 @@ export class Hud {
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
         const st = stageForXp(d.xp);
         const pips = el('span', 'pips', [0, 1, 2].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join(''));
-        card.append(row, pips, el('span', 'away', svgIcon('meadow')));
+        card.append(row, pips, el('span', 'away', svgIcon('meadow')), el('span', 'nap', svgIcon('moon')), el('span', 'zz', 'z<i>z</i><b>z</b>')); // (#54: the moon and z z z while it sleeps out there)
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
         if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
+        if (!d.in && G.night) { // #54: asleep out in the meadow: a sleepy yawn, nothing else (it can be called in the morning)
+          card.classList.add('asleep'); card.classList.remove('yawn'); void card.offsetWidth; card.classList.add('yawn');
+          G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'yawn', 0, d.seed);
+          return;
+        }
         const txt = dinoText(sp);
         if (!d.in && G.callIn(d)) { // called home: the card comes home too, and the album makes way so he can watch it run in
           this.albumCalled = true;

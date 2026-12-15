@@ -276,6 +276,17 @@ svg { width: 100%; height: 100%; display: block; }
 .card .away { display: none; position: absolute; left: 4%; top: 4%; width: 30%; height: 30%; filter: drop-shadow(0 2px 2px #0003); }
 .card.out { background: linear-gradient(#bfe6ff 0 52%, #a5dc7f 52% 100%); }
 .card.out .away { display: block; }
+/* #54: out at night it is asleep: a night sky, the moon in the corner, z z z; a tap only gets a yawn */
+.card .nap, .card .zz { display: none; }
+.card.out.asleep { background: linear-gradient(#26345f 0 52%, #46704f 52% 100%); }
+.card.out.asleep .pic { filter: brightness(.82) saturate(.85); }
+.card.out.asleep .away { display: none; }
+.card.out.asleep .nap { display: block; position: absolute; left: 4%; top: 4%; width: 30%; height: 30%; filter: drop-shadow(0 2px 2px #0003); }
+.card.out.asleep .zz { display: block; position: absolute; right: 9%; top: 6%; color: #fff; font: 800 clamp(13px, 2.6vw, 20px)/1 system-ui, sans-serif; text-shadow: 0 1px 2px #0006; pointer-events: none; }
+.card .zz i { font-size: 1.25em; font-style: normal; } .card .zz b { font-size: 1.55em; }
+.card.out.asleep.yawn .zz { animation: zzup 1.5s ease-out; }
+@keyframes zzup { 0% { transform: translateY(8px) scale(.7); opacity: .2; } 35% { opacity: 1; } 100% { transform: translateY(-12px) scale(1.2); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .card.out.asleep.yawn .zz { animation: none; } }
 
 .sheet.text { width: min(100%, 620px); -webkit-user-select: text; user-select: text; }
 .sheet.text .body { padding: var(--pad) calc(var(--pad) * 1.4) calc(var(--pad) * 1.6); overflow-y: auto; touch-action: pan-y; font-size: 16px; }

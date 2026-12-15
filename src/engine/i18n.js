@@ -86,6 +86,7 @@ const STR = {
     // the far meadow (#5): who goes out, who comes home, who is found out there
     to_meadow: 'Bye bye, {name}! Off to the meadow.',
     come_home: '{name}, come home!',
+    who_stays: 'Who stays with you?', // (#59: the park is full, a tap keeps one)
     back_home: '{name} is home!',
     in_meadow: 'There is {name}, in the meadow!',
     // counting the bounces of a game of catch (#45)
@@ -187,6 +188,7 @@ const STR = {
     // de wei (#5): wie gaat er naar buiten, wie komt er thuis, wie zie je daar
     to_meadow: 'Dag dag, {name}! Naar de wei.',
     come_home: '{name}, kom maar naar huis!',
+    who_stays: 'Wie blijft er bij jou?',
     back_home: '{name} is weer thuis!',
     in_meadow: 'Daar is {name}, in de wei!',
     // de stuiters van een potje overgooien tellen (#45)
