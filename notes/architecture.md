@@ -341,17 +341,28 @@ flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ign
 turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
 pointing hand shows the first two piles after 5 s (`save.tips.poop`).
 
-## The guide for parents
+## The page for parents
 
-`hud.openGuide(onClose)` shows one page with two parts: *Is this something for my child?*
-(`about_title`, `about_pts`: what kind of game it is, what can and cannot happen, no ads /
-purchases / data) and *How to play together* (eight picture-and-text rows `g1` … `g8` as
-"Title|Text", and questions to ask, `guide_qs`; lists are separated by `|`). It opens from the
-grown-ups panel and from the **start screen** (`#about` in `index.html`, wired in
-`src/main.js`; the start screen also shows the one-line `tagline`). From the start screen the
-page closes back to the start screen (`onClose`, 400 ms later, so the closing tap does not
-start the game). The words must stay neutral ("your child"): the page is public. `GUIDE.md` in the repository root carries the same text for reading on GitHub: **when
-the loop changes, change both** (and `notes/state.md`).
+`hud.openGuide(onClose)` (sheet class `pg`). The owner on the first version: "people don't
+want an information dump, they want something easy to skim read and preferably that looks
+visually pleasing". So it is built from pictures and very few words, top to bottom: a hero
+line with a baby portrait; four promise badges (`about_badges`: no reading, nothing can go
+wrong, no ads / data, short sessions); the game in three numbered step cards (`guide_steps`:
+it asks → take it → give it) and one line about a wrong try; eight picture tiles
+(`guide_tiles`: what each bubble means, drawn with the same icons the game uses); two "what
+your child earns" cards (`guide_earns`); questions to ask as chips (`guide_qs`); and a folded
+`<details>` "Good to know" (`guide_notes`) with everything else. Text lists are separated by
+`|`, pairs are "title|line". Below 600 px the grids go to two columns and the steps stack.
+
+It opens from the **start screen** (`#about` in `index.html`, wired in `src/main.js`; the
+start screen also shows the one-line `tagline`) and from a **card at the top of the
+grown-ups panel** (`.pg-enter`; a plain button there was "hard to find"). From the start
+screen the page closes back to the start screen (`onClose`, 400 ms later, so the closing tap
+does not start the game). The words must stay neutral ("your child"): the page is public.
+
+`GUIDE.md` is written from the same keys by `node tools/make-guide.mjs`; `npm run check`
+fails if it is out of date. **When the loop changes: change the words in `i18n.js`, run the
+tool, and update `notes/state.md`.**
 
 ## Buttons that arrive one at a time (`save.open`)
 

@@ -25,7 +25,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
 | Album with spoken names and facts | yes | English / Dutch, follows the device |
 | Washing, watering plants | **no** | milestone 2 |
-| A page for parents | yes | *Is this something for my child?* (what kind of game, safety, no ads / data) + *How to play together*. On the start screen behind *For parents: what is this?*, in the grown-ups panel, and as `GUIDE.md`. English / Dutch. The start screen also has a one-line description |
+| A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description |
 
 ## How progress works right now
 

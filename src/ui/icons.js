@@ -166,7 +166,7 @@ export class Icons {
   /** Flat symbols that also appear inside thought bubbles. */
   symbol(name) {
     return this._cached('sym:' + name, () => {
-      if (name === 'heart') return fxTexture('heart').image;
+      if (name === 'heart' || name === 'cloud') return fxTexture(name).image;
       const s = this.size;
       const cv = document.createElement('canvas'); cv.width = cv.height = s;
       const g = cv.getContext('2d');
@@ -239,6 +239,11 @@ const SVG = {
   paw: '<ellipse cx="32" cy="42" rx="13" ry="11" fill="#fff"/><ellipse cx="14" cy="28" rx="5.5" ry="7.5" fill="#fff" transform="rotate(-20 14 28)"/><ellipse cx="26" cy="17" rx="5.5" ry="8" fill="#fff"/><ellipse cx="40" cy="17" rx="5.5" ry="8" fill="#fff"/><ellipse cx="51" cy="28" rx="5.5" ry="7.5" fill="#fff" transform="rotate(20 51 28)"/>',
   box: P('M8 26h48l-4 28H12z', 'fill="#ffb347" stroke="#fff" stroke-width="3" stroke-linejoin="round"') + P('M5 16h54v10H5z', 'fill="#ffcf7a" stroke="#fff" stroke-width="3" stroke-linejoin="round"') + P('M32 6v15M25 15l7 7 7-7', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"') + P('M24 38h16', 'stroke="#fff" stroke-width="4" stroke-linecap="round"'),
   binoculars: '<rect x="13" y="8" width="13" height="12" rx="4" fill="#fff"/><rect x="38" y="8" width="13" height="12" rx="4" fill="#fff"/><rect x="7" y="16" width="24" height="38" rx="11" fill="#fff"/><rect x="33" y="16" width="24" height="38" rx="11" fill="#fff"/><rect x="27" y="24" width="10" height="12" rx="2" fill="#fff"/><circle cx="19" cy="42" r="7.5" fill="#57b8ff"/><circle cx="45" cy="42" r="7.5" fill="#57b8ff"/><circle cx="16.5" cy="39.5" r="2.4" fill="#fff"/><circle cx="42.5" cy="39.5" r="2.4" fill="#fff"/>',
+  // (the four promises on the page for parents)
+  picture: '<rect x="8" y="12" width="48" height="40" rx="7" fill="none" stroke="#fff" stroke-width="5"/><circle cx="23" cy="26" r="5" fill="#fff"/>' + P('M12 46l13-12 9 8 8-10 12 14', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"'),
+  shield: P('M32 6l21 8v15c0 14-9 23-21 29C20 52 11 43 11 29V14z', 'fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"') + P('M22 31l8 8 13-15', 'fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"'),
+  lock: '<rect x="14" y="28" width="36" height="27" rx="7" fill="#fff"/>' + P('M22 28v-8a10 10 0 0 1 20 0v8', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"'),
+  clock: '<circle cx="32" cy="32" r="23" fill="none" stroke="#fff" stroke-width="5"/>' + P('M32 18v14l9 6', 'fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"'),
   mic: '<rect x="24" y="8" width="16" height="30" rx="8" fill="#fff"/>' + P('M16 30a16 16 0 0 0 32 0M32 46v10M22 56h20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
 };
 

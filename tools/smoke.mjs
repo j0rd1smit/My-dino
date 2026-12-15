@@ -336,6 +336,24 @@ await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
 
+// the start screen (no autostart): the page for parents opens, closes, and does not start the game
+await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });
+await until('window.game && !document.getElementById("about").hidden');
+await page.click('#about');
+await page.waitForTimeout(500);
+check('start screen: the page for parents opens (and the game has not started)', await state('!!document.querySelector(".sheet.pg .pg-badge") && !game.started'));
+check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 8 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
+await page.click('.sheet.pg .close');
+await page.waitForTimeout(900);
+check('…and closes back to the start screen, still not started', await state('!document.querySelector(".sheet") && !game.started && !document.getElementById("start").classList.contains("reading")'));
+await page.mouse.click(512, 300);
+await until('game.started');
+check('…a tap then starts the game', true);
+await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(300);
+await page.click('.pg-enter'); await page.waitForTimeout(300);
+check('grown-ups panel: the card at the top opens the same page', await state('!!document.querySelector(".sheet.pg .pg-earn")'));
+await state('(game.hud.closeOverlay(), 1)');
+
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();
 process.exit(failed ? 1 : 0);

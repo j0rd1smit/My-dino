@@ -1,92 +1,110 @@
 # My Dino — for parents / voor ouders
 
-The game has no words in it (the players are about three). These are the words, for whoever decides whether to hand over the tablet and for whoever plays along.
-The same page is in the game: on the start screen (*For parents: what is this?*) and behind the gear button.
+The game has no words in it (the players are about three). These are the words, for whoever
+decides whether to hand over the tablet and for whoever plays along. The same page, with its
+pictures, is in the game: on the start screen (*For parents: what is this?*) and at the top of
+the grown-ups panel (hold the gear for a second).
 
 *Nederlands staat hieronder.*
 
-## Is this something for my child?
+<!-- Written by tools/make-guide.mjs from src/engine/i18n.js: change the words there, then run the tool. -->
 
-- For children from about three who love dinosaurs: hatch an egg, look after the baby, watch it grow, earn the next one.
-- No reading needed. Everything is a picture; names and little facts are spoken, in English or Dutch.
-- Nothing can go wrong. No losing, no timers, no scores, nothing scary. Dinosaurs never die or run away. Now and then two of them squabble and make up, or one has a bump that wants a plaster; that can be switched off.
-- No ads, no purchases, no accounts, no links that lead away. The game collects nothing; the park is saved only in this browser.
-- What it practises: the real dinosaurs and what they eat, working out what somebody needs, and looking after it.
-- It works offline and can be put on the home screen. A park can be moved to another tablet with a QR code.
-- Sound is gentle. The microphone is off unless you switch it on (then a shout calls the dinosaurs; nothing is recorded).
-- A good way to stop: the moon button puts everybody to bed.
-- Settings and this page: hold the gear in the top right corner for a second.
+## English
 
-## How to play together
+**A calm dinosaur pet game for children from about three.** Hatch an egg, look after the baby, watch it grow, earn the next egg.
 
-A child who cannot read can play this: everything is a picture. This page is for you, so you can show it once and then let your child find things out.
+- **No reading.** Pictures and spoken names.
+- **Nothing can go wrong.** No losing, no timers, nothing scary.
+- **No ads, no data.** Nothing to buy, nothing leaves the device.
+- **Short sessions.** Three to five minutes is plenty.
 
-**A picture above a head is a wish.** That dinosaur wants that one thing. Ask: “What does it want?” With one dinosaur there is never more than one wish at a time, and later never more than two.
+### How to play together
 
-**Take it, then touch who gets it.** Tap a food: now it is “in the hand”, big above the buttons. Then touch the dinosaur it is for (dragging it there works too). The wrong dinosaur sniffs, shakes its head and shows what it does eat; the food can be picked up again and given to another.
+1. **It asks.** A picture above a head is a wish.
+2. **Take it.** Tap that food: now it is in the hand.
+3. **Give it.** Touch the dinosaur it is for. A star!
 
-**A heart, a toy, a moon.** A heart: stroke me. A toy: fetch that toy from the toy box. A moon: I am sleepy – the moon button makes it night, and everybody walks to its own bed.
+Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up and try again.
 
-**Stars and gift boxes.** A wish fulfilled is a star. Just playing earns one now and then too. A full star turns into a gift box: first a pair of binoculars, then hats, toys, decorations and new places.
+### What the pictures mean
 
-**A new dinosaur is earned by raising the baby.** Wishes make that dinosaur grow. When the baby has grown, a nest with three eggs arrives: pick one. One baby at a time.
+| | |
+| --- | --- |
+| **Hungry** | Give it this food |
+| **Stroke me** | Rub its head or back |
+| **Play** | Fetch this toy from the toy box |
+| **Sleepy** | The moon button makes it night |
+| **Cross** | Touch one of them: friends again |
+| **Ouch** | Touch it, then give the plaster |
+| **Poop** | Tap it: a flower grows |
+| **Gift box** | Tap it open |
 
-**A squabble, a bump, the sniffles.** Two storm clouds: they are cross with each other; a touch makes peace. A pink bump or sneezing: touch that dinosaur and give it what its picture shows, a plaster or the bottle. It never gets worse, and you can switch this off in the settings.
+### What your child earns
 
-**The binoculars.** A finger slides the view, two fingers zoom. Whatever is brought into the middle is named. To find: the Pteranodon in the sky, the giant dragonfly by the bushes, the volcano.
-
-**Nothing can go wrong.** A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad. New buttons arrive one at a time, when there is a reason for them.
+- **Stars become gift boxes.** A wish fulfilled is a star. A full star is a gift box: binoculars, hats, toys, new places.
+- **Care becomes a new egg.** Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives.
 
 ### Things to ask
 
-- “What does a T. rex eat?”
-- “Who is hungry?”
-- “Who is the smallest?”
-- “Why are they cross?”
-- “Can you find the Pteranodon?”
-- “Shall we put them to bed?”
+“What does a T. rex eat?” · “Who is hungry?” · “Who is the smallest?” · “Why are they cross?” · “Can you find the Pteranodon?” · “Shall we put them to bed?”
 
----
+### Good to know
 
-## Is dit iets voor mijn kind?
+- A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.
+- New buttons arrive one at a time, and none of them can be missed.
+- A good way to stop: the moon button puts everybody to bed.
+- Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named.
+- Squabbles, little ouches and poop can each be switched off.
+- The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.
+- It works offline and can be put on the home screen. A park moves to another tablet with a QR code.
+- Settings: hold the gear in the top right corner for a second.
 
-- Voor kinderen vanaf een jaar of drie die van dinosaurussen houden: een ei uitbroeden, voor de baby zorgen, hem zien groeien, de volgende verdienen.
-- Lezen is niet nodig. Alles is een plaatje; namen en weetjes worden voorgelezen, in het Nederlands of Engels.
-- Er kan niets misgaan. Geen verliezen, geen tijdsdruk, geen scores, niets engs. Dino’s gaan nooit dood en lopen nooit weg. Af en toe hebben er twee een ruzietje dat weer goedkomt, of heeft er één een bult die een pleister wil; dat kun je uitzetten.
-- Geen reclame, geen aankopen, geen accounts, geen links naar buiten. Het spel verzamelt niets; het park wordt alleen in deze browser bewaard.
-- Wat een kind oefent: de echte dinosaurussen en wat ze eten, bedenken wat iemand nodig heeft, en ervoor zorgen.
-- Het werkt zonder internet en kan op het beginscherm worden gezet. Een park kan met een QR-code naar een andere tablet.
-- Het geluid is rustig. De microfoon staat uit tot jij hem aanzet (dan roept een schreeuw de dino’s; er wordt niets opgenomen).
-- Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
-- Instellingen en deze pagina: houd het tandwiel rechtsboven een tel vast.
+## Nederlands
 
-## Zo speel je samen
+**Een rustig dinospel voor kinderen vanaf een jaar of drie.** Een ei uitbroeden, voor de baby zorgen, hem zien groeien en zo het volgende ei verdienen.
 
-Een kind dat niet kan lezen kan dit spelen: alles is een plaatje. Deze pagina is voor jou, zodat je het één keer kunt voordoen en je kind het daarna zelf ontdekt.
+- **Lezen hoeft niet.** Plaatjes en voorgelezen namen.
+- **Er kan niets misgaan.** Geen verliezen, geen tijdsdruk, niets engs.
+- **Geen reclame, geen data.** Niets te koop, niets verlaat het apparaat.
+- **Korte speeltijd.** Drie tot vijf minuten is genoeg.
 
-**Een plaatje boven een kop is een wens.** Die dinosaurus wil precies dat ene. Vraag: “Wat wil hij?” Met één dino is er nooit meer dan één wens tegelijk, en later nooit meer dan twee.
+### Zo speel je samen
 
-**Pak het, en raak aan wie het krijgt.** Tik op eten: nu is het “in de hand”, groot boven de knoppen. Raak daarna de dino aan voor wie het is (ernaartoe slepen mag ook). De verkeerde dino snuffelt, schudt zijn kop en laat zien wat hij wél eet; het eten kan weer worden opgepakt en aan een ander gegeven.
+1. **Hij vraagt iets.** Een plaatje boven een kop is een wens.
+2. **Pak het.** Tik op dat eten: nu is het in de hand.
+3. **Geef het.** Raak de dino aan voor wie het is. Een ster!
 
-**Een hartje, een speeltje, een maan.** Een hartje: aai mij. Een speeltje: pak dat speeltje uit de speelgoedbak. Een maan: ik ben moe – de maanknop maakt het nacht, en iedereen loopt naar zijn eigen bed.
+Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten weer op en probeer het opnieuw.
 
-**Sterren en cadeaus.** Een vervulde wens is een ster. Gewoon spelen levert er af en toe ook een op. Een volle ster wordt een cadeau: eerst een verrekijker, daarna hoedjes, speelgoed, versieringen en nieuwe plekken.
+### Wat de plaatjes betekenen
 
-**Een nieuwe dino verdien je door de baby groot te brengen.** Van wensen groeit die dino. Is de baby gegroeid, dan komt er een nest met drie eieren: kies er één. Eén baby tegelijk.
+| | |
+| --- | --- |
+| **Honger** | Geef hem dit eten |
+| **Aai mij** | Wrijf over zijn kop of rug |
+| **Spelen** | Pak dit speeltje uit de speelgoedbak |
+| **Moe** | De maanknop maakt het nacht |
+| **Boos** | Raak er één aan: weer vriendjes |
+| **Au** | Raak hem aan en geef de pleister |
+| **Poep** | Tik erop: er groeit een bloem |
+| **Cadeau** | Tik het open |
 
-**Een ruzietje, een bult, een verkoudheid.** Twee onweerswolkjes: ze zijn boos op elkaar; even aanraken en het is weer goed. Een roze bult of niezen: raak die dino aan en geef wat zijn plaatje laat zien, een pleister of het flesje. Het wordt nooit erger, en bij de instellingen kun je het uitzetten.
+### Wat je kind verdient
 
-**De verrekijker.** Eén vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd. Te vinden: de Pteranodon in de lucht, de reuzenlibel bij de struiken, de vulkaan.
-
-**Er kan niets misgaan.** Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig. Nieuwe knoppen komen één voor één, als er een reden voor is.
+- **Sterren worden cadeaus.** Een vervulde wens is een ster. Een volle ster is een cadeau: een verrekijker, hoedjes, speelgoed, nieuwe plekken.
+- **Zorgen wordt een nieuw ei.** Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren.
 
 ### Om te vragen
 
-- “Wat eet een T. rex?”
-- “Wie heeft er honger?”
-- “Wie is de kleinste?”
-- “Waarom zijn ze boos?”
-- “Kun jij de Pteranodon vinden?”
-- “Zullen we ze naar bed brengen?”
+“Wat eet een T. rex?” · “Wie heeft er honger?” · “Wie is de kleinste?” · “Waarom zijn ze boos?” · “Kun jij de Pteranodon vinden?” · “Zullen we ze naar bed brengen?”
 
-<!-- The same text as the i18n keys about_title, about_pts, guide, guide_intro, g1…g8, guide_ask, guide_qs in src/engine/i18n.js. Change both together. -->
+### Goed om te weten
+
+- Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.
+- Nieuwe knoppen komen één voor één, en je kunt er geen missen.
+- Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
+- Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd.
+- Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.
+- De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.
+- Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet.
+- Instellingen: houd het tandwiel rechtsboven een tel vast.

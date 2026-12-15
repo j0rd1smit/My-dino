@@ -543,41 +543,87 @@ export class Hud {
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.openParents(); });
   }
 
-  /** A page for parents: what the pictures mean and how to play it together (no words anywhere else in the game). */
+  /**
+   * The page for parents (start screen and grown-ups panel). Made to be skimmed in half a
+   * minute: pictures first, a few words each; the long notes are folded away at the bottom.
+   */
   openGuide(onClose = null) {
     const G = this.game, I = G.icons;
     this.onOverlayClose = onClose; // (from the start screen: go back there, not to the settings)
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents guide';
-    const sheet = el('div', 'sheet text');
+    const sheet = el('div', 'sheet text pg');
     const head = el('div', 'head');
     const back = el('button', 'round small close', svgIcon('close'));
     onPress(back, () => { if (onClose) this.closeOverlay(); else this.openParents(); });
     head.append(el('div', 'title', `<b>${t('about_title')}</b>`), back);
     const body = el('div', 'body');
-    // first: what kind of game is this? (what a parent wants to know before handing over the tablet)
-    const pts = el('ul', 'gask about');
-    for (const q of t('about_pts').split('|')) pts.append(el('li', '', q));
-    body.append(pts, el('h3', '', t('guide')), el('p', 'note', t('guide_intro')));
-    const pic = (...srcs) => { const p = el('span', 'gpic'); for (const c of srcs) { if (typeof c === 'string') p.insertAdjacentHTML('beforeend', c); else p.append(copyCanvas(c)); } return p; };
-    const pics = [
-      pic(I.item('meat')), pic(I.item('fern'), svgIcon('hand')), pic(I.symbol('heart'), I.item('ball'), I.symbol('moon')), pic(I.symbol('star')),
-      pic(svgIcon('paw')), pic(I.item('plaster'), I.item('medicine')), pic(svgIcon('binoculars')), pic(I.symbol('heart')),
+    const list = (key) => t(key).split('|');
+    const pairs = (key) => { const a = list(key), out = []; for (let i = 0; i + 1 < a.length; i += 2) out.push([a[i], a[i + 1]]); return out; };
+    const box = (cls, ...kids) => { const d = el('div', cls); d.append(...kids); return d; };
+    const svg = (name, cls = '') => el('i', cls, svgIcon(name));
+    const baby = () => this._babyPic();
+
+    // 1. what is it, and is it safe?
+    body.append(box('pg-hero', box('pg-face', baby()), box('pg-lead', el('b', '', t('about_lead')), el('span', '', t('about_sub')))));
+    const badges = el('div', 'pg-badges');
+    pairs('about_badges').forEach(([a, b], i) => badges.append(box(`pg-badge b${i}`, svg(['picture', 'shield', 'lock', 'clock'][i]), el('b', '', a), el('span', '', b))));
+    body.append(badges);
+
+    // 2. the whole game in three steps
+    body.append(el('h3', '', t('guide')));
+    const stepPics = [
+      box('pg-pic bubble', copyCanvas(I.item('meat'))),
+      box('pg-pic button', copyCanvas(I.item('meat')), svg('hand', 'pg-hand')),
+      box('pg-pic', box('pg-face', baby()), svg('star', 'pg-star')),
     ];
-    pics.forEach((p, i) => {
-      const [title, text] = t(`g${i + 1}`).split('|');
-      const r = el('div', 'grow');
-      const tx = el('div', 'gtext');
-      tx.append(el('b', '', title), el('span', '', text));
-      r.append(p, tx);
-      body.append(r);
+    const steps = el('div', 'pg-steps');
+    pairs('guide_steps').forEach(([a, b], i) => steps.append(box('pg-step', el('em', '', String(i + 1)), stepPics[i], box('pg-st', el('b', '', a), el('span', '', b)))));
+    body.append(steps, el('p', 'pg-wrong', t('guide_wrong')));
+
+    // 3. the pictures a dinosaur can show
+    body.append(el('h3', '', t('guide_pics')));
+    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), 'gift'];
+    const tiles = el('div', 'pg-tiles');
+    pairs('guide_tiles').forEach(([a, b], i) => {
+      const pic = el('div', 'pg-tp');
+      if (typeof tilePics[i] === 'string') pic.innerHTML = svgIcon(tilePics[i]); else pic.append(copyCanvas(tilePics[i]));
+      tiles.append(box('pg-tile', pic, el('b', '', a), el('span', '', b)));
     });
+    body.append(tiles);
+
+    // 4. what it adds up to
+    body.append(el('h3', '', t('guide_earn')));
+    const chains = [
+      box('pg-chain', svg('star'), el('u', '', '›'), svg('gift')),
+      box('pg-chain', baby(), el('u', '', '›'), svg('nest')),
+    ];
+    const earn = el('div', 'pg-earn');
+    pairs('guide_earns').forEach(([a, b], i) => earn.append(box(`pg-card e${i}`, chains[i], el('b', '', a), el('span', '', b))));
+    body.append(earn);
+
+    // 5. things to say while playing
     body.append(el('h3', '', t('guide_ask')));
-    const ul = el('ul', 'gask');
-    for (const q of t('guide_qs').split('|')) ul.append(el('li', '', q));
-    body.append(ul);
+    const chips = el('div', 'pg-chips');
+    for (const q of list('guide_qs')) chips.append(el('span', '', q));
+    body.append(chips);
+
+    // 6. the rest, for who wants it
+    const more = el('details', 'pg-more');
+    more.append(el('summary', '', t('guide_more')));
+    const ul = el('ul', '');
+    for (const q of list('guide_notes')) ul.append(el('li', '', q));
+    more.append(ul);
+    body.append(more);
+
     sheet.append(head, body);
     this.overlay.append(sheet);
+  }
+
+  /** A baby portrait for the parents' pages: the child's own first dinosaur if there is one. */
+  _babyPic() {
+    const d = this.game.save.dinos?.[0];
+    return copyCanvas(this.game.icons.dino(d?.sp ?? 'triceratops', d?.seed ?? 7932, 0));
   }
 
   _tip(text) {
@@ -619,7 +665,11 @@ export class Hud {
     };
 
     // how to play together (the game itself has no words: this is where a parent finds them)
-    const guideB = btn(`${t('guide')}  ›`, () => this.openGuide(), 'wide');
+    const guideB = el('button', 'pg-enter');
+    const gface = el('div', 'pg-face'); gface.append(this._babyPic());
+    const gtxt = el('div', 'pg-lead'); gtxt.append(el('b', '', t('guide')), el('span', '', t('guide_sub')));
+    guideB.append(gface, gtxt);
+    guideB.addEventListener('click', () => this.openGuide());
     body.append(guideB);
 
     // language
