@@ -30,7 +30,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Album with spoken names and facts | yes | In the park a dinosaur's name is said the first time it is touched in a visit, not at every touch; a tap on the name banner says it again with a fact. English / Dutch, follows the device. The pictures show the head and the front half, so every species is about as big in its card |
 | Rain showers, mud and washing | yes | now and then (every five to eight minutes of play, not before his fourth wish) a grey cloud drifts over, it rains for a quarter of a minute, and a rainbow comes out. The rain leaves a **puddle** on the lawn for about three minutes; one by one the dinosaurs go and roll in it (once each) and come out **muddy**: dark brown splotches on the flanks, legs, back and cheeks. A muddy dinosaur is happy, never sad. After a while it may **wish for a wash** (a sponge in its bubble; a tap on it goes straight to the close-up). In the close-up the tray has the **sponge** first: a tap puts it in the hand, then every touch or rub scrubs a patch off with foam; the last one is a sparkle, a shake, "All clean!" and a star. Not washed, the mud dries and drops off by itself after about three minutes, and everybody wakes up clean. The Ankylosaurus's own mud puddle makes it muddy too. Nothing of it is saved (#9) |
 | Thirsty flowers, the watering can | yes | now and then (every four to seven minutes, not before his fourth wish) a flower bed, or the row of flowers that grows from scooped poop, **hangs its heads**: stems bent, heads down, colours faded. A blue **watering can** button comes into the bar (and in front of an open food, toy or place tray); a tap puts the can in his hand and the voice asks "Who is thirsty?", a hand points at the flowers. A touch on (or near) the flowers: the can flies over and pours, the flowers stand up and bloom, butterflies, a star. A touch elsewhere just sprinkles (a dinosaur giggles). Counts as one of the things asked at a time. Nobody waters them for a minute and a half: a shower comes and does it (no star). Not saved (#10) |
-| A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description |
+| A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description, and two little flags in the corner to switch the language |
 | A page about the game, outside the game | yes | `about/` (English) and `about/nl/` (Dutch): what it is, what a child does, safety, playing together, home screen; three pictures and a big *Play*. Made so search engines and parents can read something (the game is a canvas). Links shared in chat apps show a picture of three dinosaurs and one line of text |
 
 ## How progress works right now
@@ -69,6 +69,11 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, moving
 the save to another device (link, QR code or file), starting over, version.
+
+The language can also be switched **on the start screen**: two small flags (British, Dutch) in
+the top right corner, the current one ringed in white. A tap switches the words at once and
+is saved (the same setting as in the grown-ups panel); it never starts the game (#53). The
+language otherwise follows the device the first time.
 
 ## Saves
 
