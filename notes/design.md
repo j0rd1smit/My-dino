@@ -98,7 +98,10 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
-- Parent-only things (language, transfer, reset) sit behind a hold-to-open gate.
+- Parent-only things (language, transfer, reset) sit behind a hold-to-open gate. One exception:
+  the language can also be switched by two small flags in a corner of the start screen (#53),
+  because a wrong language should be fixable before the game starts; a stray tap there only
+  switches the words, nothing is lost and nothing starts.
 - No external links, no ads, no purchases, nothing that leaves the page.
 - Browser gestures are disabled (zoom, pull-to-refresh, text selection, context menu).
 

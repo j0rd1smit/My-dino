@@ -725,6 +725,19 @@ check('…with every picture drawn', await state('document.querySelectorAll(".pg
 await page.click('.sheet.pg .close');
 await until('!document.querySelector(".sheet") && !document.getElementById("start").classList.contains("reading")').catch(() => {}); // (the sheet slides away: slow on a slow machine)
 check('…and closes back to the start screen, still not started', await state('!document.querySelector(".sheet") && !game.started && !document.getElementById("start").classList.contains("reading")'));
+{ // two little flags in the corner switch the language right there, are saved like the grown-ups panel does, and never start the game (#53)
+  const words = 'JSON.stringify({ lang: document.documentElement.lang, title: document.title, h1: document.getElementById("title").textContent, saved: game.save.settings.lang, pressed: [...document.querySelectorAll("#langs .flag")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.lang), started: game.started })';
+  await state('(game.save.settings.lang = "en", game.applySettings(), 1)');
+  await page.click('#langs .flag[data-lang="nl"]');
+  await page.waitForTimeout(400);
+  check('start screen: the Dutch flag switches to Dutch at once (and the game has not started)', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "nl" && w.title === "Mijn Dino" && w.h1 === "Mijn Dino" && w.saved === "nl" && w.pressed.join() === "nl" && !w.started && !document.getElementById("start").classList.contains("gone"); })()`), await state(words));
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && !document.getElementById("langs").hidden');
+  check('…a reload keeps Dutch', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "nl" && w.h1 === "Mijn Dino" && w.saved === "nl" && w.pressed.join() === "nl" && !w.started; })()`), await state(words));
+  await page.click('#langs .flag[data-lang="en"]');
+  await page.waitForTimeout(400);
+  check('…the English flag switches back (the long English title too), still not started', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "en" && w.title.startsWith("My Dino –") && w.h1 === "My Dino" && w.saved === "en" && w.pressed.join() === "en" && !w.started; })()`), await state(words));
+}
 await page.mouse.click(512, 300);
 await until('game.started');
 check('…a tap then starts the game', true);

@@ -2,11 +2,29 @@
 // The first tap matters: browsers only allow sound after a touch.
 import { Game } from './game.js';
 import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
-import { t, setLang, detectLang } from './engine/i18n.js';
+import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// (the long English title that search engines show; other languages get the short translated name)
+const LONG_TITLE = document.title;
+
+/** Little flags for the grown-up's language switch on the start screen (#53). Inline SVG: Windows has no flag emoji. */
+const FLAGS = {
+  en: { name: 'English', svg: '<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="flag-en-x"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#flag-en-x)" stroke="#c8102e" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>' },
+  nl: { name: 'Nederlands', svg: '<svg viewBox="0 0 9 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0h9v2H0z" fill="#ae1c28"/><path d="M0,2h9v2H0z" fill="#fff"/><path d="M0,4h9v2H0z" fill="#21468b"/></svg>' },
+};
+
+/** Everything on the start screen that has words in it, in the current language. */
+function renderStart() {
+  $('title').textContent = t('title');
+  document.title = getLang() === 'en' ? LONG_TITLE : t('title');
+  $('tagline').textContent = t('tagline');
+  $('about').textContent = `${t('about_open')}  ›`;
+  $('play').setAttribute('aria-label', t('a_play'));
+  for (const b of $('langs').children) b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
+}
 
 /**
  * Tell the stylesheet how big the visible part of the page really is. On phones the address
@@ -39,8 +57,7 @@ async function boot() {
   let save = loadSave();
   setLang(save?.settings.lang ?? detectLang());
   $('title').textContent = t('title');
-  // (the long English title in index.html is the one search engines show: keep it; other languages get the short name)
-  if (document.documentElement.lang !== 'en') document.title = t('title');
+  if (getLang() !== 'en') document.title = t('title');
 
   const incoming = await saveFromUrl();
   if (incoming) {
@@ -60,7 +77,6 @@ async function boot() {
     setTimeout(() => { start.hidden = true; }, 600);
   };
   play.innerHTML = svgIcon('play');
-  play.setAttribute('aria-label', t('a_play'));
   $('loader').hidden = true;
   play.hidden = false;
   start.classList.remove('loading');
@@ -69,10 +85,28 @@ async function boot() {
   start.addEventListener('pointerdown', () => play.classList.add('pressed'));
   play.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
   // for a parent who wants to know what this is before the child starts: one line, and a page behind a small button
-  $('tagline').textContent = t('tagline');
   const about = $('about');
-  about.textContent = `${t('about_open')}  ›`;
   about.hidden = false;
+  // two little flags in the corner: a grown-up switches the language here, saved like the grown-ups panel does (#53)
+  const langs = $('langs');
+  for (const l of LANGS) {
+    const b = document.createElement('button');
+    b.className = 'flag'; b.dataset.lang = l;
+    b.title = FLAGS[l].name; b.setAttribute('aria-label', FLAGS[l].name);
+    b.innerHTML = FLAGS[l].svg;
+    for (const ev of ['pointerdown', 'pointerup']) b.addEventListener(ev, (e) => e.stopPropagation()); // (never a tap on "play")
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (l === getLang()) return;
+      game.save.settings.lang = l;
+      game.applySettings(); // (sets the language, the voice's language, and saves)
+      game.hud.refresh();
+    });
+    langs.append(b);
+  }
+  langs.hidden = false;
+  onLang(renderStart);
+  renderStart();
   for (const ev of ['pointerdown', 'pointerup']) about.addEventListener(ev, (e) => e.stopPropagation()); // (not a tap on "play")
   about.addEventListener('click', (e) => {
     e.stopPropagation(); e.preventDefault();

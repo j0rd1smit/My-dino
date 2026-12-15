@@ -321,7 +321,8 @@ The game is a canvas, which a search engine cannot read. Three things make it fi
 - **`sitemap.xml`** (written by the same tool): the game and the two about pages.
 - `src/main.js` keeps the long English `<title>` of `index.html` (it used to replace it with
   "My Dino" at boot, and search engines read the page after the scripts ran); other languages
-  still get the short translated name.
+  still get the short translated name. `renderStart()` (run at boot and on every `onLang`)
+  puts it back when the start-screen flags switch to English.
 - `<noscript>` in `index.html` links to `about/`. The start screen has no link to it (its
   *For parents* button opens the in-game page); a link from the in-game page would be welcome.
 
@@ -765,7 +766,10 @@ your child earns" cards (`guide_earns`); questions to ask as chips (`guide_qs`);
 `|`, pairs are "title|line". Below 600 px the grids go to two columns and the steps stack.
 
 It opens from the **start screen** (`#about` in `index.html`, wired in `src/main.js`; the
-start screen also shows the one-line `tagline`) and from a **card at the top of the
+start screen also shows the one-line `tagline`, and in the top right corner two flag buttons,
+`#langs`, that set `save.settings.lang` through `game.applySettings()` exactly like the
+grown-ups panel; inline SVG flags because Windows has no flag emoji; they stop
+`pointerdown` / `pointerup` / `click` so a tap never reaches the start target (#53)) and from a **card at the top of the
 grown-ups panel** (`.pg-enter`; a plain button there was "hard to find"). From the start
 screen the page closes back to the start screen (`onClose`, 400 ms later, so the closing tap
 does not start the game). The words must stay neutral ("your child"): the page is public.
