@@ -81,7 +81,6 @@ export class Game {
     this.pointers = new Map();
     this.timers = [];
     this.selected = null;
-    this.dressing = null;
     this.present = null;
     this.dirty = false;
     this.saveT = 0;
@@ -209,7 +208,6 @@ export class Game {
     // leaving a close-up or dress-up by any other way than its own close (a reward scene, the binoculars …): close it
     // properly, or its dinosaur stays frozen and the camera zone stays (seen in the merged smoke test, December 2026)
     if (this.mode === 'visit' && mode !== 'visit' && this.visit.actor) { this.visit.close(); this.ringT = 3; this._endCloseUp(); }
-    if (this.mode === 'dress' && mode !== 'dress' && this.dressing) { this.dressing.frozen = false; this.dressing.lookTime = 1; this.dressing = null; this.ringT = 3; this._endCloseUp(); }
     this.mode = mode;
     this.hud.setMode(mode);
     if (mode !== 'play' && mode !== 'visit') this._dropPointers();
@@ -251,7 +249,6 @@ export class Game {
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
-    if (this.dressing) this._dressCamera();
     this.visit?.frame();
     this.hud?.layoutGlass();
   }
@@ -287,7 +284,7 @@ export class Game {
   addDino(sp, seed, pos) {
     const data = { id: this.save.nextId++, sp, seed, xp: 0, in: true, since: Date.now(), outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
     this.save.dinos.push(data);
-    if (this.save.dinos.length >= 2) { this.openUp('album'); this.openUp('call'); } // things that need two
+    if (this.save.dinos.length >= 2) this.openUp('album'); // things that need two (the megaphone is gone: #52)
     const a = this._spawn(data, pos);
     a.bubbleT = 5;
     this.persist();
@@ -488,8 +485,8 @@ export class Game {
    * has been in longest waves and goes out (at night only in the morning: everybody is asleep).
    */
   callIn(d) {
-    if (!d || d.in || !this.started || !['play', 'visit', 'dress'].includes(this.mode)) return false;
-    if (this.mode === 'visit') this.closeVisit(); else if (this.mode === 'dress') this.closeDress();
+    if (!d || d.in || !this.started || !['play', 'visit'].includes(this.mode)) return false;
+    if (this.mode === 'visit') this.closeVisit();
     d.in = true; d.since = Date.now();
     const w = this.walkers.find((x) => x.data === d);
     if (w && w.leg <= 1) { // it had not got far: it simply stays
@@ -755,7 +752,7 @@ export class Game {
   /** The child tapped the present (or the star meter while one is waiting). */
   openPresent() {
     const P = this.present;
-    if (P && (this.mode === 'visit' || this.mode === 'dress')) this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
+    if (P && this.mode === 'visit') this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
     if (!P || !P.prop.landed || this.rewards.active || this.growShow || this.mode !== 'play') return;
     this.hud.closeTray();
     this._tip('present');
@@ -958,17 +955,14 @@ export class Game {
   dropHeld() {
     const id = this.held?.id;
     this._clearHeld();
-    if (id && id !== 'can') this.useItem(id); // (the watering can just goes back)
+    if (id) this.useItem(id);
   }
 
-  /** The watering can (world/garden.js): in the hand, like food, until he touches the thirsty flowers. A second tap puts it back. */
-  holdCan() {
-    if (this.mode !== 'play' || !this.garden.thirsty) return;
-    if (this.held?.id === 'can') { this._clearHeld(); return; }
-    this.held = { id: 'can', t: 0 };
-    this.hud.setHeld('can');
-    this.audio.sfx('pop', { gain: 0.7 });
-    this.garden.took();
+  /** The can beside the drooping flowers (#52): one tap, and it flies over and waters them. */
+  waterHere() {
+    if (this.mode !== 'play' || !this.garden.thirsty || this.garden.pour) return false;
+    this._tip('water');
+    return this.garden.pourHere();
   }
 
   /** This food is for that dinosaur: it lands right under its nose and nobody else takes it. */
@@ -1086,10 +1080,11 @@ export class Game {
   hint(need, actor = null) {
     if (this.mode !== 'play') return;
     if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true); return; } // "stroke me": the hand shows where
-    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'dress' ? 'dress' : need === 'place' ? 'place' : null;
+    // (an ouch, a hat: both live in the close-up now, so the door wiggles)
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
-    // another park tray is open (it hides the other buttons): close it, so the button that helps can be seen and wiggle
-    if (this.hud.open && this.hud.open !== cat && ['food', 'toys', 'place'].includes(this.hud.open) && !this.held) this.hud.closeTray();
+    // another park pocket is open: fold it, so the eye goes to the one that helps
+    if (this.hud.open && this.hud.open !== cat && !this.held) this.hud.foldPocket();
     this.hud.nudge(cat);
     if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
     if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);
@@ -1098,32 +1093,16 @@ export class Game {
   _tip(key) { this.save.tips[key] = (this.save.tips[key] ?? 0) + 1; }
 
   // -------------------------------------------------------------- dress-up
+  /** Dress-up is a pocket of the close-up (#52): to the one who wishes for a hat (else as the door would), hats open. */
   openDress() {
-    const awake = this.actors.filter((a) => !a.asleep);
-    if (!awake.length || this.growShow || this.rewards.active) return false;
+    if (this.mode !== 'visit') {
+      const awake = this.actors.filter((a) => !a.asleep && !a.removed);
+      if (!this.openVisit(awake.find((x) => this.wishes.of(x)?.kind === 'outfit'))) return false;
+    }
     this._tip('dress');
-    // whoever wishes for a hat goes first; else the one touched last; else whoever stands nearest the child
-    const a = awake.find((x) => this.wishes.of(x)?.kind === 'outfit') ?? (this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b)));
-    this.setMode('dress');
-    this._dressTarget(a);
-    return true;
+    return this.hud.openPocket('dress');
   }
 
-  _dressTarget(a) {
-    if (this.dressing && this.dressing !== a) this.dressing.frozen = false;
-    this.dressing = a;
-    a.stop(); a.setState('idle'); a.idleFor = 1.5;
-    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
-    a.frozen = true;
-    this.select(a, true);
-    this.ringT = 1e9;
-    this._dressCamera();
-    a.lookTarget = this.camera.position; a.lookTime = 1e9;
-    this.dismissAudience(); this.gatherAudience(a);
-    this.hud.refreshDress();
-  }
-
-  _dressCamera() { if (this.dressing) this._closeUp(this.dressing, 0.55); }
 
   /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
   _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28) {
@@ -1187,17 +1166,11 @@ export class Game {
     }
   }
 
-  dressNext(dir) {
-    const awake = this.actors.filter((a) => !a.asleep);
-    if (awake.length < 2) return;
-    const i = awake.indexOf(this.dressing);
-    this._dressTarget(awake[(i + dir + awake.length) % awake.length]);
-    this.audio.sfx('whoosh');
-  }
+  dressNext(dir) { this.visitNext(dir); }
 
   /** Put on / take off an outfit piece ('none' clears everything). */
   wear(id) {
-    const a = this.dressing;
+    const a = this.visit.actor;
     if (!a) return;
     const o = a.data.outfit;
     if (id === 'none') { o.hat = o.eyes = o.neck = null; } else {
@@ -1221,12 +1194,7 @@ export class Game {
     this.persistSoon();
   }
 
-  closeDress() {
-    if (this.dressing) { this.dressing.frozen = false; this.dressing.lookTime = 1; this.dressing = null; }
-    this.ringT = 3;
-    this._endCloseUp();
-    if (this.mode === 'dress') { this.setMode('play'); this._checkMeter(); } // (a star earned in dress-up may have filled the meter)
-  }
+  closeDress() { this.closeVisit(); }
 
   // ------------------------------------------------------- close-up visit
   /** Who the visit button would go to: somebody with an ouch first, then the one touched last, else whoever stands nearest the child. */
@@ -1234,24 +1202,25 @@ export class Game {
     const awake = this.actors.filter((a) => !a.asleep && !a.removed);
     if (!awake.length) return null;
     // the one he just touched, if it needs the close-up (review: with two muddy ones, a tap on the second opened the first)
-    const S = this.selected, needs = (a) => a.data.ouch || ['wash', 'teeth', 'trick'].includes(this.wishes.of(a)?.kind);
+    const S = this.selected, needs = (a) => a.data.ouch || ['wash', 'teeth', 'trick', 'outfit'].includes(this.wishes.of(a)?.kind);
     if (S && awake.includes(S) && needs(S)) return S;
     const sore = awake.find((a) => a.data.ouch);
     if (sore) return sore;
     const muddy = awake.find((a) => this.wishes.of(a)?.kind === 'wash'); // "wash me!": the sponge is in the close-up
     if (muddy) return muddy;
-    const teeth = awake.find((a) => ['teeth', 'trick'].includes(this.wishes.of(a)?.kind)); // a toothbrush or trick wish is done in the close-up
+    const teeth = awake.find((a) => ['teeth', 'trick', 'outfit'].includes(this.wishes.of(a)?.kind)); // a toothbrush, trick or hat wish is done in the close-up
     if (teeth) return teeth;
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
 
-  openVisit() {
-    const a = this.visitCandidate();
-    if (!a || this.growShow || this.rewards.active) return false;
+  openVisit(a = null) {
+    a = a && !a.asleep && !a.removed ? a : this.visitCandidate();
+    if (!a || this.growShow || this.rewards.active || this.mode === 'visit') return false;
     this.setMode('visit');
     this._tip('visit');
     this.visit.open(a);
     this.gatherAudience(a);
+    this.hud.enterVisit(); // (its face on the door, the others' faces, the pocket of its wish)
     return true;
   }
 
@@ -1268,8 +1237,7 @@ export class Game {
     this.dismissAudience();
     this.visit.open(a);
     this.gatherAudience(a);
-    this.hud.refreshVisit();
-    if (this.hud.open === 'visit') this.hud.refreshTray(); // (what beckons in the play row is this one's wish)
+    this.hud.enterVisit(); // (the faces, the door, and the pocket of this one's wish)
   }
 
   closeVisit() {
@@ -1282,7 +1250,7 @@ export class Game {
   // ------------------------------------------------------------ binoculars
   /** Pick up the binoculars: the view narrows, a finger looks around (scenes/lookout.js). */
   openLook() {
-    if (this.mode === 'visit' || this.mode === 'dress') this.hud.closeTray(); // from a close-up: back to the park first (the button did nothing there)
+    if (this.mode === 'visit') this.hud.closeTray(); // from a close-up: back to the park first (the button did nothing there)
     if (!this.started || this.mode !== 'play' || this.rewards.active || this.growShow) return false;
     this.hud.closeTray();
     this.world.resetZoom();
@@ -1476,17 +1444,15 @@ export class Game {
     const ray = this._ray(e.clientX, e.clientY);
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
+    if (this.mode === 'play' && this.hud.open && !this.held) this.hud.foldPocket(); // a touch on the park folds the open pocket (#52)
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0 };
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
     // something is in the child's hand: this touch says who (or where) it is for
-    if (this.mode === 'play' && this.held?.id === 'can') { // the watering can: on the thirsty flowers it pours
-      const it = this.items.pick(ray), gift = this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9;
-      if (!this.garden.hits(ray) && (it?.kind === 'poop' || gift)) this._clearHeld(); // (a gift box or a pile still answers: the can goes back)
-      else { P.kind = 'gave'; this.garden.pourAt(ray); return; }
-    }
+    // a touch on the drooping flowers themselves waters them too (nothing to get wrong: #52)
+    if (this.mode === 'play' && !this.held && this.garden.hits(ray) && !this._pickActor(ray) && !this.items.pick(ray)) { P.kind = 'gave'; this.waterHere(); return; }
     if (this.mode === 'play' && this.held) {
       const id = this.held.id, a = this._pickActor(ray);
       if (a) { P.kind = 'gave'; this.give(id, a); return; }
@@ -1548,10 +1514,6 @@ export class Game {
     if (this.mode === 'visit' && this._trickGesture(P)) return;
     if (P.kind !== 'dino' || !P.actor || P.actor.removed || P.actor.walk) return; // (walk: it is on its way through the gate)
     const a = P.actor;
-    if (this.mode === 'dress') {
-      if (a === this.dressing) { if (!a.emote) a.play('giggle', true); } else if (!a.asleep) { this._dressTarget(a); this.audio.sfx('pop'); }
-      return;
-    }
     if (this.mode === 'visit') {
       if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this._visitTo(a); this.audio.sfx('pop'); }
       return;
@@ -1559,7 +1521,7 @@ export class Game {
     if ((a.data.ouch || this.wishes.of(a)?.kind === 'wash') && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!") → straight to the close-up, where the plaster (the sponge) is
       this.select(a, true);
       this.audio.sfx('pop', { gain: 0.5 });
-      if (this.hud.open !== 'visit') this.hud._cat('visit');
+      if (this.mode !== 'visit') this.hud._cat('visit');
       if (this.mode === 'visit') return;
     }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
@@ -1768,7 +1730,7 @@ export class Game {
     }
     if (this.held) { // food in the hand never gets stuck there
       this.held.t += dt;
-      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > (this.held.id === 'can' ? 10 : 6)) this.dropHeld();
+      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > 6) this.dropHeld();
     }
     if (this.present) {
       const P = this.present;
@@ -1795,12 +1757,11 @@ export class Game {
     this.ring.material.opacity += (ro - this.ring.material.opacity) * Math.min(1, dt * 8);
     this.ring.visible = this.ring.material.opacity > 0.01;
     this.hud.update(dt);
-    // a forgotten dress-up close-up goes back to the park by itself (no dead ends)
+    // a forgotten close-up goes back to the park by itself, and a forgotten pocket folds (no dead ends)
     this.idle = (this.idle ?? 0) + dt;
-    if (this.mode === 'dress' && this.idle > 45) { if (this.hud.open === 'dress') this.hud.closeTray(); else this.closeDress(); }
     if (this.mode === 'look' && this.idle > 40) this.closeLook();
-    if (this.mode === 'play' && ['food', 'toys', 'place'].includes(this.hud.open) && this.idle > 25 && !this.held) this.hud.closeTray(); // a forgotten tray hides the other buttons
-    if (this.mode === 'visit' && this.idle > 45) { if (this.hud.open === 'visit') this.hud.closeTray(); else this.closeVisit(); }
+    if (this.mode === 'play' && this.hud.open && this.idle > 25 && !this.held) this.hud.foldPocket();
+    if (this.mode === 'visit' && this.idle > 45) this.closeVisit();
 
     // autosave
     this.saveT += dt;

@@ -2,10 +2,9 @@
 // grew where the shovel put the poop) hangs its heads: it is thirsty (issue #10).
 //
 //  - The picture is the plant itself: the stems lean, the heads hang, the colours fade.
-//  - While something droops the bar shows a WATERING CAN (and an open tray has it in front).
-//    Take it (it hovers in the hand, like food), touch the thirsty flowers: the can flies there
-//    and pours, they stand up and bloom, butterflies, a star. A touch somewhere else sprinkles
-//    a little water there and the pointing hand shows where the thirsty ones are: no "wrong".
+//  - While something droops a WATERING CAN stands right beside it (Hud._placeCan, #52). One tap
+//    on the can, or on the flowers themselves: the can flies there and pours, they stand up and
+//    bloom, butterflies, a star.
 //  - Nobody waters: after a while a rain shower comes over and does it (world/weather.js), no star.
 //
 // A thirsty bed is one of the things asked (Wishes.asked): it only starts while fewer than the
@@ -13,7 +12,6 @@
 // the night, and the flowers are fine again.
 import * as THREE from '../three.js';
 import { makeItemMesh } from './items.js';
-import { t } from '../engine/i18n.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -101,7 +99,6 @@ export class Garden {
       this.waterings++;
       for (const a of G.actors) if (!a.busy && !a.asleep && !a.removed && a.distTo(p) < 6) { a.lookTarget = p.clone().setY(0.5); a.lookTime = 2.5; }
     }
-    if (G.held?.id === 'can') G._clearHeld(); // (the rain did it while the can was in the hand: nothing left to water)
     this.dryT = rand(...EVERY) / this.K;
     G.hud.refreshWater();
     return true;
@@ -120,11 +117,11 @@ export class Garden {
       if (G.mode === 'play') S.age += dt * this.K;
       // nobody came with the can: the rain does it
       if (S.age > THIRST_TIME && !this.pour && !G.weather?.shower) G.weather?.start('thirst');
-      // the first times, the hand shows the can (or, with the can in the hand, the flowers)
+      // the first times, the hand shows the can
       this.pointT -= dt;
       if (this.pointT < 0 && G.mode === 'play' && (G.save.tips.water ?? 0) < 2) {
         this.pointT = 8;
-        if (G.held?.id === 'can') this._point(S); else G.hud.pointAtCat('water');
+        G.hud.pointAtCat('water');
       }
     } else if (!this.pour) {
       if (this._canStart()) { this.dryT -= dt * this.K; if (this.dryT <= 0) { if (!this.wilt()) this.dryT = 30 / this.K; } }
@@ -138,49 +135,29 @@ export class Garden {
     G.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
   }
 
-  /** The can was taken (Game.holdCan): "who is thirsty?" the first times. */
-  took() {
-    const G = this.game;
-    if ((G.save.tips.water ?? 0) < 3) G.speech.say(t('who_thirsty'));
-    if (this.thirsty && (G.save.tips.water ?? 0) < 4) this._point(this.thirsty);
-  }
-
-  /**
-   * A touch while the can is in the hand. On (or near) the thirsty flowers: the can flies there
-   * and pours. Anywhere else: a sprinkle of water on that spot (a dinosaur giggles), and the hand
-   * shows where the thirsty ones are. Returns true when the can went to the flowers.
-   */
-  /** Is this touch on (or near) the thirsty flowers? */
+  /** Is this touch right on the thirsty flowers (the bed itself, or next to a flower of the row)? */
   hits(ray) {
-    const G = this.game, T = this.thirsty, g = G._ground(ray, false);
+    const G = this.game, T = this.thirsty;
     if (!T || this.pour) return false;
-    if (T.kind === 'bed') return G.decor.pick(ray) === T.it || (!!g && g.distanceTo(T.it.pos) < 1.6) || ray.distanceToPoint(_v.copy(T.it.pos).setY(0.4)) < 0.9;
-    return !!g && G.items.flowers.some((f) => _v.copy(f.m.position).setY(0).distanceTo(g) < 1.3);
+    if (T.kind === 'bed') return G.decor.pick(ray) === T.it;
+    const g = G._ground(ray, false);
+    return !!g && G.items.flowers.some((f) => _v.copy(f.m.position).setY(0).distanceTo(g) < 0.7);
   }
 
-  pourAt(ray) {
-    const G = this.game, T = this.thirsty, g = G._ground(ray, false);
-    if (this.hits(ray)) {
-      G._clearHeld();
-      const cam = G.camera, mesh = makeItemMesh('can');
-      mesh.castShadow = false;
-      const to = this.spot(T, g);
-      const from = cam.position.clone().add(_v.set(0.4, -1.1, -2.2).applyQuaternion(cam.quaternion));
-      mesh.position.copy(from); mesh.scale.setScalar(0.01);
-      G.scene.add(mesh);
-      this.pour = { T, mesh, t: 0, phase: 'fly', from, to: to.clone().add(_v.set(-0.62, 0.95, 0.15)), at: to, dropT: 0 };
-      G.audio.sfx('whoosh');
-      return true;
-    }
-    const a = G._pickActor(ray);
-    if (a && !a.asleep && !a.frozen && !a.removed) { G.fx.drops(a.bubbleAnchor(), 9, { up: 1.2, speed: 1 }); if (!a.busy) { a.play('shiver', true); a.play('giggle'); } a.say('giggle'); }
-    else if (g) { G.fx.drops(g.clone().setY(0.35), 7, { up: 1.2, speed: 0.9 }); G.fx.ripple(g, 0x9fdcff, 0.9); }
-    G.audio.sfx('pour', { gain: 0.5 });
-    if (T) this._point(T);
-    else G._clearHeld(); // (it rained in the meantime: nothing left to water)
-    // a miss keeps the can a moment longer – but after three misses it goes back (review: a mashing child kept it for ever)
-    if (G.held) { G.held.misses = (G.held.misses ?? 0) + 1; if (G.held.misses >= 3) G._clearHeld(); else G.held.t = 0; }
-    return false;
+  /** The can flies to the thirsty flowers and waters them (a tap on the can beside them, or on the flowers themselves). */
+  pourHere(near = null) {
+    const G = this.game, T = this.thirsty;
+    if (!T || this.pour) return false;
+    G._clearHeld();
+    const cam = G.camera, mesh = makeItemMesh('can');
+    mesh.castShadow = false;
+    const to = this.spot(T, near);
+    const from = cam.position.clone().add(_v.set(0.4, -1.1, -2.2).applyQuaternion(cam.quaternion));
+    mesh.position.copy(from); mesh.scale.setScalar(0.01);
+    G.scene.add(mesh);
+    this.pour = { T, mesh, t: 0, phase: 'fly', from, to: to.clone().add(_v.set(-0.62, 0.95, 0.15)), at: to, dropT: 0 };
+    G.audio.sfx('whoosh');
+    return true;
   }
 
   _pourStep(dt) {

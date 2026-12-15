@@ -6,7 +6,7 @@ Static site, no build step, plain ES modules. The repo root is what GitHub Pages
 index.html            page shell: canvas, HUD root, start screen (its search / share tags: tools/make-meta.mjs)
 about/                the page for parents that search engines can read: index.html (English), nl/index.html (Dutch), three screenshots
 sitemap.xml           the pages a search engine should know (written by tools/make-meta.mjs)
-css/style.css         all styles (HUD, trays, album, grown-ups panel, start screen)
+css/style.css         all styles (HUD, ledge and pockets, album, grown-ups panel, start screen)
 manifest.webmanifest  PWA manifest        sw.js   offline cache (stale-while-revalidate)
 assets/               app icons (icon.svg hand-written, PNGs rendered by tools/make-icons.mjs), share.jpg (link preview)
 vendor/               three.min.js (r187, bundled with esbuild), qrcode.mjs (QR generator)
@@ -48,7 +48,7 @@ src/
     mic.js            microphone loudness → "call" event
   ui/
     icons.js          Icons: thumbnails rendered from the real 3-D models + inline SVG symbols
-    hud.js            Hud: bottom bar + trays, star meter, name banner, album, grown-ups panel
+    hud.js            Hud: door, ledge and pockets (#52), the can, star meter, name banner, album, grown-ups panel
 dev/lab.html          dinosaur viewer for shape/animation work      dev/icon.html  icon source
 tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, make-meta.mjs, check-geometry.mjs
 ```
@@ -80,8 +80,9 @@ per frame (headless tests). dt is clamped to 50 ms.
 
 ## Game modes
 
-`intro` (start screen, HUD hidden) → `play` ⇄ `dress` (camera on one dinosaur, outfit tray)
-and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, HUD hidden).
+`intro` (start screen, HUD hidden) → `play` ⇄ `visit` (the close-up with one dinosaur;
+dress-up is its hats pocket since #52, there is no `dress` mode any more), `play` ⇄ `look`
+(binoculars) and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, HUD hidden).
 
 ## Rewards and progression
 
@@ -397,9 +398,31 @@ smaller visible side) on every resize, including `visualViewport` resizes when a
 address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not write plain
 `vmin` / `vh` in the stylesheet.
 
-Trays (`.tray`) **wrap** into a second or third row when their pictures do not fit; nothing
-scrolls sideways and nothing is ever off-screen (a toddler does not look for what he cannot
-see). 19 dress-up pictures are two rows on a tablet and four on a phone held upright.
+## The HUD's bottom: door, ledge, pockets (#52, `src/ui/hud.js`)
+
+One unit `--u` (on `#hud`) sizes every tile: `min(clamp(56px, 11.5 vmin, 100px), (width − pads) / 6.5)`,
+so the widest room (the close-up: door + four tiles) still fits a 390 px phone. `.bar` is a
+three-column grid: `door` (`round door cat visit`), `ledge` (`.tile cat <id>`, `data-room`
+`play` for food / toys / place, `visit` for eat / play / care / dress) and `moon`. CSS shows only
+the tiles of the room (`#hud[data-mode="visit"]`), hides the moon in the close-up and at night
+everything but the sun. A tile that has not arrived is `hidden` but still drawn as an empty
+socket (`.ledge > .tile[hidden]` beats the global `[hidden]` rule by specificity); the park's
+ledge itself is hidden until its first tile arrives (`_ledge`). `hud.cats` maps ids to buttons:
+`visit` is the door, `sleep` the moon, `water` the can (in `.layer`, placed every frame beside
+`garden.spot(thirsty)` by `_placeCan`), `call` no longer exists (the save key stays for old saves).
+
+`openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
+`_pocketItems(id)`: the wished-for thing first, then the newest (`save.unlocked` order), then
+the rest; at most `_pocketN()` (3–5) and a `#box` item that shows the next handful (`page`).
+`_placePocket` puts it above its tile with the tip (`--tip`) at the tile's middle, clamped to
+the screen. `foldPocket()` folds; `closeTray()` folds and leaves a close-up. Folded by: the
+same tile, a touch on the park (`Game._down`, unless food is in the hand), 25 s idle, a mode
+change. In the close-up `enterVisit()` (from `Game.openVisit` and `_visitTo`) fills the faces
+and calls `autoPocket()`: care for an ouch / mud / teeth wish, play for a trick or ball wish,
+dress for a hat wish, eat for a food wish. `wishes.js` calls `hud.wishChanged(started)` when the
+close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocket.
+`Game.openDress()` = `openVisit(the hat-wisher)` + `openPocket('dress')`; `wear` acts on
+`visit.actor`.
 
 ## Camera: overview, zoom, close-ups (`src/world/world.js`)
 
@@ -418,7 +441,7 @@ see). 19 dress-up pictures are two rows on a tablet and four on a phone held upr
   Measured (`node tools/park.mjs out save.js`, 1728×1000 / 1180×820 / 844×390 / 390×844, two
   dinosaurs): the park went from 23 / 24 / 11 / 18 % of the screen above the buttons to
   30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger. The bottom inset is the
-  button row only (a tray does not change it), so opening a tray never resizes the park.
+  door / ledge height only (a pocket does not change it), so opening a pocket never resizes the park.
 - **How much height counts.** The frame must hold the ground of the paddock and, at the back
   rim, the tallest head plus room for a thought bubble (`tall`). That room is only given up to
   an ordinary big dinosaur (`TALL_CAP` 2.1 m); a taller one (Brachiosaurus, kid and adult)
@@ -452,8 +475,8 @@ gets a `poseHook` that `Actor.update` calls after `_behave` – that is how a sc
 dinosaur it holds. Fingers arrive through the normal pointer code: `_pickActor` also reports
 the part that was hit (`game.pickPart`: 0 hips, 1 chest, 2 head) → `visit.tap(part)` /
 `visit.rubbing(part, dt)`. `visit.feed(type)` runs the hand-feeding sequence
-(`fly → bite ×3` or `no`). The HUD treats it like dress-up: a tray (`data-open="visit"`)
-whose own button closes it.
+(`fly → bite ×3` or `no`). The HUD switches to the close-up's ledge (see "The HUD's
+bottom"); the door closes it.
 
 `Game._closeUp(actor, turn, tight, lookK)` is the one close-up camera (dress-up, growing,
 visit). Its distance comes from the length and the height, but a height above 0.6 × the
@@ -720,14 +743,13 @@ saved**: a reload is a dry, clean, watered park (no save field, no migration).
   task fits (`asked < max`, `save.wishes >= 4`, day, no shower). Drooping is drawn by the bed
   itself (`userData.droop`: each of its 7 flowers is a stem mesh plus a head group that tilts,
   shrinks and fades through the bed's own head material; 14 draw calls, was 63) and by the
-  row (`items.droop`, one shared head material). While thirsty the HUD shows the **water** cat
-  button (first in the bar, `want`) and a `can` item in front of an open food / toy / place
-  tray; both call `Game.holdCan()`: `held = { id: 'can' }` (10 s untouched, or three misses, before it is put back; a touch on a gift box or a pile puts it back and answers normally – review). The
-  next touch on the park goes to `garden.pourAt(ray)` (the held branch of `Game._down`): on the
-  bed or near it (1.6 m on the ground, 0.9 m from the ray), or near a row flower, the can flies
-  over and pours for 1.4 s, then `water(true)` (bloom, butterflies, `giveStar`); elsewhere it
-  sprinkles (a dinosaur giggles) and the can stays in the hand. `rained()` → `water(false)`: no
-  star, and a can still in the hand goes away. The night waters everything.
+  row (`items.droop`, one shared head material). While thirsty the HUD shows the **can** beside the
+  flowers (#52); a tap calls `Game.waterHere()` → `garden.pourHere()`, the flying can below.
+  A touch right on the thirsty bed (`decor.pick`) or within 0.7 m
+  of a row flower does the same (`Game._down`, when no dinosaur or item is under the finger).
+  The can flies over and pours for 1.4 s, then `water(true)` (bloom, butterflies, `giveStar`).
+  `rained()` → `water(false)`: no star. (Until #52 the can was a bar button that went into the
+  hand first, `Game.holdCan`; removed with the menu redesign.) The night waters everything.
 
 ## The page for parents
 

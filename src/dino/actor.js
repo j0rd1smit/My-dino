@@ -317,7 +317,7 @@ export class Actor {
     if (G.night) { this.sleep(); return; }
     const star = this.watching; // somebody else has a close-up: sit and watch (Game.gatherAudience)
     if (star) {
-      if (!star.removed && (G.visit.actor === star || G.dressing === star)) {
+      if (!star.removed && G.visit.actor === star) {
         const spot = this.watchSpot;
         if (spot && this.distTo(spot) > 0.7) {
           this.lookTarget = star.pos; this.lookTime = 3;

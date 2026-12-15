@@ -194,8 +194,8 @@ export class Wishes {
     if (kind === 'sleepy') this.slept = true;
     const w = { kind, item, actor, icon, hidden, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
-    if (kind === 'teeth' || kind === 'trick') G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
-    if (actor === G.visit?.actor && G.hud?.open === 'visit') G.hud.refreshTray(); // in the close-up: its picture beckons now
+    if (['teeth', 'trick', 'wash', 'outfit'].includes(kind)) G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
+    if (actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(true); // in the close-up: the pocket of what it wants opens, its picture beckons
     actor.lastWish = kind;
     this.gap = rand(20, 40); // the second thing never comes right on top of the first
     G.persistSoon?.();
@@ -267,7 +267,7 @@ export class Wishes {
     const i = this.list.indexOf(w);
     if (i >= 0) this.list.splice(i, 1);
     if (w.kind === 'teeth' || w.kind === 'trick') G.hud?.refreshVisit?.();
-    if (w.actor === G.visit?.actor && G.hud?.open === 'visit') G.hud.refreshTray(); // (and stops beckoning when it is done)
+    if (w.actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(false); // (and stops beckoning when it is done)
     G.fx.clearBubble(a);
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly

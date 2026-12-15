@@ -59,7 +59,7 @@ export class Hud {
     this.banner.append(this.bannerPic, this.bannerText, el('span', 'spk', svgIcon('speaker')));
     onPress(this.banner, () => { const a = this.bannerActor; if (a && !a.removed) { game.speakFact(a); } else if (!a && this.bannerSay) game.speech.say(this.bannerSay); });
 
-    this.albumBtn = el('button', 'round small album', svgIcon('paw'));
+    this.albumBtn = el('button', 'round small album', svgIcon('book'));
     onPress(this.albumBtn, () => this.openAlbum());
     // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
@@ -76,16 +76,32 @@ export class Hud {
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- bottom
-    this.tray = el('div', 'tray hidden');
+    // Three rooms (#52). The park: [door] [ledge: food · toys · decorations] [moon]. One dinosaur
+    // (the close-up, dress-up included): [door] [ledge: eat · play · clean & heal · dress], with
+    // its face and the others' faces at the top. A tile opens a POCKET above itself: nothing on
+    // the ledge moves; the tile (or the park, or a while) folds it. A pocket never grows rows: a
+    // handful of things and a box that tips out the next handful.
     this.bar = el('div', 'bar');
-    this.cats = {};
-    for (const id of ['water', 'food', 'toys', 'dress', 'place', 'visit', 'sleep', 'call']) { // (water: the watering can, only while flowers are thirsty: world/garden.js)
-      const b = el('button', `round cat ${id}`);
+    this.door = el('button', 'round door cat visit'); // to one dinosaur, and the same button back
+    this.ledge = el('div', 'ledge');
+    this.moon = el('button', 'round moon cat sleep');
+    this.cats = { visit: this.door, sleep: this.moon };
+    for (const [id, room] of [['food', 'play'], ['toys', 'play'], ['place', 'play'], ['eat', 'visit'], ['play', 'visit'], ['care', 'visit'], ['dress', 'visit']]) {
+      const b = el('button', `tile cat ${id}`);
+      b.dataset.room = room;
       this.cats[id] = b;
-      this.bar.append(b);
+      this.ledge.append(b);
       onPress(b, () => this._cat(id));
     }
-    this.cats.call.innerHTML = `<span class="lvl"></span>${svgIcon('call')}`;
+    onPress(this.door, () => this._cat('visit'));
+    onPress(this.moon, () => this._cat('sleep'));
+    this.bar.append(this.door, this.ledge, this.moon);
+    this.tray = this.pocket = el('div', 'pocket hidden'); // (tray: the old name, kept for the tests and the scenes)
+    this.page = 0;
+    this.faces = el('div', 'faces'); // in the close-up: who else can come (a tap on a face)
+    // the watering can stands beside the drooping flowers, in the park itself (world/garden.js)
+    this.cats.water = this.can = el('button', 'canbtn hidden');
+    onPress(this.can, () => game.waterHere());
 
     this.layer = el('div', 'layer');
     this.flashEl = el('div', 'flash');
@@ -95,13 +111,13 @@ export class Hud {
     this.tip = el('div', 'tip hidden');
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
-    this.bar.append(this.tray); // an open tray unfolds inside the bar, next to its button
-    root.append(this.glass, this.top, this.bar, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
+    this.layer.append(this.can);
+    root.append(this.glass, this.top, this.faces, this.bar, this.pocket, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
     this._labels();
   }
 
   _labels() {
-    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', visit: 'a_visit', call: 'a_call', water: 'a_water' };
+    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', visit: 'a_visit', water: 'a_water', eat: 'a_food', play: 'a_play', care: 'a_care' };
     for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
@@ -112,15 +128,20 @@ export class Hud {
   }
 
   /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
-  get bottomInset() { return (this.cats.food.getBoundingClientRect().height || 88) + 24; }
+  get bottomInset() { return Math.max(this.ledge.getBoundingClientRect().height, this.door.getBoundingClientRect().height) + 24 || 112; }
 
   setMode(mode) {
+    const was = this.root.dataset.mode;
     this.root.dataset.mode = mode;
     if (mode === 'look') this.layoutGlass();
-    if (mode !== 'dress' && this.open === 'dress') this._closeTrayDom();
-    if (mode !== 'visit' && this.open === 'visit') this._closeTrayDom();
-    if (mode === 'reward') this.closeTray();
+    if (was !== mode) this.foldPocket(); // every room starts with its pockets folded
+    if (mode === 'visit') this.enterVisit();
+    else { this.faces.innerHTML = ''; this.refreshVisit(); } // (the door shows who it goes to again)
+    this._ledge();
   }
+
+  /** Which ledge is showing: the park's or one dinosaur's. */
+  get room() { return this.game.mode === 'visit' ? 'visit' : 'play'; }
 
   setNight(on) {
     this.root.dataset.night = on ? '1' : '0';
@@ -138,11 +159,18 @@ export class Hud {
     g.drawImage(I.item('fern'), 0, 4, 124, 124);
     g.drawImage(I.item('meat'), 62, 62, 130, 130);
     this._setPic(this.cats.food, food);
+    this._setPic(this.cats.eat, food); // (food is the same picture in both rooms)
     this._setPic(this.cats.toys, I.item('ball'));
+    this._setPic(this.cats.play, I.item('ball'));
+    this._setPic(this.cats.place, I.decor('flowerbed'));
+    const care = el('canvas'); care.width = care.height = 192;
+    const c = care.getContext('2d');
+    c.drawImage(I.item('plaster'), 0, 0, 124, 124);
+    c.drawImage(I.item('toothbrush'), 50, 58, 142, 142);
+    this._setPic(this.cats.care, care);
     this._setPic(this.cats.dress, I.outfit('party'));
-    this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
-    this._setPic(this.cats.water, I.item('can'));
+    this._setPic(this.can, I.item('can'));
     this.refreshOpen();
     this._labels();
     if (this.open) this._fillTray(this.open);
@@ -150,57 +178,85 @@ export class Hud {
   }
 
   /** The button that belongs to a key of the release schedule (save.js OPEN_KEYS). */
-  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : this.cats[key === 'night' ? 'sleep' : key]; }
+  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
 
-  /** Only the buttons that have arrived are there: the bar grows with the child. */
+  /**
+   * Only the buttons that have arrived are there: the ledge grows with the child. A tile that
+   * has not arrived yet keeps its place as an empty socket in the wood, so a new one never
+   * pushes the others around (#52).
+   */
   refreshOpen() {
     const G = this.game;
-    for (const key of OPEN_KEYS) if (key !== 'visit') this._openBtn(key).hidden = !G.opened(key);
+    for (const key of OPEN_KEYS) { const b = this._openBtn(key); if (b && key !== 'visit') b.hidden = !G.opened(key); }
+    this.cats.dress.hidden = !G.opened('dress') || !G.outfitsOwned.length;
+    this._ledge();
     this.refreshVisit();
     this.refreshWater();
   }
 
-  /** The watering can is in the bar (and in front in an open tray) only while something is thirsty (world/garden.js). */
+  /** The park's ledge is not there at all until its first tile arrives (three empty sockets would only puzzle). */
+  _ledge() { this.ledge.hidden = this.room === 'play' && ['food', 'toys', 'place'].every((k) => this.cats[k].hidden); }
+
+  /** The watering can stands beside the thirsty flowers while they droop (placed every frame: update). */
   refreshWater() {
-    const G = this.game, b = this.cats.water, on = !!G.garden?.thirsty && !G.night;
-    if (b.hidden === !on) return;
-    b.hidden = !on;
-    this.bar.style.setProperty('--n', [...this.bar.children].filter((c) => !c.hidden && getComputedStyle(c).display !== 'none').length);
-    if (on) { b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive', 'want'); }
-    if (['food', 'toys', 'place'].includes(this.open)) this.refreshTray();
+    const G = this.game, on = this._canOn();
+    if (this.can.classList.contains('hidden') === !on) return;
+    this.can.classList.toggle('hidden', !on);
+    this.can.hidden = !on;
+    if (on) { this._placeCan(); this.can.classList.remove('arrive'); void this.can.offsetWidth; this.can.classList.add('arrive', 'want'); }
+  }
+
+  _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry; }
+
+  /** Beside the drooping flowers, kept on the screen and above the ledge. */
+  _placeCan() {
+    const G = this.game, T = G.garden?.thirsty;
+    if (!T) return;
+    const p = G.garden.spot(T).setY(0.35).project(G.camera);
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    const s = this.can.offsetWidth || 80;
+    const x = Math.min(W - s * 0.6, Math.max(s * 0.6, (p.x * 0.5 + 0.5) * W + s * 0.75));
+    const y = Math.min(H - this.bottomInset - s * 0.6, Math.max(s * 1.2, (-p.y * 0.5 + 0.5) * H - s * 0.2));
+    this.can.style.left = `${x}px`; this.can.style.top = `${y}px`;
   }
 
   /** A button has just been earned: it pops in with a glow and beckons until it has been pressed once. */
   arrive(key) {
     this.refreshOpen();
-    const b = this._openBtn(key);
+    const G = this.game;
+    if (key === 'call') return; // (the megaphone is gone, #52: they still come to a finger, and to a shout when the microphone is on)
+    // dress-up lives in the close-up now: the door beckons, and the hats' tile glows when he gets there
+    const b = key === 'dress' ? this.door : this._openBtn(key);
+    if (key === 'dress') this.cats.dress.classList.add('fresh');
     if (!b || b.hidden) return;
     b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive', 'fresh');
     const calm = () => b.classList.remove('fresh');
     b.addEventListener('pointerdown', calm, { once: true });
     setTimeout(calm, 30000);
     // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
-    if (b.parentNode === this.bar && !this.open && key !== 'visit' && !this.game.quietArrivals?.delete(key)) { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
+    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) { const r = b.getBoundingClientRect(); if (r.width) this.pointAt(r.left + r.width / 2, r.top, 2.6); }
   }
 
-  /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
+  /** The door shows the face of the dinosaur it goes to (in the park), or of the one being visited (the way back). */
   refreshVisit() {
-    const G = this.game, b = this.cats.visit;
+    const G = this.game, b = this.door;
     // (everybody asleep: there is no one to visit, but the button still shows a face, never an empty circle: #42)
     const a = G.visit?.actor ?? G.visitCandidate?.() ?? G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
-    const wv = G.wishes?.of(a), need = a.needsCare ?? (wv?.kind === 'wash' ? 'sponge' : wv?.kind === 'teeth' ? 'toothbrush' : wv?.kind === 'trick' ? wv.item : null); // an ouch, a wash, a toothbrush or a trick wish: the button shows what helps, and beckons
-    b.classList.toggle('want', !!need && !G.visit?.actor);
-    if (this.open === 'visit' && (this.tray.dataset.need ?? '') !== (G.visit?.actor?.needsCare ?? '')) this.refreshTray(); // food ⇄ the doctor's things
-    const key = `${a.id}:${a.stage}:${need ?? ''}`;
+    const wv = G.wishes?.of(a), need = G.visit?.actor ? null : a.needsCare ?? (wv?.kind === 'wash' ? 'sponge' : wv?.kind === 'teeth' ? 'toothbrush' : wv?.kind === 'trick' ? wv.item : wv?.kind === 'outfit' ? 'outfit' : null); // an ouch, a wash, a toothbrush, a trick or a hat: the door shows what helps, and beckons
+    b.classList.toggle('want', !!need);
+    if (G.mode === 'visit' && (this._need ?? '') !== (G.visit?.actor?.needsCare ?? '')) { this._need = G.visit?.actor?.needsCare ?? ''; this.autoPocket(); } // an ouch came (or went) during the visit
+    const key = `${a.id}:${a.stage}:${need ?? ''}:${G.mode === 'visit'}`;
     if (b.dataset.who === key) return;
     b.dataset.who = key;
     const src = G.icons.dino(a.data.sp, a.data.seed, a.stage);
     const cv = el('canvas'); cv.width = cv.height = 192;
     const g = cv.getContext('2d');
     g.drawImage(src, -10, -4, 212, 212);
-    if (need) g.drawImage(G.icons.get(need), 96, 88, 100, 100); else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
+    if (need === 'outfit') g.drawImage(G.icons.outfit(wv.item), 96, 88, 100, 100);
+    else if (need) g.drawImage(G.icons.get(need), 96, 88, 100, 100);
+    else if (G.mode !== 'visit') g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
     this._setPic(b, cv);
   }
 
@@ -237,117 +293,199 @@ export class Hud {
     btn.prepend(copyCanvas(canvas));
   }
 
-  // ---------------------------------------------------------------- trays
+  // -------------------------------------------------------------- pockets
+  /** A press on a bottom button: the door, the moon, or a ledge tile (its pocket). */
   _cat(id) {
     const G = this.game;
     if (id === 'sleep') { G.setNight(!G.night); return; }
-    if (id === 'call') { G.callAll(false); return; }
-    if (id === 'water') { G.holdCan(); return; }
-    if (this.open === id) { this.closeTray(); return; }
-    this.closeTray();
-    if (id === 'dress' && !G.openDress()) return;
-    if (id === 'visit' && !G.openVisit()) return;
-    this.open = id;
+    if (id === 'water') { G.waterHere(); return; }
+    if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
+    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(); } return; } // the door: in, and the same door out
+    if (id === 'dress' && G.mode !== 'visit') { G.openDress(); return; }
+    if (this.open === id) { this.foldPocket(); return; }
+    this.openPocket(id);
+  }
+
+  /** Unfold a tile's pocket above it (page: which handful; a wish's thing is always in the first). */
+  openPocket(id, page = 0) {
+    const G = this.game, b = this.cats[id];
+    if (!b || b.hidden || b.dataset.room !== this.room) return false;
+    this.foldPocket();
+    this.open = id; this.page = page;
     this.root.dataset.open = id;
-    this.cats[id].classList.add('on');
+    b.classList.add('on');
+    b.classList.remove('fresh');
     this._fillTray(id);
-    this.tray.classList.remove('hidden', 'still');
-    this.tray.scrollLeft = 0;
+    this.pocket.classList.remove('hidden', 'still');
+    this._placePocket();
     G.audio.sfx('pop', { gain: 0.6 });
+    return true;
   }
 
-  /** A food is in the child's hand: it hovers big above the tray until it is given to somebody (null: gone). */
-  setHeld(id) {
-    this.heldEl?.remove(); this.heldEl = null;
-    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); }
-    for (const b of this.tray.querySelectorAll('.item')) b.classList.toggle('on', !!id && b.dataset.id === id && this.open === 'food');
-  }
-
-  _closeTrayDom() {
+  /** Fold the open pocket (the room stays). */
+  foldPocket() {
     if (this.game.held) this.game._clearHeld();
-    if (this.open) this.cats[this.open].classList.remove('on');
+    if (this.open) this.cats[this.open]?.classList.remove('on');
     this.open = null;
     delete this.root.dataset.open;
-    this.tray.classList.add('hidden');
+    this.pocket.classList.add('hidden');
   }
 
+  _closeTrayDom() { this.foldPocket(); }
+
+  /** Back to the park: the pocket folds, and a close-up ends. */
   closeTray() {
+    const G = this.game;
+    this.foldPocket();
+    if (G.mode === 'visit') G.closeVisit();
+  }
+
+  /** The pocket sits above its own tile, its little tip pointing at it, and always on the screen. */
+  _placePocket() {
     if (!this.open) return;
-    const was = this.open;
-    this._closeTrayDom();
-    if (was === 'dress') this.game.closeDress();
-    if (was === 'visit') this.game.closeVisit();
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    const t = this.cats[this.open].getBoundingClientRect(), L = this.ledge.getBoundingClientRect(), P = this.pocket;
+    const w = P.offsetWidth, cx = t.left + t.width / 2, m = 8;
+    const left = Math.min(W - m - w, Math.max(m, cx - w / 2));
+    P.style.left = `${left}px`;
+    P.style.bottom = `${H - L.top + Math.max(10, t.height * 0.16)}px`;
+    P.style.setProperty('--tip', `${Math.min(w - 22, Math.max(22, cx - left))}px`);
+  }
+
+  /** How many things a pocket shows at once (the box makes one more): five, four on a narrow phone. */
+  _pocketN() {
+    const W = this.root.clientWidth || innerWidth, u = this.cats.food.offsetWidth || this.cats.eat.offsetWidth || 72;
+    return Math.max(3, Math.min(5, Math.floor((W - 24) / (u * 1.18)) - 1));
+  }
+
+  /** What a pocket holds, in order: the wished-for thing first, the newest next, then the rest. */
+  _pocketItems(cat) {
+    const G = this.game, I = G.icons, out = [];
+    const U = G.save.unlocked;
+    const newest = (ids) => ids.reduce((n, id) => (U.indexOf(id) > U.indexOf(n ?? '') ? id : n), null);
+    const order = (ids, want) => { const front = [want, newest(ids)].filter((x, i, f) => x && ids.includes(x) && f.indexOf(x) === i); return [...front, ...ids.filter((x) => !front.includes(x))]; };
+    const add = (id, pic, o = {}) => out.push({ id, pic, ...o });
+    const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
+    if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
+    if (cat === 'toys') for (const id of order(G.toysOwned)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
+    if (cat === 'place') {
+      // the place: one tile that goes to the next place on each tap (nothing to choose)
+      const th = G.themesOwned;
+      if (th.length > 1) add('#place', I.theme(th[(th.indexOf(G.world.themeId) + 1) % th.length]), { cls: 'theme' });
+      for (const id of order(G.decorOwned)) add(id, I.decor(id), { drag: true }); // tap: one more on the rim · drag: put it right there
+    }
+    if (cat === 'eat') for (const f of order(FOOD_IDS, w?.kind === 'food' && !w.hidden ? w.item : null)) add(f, I.item(f), { want: w?.kind === 'food' && !w.hidden && w.item === f });
+    if (cat === 'play') {
+      const plays = G.visit.plays().filter((id) => id !== 'brush');
+      const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' && !w.hidden ? 'catch' : null;
+      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play' });
+    }
+    if (cat === 'care') {
+      // clean & heal: the sponge for a muddy one, the toothbrush, and the doctor's things for an ouch
+      const need = a?.needsCare;
+      if (need) for (const c of CARE_ITEMS) add(c, I.item(c), { want: c === need, cls: 'care' });
+      if (a?.mud) add('sponge', I.item('sponge'), { want: w?.kind === 'wash' });
+      add('brush', I.item('toothbrush'), { want: w?.kind === 'teeth' });
+    }
+    if (cat === 'dress') {
+      const o = a?.data.outfit ?? {}, want = w?.kind === 'outfit' ? w.item : null;
+      for (const id of order(G.outfitsOwned, want)) add(id, I.outfit(id), { on: o[OUTFITS[id].slot] === id, want: id === want });
+      add('none', svgIcon('none'), { cls: 'plain' });
+    }
+    return out;
   }
 
   _fillTray(cat) {
-    const G = this.game, I = G.icons;
-    this.tray.innerHTML = '';
-    this.tray.dataset.cat = cat;
-    const add = (id, canvasOrSvg, { drag = false, on = false, cls = '' } = {}) => {
-      const b = el('button', `item ${cls}`);
-      b.dataset.id = id;
-      if (typeof canvasOrSvg === 'string') b.innerHTML = canvasOrSvg; else b.append(copyCanvas(canvasOrSvg));
-      b.classList.toggle('on', on);
-      this._bindItem(b, id, drag);
-      this.tray.append(b);
-      return b;
-    };
-    if (G.garden?.thirsty && ['food', 'toys', 'place'].includes(cat)) add('can', I.item('can'), { cls: 'want' }); // something is thirsty: the watering can, in front
-    if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
-    if (cat === 'toys') for (const id of G.toysOwned) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
-    if (cat === 'place') {
-      for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
-      for (const id of G.decorOwned) add(id, I.decor(id), { drag: true }); // tap: one more on the rim · drag: put it right there
+    const all = this._pocketItems(cat), N = this._pocketN();
+    this.pocket.innerHTML = '';
+    this.pocket.dataset.cat = cat;
+    this.tray.dataset.need = this.game.visit?.actor?.needsCare ?? '';
+    // more than fit: a handful at a time, and the box tips out the next one (no arrows, no scrolling)
+    const pages = all.length > N + 1 ? Math.ceil(all.length / N) : 1;
+    this.page = ((this.page % pages) + pages) % pages;
+    const shown = pages > 1 ? all.slice(this.page * N, this.page * N + N) : all;
+    for (const it of shown) {
+      const b = el('button', `item ${it.cls ?? ''}${it.want ? ' want' : ''}${it.on ? ' on' : ''}`);
+      b.dataset.id = it.id;
+      if (typeof it.pic === 'string') b.innerHTML = it.pic; else b.append(copyCanvas(it.pic));
+      this._bindItem(b, it.id, !!it.drag);
+      this.pocket.append(b);
     }
-    if (cat === 'visit') { // hand-feeding: every food, straight to the mouth
-      const many = G.actors.filter((a) => !a.asleep).length > 1;
-      const need = G.visit.actor?.needsCare;
-      this.tray.dataset.need = need ?? '';
-      if (many) add('<', svgIcon('left'), { cls: 'arrow' });
-      // somebody with an ouch gets the doctor's things instead (the one that helps beckons)
-      if (need) for (const c of CARE_ITEMS) add(c, I.item(c), { cls: c === need ? 'care want' : 'care' });
-      else {
-        // the play row first (#43): one picture per game this dinosaur can play here; a wish for it beckons
-        const w = G.wishes.of(G.visit.actor);
-        if (G.visit.actor?.mud) add('sponge', I.item('sponge'), { cls: w?.kind === 'wash' ? 'care want' : 'care' }); // muddy (#9): the sponge first
-        const wants = (id) => (w?.kind === 'play' && w.item === PLAY_ICON[id] && !w.hidden) || (w?.kind === 'teeth' && id === 'brush') || (w?.kind === 'trick' && w.item === id);
-        for (const id of G.visit.plays()) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { cls: wants(id) ? 'play want' : 'play' });
-        for (const f of FOOD_IDS) add(f, I.item(f));
-      }
-      if (many) add('>', svgIcon('right'), { cls: 'arrow' });
-    }
-    if (cat === 'dress') {
-      const o = G.dressing?.data.outfit ?? {};
-      const many = G.actors.filter((a) => !a.asleep).length > 1;
-      if (many) add('<', svgIcon('left'), { cls: 'arrow' });
-      add('none', svgIcon('none'), { cls: 'plain' });
-      for (const id of G.outfitsOwned) add(id, I.outfit(id), { on: o[OUTFITS[id].slot] === id });
-      if (many) add('>', svgIcon('right'), { cls: 'arrow' });
+    if (pages > 1) {
+      const box = el('button', 'item box', svgIcon('box'));
+      box.dataset.id = '#box';
+      onPress(box, () => { this.page++; this._fillTray(this.open); this._placePocket(); this.game.audio.sfx('pop', { gain: 0.5 }); });
+      this.pocket.append(box);
     }
   }
 
-  /** Redraw the open tray in place (keeps the scroll position, no pop-in animation). */
+  /** Redraw the open pocket in place (no pop-in animation). */
   refreshTray() {
     if (!this.open) return;
-    const x = this.tray.scrollLeft;
     this._fillTray(this.open);
-    this.tray.classList.add('still');
-    this.tray.scrollLeft = x;
+    this.pocket.classList.add('still');
+    this._placePocket();
   }
 
   refreshDress() { if (this.open === 'dress') this.refreshTray(); }
 
+  /** A wish of the one in the close-up began or ended: its pocket opens by itself, or the picture stops beckoning. */
+  wishChanged(started) { if (started) this.autoPocket(); else this.refreshTray(); }
+
+  /** The close-up has begun (or moved to another dinosaur). */
+  enterVisit() {
+    this._need = this.game.visit?.actor?.needsCare ?? '';
+    this._fillFaces();
+    this.refreshVisit();
+    this.autoPocket();
+  }
+
+  /** In the close-up the pocket of what it wants is open already: two taps for a wish, as in the park. */
+  autoPocket() {
+    const G = this.game, a = G.visit?.actor;
+    if (G.mode !== 'visit' || !a) return;
+    const w = G.wishes.of(a);
+    const id = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care'
+      : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play'
+        : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : null;
+    if (id && !this.cats[id].hidden) { if (this.open === id) this.refreshTray(); else this.openPocket(id); }
+    else if (this.open) this.refreshTray();
+  }
+
+  /** The faces at the top of the close-up: a tap on another one moves the close-up there. */
+  _fillFaces() {
+    const G = this.game, cur = G.visit?.actor;
+    this.faces.innerHTML = '';
+    const awake = G.actors.filter((a) => !a.asleep && !a.removed);
+    if (G.mode !== 'visit' || awake.length < 2) return;
+    for (const a of awake) {
+      const f = el('button', `face${a === cur ? ' cur' : ''}`);
+      f.append(copyCanvas(G.icons.dino(a.data.sp, a.data.seed, a.stage)));
+      f.setAttribute('aria-label', dinoText(a.data.sp).name);
+      onPress(f, () => { if (a !== G.visit.actor && !a.removed && !a.asleep) { G._visitTo(a); G.audio.sfx('whoosh'); } });
+      this.faces.append(f);
+    }
+  }
+
+  /** A food is in the child's hand: it hovers big above the ledge until it is given to somebody (null: gone). */
+  setHeld(id) {
+    this.heldEl?.remove(); this.heldEl = null;
+    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); }
+    for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('on', !!id && b.dataset.id === id && this.open === 'food');
+  }
+
   _use(id) {
-    const G = this.game;
-    if (id === 'can') { G.holdCan(); return; } // (in front of any tray while flowers are thirsty)
-    if (id === 'sponge') { G.visit.sponge(); return; }
-    if (this.open === 'dress') {
-      if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
-    } else if (this.open === 'visit') {
-      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else if (id === 'catch') G.visit.toss(); else if (id === 'brush') G.visit.takeBrush(); else if (TRICKS.includes(id)) G.visit.trick(id); else G.visit.feed(id);
-    } else if (this.open === 'place') G.usePlace(id);
-    else if (this.open === 'food') G.hold(id); // food is taken in the hand first: who gets it?
-    else G.useItem(id);
+    const G = this.game, V = G.visit;
+    switch (this.open) {
+      case 'food': G.hold(id); break; // food is taken in the hand first: who gets it?
+      case 'toys': G.useItem(id); break;
+      case 'place': { const th = G.themesOwned; G.usePlace(id === '#place' ? th[(th.indexOf(G.world.themeId) + 1) % th.length] : id); if (id === '#place') this.refreshTray(); break; }
+      case 'eat': V.feed(id); break;
+      case 'play': if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
+      case 'care': if (id === 'sponge') V.sponge(); else if (id === 'brush') V.takeBrush(); else if (CARE_ITEMS.includes(id)) V.treat(id); break;
+      case 'dress': G.wear(id); break;
+      default: break;
+    }
   }
 
   /** Tap = use it; drag onto the park = put it exactly there. */
@@ -462,9 +600,11 @@ export class Hud {
   }
 
   flash() { this.flashEl.classList.remove('go'); void this.flashEl.offsetWidth; this.flashEl.classList.add('go'); }
-  pulseCall() { const b = this.cats.call; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
-  setMic(on) { this.cats.call.classList.toggle('mic', !!on); }
-  setMicLevel(v) { if (Math.abs(v - this.micLevel) > 0.02) { this.micLevel = v; this.cats.call.style.setProperty('--lvl', v.toFixed(2)); } }
+  /** Everybody was called (a finger held on the ground, or a voice): the door gives a little ring. */
+  pulseCall() { const b = this.door; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+  // the microphone's level ring sits round the door now that the megaphone is gone (#52)
+  setMic(on) { this.door.classList.toggle('mic', !!on); }
+  setMicLevel(v) { if (Math.abs(v - this.micLevel) > 0.02) { this.micLevel = v; this.door.style.setProperty('--lvl', v.toFixed(2)); } }
 
   // --------------------------------------------------------------- banner
   showBanner(actor, name, fact = '') {
@@ -480,7 +620,11 @@ export class Hud {
   }
 
   update(dt) {
-    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0 && this.game.mode !== 'dress') this.banner.classList.add('hidden'); }
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.classList.add('hidden'); }
+    // the watering can follows its flowers on the screen (the camera glides)
+    if (this._canOn() === this.can.classList.contains('hidden')) this.refreshWater();
+    if (!this.can.hidden) this._placeCan();
+    if (this.open && (this._W !== innerWidth || this._H !== innerHeight)) { this._W = innerWidth; this._H = innerHeight; this._fillTray(this.open); this._placePocket(); }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
   }

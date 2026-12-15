@@ -53,8 +53,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | Tap a food in the tray, then touch a dinosaur (or drag the food onto it) | The food is for that dinosaur: it eats, or sniffs, shakes its head and thinks of what it does eat. A touch on the ground puts the food there for whoever likes it |
 | Tap ball / bubbles / music | Ball to chase and kick (tap it to kick it yourself), bubbles to pop, a dance party |
 | Tap the moon | Night falls, everyone yawns and sleeps; the only button left is the sun |
-| Megaphone, or a shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
-| Tap the party hat | Dress-up: camera goes to one dino, tray of outfits, arrows switch dino |
+| A shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
+| Tap the party hat (in the close-up) | Dress-up: the hats' pocket of the one in the close-up; a face at the top switches dino |
 | Tap the landscape picture | Change the place (valley, beach, snow, desert) and put decorations in the park or take them out (each has its own fixed spot – nothing to aim). Tap a decoration in the park and it does its trick |
 | Tap the paw | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes |
 | Tap the name banner | The name and a fact are spoken (and shown, for whoever reads along) |
@@ -72,19 +72,30 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   bounces too. Tapping either opens it. Reward scenes also advance by themselves if nobody
   taps, so nothing can get stuck.
 - **The paddock grows with the family** (camera closer for one baby, wider for a herd).
-- **Trays unfold inside the bottom bar** (the open category's button stays as the way back)
-  so the view never jumps and nothing covers the park.
+- **Three rooms, pockets above a ledge (#52, December 2026).** The bottom is [door] [wooden
+  ledge of tiles] [moon]. The park's ledge: food · toys · places. The door (the face of the
+  dinosaur it goes to) leads to one dinosaur, whose ledge is eat · play · clean & heal ·
+  dress up, with every awake dinosaur's face at the top (a tap moves there); the same door
+  goes back. A tile opens a **pocket** above itself: nothing on the ledge ever moves, a
+  tile that has not arrived yet is an empty socket in the wood. A pocket never grows rows:
+  a handful of pictures and a box that tips out the next handful. A tap on the tile again,
+  a touch on the park, or 25 s folds it. In the close-up the pocket of what it wants is
+  open already (two taps for a wish, as in the park). The watering can is not in the bar:
+  it stands beside the drooping flowers, one tap and it waters them. There is no megaphone
+  (the owner agreed to drop it): a finger still leads them, a shout still calls them.
+  Why: the old single bar of categories with trays that replaced it had grown to eight
+  buttons and three kinds of "back" (review in December 2026, sketches approved).
 - **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
   exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
   binoculars have night sights. Corrected after the menu review, December 2026.)
 - **Microphone is opt-in** in the grown-ups panel (the permission prompt needs reading). It
-  only measures loudness; the megaphone button always works without it.
+  only measures loudness; nothing needs it.
 - **Speech uses the device voices.** Quality varies per device; there is a switch for it.
 
 ## Toddler-UX rules
 
 - Touch targets ≥ 64 px, generous hit areas on 3-D things (spheres, not exact meshes).
-- One level of menus only: a bar of categories, each opens one tray of pictures.
+- One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
 - Parent-only things (language, transfer, reset) sit behind a hold-to-open gate.
@@ -198,7 +209,7 @@ over. Decisions that came out of it:
   head makes it purr and close its eyes, rubbing the body makes it flop down and wriggle,
   taps do tricks (a tap on the nose can make it sneeze), and the food pictures hand food
   straight to its mouth (wrong food: sniff, head shake, thought bubble with the right food).
-  Arrows go to the next dinosaur; the same button (or 45 s of nothing) goes back. While any
+  The faces at the top go to another dinosaur (arrows until #52); the same door (or 45 s of nothing) goes back. While any
   close-up is on screen the strip between camera and star is kept free of other dinosaurs
   (`game.zone`).
 - **More toys that change what they do**, handed out by gift boxes so they do not all come
