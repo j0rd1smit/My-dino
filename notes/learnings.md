@@ -375,3 +375,7 @@ feature set, plus one for the menus) got the code and the notes, not our conclus
 - **Check the rule once, directly, and the flow end-to-end loosely.** "The one in longest
   leaves" is checked by calling `_leaver`; the album-tap swap then only checks that somebody
   else walked out, because at the moment of leaving a busy one is rightly passed over.
+- **A button that pops in starts at size zero** (`.arrive`: `scale(0)` with `backwards`), so a
+  touch in its first frames hits nothing. Locally the test was always late enough; on CI it
+  tapped the watering can at once, twice in a row, and the merged game's deploy was blocked.
+  Wait for the `arrive` animation to finish (`getAnimations()`) before touching a new button.

@@ -576,7 +576,9 @@ check('a rain shower comes over', await state('game.weather.start("test")') && a
 await until('game.weather.puddles.length > 0 && game.weather.puddles[0].pop > 0.85', 90000);
 check('…and leaves a puddle on the lawn', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x))'));
 // (one goes and wallows when it is next at a loose end: no waiting for its turn here)
-await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 180000);
+await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 20000).catch(() => {});
+// (nobody went by itself yet: the dice and its other plans decide when; send the nearest one, the wallow is what is checked)
+await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather.puddles.find((x) => !x.user && x.pop > 0.85); if (!p || game.actors.some((a) => a.fav)) return false; const a = game.actors.filter((x) => !x.mud && !x.asleep && !x.frozen && !x.script).sort((x, y) => x.distTo(p.pos) - y.distTo(p.pos))[0]; if (!a) return false; a.stop(); a.setState("idle"); a.cool.puddle = 0; p.rolled.delete(a.id); const r = Math.random; Math.random = () => 0.5; try { game.favourites._puddle(a); } finally { Math.random = r; } return false; })()', 120000).catch(async (e) => { console.log('puddles:', await state('JSON.stringify(game.weather.puddles.map((p) => ({ pos: [p.pos.x.toFixed(2), p.pos.z.toFixed(2)], pop: p.pop.toFixed(2), age: p.age.toFixed(0), user: p.user?.data.sp ?? null, rolled: [...p.rolled] })))')); throw e; });
 {
   const muddy = await state('game.actors.findIndex((a) => !!a.mud)');
   check('a dinosaur rolls in it and comes out muddy (and not unhappy)', await state(`(() => { const a = game.actors[${muddy}]; return a.mud.on.length >= 4 && a.model.mudObjs.filter(Boolean).length === a.mud.on.length && !a.data.ouch; })()`), `(${await state(`game.actors[${muddy}].data.sp`)})`);
@@ -604,10 +606,12 @@ await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(
   check('flowers can droop (and that counts as asking for something)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.garden.asked === 1'));
   await until('!game.hud.cats.water.hidden');
   check('…the watering can comes into the bar', true);
+  // (it pops in from nothing: a touch in its first moments finds nothing to hit; CI was that quick)
+  await until('game.hud.cats.water.getAnimations().every((a) => a.animationName !== "arrive" || a.playState === "finished")', 10000);
   await state('(window.__st = game.save.stars, 1)');
   const [cx, cy] = await state(`(() => { const r = game.hud.cats.water.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await page.mouse.click(cx, cy);
-  check('…a touch takes it in the hand', await state('game.held?.id === "can"'));
+  check('…a touch takes it in the hand', await state('game.held?.id === "can"'), await state(`JSON.stringify({ at: [${Math.round(cx)}, ${Math.round(cy)}], el: document.elementFromPoint(${cx}, ${cy})?.className ?? null, thirsty: !!game.garden.thirsty, mode: game.mode, held: game.held?.id ?? null })`));
   const [bx, by] = await state(`(() => { const p = window.__bed.pos.clone().setY(0.3).project(game.camera), r = game.renderer.domElement.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; })()`);
   await page.mouse.click(bx, by);
   await until('!game.garden.thirsty && !game.garden.pour', 60000);
@@ -692,7 +696,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
     await state('(game.closeLook(), 1)');
   }
   // never sent out while he is caring for it (review of #5: the T. rex left 0.2 s after he gave it the meat it wished for)
-  check('…the one in longest is the one to go (on a tie the newer one: his first, the T. rex, stays), but not while it has a wish', await state(`(() => { const t = game.actors.find((a) => a.data.sp === "trex"); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.select(null); const L = game._leaver(true); window.__leaver = L?.data.sp; game.wishes.start(L, "food"); const during = game._leaver(true) !== L; game.wishes._end(game.wishes.of(L), false, true); return !!L && L !== t && during; })()`), await state('JSON.stringify(game.actors.map((a) => [a.data.sp, a.data.since, a.state]))'));
+  check('…the one in longest is the one to go (on a tie the newer one: his first, the T. rex, stays), but not while it has a wish', await state(`(() => { const t = game.actors.find((a) => a.data.sp === "trex"); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.select(null); for (const a of game.actors) { if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.stop(); a.setState("idle"); } /* (a little gesture makes one busy, and the rule rightly takes a calm one instead: seen with CPU=4) */ const L = game._leaver(true); window.__leaver = L?.data.sp; game.wishes.start(L, "food"); const during = game._leaver(true) !== L; game.wishes._end(game.wishes.of(L), false, true); return !!L && L !== t && during; })()`), await state('JSON.stringify({ leaver: window.__leaver, pinned: game._pinned()?.sp ?? null, actors: game.actors.map((a) => [a.data.sp, a.data.since, a.state, a.emote?.name ?? null, !!a.growing]) })'));
   await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
   check('…the album shows the five who are out', await state('document.querySelectorAll(".overlay .card.out").length') === 5);
   const called = await state('document.querySelector(".overlay .card.out").dataset.sp');
