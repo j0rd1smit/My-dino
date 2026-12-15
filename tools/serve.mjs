@@ -13,7 +13,7 @@ const types = {
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
+  '.jpg': 'image/jpeg', '.xml': 'application/xml', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
 };
 
 http.createServer((req, res) => {

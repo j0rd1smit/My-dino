@@ -81,4 +81,4 @@ See [LICENSE](LICENSE). Third-party: three.js (MIT), qrcode-generator (MIT) in `
 
 ## For parents
 
-The game has no words in it. [GUIDE.md](GUIDE.md) explains what the pictures mean and how to play it together (English and Dutch); the same page is inside the game behind the gear button.
+The game has no words in it. [GUIDE.md](GUIDE.md) explains what the pictures mean and how to play it together (English and Dutch); the same page is inside the game behind the gear button. A shorter page with pictures is published next to the game: [`about/`](about/index.html) (English) and [`about/nl/`](about/nl/index.html) (Dutch).

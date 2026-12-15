@@ -37,7 +37,7 @@ const core = [...(/const CORE = \[([\s\S]*?)\];/.exec(sw)?.[1] ?? '').matchAll(/
 for (const f of core) if (!exact(f)) problems.push(`sw.js: "${f}" is in the offline list but does not exist`);
 for (const f of src) if (!core.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list (CORE)`);
 
-for (const f of ['index.html', 'css/style.css', 'manifest.webmanifest', 'sw.js', ...src]) {
+for (const f of ['index.html', 'about/index.html', 'about/nl/index.html', 'css/style.css', 'manifest.webmanifest', 'sw.js', ...src]) {
   const text = readFileSync(f, 'utf8');
   for (const m of text.matchAll(/(?:src|href)=["']\/[^/"']|url\(\s*["']?\/[^/]|(?:fetch|register|import)\(\s*["']\/[^/]|from\s+["']\/[^/]/g)) problems.push(`${f}: absolute path "${m[0]}" breaks when the site is served from a sub-folder`);
 }

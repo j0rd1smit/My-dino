@@ -145,3 +145,19 @@ thing underneath deaf for ~400 ms after closing (`#start.reading` in `src/main.j
 `game.idle` (close-ups shut after 40–45 s of nothing) is reset by `pointerdown` and, since
 December 2026, by `setMode`. Code or a test that opens a close-up without a touch used to
 inherit a stale clock and the close-up shut at once.
+
+## Search engines read the page after the scripts ran
+
+`document.title = t('title')` at boot quietly replaced the descriptive `<title>` with "My
+Dino" before a crawler looked. Anything a script overwrites in the `<head>` is what gets
+indexed. The address of the site is needed absolute in only a handful of tags (canonical,
+`og:url`, `og:image`, hreflang, JSON-LD, sitemap): keep it in one constant
+(`tools/make-meta.mjs`) and generate those, or the next rename misses one.
+
+## Pictures for sharing: pose, do not wait
+
+A good still does not happen by itself: dinosaurs wander, graze with their heads down and the
+overview camera is far away. Set positions and headings by hand (three-quarter views), give
+them `lookTarget = camera.position`, zoom in (`world.zoom`), render at twice the size and
+scale down. Emotes (`cheer`, `giggle`) close the eyes or open the mouth mid-frame; a calm idle
+frame looked friendlier. The recipe is in architecture.md ("Being found").

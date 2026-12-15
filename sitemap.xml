@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- written by tools/make-meta.mjs -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://jordismit.com/My-dino/</loc>
+  </url>
+  <url>
+    <loc>https://jordismit.com/My-dino/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://jordismit.com/My-dino/about/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://jordismit.com/My-dino/about/nl/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jordismit.com/My-dino/about/"/>
+  </url>
+  <url>
+    <loc>https://jordismit.com/My-dino/about/nl/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://jordismit.com/My-dino/about/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://jordismit.com/My-dino/about/nl/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jordismit.com/My-dino/about/"/>
+  </url>
+</urlset>
