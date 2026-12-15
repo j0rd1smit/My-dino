@@ -7,6 +7,12 @@ decisions, architecture, how the procedural dinosaurs work, hard-won learnings a
 roadmap. Keep it up to date whenever you learn something or make a decision — future
 sessions rely on it instead of re-deriving things.
 
+**The backlog is the GitHub issue tracker** (how it works: `notes/roadmap.md`). Issues
+labelled `task` are ready to build; issues labelled `idea` are rough thoughts and must not be
+built until they have been turned into tasks. `notes/state.md` says what is in the game
+today — keep it true in the same commit as any change a player would notice, and close the
+issue from the commit (`Closes #N`).
+
 Working agreement (asked by the owner, December 2026): **work on `main` and push there
 often.** Every push to `main` is published to GitHub Pages by `.github/workflows/deploy.yml`,
 so `main` must always be playable: run `npm run check` and `npm test` before pushing.

@@ -1,0 +1,59 @@
+# The game today
+
+What is actually in the game on `main`, written for a person (not for the code). Update this
+in the same commit as any change a player would notice. The direction is in
+[game-loop.md](game-loop.md); the open work is in the issue tracker ([roadmap.md](roadmap.md)).
+
+Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) shows the version.
+
+## What a child can do
+
+| | Built | Notes |
+| --- | --- | --- |
+| Pick an egg, tap it until it hatches | yes | first thing in a new game; three eggs, a species he does not have yet |
+| 8 species, baby → kid → adult | yes | T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor, Spinosaurus |
+| Touch, stroke, lead them with a finger, call them | yes | megaphone button; shouting works if a grown-up switches the microphone on |
+| Food: meat, fish, fern, fruit | yes | **v1 behaviour**: food lands on the ground and whoever likes it comes. Giving it to one dinosaur is the v2 work |
+| Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
+| Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
+| Night: everybody walks to its own bed | yes | moon / sun button |
+| Squabbles that end with friends; a bump or the sniffles to make better | yes | grown-ups can switch it off |
+| Binoculars: Pteranodon, dragonfly, volcano | yes | |
+| Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
+| 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
+| Album with spoken names and facts | yes | English / Dutch, follows the device |
+| Wishes (a dinosaur asks for one thing, he gives it to that one) | **no** | milestone 1 |
+| Washing, poop, watering plants | **no** | milestone 2 |
+| A guide for parents | **no** | milestone 1 |
+
+## How progress works right now
+
+- Everything he does can earn a **star** (with a pause per kind of care, per dinosaur).
+- A full star meter turns into a **present**: alternately a nest with eggs (a new dinosaur)
+  and a gift box (25 things in a fixed order). 4, 7, 10 … 24 stars.
+- Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
+- Everything is on screen from the first second (eleven buttons).
+
+Version 2 changes all four: see [game-loop.md](game-loop.md).
+
+## For grown-ups
+
+Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, moving
+the save to another device (link, QR code or file), starting over, version.
+
+## Saves
+
+Kept in the browser (localStorage) with a backup copy. The format has a version number and
+a migration for every old version; `npm run check` opens old saves to prove it. A new
+feature must add a migration, never break an old park.
+
+## Checked, and not checked
+
+Checked by machine on every push: the code loads, a full play-through works (45 steps), old
+saves still open, English and Dutch are complete. Now and then: a "toddler" that mashes the
+screen at random for a few hundred touches.
+
+**Not checked by anybody yet** (issues labelled `on-device`): speed on a real tablet, how
+the sounds and voices actually sound, the microphone in a real room, iPad Safari, real
+fingers (pinch, dragging, binoculars), and whether a real three-year-old understands the
+pictures.

@@ -25,6 +25,10 @@ Inspirations named by his uncle: Nintendogs, Tamagotchi, Zoo Tycoon.
 
 ## Core loop
 
+> **Being replaced.** The loop below is version 1. Version 2 (wishes, giving a thing to one
+> dinosaur, eggs from growing, buttons that arrive one by one) is described in
+> [game-loop.md](game-loop.md) and wins wherever the two disagree.
+
 ```
 care for dinos (feed / pet / play / dress / sleep)
         │  each action → hearts + a star flies to the meter + growth points for that dino

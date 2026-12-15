@@ -1,0 +1,157 @@
+# Game loop v2 — "the dinosaurs ask, he works it out"
+
+Written December 2026 after the owner's second round of feedback. This is the direction for
+the core loop. Where it disagrees with `design.md`, this file wins. What is built and what
+is not is in [state.md](state.md); the work itself is in the issue tracker (see
+[roadmap.md](roadmap.md)).
+
+## Why change it
+
+The owner, about his nephew:
+
+> I really do like that the game design is safe for a 3 year old. If he does not understand
+> what he needs to do, nothing really goes wrong. […] I'm worried you underestimate his
+> ability to find links and solutions a bit. And as a result this game loop could get boring
+> quickly. 3 year olds are really good in following rules they have seen before in real
+> life. For example now you can just pour food on the ground and the dino finds the correct
+> one themselves. He has seen that the right food goes in the right feeder of the right
+> pets. That is something he understands and thus can apply.
+
+Version 1 was built so that nothing could be done wrong, and ended up with nothing to
+*work out*: every button made every dinosaur happy. Safe, and boring after a day.
+
+## The five rules of v2
+
+1. **A dinosaur asks, with a picture. He works out what it means and does it for *that*
+   dinosaur.** That small "aha" is the game. Everything else is a toy.
+2. **Every task is a rule he knows from real life.** Hungry → its own food. Muddy → a wash.
+   Poop → clean it up. Droopy plant → water. Bump → plaster. Tired → bed. Cross → make up.
+   We do not invent game logic he has to be taught; we borrow logic he is proud to know.
+3. **Still nothing can go wrong.** A wrong try is a funny "no" that shows the answer. A task
+   nobody does sorts itself out after a while (without a reward). Nothing gets worse, ever.
+4. **Never more than two things asked at once**, and quiet stretches in between. One thing
+   at a time while he has a single dinosaur. If he wants something to do there is always one
+   within half a minute; if he just wants to throw the ball, nobody nags.
+5. **New things arrive one at a time, at the moment they make sense.** What play needs comes
+   early and free. What is special — a new dinosaur above all — is earned by caring.
+
+## Wishes
+
+A *wish* is one dinosaur wanting one thing: a thought bubble that stays over its head, and
+the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
+
+| Wish | The picture | What he does | If he does nothing |
+| --- | --- | --- | --- |
+| hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
+| cuddle | a hand | strokes it (park or close-up) | it nuzzles a friend |
+| play | ball / stick / bubbles | gives it that toy | it plays alone |
+| sleepy | a moon | makes it night | everybody dozes off at dusk |
+| sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
+| cross (squabble) | storm cloud | touches one of them | they make up alone |
+| muddy *(to build)* | sponge | washes it | the mud dries and falls off |
+| poop *(to build)* | — (it lies there) | taps it: shovel → flower bed, a flower grows | a dung beetle rolls it away |
+| thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |
+| outfit *(to build)* | a hat | dresses it in that hat | it forgets |
+| favourite place *(to build)* | a decoration | puts that decoration in the park | it forgets |
+
+The director (`Game` + `src/dino/wishes.js`):
+
+- at most **1 wish while there is one dinosaur, 2 from then on** (a squabble or an ouch
+  counts as one);
+- the next wish comes 15–35 s after the last one ended; the first one of a session after
+  about 10 s;
+- a wish lasts about 90 s, then the dinosaur helps itself: no star, no sad face;
+- the youngest dinosaur asks most often (babies need more care; it is also how the next egg
+  is earned);
+- only kinds he has met are used, and a new kind is introduced alone (see the schedule).
+
+**Giving.** One verb for everything in the tray: *take it, give it to somebody.* A tap on a
+picture puts the thing "in his hand" (it hovers big above the tray, everybody who wants it
+looks up); a tap on a dinosaur gives it to that one. Dragging the picture onto a dinosaur
+does the same in one move. A tap on the ground puts it on the ground like before. Held for
+five seconds without a second tap, it drops in front: never stuck.
+
+- Right thing, right dinosaur: it is delighted, the wish is done, **a star and growth for
+  that dinosaur**.
+- Wrong food: sniff, head shake, and its bubble shows what it does eat. The food stays on
+  the ground for whoever likes it.
+- Food on the ground still gets eaten by whoever is hungry and likes it. That fills the
+  tummy but earns no star: the star is for working out who gets what.
+
+Later (not built): once he has fed a species right a few times, its hungry bubble shows an
+empty bowl instead of the food. Now he has to *know* that a T. rex eats meat. A wrong try
+shows the food again.
+
+## Rewards: three currencies, three meanings
+
+One star meter paying for everything made a new dinosaur feel like any other present.
+
+| What | Earned by | Feels like |
+| --- | --- | --- |
+| **Growing** (per dinosaur) | caring for *that* dinosaur: its wishes, playing with it | "I made it big" |
+| **A new egg** | the youngest dinosaur growing from baby to kid | "my baby is big, now there is room for a new one" |
+| **Its favourite thing** *(to build)* | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
+| **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
+
+So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
+dinosaur → pick an egg → a new baby to care for. One baby at a time. The eighth dinosaur
+takes roughly eight "raise a baby" stretches; the owner's first estimate to tune against is
+**one new dinosaur per two or three play sessions**.
+
+Free play (tapping, petting, ball) keeps earning a star now and then, so a child who
+ignores every bubble still gets presents. Wishes are simply four times as fast.
+
+## When things arrive (the release schedule)
+
+The first minute used to show eleven buttons. Now the bar grows with him. A button appears
+with a pop and the pointing hand exactly when its reason is on screen.
+
+| Moment | Arrives | Why then |
+| --- | --- | --- |
+| start | the egg scene, then a park with his baby and **no buttons**: touch, stroke, lead it with a finger | he meets his dinosaur first |
+| ~10 s | first wish: hungry → the **food** button | a need, then its tool |
+| after the first meal | wish: cuddle → the **close-up** button | |
+| after the cuddle | wish: play → the **toy** button (ball, bubbles) | |
+| after a few minutes of play | wish: sleepy → the **moon** | the first day ends, the first morning starts |
+| first gift box (4 stars) | **binoculars** (his favourite): the looking button | early, because he loves them |
+| second gift box | a hat → the **dress-up** button | |
+| third gift box | a decoration → the **place** button | |
+| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two |
+| after the first night | poop *(to build)* | day two has something new |
+| with its decoration | mud + washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task |
+| later gift boxes | more toys, hats, decorations, the other places | |
+
+A save that already has progress simply has everything open.
+
+## A park that never gets crowded
+
+He can follow about three to five animals, fewer on a phone. So the park holds **3 on a
+phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the far meadow.
+
+- The newest baby is always in the park.
+- When there is one too many, the one who has been in longest waves and walks out through
+  the gate; in the morning the family changes over.
+- The album shows who is home; a tap on somebody who is out calls it in (and the one who has
+  been in longest goes out).
+- Through the binoculars the ones in the meadow can be seen grazing on the far hill.
+- Only dinosaurs in the park have wishes.
+
+## One-on-one (Nintendogs)
+
+The close-up is where he is alone with one dinosaur. Built: stroking, tummy rub, tricks,
+feeding by hand, plaster and syrup. To build, each a rule from home: **washing** with a
+sponge, **brushing teeth** (a T. rex with a toothbrush), **catch** (throw the ball, it bumps
+it back), **peekaboo**, **copy me** (he taps a rhythm, it stamps it back).
+
+## What v2 scraps
+
+- Pouring food on the ground as the way to earn stars.
+- Eggs from the star meter.
+- All buttons from the first second.
+- The three drifting needs as the only source of bubbles (they stay as the "tummy", but the
+  wish director decides who asks and when).
+
+## Open questions for the owner
+
+Tracked as `needs-owner` issues. The loop above is built on the recommended answer to each,
+and each can be turned back.
