@@ -293,6 +293,32 @@ await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranod
   B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = -1.5; game.lookout.aim = null; game.idle = 0; })()`); // (idle < 0: as if a finger had just steered there – the glass must not pull back to the dinosaur it was holding)
 await until('game.lookout.said.has("pteranodon")', 20000);
 check('…the Pteranodon in the sky is found and named', await state('document.querySelector(".banner b").textContent') === 'Pteranodon');
+{ // more to find (issue #17): easy, medium and hard things, and what he found is remembered
+  const levels = await state('(() => { const a = game.sights.all(); return [a.length, ...[1, 2, 3].map((l) => a.filter((s) => s.level === l).length)]; })()');
+  check('…there are easy, medium and hard things to find', levels[0] >= 8 && levels[1] >= 3 && levels[2] >= 3 && levels[3] >= 2, JSON.stringify(levels));
+  const aimAt = (id) => `(() => { const s = game.sights.all().find((x) => x.id === '${id}'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc, L = game.lookout;
+    B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 9; L.idle = -1.5; L.aim = null; L.paid.set('${id}', game.time); game.idle = 0; })()`; // (paid: no star for it, the star meter of this run stays as it was)
+  await state(aimAt('nest'));
+  await until('game.lookout.said.has("nest")', 20000);
+  check('…the nest on the far rock is found, named and remembered', ['Pteranodon nest', 'Nest van de Pteranodon'].includes(await state('document.querySelector(".banner b").textContent')) && await state('game.save.found.includes("nest")'));
+  // what a tree hides is not found (issue #25): a make-believe dragonfly right behind a trunk, then lifted clear of it
+  check('…a tree can hide things', await state(`(() => { const W = game.world, cam = W.camBase, L = game.lookout; let p = null, n = 0;
+    for (const o of W.occluders) { if (p || !['conifer', 'palm'].includes(o.kind) || o.z > -5) continue;
+      const d = Math.hypot(o.x - cam.x, o.z - cam.z), q = cam.clone().set(o.x + ((o.x - cam.x) / d) * 1.2, 1.2, o.z + ((o.z - cam.z) / d) * 1.2);
+      if (!L._visible({ id: 'probe' + n++, pos: q, r: 0.45 })) p = q; }
+    if (!p) return false;
+    window.__fake = { id: 'dragonfly', pos: p, r: 0.45, level: 1 };
+    game.sights.all = () => [window.__fake]; L.said.delete('dragonfly'); return true; })()`));
+  await state(aimAt('dragonfly'));
+  await state('(window.__t = game.time, 1)');
+  await until('game.time > window.__t + 3');
+  check('…a dragonfly behind a tree is not found', await state('!game.lookout.said.has("dragonfly") && game.mode === "look"'));
+  await state('(window.__fake.pos.y = 14, game.lookout.seen.clear(), 1)');
+  await state(aimAt('dragonfly'));
+  await until('game.lookout.said.has("dragonfly")', 20000);
+  check('…and is found once it is in the open', true);
+  await state('(delete game.sights.all, 1)');
+}
 { // the big button puts them down (it breathes, so aim at its middle rather than wait for it to hold still)
   const [bx, by] = await state('(() => { game.idle = 0; const r = game.hud.lookExit.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
   await page.mouse.click(bx, by);

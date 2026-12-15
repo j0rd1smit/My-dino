@@ -29,7 +29,7 @@ src/
     items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
     beds.js           a straw bed per dinosaur at night
-    sights.js         far things for the binoculars (Pteranodon, dragonfly, volcano)
+    sights.js         things to find with the binoculars: the catalogue (SIGHTS), their models, where they stand
   scenes/
     reward.js         egg choosing + hatching, gift box opening
     visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup
@@ -104,6 +104,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 ```js
 { v: 3, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
   tips: { food, toys, present }, theme, night,
+  found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
   dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
 ```
@@ -386,15 +387,61 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `camera.fov` to `binoc.fov`; without it the fov eases back to `World.baseFov` (set in
   `_layout`). Yaw 0 = straight into the park (−Z), pitch = elevation.
 - `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`. `update` finds the target nearest the
-  middle (`_targets()` = `Sights.all()` + every actor), counts how long it stays there
-  (`aim`, `aimT`), calls `_found` after 0.4 s, holds on to it (`aimAt`) when no finger steers,
-  and after 2.6 s of no steering wanders to the next thing not yet `toured`. The field of
-  view is the vertical one, so upright screens start wider.
-- `Sights` owns the far things: `flyer` (Pteranodon, unlit material because it is always
-  seen from below against the sky; path high enough to clear the tree tops), `bug`
-  (dragonfly just outside the paddock on the right), and the volcano (`world.volcanoTop`,
-  only where the theme has one). Add a sight = an object with `{ id, pos, r }` in `all()`
-  plus `sight_<id>` and `sightfact_<id>` texts in both languages.
+  middle that **can be seen** (`_targets()` = `Sights.all()` + every actor), counts how long
+  it stays there (`aim`, `aimT`), calls `_found` after `FIND_TIME`, holds on to it (`aimAt`)
+  when no finger steers, and after `DRIFT_AFTER` seconds of no steering drifts at
+  `DRIFT_SPEED` to the next thing not yet `toured`. The field of view is the vertical one,
+  so upright screens start wider. `_found` also appends the id to `save.found` (once).
+- **What is hidden is not found** (issue #25). `Lookout._visible(s)` draws seven lines from
+  the camera to the target (its middle and six points `0.55 r` around it, more of them above
+  than below); two free lines are enough ("half a turtle behind a fern" still counts). A line
+  is free when `clearLine()` (sights.js) says so: `World.blocked(from, to)` for the scenery,
+  a ball for every solid decoration and for every dinosaur. The answer is cached for 0.2 s
+  per target; targets with `sky: true` (Pteranodon, moon, shooting star) skip the test.
+  `World.blocked` is exact and cheap: `_buildScenery` records for every tree, bush, rock and
+  hill its range of triangles in the one scenery mesh and a ball around them
+  (`world.occluders`); a line only tests the triangles of the things whose ball it passes
+  (≈ 0.01 ms a line on a desktop). Grass tufts and flowers hide nothing.
+- **The catalogue** is `SIGHTS` in sights.js: `id → { level, when, needs, not }`.
+  `level` 1 easy (big or moving, in the open), 2 medium (smaller, further, in a tree, or it
+  comes and goes), 3 hard (tiny and still, or only there now and then). `when: 'day' |
+  'night'`; `needs` / `not` name a theme flag (`volcano`, `water`, `snowfall`).
+  `Sights.here(id)` answers "does it exist in this place, at this hour"; `Sights.all()`
+  returns what can be found *right now* as `{ id, pos, r, level, sky }` (the mammal only
+  while it is out of its hole, the plesiosaur while it is up, the long-necks while they are
+  on the hill, the shooting star while it flies).
+- **The level only steers the drift**: it goes to easy things (and dinosaurs) first, to medium
+  ones when no easy one is left, and never to hard ones – those are his to find (or to be
+  shown by a grown-up). The drift also skips what is hidden. Finding itself is the same for
+  every level (same `FIND_TIME`, same middle of the glass): hard means hard to *notice*.
+- **Where they are.** Far things: the Pteranodon loop, the nest rock (`TOWER`, taller than
+  any tree: from a small park the tree line hides everything lower than about 17° above the
+  horizon, see the visibility maps in learnings.md), the far hill of the long-necks
+  (`RIDGE`, their path is its crest: `ridgeY(x)`), the volcano, the moon (the world's own
+  sprite), the shooting star (always through the same patch of sky, upper left). The far hill,
+  the rock and the nest are one mesh (`sights.far`), rebuilt per theme for its colours.
+  Near things stand on the ground behind the fence (`RIM`: degrees round the park and metres
+  behind the fence), each on its perch (`PERCH`: stone, mound, log, dead tree, boulder). All
+  perches are one mesh (`sights.near`, casts a shadow). `Sights._settle()` runs when the
+  theme, the paddock, the camera or the decorations change (checked twice a second, never
+  while the binoculars are up): every perch tries its own angle and up to ±18° around it and
+  takes the first spot where `_shows()` sees all of it. The plesiosaur picks a patch of open
+  lagoon that no palm hides each time it comes up.
+- **Cost.** Every animal is one mesh (the long-necks three: body and two pairs of legs that
+  are swung by a shear matrix, `swingLegs`; Archaeopteryx three: body and wings), all share
+  `world.sceneryMat` (no new shader, no texture). About 8,500 triangles in total. Measured
+  in the overview (tablet, two dinosaurs, December 2026): 58 draw calls and 83 k triangles
+  with the sights, 48 and 77 k without; the far animals are outside that frustum. `update`
+  costs about 0.01 ms a frame, one "can it be seen" 0.015 ms, a `_settle` 0.8 ms (desktop).
+- **Add a sight**: (1) an entry in `SIGHTS`; (2) a `makeX(mat)` model (helpers: `blob`,
+  `tube`, `stone`) created in the constructor with `add()`; (3) its idle animation and
+  `this.pos.<id>` in `update()`; (4) a line in `all()` with its size `r`; (5) for a thing on
+  the ground a `PERCH` and a `RIM` entry; (6) `sight_<id>` and `sightfact_<id>` in both
+  languages in i18n.js; (7) look at it through the binoculars in all four places
+  – small park and big park – e.g. `node tools/shot.mjs '/?autostart=1&q=1&nosw=1&open=1'
+  out.png 1180 820 3000 "<js>"` where the js calls `game.openLook()` and sets
+  `game.world.binoc.yaw / pitch / fov` towards `game.sights.pos.<id>` (and
+  `game.lookout.idle = -1e6` so the glass stays put). The smoke test finds the nest this way.
 - Game: `openLook() / closeLook() / toggleLook()`, pointers of kind `look` are handled in
   `_lookPointers()`, `giveStar(worldPos)` pays a star that does not belong to a dinosaur.
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),

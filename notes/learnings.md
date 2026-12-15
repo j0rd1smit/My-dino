@@ -145,3 +145,30 @@ thing underneath deaf for ~400 ms after closing (`#start.reading` in `src/main.j
 `game.idle` (close-ups shut after 40–45 s of nothing) is reset by `pointerdown` and, since
 December 2026, by `setMode`. Code or a test that opens a close-up without a touch used to
 inherit a stale clock and the close-up shut at once.
+
+## Binoculars: the tree line decides what can be seen (December 2026)
+
+- **From a small park the trees hide almost everything behind them.** With one baby the
+  camera stands at about (0, 3, 7). The tree wall then covers everything lower than 0.15–0.27
+  rad (9–15°) above the horizon: the middle hills and the feet of the far mountains are only
+  seen through gaps. With a big family the camera stands at (0, 6–8, 14–20) and looks over the
+  trees. Something far must therefore either be in the sky, stand higher than about 0.3 rad
+  seen from the small park (the nest rock is 15 m tall for that reason, the long-necks walk
+  on a 14 m ridge), or choose its place by asking `World.blocked()` (the plesiosaur, the
+  perches behind the fence).
+- **A visibility map is quicker than screenshots.** In the page console, for a camera point
+  `from`: for pitch from 0.42 down to −0.12 and yaw from −1.3 to 1.3, print `#` when
+  `game.world.blocked(from, pointAt(34 m))`, `h` when blocked before 75 m, `.` otherwise.
+  One glance shows the tree line and the gaps for that place and park size.
+- **The overview never shows the horizon**: its top edge is the trunks of the back trees
+  (z ≈ −7). Only the strip between the fence and the trees is visible there, and only at the
+  back (the sides are cut off just outside the fence). That strip is where small sights go
+  if they should liven up the park. The decorations use the first metre behind the fence
+  (`REACH` in decor.js), so the perches stand two metres out.
+- On the beach the water starts at z = −12 and the hills at about z = −22: the "sea" a
+  child sees is a lagoon between the palms, 25 m away. A plesiosaur further out is never seen.
+- **One mesh, two legs: shear it.** A pair of legs that swings around the hips is a shear
+  matrix on one mesh (`swingLegs` in sights.js): the feet move, the hips stay. Good enough
+  for anything with pillar legs seen from afar, and one draw call instead of two bones.
+- A test that aims the binoculars in a loop must not reset `lookout.aim` each time: that
+  restarts the recognise timer and nothing is ever found.

@@ -216,14 +216,33 @@ over. Decisions that came out of it:
   as field glasses would from where the child stands: a finger slides the view, two fingers
   or the wheel zoom. Whatever rests in the middle for a moment is *found*: its name is spoken
   and shown, it sparkles, the little ring in the middle pings; a dinosaur that is being
-  watched turns and waves. Things only binoculars show: a **Pteranodon** circling high over
-  the trees, a **giant dragonfly** by the bushes, the **volcano** and its smoke (valley and
-  desert). **The finding is his** (owner play-test: "the auto find finds everything within
+  watched turns and waves. **Fourteen things to find, from easy to hard** (owner, December
+  2026: "more … and a range in how hard they are to find; the dragonfly is easy, so a good
+  intro"; 10–20 in the end, added a few at a time). *Easy* = big or moving, in the open: the
+  **Pteranodon** circling over the trees, the **giant dragonfly** by the bushes, the
+  **volcano** (valley and desert), the **moon** (night), a **turtle** plodding behind the
+  park. *Medium* = smaller, further, in a tree, or it comes and goes: **long-necks** walking
+  over the far hill, the **Pteranodon nest** with a chick on a tall rock, **Archaeopteryx**
+  on a dead tree, a **lizard** on a stone, a **plesiosaur** coming up for air in the lagoon
+  (beach only). *Hard* = tiny and still, or only there now and then: a **snail** on a log, an
+  **ammonite** in a boulder, a **little mammal** that looks out of its burrow (more often at
+  night: it is a night animal), a **shooting star** (night, always through the same patch of
+  sky so he can wait for it). All things a child and a parent can talk about, true to the
+  Mesozoic where that is possible; nothing hunts anything. The small ones live just behind the
+  fence, so the park is a little livelier without binoculars too. Day and night show
+  different things, and so do the places (no turtle, lizard or snail in the snow).
+  **Hard means hard to notice, not hard to aim**: every sight is found the same way, and
+  **what is hidden is not found** (a tree, a decoration or a dinosaur in front of it: wait,
+  or look again later). **The finding is his** (owner play-test: "the auto find finds everything within
   10 s … he won't feel in control"): the glass does not pull towards anything until it has
   been found; after that it holds on (the thing walks or flies on). With hands off for ten
   seconds the view starts to *drift*, under one degree a second, towards the nearest thing
   not seen yet – a nudge for a child who is stuck, far too slow to do the looking for him –
-  and rests there for a while. Never a dead end: the big binoculars button, or 40 s of
+  and rests there for a while. The drift shows easy things first, then medium ones, and
+  **never the hard ones**: those are his own to discover, or for a grown-up to point out
+  ("can you find the snail?"). In practice the drift reaches one thing, sometimes two, before
+  the binoculars are put down after 40 s of nothing. What he has found is remembered in the
+  save, so a page of finds can be made later (not built: the screen must not get fuller). Never a dead end: the big binoculars button, or 40 s of
   nothing, puts them down. Stars only for what the child found by steering, and each thing
   only once every three minutes – looking must not become a star tap.
 - A pair of **binoculars on a strap** is the second gift outfit (neck slot).
