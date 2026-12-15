@@ -8,6 +8,7 @@
 //                                                freeze an animation at time t
 //   &game=1                                      look from the game's camera (front, ~20° above), game grass
 //   &pitch=20                                    camera elevation in degrees (default 8, game 20)
+//   &face=1 &views=50                            close-up of the head
 //   &outfit=party,glasses,scarf                  dress them (hat, eyes, neck; empty = none)
 //   &cam=x,y,z &look=x,y,z                       override the camera
 // window.labReady is set once the first frame is on screen (for screenshot scripts).
@@ -120,6 +121,18 @@ const tFreeze = q.get('t') != null ? Number(q.get('t')) : null;
 // pre-roll so smoothed pose channels have settled before the first frame
 if (tFreeze != null) for (const m of models) m.blinkT = 1e9; // no random blink in a still picture
 if (pose) for (const m of models) for (let i = 0; i < Math.round((tFreeze ?? 3) * 60); i++) m.labUpdate(pose, i / 60, 1 / 60);
+if (q.get('face') && camera.isPerspectiveCamera) {
+  // close-up of the first model's head: &face=1 (&views=50 picks the angle)
+  const m = models[0];
+  m.group.updateMatrixWorld(true);
+  const h = m.boneWorld('head', new THREE.Vector3()), j = m.boneWorld('jaw', new THREE.Vector3());
+  const r = m.dims.headLen * m.scale;
+  const c = h.lerp(j, 0.5);
+  c.x += Math.sin(m.group.rotation.y) * r * 0.3; c.z += Math.cos(m.group.rotation.y) * r * 0.3;
+  const d = r * num('facedist', 4.2);
+  camera.position.set(c.x, c.y + d * Math.sin(pitch), c.z + d * Math.cos(pitch));
+  camera.lookAt(c);
+}
 const clock = new THREE.Clock();
 let time = 0, frames = 0;
 function frame() {

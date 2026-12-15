@@ -439,7 +439,9 @@ export function buildDino(spec) {
       return [[B[names[i]], 0.5 + u], [B[names[i - 1]], 0.5 - u]];
     };
     const uBase = at.s * U_BODY;
-    const [vTop, vBot] = cfg.v ?? [0.62, 0.5];
+    // limbs stay out of the belly gradient: a pale top of a leg reads as a sticking plaster
+    const vMin = 1 - (spec.skin?.bellyStart ?? 0.5) + 0.02;
+    const [vTop, vBot] = cfg.v ?? [vMin + 0.1, vMin];
     let dist = 0;
     const pushRing = (center, dir, rf, rs, w, frac) => {
       const fwd = new V3().crossVectors(dir, X).normalize(); // "up" of the ring = forward side of the limb
@@ -452,7 +454,7 @@ export function buildDino(spec) {
         // project the body's side pattern onto the upper limb so stripes flow across the thigh
         const br = projRing(tmp.z);
         const rel = clamp((tmp.y - br.y) / (tmp.y > br.y ? br.ht : br.hb), -0.2, 1);
-        const pu = br.s * U_BODY, pv = (1 + rel) / 2;
+        const pu = br.s * U_BODY, pv = Math.max(vMin, (1 + rel) / 2);
         row.push(mb.v(tmp, [lerp(pu, uBase + 0.015 * Math.cos(th), own), lerp(pv, lerp(vTop, vBot, frac), own)], [dist * BUMP_DENSITY, (j / Ml) * Math.max(3, Math.round(reps * 0.4))], WHITE, w, part));
       }
       rows.push(row);
@@ -606,6 +608,16 @@ export function buildDino(spec) {
       bodyR: Math.max(...spine.rings.map((r) => r.w)),
     },
     jawHinge,
+    // rest-pose measurements the rig needs to lay the animal down or bring its mouth to the ground
+    rest: {
+      // underside of the head, relative to the head joint (sagittal plane): [{y, z}]
+      headBottom: hs.filter((_, i) => i % 2 === 0 || i === hs.length - 1).map((r) => { const q = hl(0, -r.bot, r.t * H.len).sub(headJoint); return { y: q.y, z: q.z }; }),
+      // half thickness of the tail at each tail bone, base → tip
+      tailR: tailS.map((ts) => spine.atS(ts).hb).concat([spine.rings[0].hb]),
+      tailTip: new V3(0, spine.rings[0].y, spine.rings[0].z),
+      // half thickness of the neck below each neck bone
+      neckR: neckS.map((ns) => spine.atS(ns).hb),
+    },
   };
 }
 

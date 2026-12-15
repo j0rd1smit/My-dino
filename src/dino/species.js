@@ -47,7 +47,7 @@ export const SPECIES = {
         [1.0, 0.06, 0.06, 0.075],
       ],
       mouth: { hinge: 0.2, y0: -0.04, y1: -0.035, corner: 0.1, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.3, y: 0.55, r: 0.048, fwd: 28 },
+      eye: { t: 0.3, y: 0.55, r: 0.07, fwd: 28 },
       teeth: { n: 9, len: 0.045, t0: 0.38 },
     },
     hind: {
@@ -63,13 +63,10 @@ export const SPECIES = {
       r: [0.05, 0.036, 0.028], bend: -1,
       foot: { type: 'hand', n: 2, claw: 0.05 },
     },
+    // signature colour: terracotta red
     skin: {
-      palettes: [
-        { base: 0x6f7a4a, back: 0x3f4a2c, belly: 0xd9cfa3, mark: 0x2c3320 },
-        { base: 0x8a6a4a, back: 0x4d3a2a, belly: 0xe2d2aa, mark: 0x33251c },
-        { base: 0x7d8c8a, back: 0x3e4a50, belly: 0xdcd9c4, mark: 0x2a3238 },
-      ],
-      pattern: 'stripes',
+      palettes: [{ base: 0xb5523a, back: 0x7a2c20, belly: 0xf6e4bf, mark: 0x571c14 }],
+      pattern: 'stripes', depth: 0.42,
     },
     voice: 'roar',
   },
@@ -106,7 +103,7 @@ export const SPECIES = {
         [1.0, 0.02, 0.015, 0.06],
       ],
       mouth: { hinge: 0.46, y0: -0.07, y1: -0.05, corner: 0.08, smile: 0.03, narrow: 0.88 },
-      eye: { t: 0.4, y: 0.42, r: 0.04, fwd: 12 },
+      eye: { t: 0.4, y: 0.42, r: 0.058, fwd: 12 },
       beak: { t: 0.9, color: 0x8f7f5a },
       nostril: { t: 0.82, v: 0.7 },
       hatT: 0.3,
@@ -130,13 +127,10 @@ export const SPECIES = {
         { t: 0.74, x: 0, y: 0.125, dir: [0, 1, 0.45], len: 0.15, r: 0.042, sym: false },
       ] },
     ],
+    // signature colour: sandy orange
     skin: {
-      palettes: [
-        { base: 0x8f8468, back: 0x5c543f, belly: 0xe0d6b4, mark: 0x3d382b },
-        { base: 0xa3794f, back: 0x6a4a2e, belly: 0xe8d7b0, mark: 0x4a3320 },
-        { base: 0x7f8f7a, back: 0x4d5c4c, belly: 0xdfe0c4, mark: 0x354035 },
-      ],
-      pattern: 'blotches', count: 12, depth: 0.42, speckle: 120,
+      palettes: [{ base: 0xe89a3c, back: 0xb96a22, belly: 0xf9ecc9, mark: 0x8a4318 }],
+      pattern: 'blotches', count: 9, depth: 0.36, speckle: 60,
     },
     lieNeck: 0.15,
     voice: 'bellow',
@@ -173,7 +167,7 @@ export const SPECIES = {
         [1.0, 0.02, 0.02, 0.032],
       ],
       mouth: { hinge: 0.42, y0: -0.018, y1: -0.014, corner: 0.08, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.32, y: 0.5, r: 0.024, fwd: 12 },
+      eye: { t: 0.32, y: 0.5, r: 0.035, fwd: 12 },
       beak: { t: 0.9, color: 0x7a6c50 },
       nostril: { t: 0.86, v: 0.75 },
     },
@@ -193,13 +187,10 @@ export const SPECIES = {
       { type: 'plates', n: 17, f0: 9.6, f1: 1.6, size: 0.44, skew: 0.75, spread: 0.2, lean: 0.16, base: 0xb9a87a, tip: 0xe0623a },
       { type: 'tailSpikes', pairs: 2, f0: 0.25, f1: 0.75, len: 0.34, r: 0.035, up: 0.75, back: 0.6 },
     ],
+    // signature colour: teal (with orange plates)
     skin: {
-      palettes: [
-        { base: 0x7d8a55, back: 0x4c5a35, belly: 0xdcd6a8, mark: 0x3a4428 },
-        { base: 0x9a7b52, back: 0x5f4730, belly: 0xe6d6ae, mark: 0x4a3524 },
-        { base: 0x6f8f86, back: 0x3f5a55, belly: 0xd9dfc8, mark: 0x2f4440 },
-      ],
-      pattern: 'spots', count: 70, depth: 0.55, spotR: 8,
+      palettes: [{ base: 0x3fa59b, back: 0x1f6f6c, belly: 0xeaf0d2, mark: 0x15534f }],
+      pattern: 'spots', count: 60, depth: 0.5, spotR: 8,
     },
     lieNeck: 0.1,
     voice: 'grunt',
@@ -239,7 +230,7 @@ export const SPECIES = {
         [1.0, 0.045, 0.03, 0.045],
       ],
       mouth: { hinge: 0.5, y0: -0.035, y1: -0.03, corner: 0.08, smile: 0.035, narrow: 0.92 },
-      eye: { t: 0.3, y: 0.3, r: 0.03, fwd: 12 },
+      eye: { t: 0.3, y: 0.3, r: 0.043, fwd: 12 },
       nostril: { t: 0.45, v: 0.93 },
       hatT: 0.36,
     },
@@ -255,13 +246,10 @@ export const SPECIES = {
       r: [0.26, 0.135, 0.12], flat: 0.75, bend: -1, bulge: [0, 0.04],
       foot: { type: 'stump', h: 0.11, nails: 1, nail: 0.34 },
     },
+    // signature colour: slate blue
     skin: {
-      palettes: [
-        { base: 0x8d9a6a, back: 0x566042, belly: 0xe2dcb6, mark: 0x424a32 },
-        { base: 0xa08c6c, back: 0x6a5a44, belly: 0xe8dcc0, mark: 0x4f4333 },
-        { base: 0x7f93a0, back: 0x4c5c68, belly: 0xdfe2d6, mark: 0x38454f },
-      ],
-      pattern: 'bands', gap: 44, depth: 0.4,
+      palettes: [{ base: 0x7896c4, back: 0x486598, belly: 0xeef0e4, mark: 0x35507e }],
+      pattern: 'bands', gap: 44, depth: 0.36,
     },
     lieNeck: 0.55,
     gait: { f0: 0.6, lift: 0.14 },
@@ -299,7 +287,7 @@ export const SPECIES = {
         [1.0, 0.05, 0.03, 0.05],
       ],
       mouth: { hinge: 0.42, y0: -0.035, y1: -0.03, corner: 0.08, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.42, y: 0.32, r: 0.03, fwd: 14 },
+      eye: { t: 0.42, y: 0.32, r: 0.043, fwd: 14 },
       beak: { t: 0.92, color: 0x7a6c50 },
       nostril: { t: 0.88, v: 0.72 },
     },
@@ -324,13 +312,10 @@ export const SPECIES = {
         { t: 0.26, x: 0.22, y: -0.09, dir: [1, -0.35, -0.3], len: 0.11, r: 0.05 },
       ] },
     ],
+    // signature colour: warm brown under pale armour
     skin: {
-      palettes: [
-        { base: 0x8a7a58, back: 0x5c5038, belly: 0xdccfa6, mark: 0x40372a },
-        { base: 0x74805e, back: 0x4a5540, belly: 0xd8d8b4, mark: 0x353d2c },
-        { base: 0x9c6f52, back: 0x664534, belly: 0xe6d2b2, mark: 0x452e22 },
-      ],
-      pattern: 'none', speckle: 200,
+      palettes: [{ base: 0xa3714a, back: 0x74482e, belly: 0xf2e1bd, mark: 0x4f2f1c }],
+      pattern: 'none', speckle: 120,
     },
     lieNeck: 0.05,
     voice: 'grunt',
@@ -369,7 +354,7 @@ export const SPECIES = {
         [1.0, 0.06, 0.02, 0.035],
       ],
       mouth: { hinge: 0.5, y0: -0.035, y1: -0.02, corner: 0.08, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.32, y: 0.45, r: 0.032, fwd: 12 },
+      eye: { t: 0.32, y: 0.45, r: 0.046, fwd: 12 },
       beak: { t: 0.9, color: 0x857456 },
       nostril: { t: 0.8, v: 0.72 },
       hatT: 0.42,
@@ -390,13 +375,10 @@ export const SPECIES = {
     extras: [
       { type: 'crest', path: [[0.2, 0.085], [-0.1, 0.34], [-0.52, 0.34]], r0: 0.068, r1: 0.042, flat: 0.7, tintEnd: 0xff9f7a },
     ],
+    // signature colour: golden yellow (with a magenta crest)
     skin: {
-      palettes: [
-        { base: 0x7a9a5a, back: 0x48663a, belly: 0xe3dfb0, mark: 0x2f4a2a, },
-        { base: 0xb08a4e, back: 0x74552c, belly: 0xeadbb0, mark: 0x4f3920 },
-        { base: 0x6f97a0, back: 0x3d6068, belly: 0xdfe6d0, mark: 0x2b464d },
-      ],
-      pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.42,
+      palettes: [{ base: 0xe9b92e, back: 0xb7801c, belly: 0xfbf1cf, mark: 0xa8452e }],
+      pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.4,
     },
     gait: { duty: 0.6 },
     voice: 'honk',
@@ -435,7 +417,7 @@ export const SPECIES = {
         [1.0, 0.02, 0.02, 0.03],
       ],
       mouth: { hinge: 0.24, y0: -0.022, y1: -0.016, corner: 0.1, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.3, y: 0.5, r: 0.036, fwd: 25 },
+      eye: { t: 0.3, y: 0.5, r: 0.052, fwd: 25 },
       teeth: { n: 8, len: 0.02, t0: 0.42 },
     },
     hind: {
@@ -455,13 +437,10 @@ export const SPECIES = {
       { type: 'quills', n: 7, f0: 10.9, f1: 9.2, th: 0, len: 0.16, r: 0.03, back: 1, up: 0.7, out: 0.2, color: 0x5a3d2a, tip: 0xd9a05a },
       { type: 'quills', n: 6, f0: 0.05, f1: 1.4, th: 1.35, sym: true, len: 0.3, r: 0.05, back: 1, up: 0.05, out: 0.5, color: 0x5a3d2a, tip: 0xe8c890 },
     ],
+    // signature colour: ginger over white, blue feather tips
     skin: {
-      palettes: [
-        { base: 0xa8804e, back: 0x5e4228, belly: 0xeadfbe, mark: 0x3f2c1c },
-        { base: 0x8f8f76, back: 0x4f5144, belly: 0xe6e2cc, mark: 0x35372e },
-        { base: 0xb06a48, back: 0x6a3a26, belly: 0xecd9b8, mark: 0x452418 },
-      ],
-      pattern: 'stripes', gap: 20, stripeW: 6, depth: 0.45,
+      palettes: [{ base: 0xd97a34, back: 0x9c4a1c, belly: 0xfff8e6, mark: 0x6a3214 }],
+      pattern: 'stripes', gap: 22, stripeW: 6, depth: 0.36, bellyStart: 0.42, bellyEnd: 0.6,
     },
     gait: { f0: 1.3 },
     voice: 'chirp',
@@ -502,7 +481,7 @@ export const SPECIES = {
         [1.0, 0.03, 0.022, 0.035],
       ],
       mouth: { hinge: 0.22, y0: -0.03, y1: -0.02, corner: 0.1, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.27, y: 0.5, r: 0.036, fwd: 20 },
+      eye: { t: 0.27, y: 0.5, r: 0.052, fwd: 20 },
       teeth: { n: 11, len: 0.028, t0: 0.36 },
       nostril: { t: 0.7, v: 0.86 },
     },
@@ -522,13 +501,10 @@ export const SPECIES = {
     extras: [
       { type: 'sail', f0: 3.1, f1: 8.4, h: 0.72, thick: 0.03, pow: 0.55, skew: 0.85, tint: 0xffffff, tintTop: 0xffb090 },
     ],
+    // signature colour: blue-violet (with a banded orange sail)
     skin: {
-      palettes: [
-        { base: 0x6d8a8c, back: 0x3a5258, belly: 0xe0dcc0, mark: 0x26393e },
-        { base: 0x8f7a52, back: 0x5a4a30, belly: 0xe6d8b0, mark: 0x3e3220 },
-        { base: 0x6a8560, back: 0x3c5238, belly: 0xdcdcb8, mark: 0x283a26 },
-      ],
-      pattern: 'bands', gap: 38, depth: 0.5,
+      palettes: [{ base: 0x6c5fb8, back: 0x3f3680, belly: 0xf1ecdc, mark: 0x2c265e }],
+      pattern: 'bands', gap: 38, depth: 0.46,
     },
     voice: 'roar',
   },
@@ -566,7 +542,7 @@ export function applyAge(spec, age) {
   s.head.len = spec.head.len * hk * snout;
   s.head.st = spec.head.st.map((r) => [r[0], r[1] * hk, r[2] * hk * lerp(1, 1.06, k), (r[3] ?? r[2]) * hk]);
   s.head.mouth.y0 *= hk; s.head.mouth.y1 *= hk;
-  s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.35, k);
+  s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.4, k);
   if (s.head.teeth) { s.head.teeth.len *= lerp(1, 0.75, k) * hk; }
   for (const limb of [s.hind, s.fore]) {
     if (!limb) continue;
