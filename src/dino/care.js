@@ -2,7 +2,10 @@
 //
 //  - a SQUABBLE: two dinosaurs get cross with each other (little storm clouds,
 //    stamping, a gentle head bump), sulk back to back … and always make up
-//    again. A child who touches one of them makes peace at once.
+//    again. A child who touches one of them makes peace at once. Often it is
+//    ABOUT something: a snack drops between two that eat the same thing, and
+//    both want it. Then there is a cleverer way out than a touch, the one he
+//    knows from home: give the other one a snack too (a star; both eat).
 //  - a small OUCH: now and then the bump leaves a sore spot ('bump'), or
 //    somebody catches the sniffles ('cold'). The dinosaur asks for help with a
 //    picture bubble; in a close-up visit the child sticks a plaster on, or
@@ -73,8 +76,10 @@ export function soreQuat(model, out = new THREE.Quaternion()) {
  * The game keeps at most one going and calls update() every frame.
  */
 export class Squabble {
-  constructor(game, a, b, { ouch = false } = {}) {
+  constructor(game, a, b, { ouch = false, about = null } = {}) {
     this.game = game; this.a = a; this.b = b;
+    this.about = about; // a food type: what they squabble about (it drops between them when they meet)
+    this.food = null; this.shared = null;
     this.phase = 'meet'; this.t = 0; this.step = 0; this.done = false;
     this.helper = null; // the dinosaur the child touched to make peace
     for (const x of [a, b]) {
@@ -109,6 +114,16 @@ export class Squabble {
     // how far each leans in so the heads really meet
     const gap = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) - a.model.dims.front * a.model.scale - b.model.dims.front * b.model.scale;
     for (const x of [a, b]) x.lungeDist = Math.min(x.reach * 0.7, Math.max(0.05, gap * 0.5 + 0.04));
+    if (this.about) { // plop: one snack, right between them – and both want it
+      const G = this.game;
+      // on the ground between them, on the child's side of their heads, so it can be seen
+      const p = this._mid(); p.y = 0;
+      const cam = G.camera.position, to = new V3(cam.x - p.x, 0, cam.z - p.z);
+      if (to.lengthSq() > 0.01) p.addScaledVector(to.normalize(), 0.45 + 0.25 * Math.min(a.model.scale, b.model.scale));
+      this.spawning = true; this.food = G.items.spawnFood(this.about, p); this.spawning = false;
+      this.food.waitT = 1e9; this.food.contested = this;
+      for (const x of [a, b]) { x.data.needs.food = Math.min(x.data.needs.food, 0.3); x.lookTarget = this.food.pos; x.lookTime = 30; }
+    }
     // the others look up ("what is going on there?"), and whoever stands in the middle of it steps aside
     const mid = new V3().addVectors(a.pos, b.pos).multiplyScalar(0.5);
     for (const o of this.game.actors) {
@@ -117,6 +132,31 @@ export class Squabble {
       if (o.distTo(mid) < this.dist * 0.5 + o.sepR + o.sepOff + 0.6) o.goTo(o._freeSpot(), { run: true, then: () => { o.facePoint(mid); o.setState('idle'); o.idleFor = rand(2, 4); } });
     }
     this._go('grumble');
+  }
+
+  /**
+   * A new food came into the park while they squabble about one: the clever way out. Whoever it
+   * was given to (or whoever is nearer and likes it) takes the new one, the other keeps the first,
+   * and they make up at once. Returns true when it settled the squabble.
+   */
+  offered(f) {
+    if (this.spawning || !this.food || this.done || this.shared || !['grumble', 'bonk', 'sulk'].includes(this.phase)) return false;
+    const { a, b } = this;
+    let to = f.forActor === a || f.forActor === b ? f.forActor : null;
+    if (!to) {
+      const fans = [a, b].filter((x) => f.likedBy(x)).sort((x, y) => x.distTo(f.pos) - y.distTo(f.pos));
+      to = fans[0] ?? null;
+    }
+    if (!to || !f.likedBy(to)) return false;
+    this.shared = { [to === a ? 'b' : 'a']: true, to, f };
+    f.forActor = to; f.waitT = 0;
+    const G = this.game;
+    G.fx.hearts(to.bubbleAnchor(), 2);
+    G.audio.sfx('heart');
+    this.helper = to; this.clever = true;
+    this._makeup();
+    this.step = 2; this.t = 1.6; // (no long sorry: there is enough for both)
+    return true;
   }
 
   /** A finger touched one of the two. Returns true when the squabble took care of the touch. */
@@ -164,6 +204,7 @@ export class Squabble {
     // called away, picked for a close-up, bedtime …: the squabble is simply over
     const out = (x) => x.removed || x.frozen || x.state !== 'tiff' || x.script !== this;
     if (out(a) || out(b)) { this._end(); return false; }
+    if (this.food) this.food.age = 0; // (a snack being squabbled over does not tidy itself away)
     this.t += dt;
     const t = this.t;
     switch (this.phase) {
@@ -172,7 +213,7 @@ export class Squabble {
         break;
       case 'grumble':
         if (this.step === 0) { a.play('grumble', true); fx.badge(a, 'cloud', 60); this.step = 1; }
-        else if (this.step === 1 && t > 0.7) { b.play('grumble', true); fx.badge(b, 'cloud', 60); this.step = 2; }
+        else if (this.step === 1 && t > 0.7) { b.play('grumble', true); fx.badge(b, 'cloud', 60); this.step = 2; if (this.food) G.hud.nudge('food'); } // (the food button wiggles: there is another way)
         else if (this.step === 2 && t > 2.5) {
           if (this.bonk) this._go('bonk');
           else { a.play('grumble', true); b.play('grumble', true); this.step = 3; }
@@ -195,7 +236,7 @@ export class Squabble {
         } else if (this.step === 2 && t > 1.25) this._sulk();
         break;
       case 'sulk':
-        if (t > 7.5) this._makeup();
+        if (t > (this.food ? 11 : 7.5)) this._makeup(); // (about a snack: a little longer, time to think of the other way)
         break;
       case 'makeup':
         if (this.step === 0) { a.play('sorry', true); this.step = 1; }
@@ -209,7 +250,8 @@ export class Squabble {
           const h = this.helper;
           this._end();
           for (const x of [a, b]) x.play(x === h ? 'cheer' : 'hop');
-          if (h) { fx.stars(h.centre(), 4); h.reward('peace', 2, 0); } // thank you for helping!
+          if (h && this.clever) { fx.stars(h.centre(), 7); G.reward(h, 'peace', 2, 1); } // a snack for each: the clever way – a star
+          else if (h) { fx.stars(h.centre(), 4); h.reward('peace', 2, 0); } // thank you for helping!
         }
         break;
       case 'oops': // "oh no, I did not mean that!"
@@ -237,6 +279,13 @@ export class Squabble {
   _end() {
     if (this.done) return;
     this.done = true;
+    if (this.food && !this.food.gone) { // the snack is let go: the first one (or, shared, the one left over) eats it
+      const f = this.food;
+      f.contested = null; f.waitT = 0; f.age = 0;
+      f.forActor = this.shared ? (this.shared.to === this.a ? this.b : this.a) : this.a;
+      if (f.forActor.removed) f.forActor = null;
+    }
+    if (this.shared?.f && !this.shared.f.gone) this.shared.f.age = 0;
     for (const x of [this.a, this.b]) {
       this.game.fx.clearBadge(x);
       x.lunge = 0;

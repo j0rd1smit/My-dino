@@ -20,7 +20,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
 | Night: everybody walks to its own bed | yes | moon / sun button |
-| Squabbles that end with friends; a bump or the sniffles to make better | yes | grown-ups can switch it off |
+| Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace; **giving a second snack** is the clever way (both eat, a star). Left alone they make up. Grown-ups can switch squabbles off |
 | Binoculars: Pteranodon, dragonfly, volcano | yes | |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |

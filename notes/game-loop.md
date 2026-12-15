@@ -47,7 +47,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
-| cross (squabble) | storm cloud | touches one of them | they make up alone |
+| cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy *(to build)* | sponge | washes it | the mud dries and falls off |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |

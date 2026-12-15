@@ -21,6 +21,8 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 page.on('pageerror', (e) => errors.push(e.message));
+// CPU=4 npm test  ← run as if on a machine four times slower (CI-only failures can be reproduced this way)
+if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
 page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
 const state = (js) => page.evaluate(js);
 // what the park looked like when a wait ran out (so a failure in CI can be understood from its log)
@@ -28,6 +30,7 @@ const DUMP = `(() => { const G = window.game; if (!G) return 'no game'; const f 
   return JSON.stringify({ mode: G.mode, night: G.night, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null,
     actors: G.actors.map((a) => ({ sp: a.data.sp, stage: a.stage, state: a.state, t: +a.stateT.toFixed(1), emote: a.emote ? a.emoteName : null, pos: f(a.pos), target: a.target ? f(a.target) : null, frozen: a.frozen, r: +a.radius.toFixed(2), cool: a.cool })),
     tramp: t ? { pos: f(t.pos), landed: t.landed, user: !!t.user } : null, stick: s ? { pos: f(s.pos), flying: !!s.flying, carrier: !!s.carrier, home: !!s.home } : null,
+    piles: G.items.poops.map((p) => [p.phase, +p.age.toFixed(1), ...f(p.pos)]), flowers: G.save.flowers, held: G.held?.id ?? null,
     obstacles: (G.obstacles ?? []).map((o) => [...f(o.pos), o.radius]), decor: G.decor.list.map((d) => [d.id, ...f(d.pos), d.solid]) }); })()`;
 const until = async (js, ms = 60000) => {
   try { return await page.waitForFunction(js, null, { timeout: ms, polling: 200 }); } catch (e) {
@@ -151,13 +154,13 @@ await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
 await state('game.hud.closeTray()');
 // a wish for a certain piece: another piece does nothing for it, that piece is a star
-await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.save.open.dress = true, window.__st2 = game.save.stars, 1)');
+await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.save.open.dress = true, window.__st2 = game.save.stars, window.__wd = game.wishes.done, game.wishes.off = true, 1)');
 check('a dinosaur can wish for a hat it is not wearing', await state('(() => { const w = game.wishes.start(game.actors[0], "outfit"); return !!w && w.item !== "party" && w.icon === game.icons.outfit(w.item); })()'));
 const piece = await state('game.wishes.list[0].item'), other = await state('game.outfitsOwned.find((id) => id !== game.wishes.list[0].item && id !== "party")');
 await state(`(game.openDress(), game.wear(${JSON.stringify(other)}), 1)`);
-check('…another piece is not it', await state('game.wishes.list.length === 1'));
+check('…another piece is not it', await state('game.wishes.of(game.actors[0])?.kind === "outfit"'));
 await state(`(game.wear(${JSON.stringify(piece)}), 1)`);
-check('…that very piece is the wish done', await state('game.wishes.list.length === 0 && game.save.stars === window.__st2 + 1'), `(${piece})`);
+check('…that very piece is the wish done', await state('game.wishes.of(game.actors[0])?.kind !== "outfit" && game.wishes.done === window.__wd + 1'), `(${piece})`);
 await state('(game.closeDress(), game.hud.closeTray(), game.save.stars = 0, game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), game._updateMeter(), 1)');
 
 // bubbles are chased and popped; a visit feeds one dinosaur by hand
@@ -191,6 +194,10 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
     } return null; })()`);
   check('…a pile counts as one of the things asked', !!spot && await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
   await page.mouse.click(...spot);
+  if (!await page.waitForFunction('game.items.poops[0]?.phase !== "sit"', null, { timeout: 5000, polling: 100 }).then(() => true, () => false)) {
+    console.log('   (the touch did not reach the pile: ' + await state(`JSON.stringify({ at: (() => { const e = document.elementFromPoint(${spot[0]}, ${spot[1]}); return e === game.canvas ? 'canvas' : e ? e.tagName + '.' + e.className : null; })(), mode: game.mode, held: game.held, pile: game.items.poops.map((p) => [p.phase, +p.age.toFixed(1)]), pick: game.items.pick(game._ray(${spot[0]}, ${spot[1]}))?.kind ?? null, rewards: game.rewards.active, grow: !!game.growShow })`) + ')');
+    await page.mouse.click(...spot);
+  }
   await until('game.save.flowers === 1 && game.items.poops.length === 0');
   check('a tap on a pile: the shovel takes it away and a flower grows', await state('game.save.stars === window.__st + 1 && game.items.flowers.length === 1'));
   await state('(game.items.spawnPoop(game.actors[0].pos.clone().set(0.9, 0, 0.5)).age = 1e4, 1)');
@@ -359,13 +366,28 @@ await state('(game.fast = window.__fast, 1)');
 check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff})`);
 await until('!game.squabble');
 check('…and they are friends again', await state('game.actors.every((a) => !a.script && a.state !== "tiff" && !a.data.ouch) && game.save.stars > window.__st'));
+// a squabble about something: one snack drops between them; a second snack is the clever way out (a star, both eat)
+await until('game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
+await state('(game.items.clear(), game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, window.__fast = game.fast, game.fast = 1, 1)');
+const about = await state('game.actors[0].spec.likes[0]'), snack2 = await state('game.actors[1].spec.likes[0]');
+check('two dinosaurs can squabble about a snack', !!await state(`!!game.startSquabble(game.actors[0], game.actors[1], { about: ${JSON.stringify(about)} })`));
+await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)');
+check('…the snack drops between them and nobody takes it', await state('(() => { const f = game.squabble.food; return !!f && !f.gone && f.contested === game.squabble && game.items.findFood(game.actors[0]) !== f; })()'));
+await state(`(game.give(${JSON.stringify(snack2)}, game.actors[1]), 1)`);
+check('…a second snack settles it at once', await state('!!game.squabble && game.squabble.clever === true && game.squabble.phase === "makeup"'));
+await until('!game.squabble', 20000);
+await state('(game.fast = window.__fast, 1)');
+check('…a star for the clever way, and each gets one', await state('game.save.stars === window.__st + 1'), `(foods: ${await state('JSON.stringify(game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor)]))')})`);
+await until('game.items.foods.filter((f) => !f.gone).length === 0', 30000).catch(() => {});
+check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'));
 
 // album and grown-ups panel build without errors
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
 await page.click('.overlay .card.have');
 check('album card names the dinosaur', (await state('document.querySelector(".overlay .title b").textContent')).length > 2);
 await page.click('.overlay .card.unknown');
-await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(600);
+await state('(game.hud.openParents(), 1)');
+await page.waitForSelector('.qr canvas', { timeout: 15000 }).catch(() => {}); // (made a moment later: the link is compressed first)
 check('transfer QR code is drawn', await state('!!document.querySelector(".qr canvas")'));
 await page.waitForFunction('document.querySelector(".version")?.textContent', null, { timeout: 15000 }).catch(() => {});
 check('version is shown to grown-ups', !!(await state('document.querySelector(".version")?.textContent')), `(${await state('document.querySelector(".version")?.textContent')})`);

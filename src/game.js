@@ -991,9 +991,9 @@ export class Game {
 
   // ------------------------------------------- squabbles and small ouches
   /** Two dinosaurs have a little tiff (it always ends with friends). ouch: the bump leaves a sore spot. */
-  startSquabble(a, b, { ouch = false } = {}) {
+  startSquabble(a, b, { ouch = false, about = null } = {}) {
     if (this.squabble || !a || !b || a === b || a.asleep || b.asleep || a.frozen || b.frozen) return null;
-    this.squabble = new Squabble(this, a, b, { ouch });
+    this.squabble = new Squabble(this, a, b, { ouch, about });
     return this.squabble;
   }
 
@@ -1016,7 +1016,10 @@ export class Game {
       if (!this.squabble && free.length >= 2) {
         const a = pick(free);
         const b = free.filter((o) => o !== a).reduce((m, o) => (a.distTo(o.pos) < a.distTo(m.pos) ? o : m));
-        if (this.startSquabble(a, b, { ouch: !sore && this.ouchCool <= 0 && Math.random() < 0.5 })) this.tiffT = rand(210, 330) / this.careK;
+        // mostly about something: two that eat the same thing, and one snack drops between them
+        const both = a.spec.likes.filter((f) => b.spec.likes.includes(f));
+        const about = both.length && this.opened('food') && Math.random() < 0.65 ? pick(both) : null;
+        if (this.startSquabble(a, b, { ouch: !about && !sore && this.ouchCool <= 0 && Math.random() < 0.5, about })) this.tiffT = rand(210, 330) / this.careK;
       }
     }
     if (this.coldT <= 0) {

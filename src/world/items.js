@@ -603,6 +603,7 @@ export class Items {
     const f = new Food(this, type, p);
     f.forActor = forActor;
     this.foods.push(f);
+    this.game.squabble?.offered?.(f); // two of them squabble about a snack? a second one settles it
     // wake up idle dinos that would love this
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.1, 0.5));
     return f;

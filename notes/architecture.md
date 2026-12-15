@@ -367,7 +367,7 @@ the actor's `toy` or state no longer matches, so a tap or a call never leaves a 
 
 ## Squabbles and small ouches (`src/dino/care.js`)
 
-- `Squabble(game, a, b, { ouch })` is a little director for two actors: phases
+- `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases
   `meet → grumble → bonk → sulk → makeup`, or `bonk → oops` when the bump leaves a sore
   spot. Both actors are in state `tiff` with `actor.script` pointing at it; the squabble
   gives their base pose (`script.pose`) and plays emotes on top (`grumble`, `bonk`, `ouch`,
@@ -388,6 +388,13 @@ the actor's `toy` or state no longer matches, so a tap or a call never leaves a 
 - `settings.ouch === false` stops new squabbles and ouches (`game.calmDown()` heals at once).
 - Fixed on the way: an arrival callback that said `faceCamera()` / `facePoint()` lost the
   order on the same step (`_move` cleared `faceTo` whenever it had been moving).
+- **About something** (issue #15). `about` is a food type both like (`Game._careStep` picks
+  it for two of a kind 65 % of the time once the food button is there). At `_begin` the snack
+  drops between them, on the camera's side so it is seen (`squabble.food`, `contested`,
+  `waitT = 1e9` so nobody else takes it); the food button wiggles. Every new food goes
+  through `Items.spawnFood` → `squabble.offered(f)`: if one of the two likes it (given to it,
+  or the nearer fan), that one gets it, the other the first snack, they make up at once and
+  the child gets a star (`clever`). Otherwise the first snack goes to `a` when it ends.
 
 ## Wishes and giving (`src/dino/wishes.js`, `Game.hold` / `Game.give`)
 
