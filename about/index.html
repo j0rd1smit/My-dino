@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- meta:start (written by tools/make-meta.mjs: change it there, then run `node tools/make-meta.mjs`) -->
+  <title>About My Dino – a dinosaur game for toddlers, explained for parents</title>
+  <meta name="description" content="What My Dino is and what a child does in it. No ads, no purchases, no accounts, nothing leaves the device. How to play together and add it to the home screen.">
+  <link rel="canonical" href="https://jordismit.com/My-dino/about/">
+  <link rel="alternate" hreflang="en" href="https://jordismit.com/My-dino/about/">
+  <link rel="alternate" hreflang="nl" href="https://jordismit.com/My-dino/about/nl/">
+  <link rel="alternate" hreflang="x-default" href="https://jordismit.com/My-dino/about/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="My Dino">
+  <meta property="og:title" content="About My Dino – a dinosaur game for toddlers, explained for parents">
+  <meta property="og:description" content="What My Dino is and what a child does in it. No ads, no purchases, no accounts, nothing leaves the device. How to play together and add it to the home screen.">
+  <meta property="og:url" content="https://jordismit.com/My-dino/about/">
+  <meta property="og:image" content="https://jordismit.com/My-dino/assets/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Three friendly dinosaurs in a sunny park: a Triceratops, a T. rex with a party hat and a baby Stegosaurus.">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="About My Dino – a dinosaur game for toddlers, explained for parents">
+  <meta name="twitter:description" content="What My Dino is and what a child does in it. No ads, no purchases, no accounts, nothing leaves the device. How to play together and add it to the home screen.">
+  <meta name="twitter:image" content="https://jordismit.com/My-dino/assets/share.jpg">
+  <meta name="twitter:image:alt" content="Three friendly dinosaurs in a sunny park: a Triceratops, a T. rex with a party hat and a baby Stegosaurus.">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"AboutPage","url":"https://jordismit.com/My-dino/about/","inLanguage":"en","name":"About My Dino","primaryImageOfPage":"https://jordismit.com/My-dino/assets/share.jpg","about":{"@id":"https://jordismit.com/My-dino/#game"}}</script>
+  <!-- meta:end -->
+  <meta name="theme-color" content="#58aee8">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/icon-180.png">
+  <!--
+    The page for parents that search engines can read (the game itself is a canvas).
+    Written by hand, in two languages: this file and nl/index.html. Keep them the same, keep
+    them short, and keep them true: what is in the game is listed in notes/state.md.
+    Everything is relative except the block above, which tools/make-meta.mjs writes.
+  -->
+  <style>
+    :root { --sky: #58aee8; --ink: #1f2d3a; --soft: #566676; --leaf: #2f8f46; --sun: #ff9a1f; --paper: #fbfaf4; --line: #e8e4d6; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--paper); }
+    .wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.15rem; }
+    a { color: #17639c; }
+    img { display: block; width: 100%; height: auto; }
+
+    header { background: linear-gradient(var(--sky), #a8dbf5 62%, var(--paper)); padding-bottom: 0.5rem; }
+    .bar { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 0; }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; color: #fff; text-decoration: none; text-shadow: 0 1px 2px rgb(0 60 110 / 0.35); }
+    .brand img { width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; box-shadow: 0 2px 6px rgb(0 60 110 / 0.3); }
+    .lang { color: #fff; font-weight: 600; padding: 0.5rem 0.2rem; text-shadow: 0 1px 2px rgb(0 60 110 / 0.35); }
+    h1 { margin: 0.6rem 0 0.7rem; font-size: 2.7rem; line-height: 1.05; color: #fff; text-shadow: 0 2px 4px rgb(0 60 110 / 0.35); }
+    h1 span { display: block; margin-top: 0.5rem; font-size: 1.3rem; line-height: 1.3; font-weight: 600; }
+    .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; margin: 1.1rem 0 1.4rem; }
+    .play { display: inline-flex; align-items: center; gap: 0.7rem; min-height: 3.6rem; padding: 0.6rem 2rem 0.6rem 1.6rem; border-radius: 2rem; background: var(--sun); color: #fff; font-size: 1.4rem; font-weight: 800; text-decoration: none; box-shadow: 0 0.3rem 0 #cf7400, 0 0.6rem 1.1rem rgb(0 50 90 / 0.25); }
+    .play::before { content: ""; border-style: solid; border-width: 0.65rem 0 0.65rem 1.05rem; border-color: transparent transparent transparent #fff; }
+    .play:hover, .play:focus-visible { background: #ffab3d; }
+    .play:active { transform: translateY(0.2rem); box-shadow: 0 0.1rem 0 #cf7400; }
+    .free { margin: 0; color: #0f456f; font-weight: 600; }
+    .hero { border-radius: 1.1rem; box-shadow: 0 0.5rem 1.6rem rgb(0 50 90 / 0.28); }
+
+    h2 { margin: 2.6rem 0 0.7rem; font-size: 1.55rem; line-height: 1.2; }
+    p { margin: 0 0 0.9rem; }
+    ul { margin: 0 0 0.9rem; padding-left: 1.25rem; }
+    li { margin: 0.35rem 0; }
+
+    .cards { display: grid; gap: 1rem; margin: 1.1rem 0 1.3rem; }
+    figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+    figcaption { padding: 0.8rem 1rem 1rem; color: var(--soft); }
+    figcaption strong { display: block; color: var(--ink); font-size: 1.1rem; }
+
+    .checks { list-style: none; padding: 0; }
+    .checks li { position: relative; margin: 0.6rem 0; padding-left: 2.1rem; }
+    .checks li::before { content: ""; position: absolute; left: 0; top: 0.1rem; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--leaf); }
+    .checks li::after { content: ""; position: absolute; left: 0.5rem; top: 0.38rem; width: 0.42rem; height: 0.72rem; border: solid #fff; border-width: 0 0.17rem 0.17rem 0; transform: rotate(40deg); }
+
+    .two { display: grid; gap: 1rem; margin: 1rem 0; }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: 0.9rem 1.1rem 1rem; }
+    .box h3 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+    .box p { margin: 0; color: var(--soft); }
+
+    footer { margin-top: 3rem; padding: 2rem 0 3rem; background: #eef6e6; text-align: center; }
+    footer .play { margin-bottom: 1.3rem; }
+    footer p { color: var(--soft); font-size: 0.95rem; }
+
+    @media (min-width: 44rem) {
+      body { font-size: 18px; }
+      h1 { font-size: 3.6rem; }
+      h1 span { font-size: 1.5rem; }
+      .cards { grid-template-columns: repeat(3, 1fr); }
+      .two { grid-template-columns: 1fr 1fr; }
+      figcaption { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="bar">
+        <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="48" height="48"> My Dino</a>
+        <a class="lang" href="nl/" hreflang="nl" lang="nl">Nederlands</a>
+      </div>
+      <h1>My Dino <span>A gentle dinosaur game for children from about three</span></h1>
+      <div class="cta">
+        <a class="play" href="../">Play</a>
+        <p class="free">Free, in the browser. No ads, no account.</p>
+      </div>
+      <img class="hero" src="../assets/share.jpg" width="1200" height="630" alt="Three friendly dinosaurs in a sunny park: a Triceratops, a T. rex with a party hat and a baby Stegosaurus.">
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h2>What is it?</h2>
+    <p>A small, calm pet game with dinosaurs. Your child hatches an egg, looks after the baby and watches it grow up.</p>
+    <ul>
+      <li><strong>No reading needed.</strong> Every button is a picture. Names and little facts are spoken, in English or Dutch.</li>
+      <li><strong>Nothing can go wrong.</strong> No losing, no timers, nothing scary.</li>
+      <li><strong>Nothing to install.</strong> It opens in the browser of a tablet, phone or computer.</li>
+    </ul>
+
+    <h2>What your child does</h2>
+    <div class="cards">
+      <figure>
+        <img src="eggs.jpg" width="1080" height="720" loading="lazy" alt="A nest with three patterned eggs in the grass.">
+        <figcaption><strong>Pick an egg</strong> Tap it until it hatches. Who is inside?</figcaption>
+      </figure>
+      <figure>
+        <img src="wish.jpg" width="1080" height="720" loading="lazy" alt="The park with three dinosaurs and a row of picture buttons. A picture of a fern floats above the Triceratops.">
+        <figcaption><strong>Work out what it wants</strong> A picture above a head is a wish: food, a toy, a stroke, bed.</figcaption>
+      </figure>
+      <figure>
+        <img src="night.jpg" width="1080" height="720" loading="lazy" alt="Night in the park: three dinosaurs asleep, each in its own bed.">
+        <figcaption><strong>Put everyone to bed</strong> The moon button makes it night. A good way to stop.</figcaption>
+      </figure>
+    </div>
+    <ul>
+      <li><strong>Eight real dinosaurs</strong>, from baby to grown-up: T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor and Spinosaurus.</li>
+      <li><strong>Feeding</strong> them what their kind really ate: meat, fish, ferns or fruit.</li>
+      <li><strong>Playing</strong> with a ball, bubbles, dance music, a trampoline and a stick to fetch.</li>
+      <li><strong>Dressing up</strong> with hats and glasses, and decorating the park.</li>
+      <li><strong>Binoculars</strong> to find a Pteranodon, a giant dragonfly and a volcano.</li>
+      <li><strong>Stars and gift boxes.</strong> Looking after a dinosaur earns stars. A baby that has grown up brings a new nest of eggs.</li>
+    </ul>
+
+    <h2>Safe by design</h2>
+    <ul class="checks">
+      <li><strong>No ads, no purchases, no accounts.</strong> No links that lead a child somewhere else.</li>
+      <li><strong>Nothing leaves the device.</strong> No tracking, no analytics. The park is saved only in the browser.</li>
+      <li><strong>Works offline</strong> after the first visit. Handy in the car.</li>
+      <li><strong>Nobody suffers.</strong> Dinosaurs never die, starve or run away. A wish that is ignored simply goes away.</li>
+      <li><strong>You decide what happens.</strong> A squabble that ends with friends, a bump that wants a plaster, a little pile of poop to scoop: each can be switched off.</li>
+      <li><strong>The microphone is off</strong> unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.</li>
+      <li><strong>Short visits.</strong> About five minutes is a whole play session.</li>
+    </ul>
+
+    <h2>Playing together</h2>
+    <p>Show it once, then let your child find things out.</p>
+    <ul>
+      <li>A picture appears above a head. Ask: “What does it want?”</li>
+      <li>Tap a food, then touch the dinosaur it is for. The wrong one shakes its head and shows what it does eat.</li>
+      <li>New buttons arrive one at a time, when there is a reason for them.</li>
+      <li>Things to ask: “What does a T. rex eat?” “Who is the smallest?” “Shall we put them to bed?”</li>
+      <li>Settings for grown-ups: hold the small gear in the top right corner for a second.</li>
+    </ul>
+
+    <h2>Put it on the home screen</h2>
+    <p>Then it opens full screen, like an app, and works without internet.</p>
+    <div class="two">
+      <div class="box">
+        <h3>iPad and iPhone</h3>
+        <p>Open the game in Safari, tap the Share button, then “Add to Home Screen”.</p>
+      </div>
+      <div class="box">
+        <h3>Android</h3>
+        <p>Open the game in Chrome, tap the menu (three dots), then “Add to Home screen” or “Install app”.</p>
+      </div>
+    </div>
+    <p>A park can move to another tablet: hold the gear and scan the QR code with the other device.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a class="play" href="../">Play</a>
+      <p>My Dino is free. No ads, no purchases, no accounts.<br><a href="nl/" hreflang="nl" lang="nl">Deze pagina in het Nederlands</a></p>
+    </div>
+  </footer>
+</body>
+</html>

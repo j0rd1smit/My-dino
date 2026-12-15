@@ -39,7 +39,8 @@ async function boot() {
   let save = loadSave();
   setLang(save?.settings.lang ?? detectLang());
   $('title').textContent = t('title');
-  document.title = t('title');
+  // (the long English title in index.html is the one search engines show: keep it; other languages get the short name)
+  if (document.documentElement.lang !== 'en') document.title = t('title');
 
   const incoming = await saveFromUrl();
   if (incoming) {

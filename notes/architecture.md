@@ -3,10 +3,12 @@
 Static site, no build step, plain ES modules. The repo root is what GitHub Pages serves.
 
 ```
-index.html            page shell: canvas, HUD root, start screen
+index.html            page shell: canvas, HUD root, start screen (its search / share tags: tools/make-meta.mjs)
+about/                the page for parents that search engines can read: index.html (English), nl/index.html (Dutch), three screenshots
+sitemap.xml           the pages a search engine should know (written by tools/make-meta.mjs)
 css/style.css         all styles (HUD, trays, album, grown-ups panel, start screen)
 manifest.webmanifest  PWA manifest        sw.js   offline cache (stale-while-revalidate)
-assets/               app icons (icon.svg hand-written, PNGs rendered by tools/make-icons.mjs)
+assets/               app icons (icon.svg hand-written, PNGs rendered by tools/make-icons.mjs), share.jpg (link preview)
 vendor/               three.min.js (r187, bundled with esbuild), qrcode.mjs (QR generator)
 src/
   main.js             boot: load/import save, create Game, start screen, register sw
@@ -44,7 +46,7 @@ src/
     icons.js          Icons: thumbnails rendered from the real 3-D models + inline SVG symbols
     hud.js            Hud: bottom bar + trays, star meter, name banner, album, grown-ups panel
 dev/lab.html          dinosaur viewer for shape/animation work      dev/icon.html  icon source
-tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, check-geometry.mjs
+tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, make-meta.mjs, check-geometry.mjs
 ```
 
 ## Who owns what
@@ -164,7 +166,7 @@ all; when full, the oldest copy moves instead (never a "no").
   job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `test`
   plays the smoke test in headless Chromium (one retry); job `deploy` (only when both
   passed and Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
-  `sw.js`, `css/`, `src/`, `vendor/`, `assets/`, `dev/` into `_site`, writes
+  `sw.js`, `sitemap.xml`, `css/`, `src/`, `vendor/`, `assets/`, `about/`, `dev/` into `_site`, writes
   `version.json` (`{ sha, date }`) and publishes it. Notes, tools and tests are not published.
 - When Pages is off the workflow stays green and says so in a warning and in the run
   summary (a red run on every push would only be noise).
@@ -198,10 +200,94 @@ and **shares one origin with the whole website**. Checked December 2026:
     for the game too (the game still only listens when a grown-up switched it on).
 - The path is case-sensitive: `/My-dino/` works, `/my-dino/` is a 404 (GitHub uses the
   repository name as written). Fix belongs outside this repo: rename the repository to
-  lower case, or add a redirect page `static/my-dino/index.html` to the blog.
+  lower case, or add a redirect page `static/my-dino/index.html` to the blog. What to change
+  here when the address changes: "Being found", below.
 - If the custom domain ever changes, the origin changes and saved parks stay behind on the
   old one: move them with the transfer link before switching.
 - The workflow writes a `404.html` that sends lost visitors under `/My-dino/…` to the game.
+
+## Being found: search engines and link previews (issue #35)
+
+The game is a canvas, which a search engine cannot read. Three things make it findable:
+
+- **Tags in the `<head>`** of `index.html`, `about/index.html` and `about/nl/index.html`:
+  title, description, canonical address, Open Graph + Twitter card (the picture is
+  `assets/share.jpg`, 1200 × 630), JSON-LD (`VideoGame` + `WebApplication`: free, browser,
+  ages 3+, English and Dutch, no ads / purchases / accounts / data; no author, no names) and,
+  on the two about pages only, `hreflang` (they are each other's translation; the game is one
+  address that follows the device, so it has none). **These blocks are written by
+  `tools/make-meta.mjs`** between `<!-- meta:start … -->` and `<!-- meta:end -->`: change the
+  words in the tool, run `node tools/make-meta.mjs`, commit. `npm run check` (and so every
+  deploy) runs it with `--check` and fails when a page or `sitemap.xml` is out of date, when
+  the share picture is not 1200 × 630, or when a file it points at is not in the `cp` line of
+  the workflow.
+- **`about/`**: a static page with real text, three screenshots and a big *Play* link.
+  English in `about/index.html`, Dutch in `about/nl/index.html`, **written by hand** (same
+  markup and inline styles in both; change both together). Short on purpose: headings, short
+  bullets, pictures. Neutral words ("your child"). What it says must stay true: the facts come
+  from `notes/state.md`. It is not generated from the i18n guide keys (those belong to the
+  in-game parents' page and were being rewritten when this was made). Not in the offline
+  list: the game does not need it (the service worker still keeps a copy once it was visited).
+- **`sitemap.xml`** (written by the same tool): the game and the two about pages.
+- `src/main.js` keeps the long English `<title>` of `index.html` (it used to replace it with
+  "My Dino" at boot, and search engines read the page after the scripts ran); other languages
+  still get the short translated name.
+- `<noscript>` in `index.html` links to `about/`. The start screen has no link to it (its
+  *For parents* button opens the in-game page); a link from the in-game page would be welcome.
+
+**The address of the game is written in exactly one place: `SITE` in `tools/make-meta.mjs`.**
+Everything else in the published files is relative (the check fails if the address turns up
+outside the generated blocks). When the address changes (issue #29, `/My-dino/` →
+`/my-dino/`): change `SITE`, run `node tools/make-meta.mjs` (rewrites the three `<head>`
+blocks and `sitemap.xml`), commit. Then by hand, because they are prose: the "Live" lines in
+`CLAUDE.md`, `notes/state.md` and this file, the repository links in `notes/roadmap.md`, and
+the `Sitemap:` line in the owner's `robots.txt` (below).
+
+**What the owner must add outside this repository** (the root of the domain belongs to
+`j0rd1smit/j0rd1smit.github.io`, a Hugo site; today its `robots.txt` is the single line
+`User-agent: *` and its `sitemap.xml` lists only the blog):
+
+1. One line in the root `robots.txt` (Hugo: `layouts/robots.txt`, or a plain
+   `static/robots.txt` with `enableRobotsTXT` off), so the published file reads:
+
+   ```
+   User-agent: *
+   Allow: /
+
+   Sitemap: https://jordismit.com/sitemap.xml
+   Sitemap: https://jordismit.com/My-dino/sitemap.xml
+   ```
+
+2. Or, instead of the second `Sitemap:` line, these entries in the root `sitemap.xml`:
+
+   ```xml
+   <url><loc>https://jordismit.com/My-dino/</loc></url>
+   <url><loc>https://jordismit.com/My-dino/about/</loc></url>
+   <url><loc>https://jordismit.com/My-dino/about/nl/</loc></url>
+   ```
+
+3. In Google Search Console (property `jordismit.com`): submit
+   `https://jordismit.com/My-dino/sitemap.xml` and ask for indexing of the three addresses.
+4. In the GitHub settings of this repository: description, the live address as "Website",
+   topics (e.g. `game`, `kids`, `dinosaurs`, `threejs`, `pwa`).
+
+Checking a preview after a deploy: `curl -s <live>/ | grep og:` and
+`curl -sI <live>/assets/share.jpg`; the validators are https://validator.schema.org/ and
+https://search.google.com/test/rich-results (JSON-LD), and the sharing debuggers of the
+networks (they cache the picture: a changed `share.jpg` needs a re-scrape there).
+
+**How the pictures were made** (December 2026, to redo them when the look changes): a save
+with three dinosaurs put into `localStorage` (`my-dino-save-v1`; adult T. rex with the party
+hat, kid Triceratops, baby Stegosaurus, valley, day, balloons and two flower beds), the game
+opened with `?autostart=1&q=1&nosw=1&open=1` in headless Chromium at 1200 × 630 with
+`deviceScaleFactor: 2`, then from the console: hide `#hud`, `game.world.zoom = 1.75`, each
+actor `stop()`, `pos` / `heading` set by hand (three-quarter views; a camera this high makes
+frontal dinosaurs look squat), `idleFor = 30`, `lookTarget = game.camera.position`,
+`lookTime = 30`; wait 5 s for the zoom to ease in (software rendering is slow), screenshot,
+scale to 1200 × 630 with PIL, JPEG quality 84 (109 kB). The about pictures the same way at
+960 × 640 × 2 with the HUD on: `eggs.jpg` is a new game (no save) cropped around the nest,
+`wish.jpg` has `game.wishes.start(actor, 'food', 'fern')` at zoom 1.4, `night.jpg` is
+`game.setNight(true)` with `&fast=4`, taken once `game.actors.every((a) => a.asleep)`.
 
 ## Saves must outlive versions
 
