@@ -27,6 +27,7 @@ import { Sights } from './world/sights.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 /**
@@ -1148,6 +1149,7 @@ export class Game {
       if (!P) return;
       P.moved += Math.hypot(e.clientX - P.x, e.clientY - P.y);
       P.x = e.clientX; P.y = e.clientY;
+      if (P.hist) { P.hist.push({ x: P.x, y: P.y, t: performance.now() }); if (P.hist.length > 12) P.hist.shift(); } // a flick (#50)
     });
     const up = (e) => this._up(e);
     el.addEventListener('pointerup', up);
@@ -1246,17 +1248,12 @@ export class Game {
           this.audio.sfx('pop', { gain: 0.7 });
         }
         else if (it.kind === 'stick') { this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again
-        else {
-          const dx = ray.direction.x + rand(-0.35, 0.35), dz = ray.direction.z;
-          const n = Math.hypot(dx, dz) || 1;
-          it.item.kick(dx / n, dz / n, rand(4, 6), rand(4, 5.5));
-          this.audio.sfx('boing');
-        }
+        else if (it.kind === 'ball') this._startFlick(P, 'ball'); // thrown when the finger lets go (#50)
         return;
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
-    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand') { this.visit.toss(); return; } // catch: any touch throws (#45)
+    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand') { this._startFlick(P, 'vball'); return; } // catch: any touch throws (#45), a big flick far (#50)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
@@ -1288,6 +1285,7 @@ export class Game {
       this._decorChanged();
       return;
     }
+    if (P.kind === 'ball' || P.kind === 'vball') { this._flick(P); return; }
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
     if (this.mode === 'dress') {
@@ -1306,6 +1304,70 @@ export class Game {
     }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
+  }
+
+  // ------------------------------------------------------------ throwing the ball (#50)
+  _startFlick(P, kind) { P.kind = kind; P.x0 = P.x; P.y0 = P.y; P.hist = [{ x: P.x, y: P.y, t: performance.now() }]; }
+
+  /**
+   * The finger that held the ball let go. The ball goes the way the finger went, further for a
+   * faster flick; a tap (no flick at all) is a short throw away into the park. Every throw is
+   * fetched, so there is nothing to get right. In a close-up a tap or a small flick is catch; a big
+   * flick up the screen throws far: the close-up ends and that dinosaur runs after it.
+   */
+  _flick(P) {
+    const H = window.innerHeight || 1, now = performance.now(), hist = P.hist ?? [];
+    const s = hist.find((h) => now - h.t <= 140) ?? hist[hist.length - 1] ?? { x: P.x, y: P.y, t: now };
+    const dt = Math.max(0.03, (now - s.t) / 1000);
+    const v = Math.hypot(P.x - s.x, P.y - s.y) / dt / H; // screens a second, at the end of the flick
+    let sx = (P.x - P.x0) / H, sy = (P.y - P.y0) / H; // the whole flick
+    const len = Math.hypot(sx, sy);
+    // (a long swipe counts as much as a fast one: a small child drags slowly, and that is a big throw too)
+    const power = Math.max(v, len * 3.5);
+    if (P.kind === 'vball') {
+      if (sy < -0.12 && (len > 0.25 || (len > 0.12 && v > 1.5)) && this.visit.actor) this._throwFromCloseUp(sx, sy, power);
+      else this.visit.toss();
+      return;
+    }
+    if (len < 0.03) { sx = rand(-0.3, 0.3); sy = -1; } // a tap: away into the park
+    const [dx, dz] = this._screenToGround(sx, sy);
+    const [speed, up] = this._throwSpeed(clamp(0.3 + 0.3 * power, 0.3, 1.05));
+    if (this.items.throwBall(dx, dz, speed, up)) this.audio.sfx('whoosh');
+  }
+
+  /**
+   * How hard to throw for the ball to fly and roll this share of the park's depth (a small park
+   * gets a gentle throw that can be watched rolling, a big one a long throw): about 0.45 s in the
+   * air and the rest rolled.
+   */
+  _throwSpeed(share) {
+    const dist = 2 * this.world.bounds.rz * share;
+    const speed = clamp(dist / 1.3, 2.5, 15);
+    return [speed, 2.6 + speed * 0.2];
+  }
+
+  /** A flick on the screen as a way across the ground: right is right, up the screen is away. */
+  _screenToGround(sx, sy) {
+    const f = this.camera.getWorldDirection(_v); f.y = 0; f.normalize();
+    const dx = -f.z * sx + f.x * -sy, dz = f.x * sx + f.z * -sy, n = Math.hypot(dx, dz) || 1;
+    return [dx / n, dz / n];
+  }
+
+  /** A big flick in the close-up: the close-up ends and its dinosaur fetches the ball from the park. */
+  _throwFromCloseUp(sx, sy, v) {
+    const a = this.visit.actor;
+    this.visit._dropBall(false);
+    this.hud.closeTray();
+    if (this.mode !== 'play' || a.removed) return;
+    // the park's ball starts where the close-up ball was: between the dinosaur and the camera
+    const t = _v.copy(this.camera.position).sub(a.pos).setY(0).normalize();
+    const p = this.world.clamp(a.pos.clone().addScaledVector(t, a.reach + 1), 0.8);
+    const b = this.items.spawnBall(p);
+    b.pos.set(p.x, 1.2, p.z); b.vel.set(0, 0, 0);
+    const [dx, dz] = this._screenToGround(sx, sy);
+    const [speed, up] = this._throwSpeed(clamp(0.6 + 0.2 * v, 0.6, 1.05));
+    this.items.throwBall(dx, dz, speed, up, a);
+    this.audio.sfx('whoosh');
   }
 
   _pointers(dt) {

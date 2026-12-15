@@ -492,6 +492,26 @@ dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampolin
 (ball). A toy claims its user (`claimedBy` / `user` / `carrier`) and lets go by itself when
 the actor's `toy` or state no longer matches, so a tap or a call never leaves a toy stuck.
 
+**Fetch with the ball (#50).** A touch on the ball no longer kicks it: `Game._startFlick` keeps
+the finger's last moves and `Game._flick` throws on release. Power = max(speed at the end of
+the flick in screens/s, 3.5 × its length in screens): a small child drags slowly, and a long
+slow drag is a big throw too. A tap throws a short way into the park. `_screenToGround` maps
+the flick to the ground (right is right, up the screen is away). `_throwSpeed(share)` turns
+the throw into "fly and roll this share of the park's depth" (about 1.3 s of motion per metre
+budget), so a one-baby park (3 m deep) gets a gentle throw you can watch roll and a big park a
+long one; a fixed 9 m/s throw hit the back edge in 0.1 s and pinged straight back. A thrown
+ball (`Ball.thrown`) rolls with half the friction, and the park edge stops it instead of
+bouncing it back. `Items.throwBall` picks the fetcher (given; else one that wishes for the
+ball; else the nearest that is not eating, sleeping, carrying, squabbling … – a little gesture
+does not count) and marks a ball wish as brought. `Actor._goFetchBall` → state `fetchball`
+(the target follows the rolling ball; not picked up in its first 0.8 s, and low enough for a
+baby to reach) → `_carryHome` (shared with the stick) → `Ball.drop` at the front, 15 s left
+alone by the dribblers (`waitT`). Nobody fetched it in 25 s: it is just a ball again. A fresh
+ball from the tray lands near the front.
+In the close-up a big flick up the screen (longer than a quarter screen, or an eighth and
+fast) is not catch but `_throwFromCloseUp`: the close-up ends, the park ball starts in front of
+the dinosaur, and that dinosaur runs after it (owner's choice: "if it is feasible, yes").
+
 ## Squabbles and small ouches (`src/dino/care.js`)
 
 - `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases

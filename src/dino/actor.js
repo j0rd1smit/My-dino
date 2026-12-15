@@ -353,6 +353,8 @@ export class Actor {
     if (bub) { this._goChase(bub); return; }
     const stick = G.items.findStick(this);
     if (stick) { this._goFetch(stick); return; }
+    const thrown = G.items.findThrownBall(this);
+    if (thrown) { this._goFetchBall(thrown); return; }
     const tramp = G.items.findTrampoline(this);
     if (tramp && (this.cool.tramp ?? 0) <= 0 && (D.needs.fun < 0.95 || Math.random() < 0.6)) { this._goBounce(tramp); return; }
     const ball = G.items.findToy(this);
@@ -482,20 +484,37 @@ export class Actor {
     this.goTo(stick.pos, { run: true, arrive: this.reach * 0.75, state: 'fetch', then: () => {
       if (stick.gone || stick.carrier || stick.claimedBy !== this) { this.toy = null; this.setState('idle'); this.idleFor = 0.5; return; }
       stick.carrier = this;
-      this.game.audio.sfx('pop', { gain: 0.5 });
-      const b = this.game.world.bounds;
-      // to the child's side of the park (but not into a present that stands there)
-      const home = this.game.items.clearSpot(new V3(clamp(this.pos.x * 0.35, -b.rx * 0.5, b.rx * 0.5), 0, b.rz * 0.82), this.radius, this.radius * 0.6);
-      this.goTo(home, { run: true, arrive: 0.25, state: 'carry', then: () => {
-        // "here you are!"
-        this.faceCamera();
-        this.setState('idle'); this.idleFor = 3.2;
-        this.toy = null;
-        if (stick.carrier === this) stick.drop(this);
-        this.play('cheer', true); this.play('hop');
-        this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.3);
-        if (!this.game.wishes.did(this, 'play', 'stick')) this.reward('play', 2, 36);
-      } });
+      this._carryHome(stick, 'stick');
+    } });
+  }
+
+  /** Run after the ball the child threw (#50): it may still be rolling, so the target moves along. */
+  _goFetchBall(ball) {
+    ball.claimedBy = this;
+    this.toy = ball;
+    if (this.emote) { this.emote.end?.(this); this.emote = null; this.emoteQueue.length = 0; }
+    this.setState('fetchball');
+    this.run = true; this.arriveR = this.reach * 0.5; this.onArrive = null;
+    this.target = new V3(ball.pos.x, 0, ball.pos.z);
+    this.lookTarget = ball.pos; this.lookTime = 6;
+    this.say('chirp');
+  }
+
+  /** Got it (the stick or the ball): carry it to the child's side of the park and put it down there. */
+  _carryHome(toy, kind) {
+    this.game.audio.sfx('pop', { gain: 0.5 });
+    const b = this.game.world.bounds;
+    // (but not into a present that stands there)
+    const home = this.game.items.clearSpot(new V3(clamp(this.pos.x * 0.35, -b.rx * 0.5, b.rx * 0.5), 0, b.rz * 0.82), this.radius, this.radius * 0.6);
+    this.goTo(home, { run: true, arrive: 0.25, state: 'carry', then: () => {
+      // "here you are!"
+      this.faceCamera();
+      this.setState('idle'); this.idleFor = 3.2;
+      this.toy = null;
+      if (toy.carrier === this) toy.drop(this);
+      this.play('cheer', true); this.play('hop');
+      this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.3);
+      if (!this.game.wishes.did(this, 'play', kind)) this.reward('play', 2, 36);
     } });
   }
 
@@ -712,6 +731,19 @@ export class Actor {
         } else if (this.stateT > 9) { this.stop(); this.setState('idle'); this.idleFor = 1; }
         break;
       }
+      case 'fetchball': {
+        const b = this.toy;
+        if (!b || b.gone || G.night || b.carrier || b.claimedBy !== this || this.stateT > 20) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; break; }
+        this.target = new V3(b.pos.x, 0, b.pos.z);
+        this.lookTarget = b.pos; this.lookTime = 0.5;
+        P.tailWag = 1;
+        // (not out of the air the moment it leaves the hand: it has to fly first)
+        if (b.age > 0.8 && this.distTo(b.pos) < this.reach + b.radius + 0.3 && b.pos.y < Math.max(this.model.dims.height * this.model.scale * 0.8, b.radius + 0.25)) { // (lying or rolling: a baby gets it too)
+          b.carrier = this; b.claimedBy = null;
+          this._carryHome(b, 'ball');
+        }
+        break;
+      }
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
         P.tailWag = 1;
@@ -798,7 +830,7 @@ export class Actor {
         turnTo = Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
         want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase') {
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }

@@ -189,6 +189,28 @@ check('catch: the snout bumps the ball back and a touch anywhere throws it again
 await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); game.visit.ball.n = 4; window.__wd = game.wishes.done; return game.visit.toss(); })()');
 await until('game.visit.ball?.n === 5', 30000);
 check('…five in a row fulfils a wish for the ball', await state('game.wishes.done === window.__wd + 1 && !game.wishes.of(game.actors[0])'));
+// fetch (#50): a big flick up the screen in the close-up throws far: the close-up ends and this dinosaur runs after it
+await until('game.visit.ball?.phase === "hand"', 30000);
+await page.mouse.move(600, 560); await page.mouse.down();
+for (let i = 1; i <= 4; i++) await page.mouse.move(600, 560 - i * 90);
+await page.mouse.up();
+check('fetch: a big flick in the close-up throws far, the close-up ends and it runs after the ball', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'));
+await until('game.items.balls[0] && !game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
+check('…and brings it back to the front', await state('game.items.balls[0].pos.z > game.world.bounds.rz * 0.3'), `(z ${await state('game.items.balls[0].pos.z.toFixed(2) + " of " + game.world.bounds.rz.toFixed(2)')})`);
+{ // in the park: a flick on the ball throws it the way the finger went, and a ball wish is done when it comes back
+  await state('(() => { const a = game.actors[0]; a.stop(); a.setState("idle"); a.idleFor = 30; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); window.__wd = game.wishes.done; const b = game.items.balls[0]; if (b.pos.z > game.world.bounds.rz * 0.6) b.pos.z = game.world.bounds.rz * 0.4; return 1; })()');
+  await until('game.items.balls[0].idle > 0.3');
+  const [bx, by] = await state('(() => { const p = game.items.balls[0].pos.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+  await state('(() => { window.__p0 = game.items.balls[0].pos.clone(); window.__far = 0; const i = setInterval(() => { const b = game.items.balls[0]; if (!b) return clearInterval(i); window.__far = Math.max(window.__far, Math.hypot(b.pos.x - window.__p0.x, b.pos.z - window.__p0.z)); }, 50); setTimeout(() => clearInterval(i), 60000); return 1; })()');
+  const what = await state(`JSON.stringify({ mode: game.mode, held: game.held?.id ?? null, item: game.items.pick(game._ray(${bx}, ${by}))?.kind ?? null, el: document.elementFromPoint(${bx}, ${by})?.id || document.elementFromPoint(${bx}, ${by})?.className, open: game.hud.open })`);
+  await page.mouse.move(bx, by); await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(bx, by - i * 50);
+  await page.mouse.up();
+  check('…a flick on the ball in the park throws it, and the one that wished for it runs after it', await state('game.items.balls[0].thrown && game.items.balls[0].claimedBy === game.actors[0]'), `(at ${Math.round(bx)},${Math.round(by)} ${what} → ${await state('JSON.stringify({ thrown: game.items.balls[0].thrown, by: game.items.balls[0].claimedBy?.data.sp ?? null, st: game.actors[0].state })')})`);
+  await until('!game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
+  check('…it flies away into the park, comes back, and the wish is done', await state('window.__far > game.world.bounds.rz * 0.8 && game.wishes.done === window.__wd + 1'), `(${await state('window.__far.toFixed(1) + " m away in a park " + (2 * game.world.bounds.rz).toFixed(1) + " m deep; wish done: " + (game.wishes.done === window.__wd + 1)')})`);
+  await state('(game.items.clear(), 1)');
+}
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
@@ -225,7 +247,7 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
   await until('game.items.poops[0]?.phase === "beetle"');
   await state('(game.items.poops[0].t = 40, 1)');
   await until('game.items.poops.length === 0');
-  check('a pile nobody cleans up is rolled away by a dung beetle', await state('game.save.flowers === 1 && game.save.stars === window.__st + 1'));
+  check('a pile nobody cleans up is rolled away by a dung beetle', await state('game.save.flowers === 1 && game.save.stars === window.__st + 1'), `(${await state('JSON.stringify({ flowers: game.save.flowers, stars: game.save.stars - window.__st, states: game.actors.map((a) => a.state), ball: game.items.balls.length })')})`);
   await state('(game.save.stars = 0, game._updateMeter(), 1)');
 }
 await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)'); // (the first baby grows fast: keep it a baby until the test asks it to grow)

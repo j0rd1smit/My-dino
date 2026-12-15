@@ -207,11 +207,28 @@ class Ball {
     this.items = items; this.type = 'ball';
     this.radius = 0.36;
     this.pos = pos.clone(); this.pos.y = 3.5;
-    this.vel = new V3(rand(-1, 1), 0, rand(-1, 1));
+    this.vel = new V3(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); // (lands about where it was put: the front, to be thrown)
     this.mesh = makeItemMesh('ball');
     this.mesh.scale.setScalar(this.radius);
     this.gone = false; this.age = 0; this.idle = 0;
+    // fetch (#50): thrown = it flew from the child's flick and somebody should bring it back
+    this.thrown = false; this.claimedBy = null; this.carrier = null; this.waitT = 0;
     items.game.scene.add(this.mesh);
+  }
+
+  /** Thrown by the child: it flies, bounces and rolls a long way, and a dinosaur fetches it. */
+  throw(dx, dz, speed, up) {
+    this.vel.set(dx * speed, up, dz * speed);
+    this.thrown = true; this.claimedBy = null; this.carrier = null; this.idle = 0; this.waitT = 0; this.age = 0;
+  }
+
+  /** Brought back: it is put down at the child's feet and stays there a while, ready for the next throw. */
+  drop(a) {
+    this.carrier = null; this.thrown = false; this.claimedBy = null;
+    a.mouthPos(this.pos); this.pos.y = Math.max(this.pos.y, this.radius);
+    this.vel.set(Math.sin(a.heading) * 1.2, 1.5, Math.cos(a.heading) * 1.2); // a little push towards the child
+    this.mesh.scale.setScalar(this.radius);
+    this.idle = 0; this.waitT = 15;
   }
 
   kick(dx, dz, speed, up) {
@@ -221,14 +238,28 @@ class Ball {
 
   update(dt) {
     const g = this.items.game, w = g.world;
-    this.age += dt;
+    this.age += dt; this.waitT -= dt;
+    if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
+    if (this.carrier) {
+      const a = this.carrier;
+      if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.vel.set(0, 0, 0); this.mesh.scale.setScalar(this.radius); }
+      else { // held in the mouth
+        a.mouthPos(this.pos);
+        const r = Math.min(this.radius, Math.max(0.13, a.model.dims.headLen * a.model.scale * 0.42));
+        this.pos.y -= r * 0.4;
+        this.mesh.position.copy(this.pos);
+        this.mesh.scale.setScalar(r);
+        return;
+      }
+    }
+    if (this.thrown && this.age > 25 && !this.claimedBy) this.thrown = false; // nobody came: just a ball again
     this.vel.y -= 13 * dt;
     this.pos.addScaledVector(this.vel, dt);
     if (this.pos.y < this.radius) {
       this.pos.y = this.radius;
       if (this.vel.y < -1.2) { this.vel.y *= -0.62; if (this.vel.y > 1.5) g.audio.sfx('bounce', { gain: Math.min(1, this.vel.y / 5) }); }
       else this.vel.y = 0;
-      const f = Math.exp(-dt * 1.4);
+      const f = Math.exp(-dt * (this.thrown ? 0.7 : 1.4)); // a thrown ball rolls a long way
       this.vel.x *= f; this.vel.z *= f;
     }
     // bounce off the edge of the play area
@@ -239,7 +270,9 @@ class Ball {
       const s = 1 / Math.sqrt(k);
       this.pos.x *= s; this.pos.z *= s;
       const vn = this.vel.x * n.x + this.vel.z * n.z;
-      if (vn > 0) { this.vel.x -= 1.7 * vn * n.x; this.vel.z -= 1.7 * vn * n.z; }
+      // (a thrown ball rolls out against the edge and stays there to be fetched; a kicked one bounces back into play)
+      const e = this.thrown ? 1.2 : 1.7;
+      if (vn > 0) { this.vel.x -= e * vn * n.x; this.vel.z -= e * vn * n.z; if (this.thrown) { this.vel.x *= 0.6; this.vel.z *= 0.6; } }
     }
     // roll
     const sp = Math.hypot(this.vel.x, this.vel.z);
@@ -588,6 +621,32 @@ export class Items {
     return t && !t.gone && t.landed && (!t.user || t.user === actor) ? t : null;
   }
 
+  /** A ball the child threw, if nobody else is already running after it (#50). */
+  findThrownBall(actor) {
+    const b = this.balls[0];
+    return b && !b.gone && b.thrown && !b.carrier && (!b.claimedBy || b.claimedBy === actor) ? b : null;
+  }
+
+  /**
+   * The child flicked the ball (#50): it flies the way of the flick, and one dinosaur runs after it:
+   * the one given (from a close-up), else one that wishes for the ball, else the nearest free one.
+   */
+  throwBall(dx, dz, speed, up, fetcher = null) {
+    const G = this.game, b = this.balls[0];
+    if (!b || b.gone) return null;
+    b.throw(dx, dz, speed, up);
+    G.wishes.brought('ball'); // the child brought it into play: a wish for the ball can be fulfilled
+    if (!fetcher) {
+      const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav']; // (a little gesture is no reason not to run)
+      const free = G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !BLOCKED.includes(a.state));
+      const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ball'; });
+      fetcher = wish ?? free.reduce((m, a) => (!m || a.distTo(b.pos) < m.distTo(b.pos) ? a : m), null);
+    }
+    if (fetcher) fetcher._goFetchBall(b);
+    for (const a of G.actors) if (!a.busy && !a.asleep && a !== fetcher) { a.lookTarget = b.pos; a.lookTime = 3; }
+    return b;
+  }
+
   /** The stick, if it lies about and nobody else is fetching it. */
   findStick(actor) {
     const s = this.sticks[0];
@@ -611,11 +670,13 @@ export class Items {
 
   spawnBall(pos = null) {
     const w = this.game.world;
-    const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.4, w.bounds.rx * 0.4), 0, rand(-w.bounds.rz * 0.2, w.bounds.rz * 0.5));
+    // (a fresh one lands near the front, where it is easy to flick: #50)
+    const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.3, w.bounds.rx * 0.3), 0, rand(w.bounds.rz * 0.3, w.bounds.rz * 0.6));
     w.clamp(p, 0.8);
     if (this.balls.length) { // only one ball: throw the existing one back in
       const b = this.balls[0];
-      b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-1.5, 1.5), 0, rand(-1.5, 1.5)); b.age = 0; b.idle = 0;
+      b.carrier = null; b.thrown = false; b.claimedBy = null; b.mesh.scale.setScalar(b.radius);
+      b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); b.age = 0; b.idle = 0;
     } else this.balls.push(new Ball(this, p));
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.2, 0.9));
     return this.balls[0];
@@ -657,7 +718,7 @@ export class Items {
 
   findToy(actor) {
     const b = this.balls[0];
-    if (b && !b.gone && b.idle < 12) return b;
+    if (b && !b.gone && b.idle < 12 && !b.thrown && !b.carrier && b.waitT <= 0) return b;
     void actor;
     return null;
   }
@@ -673,7 +734,7 @@ export class Items {
       if (d2 < r * r && t < bt) { bt = t; best = { kind, item }; }
     };
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
-    for (const b of this.balls) if (!b.gone) test(b, b.radius * 1.5 + 0.1, 'ball');
+    for (const b of this.balls) if (!b.gone && !b.carrier) test(b, b.radius * 1.5 + 0.1, 'ball');
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
