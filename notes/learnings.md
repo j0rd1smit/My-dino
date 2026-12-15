@@ -408,3 +408,17 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - Billing fact: standard GitHub-hosted runners are free for public repositories (0 billable
   ms over all 52 runs, per `…/actions/runs/<id>/timing`). The reasons to stay lean are latency,
   false alarms and session time, not the bill.
+
+## The menu redesign's review (#52, December 2026)
+
+- **A button that shows a face must open that face.** The door drew whoever stood nearest
+  when an event last fired, but opened whoever stood nearest at the tap: they walk, so it went
+  to somebody else. A picture on a button is a promise; keep the thing it shows (`doorActor`).
+- **Old fixes outlive their reason.** `hint` folded open trays "because a tray hides the other
+  buttons". With pockets nothing is hidden any more, and the fold only snatched a pocket away
+  while he was choosing. When a layout changes, re-read every workaround that names it.
+- **Hidden layout reads as zero.** At night the ledge is `display:none`, so the bottom inset
+  measured 24 px and a rotation then parked the camera behind the ledge for the morning. Keep
+  the last real measurement for anything sized from an element that can disappear.
+- **Floating buttons need a no-fly zone.** The watering can, placed beside the flowers, landed
+  on an open pocket's pictures; it now hides while a pocket is open.
