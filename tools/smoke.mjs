@@ -153,6 +153,11 @@ await page.waitForTimeout(800);
 check('dress-up opens', await state('(game.hud._cat("dress"), game.mode)') === 'dress');
 await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
+await state('game.wear("party")');
+check('…a second tap on it shows it off and keeps it on (#49)', await state('game.actors[0].data.outfit.hat') === 'party');
+await state('game.wear("none")');
+check('…only "nothing" takes it off', await state('game.actors[0].data.outfit.hat') === null);
+await state('game.wear("party")');
 await state('game.hud.closeTray()');
 // a wish for a certain piece: another piece does nothing for it, that piece is a star
 await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.save.open.dress = true, window.__st2 = game.save.stars, window.__wd = game.wishes.done, game.wishes.off = true, 1)');
@@ -337,6 +342,7 @@ check('…and only then is the saved present cleared', await state('game.save.pe
 await state('(game.hud.closeTray(), 1)');
 await until('game.mode === "play" && game.arrivals.length === 0');
 check('the first gift box (the binoculars came by the clock in this run) is a hat: dress-up arrives', await state('game.save.unlocked.includes("cowboy") && !game.hud.cats.dress.hidden && game.hud.cats.place.hidden && game.hud.albumBtn.hidden'));
+check('his binoculars and the dinosaurs\' pair are one thing: no second binoculars gift (#48)', await state('import("./src/game.js").then((m) => game.save.unlocked.includes("look") && game.outfitsOwned.includes("binocs") && !m.UNLOCK_ORDER.includes("binocs"))'));
 
 // a new dinosaur is earned by raising the baby: when it has grown, a nest of eggs arrives (no stars involved)
 check('no nest while the baby is still a baby', await state('game._eggDue() === false && game.actors[0].stage === 0'));

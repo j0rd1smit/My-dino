@@ -46,13 +46,14 @@ const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
- * The first three open a button each: `look` is the child's own binoculars, the first hat
+ * The first three open a button each: `look` is the child's own binoculars (and with them the
+ * dinosaurs' pair in the dress-up box, #48: two gifts that looked alike confused a child), the first hat
  * brings dress-up, the first decoration brings the place tray (notes/game-loop.md).
  * The species' favourite things (the pond among them) are not in here: those are earned by
  * a dinosaur growing up (dino/favourites.js).
  */
 export const UNLOCK_ORDER = [
-  'look', 'cowboy', 'flowerbed', 'binocs', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
+  'look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
@@ -114,6 +115,7 @@ export class Game {
     this.wishes = new Wishes(this);
     this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
     this.arrivals = []; this.arriveT = 0; // buttons that have just been earned and still have to pop in
+    this.quietArrivals = new Set(); // … of those, the ones that pop in without the pointing hand
     if (this.params.get('open')) for (const k of OPEN_KEYS) this.save.open[k] = true; // ?open=1: every button at once (for tests and screenshots)
     this.held = null; // { id, t }: a food the child has taken from the tray and not given to anybody yet
     this.sights = new Sights(this); // far things to find with the binoculars
@@ -562,7 +564,10 @@ export class Game {
       this.persist();
       return;
     }
-    this.openUp(OUTFITS[id] ? 'dress' : TOY_IDS.includes(id) ? 'toys' : 'place');
+    // a new piece goes straight onto a dinosaur, so the dress-up button arrives without the
+    // pointing hand: following the hand used to mean tapping that piece again (#49)
+    if (OUTFITS[id] && this.openUp('dress')) this.quietArrivals.add('dress');
+    else this.openUp(OUTFITS[id] ? 'dress' : TOY_IDS.includes(id) ? 'toys' : 'place');
     if (OUTFITS[id]) {
       const awake = this.actors.filter((a) => !a.asleep);
       const a = this.selected && !this.selected.asleep && !this.selected.removed ? this.selected : pick(awake.length ? awake : this.actors);
@@ -600,7 +605,8 @@ export class Game {
   }
 
   // ----------------------------------------------------------- HUD actions
-  get outfitsOwned() { return Object.keys(OUTFITS).filter((id) => STARTER_OUTFITS.includes(id) || this.save.unlocked.includes(id)); }
+  // (the dinosaurs' binoculars come with his own: one thing, not two gifts that look alike, #48)
+  get outfitsOwned() { const U = this.save.unlocked; return Object.keys(OUTFITS).filter((id) => STARTER_OUTFITS.includes(id) || U.includes(id) || (id === 'binocs' && U.includes('look'))); }
   get themesOwned() { return Object.keys(THEMES).filter((id) => id === 'valley' || this.save.unlocked.includes(id)); }
   get toysOwned() { return TOY_IDS.filter((id) => STARTER_TOYS.includes(id) || this.save.unlocked.includes(id)); }
   get decorOwned() { return DECOR_IDS.filter((id) => STARTER_DECOR.includes(id) || this.save.unlocked.includes(id)); }
@@ -916,7 +922,12 @@ export class Game {
     if (id === 'none') { o.hat = o.eyes = o.neck = null; } else {
       const slot = OUTFITS[id]?.slot;
       if (!slot) return;
-      o[slot] = o[slot] === id ? null : id;
+      if (o[slot] === id) { // already on: a tap shows it off, it never takes it off (only "nothing" does: #49)
+        this.fx.sparkle(a.bubbleAnchor(), 6, 0.5);
+        a.play(pick(['spin', 'cheer', 'hop']), true);
+        return;
+      }
+      o[slot] = id;
     }
     applyOutfit(a.model, o);
     const p = a.bubbleAnchor();

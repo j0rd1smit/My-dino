@@ -152,7 +152,7 @@ can reach it.
   things owed from earlier. A park from before this existed is paid its grown-ups' things
   one at a time, with a pause of ¾ minute after each, so every thing gets its moment.
 - **The pond** was a gift-box decoration before. It no longer is (favourite things are
-  their own currency: 25 things are left in the boxes). A park that already has the pond
+  their own currency: 24 things are left in the boxes; the dinosaurs' binoculars come with his own, #48). A park that already has the pond
   keeps it; a Spinosaurus that grows up there gets no second one, it simply uses it.
 - Nothing is ever dirty or broken by it: the mud is shaken off at once (washing is its own
   issue), the leaves and ferns stay.

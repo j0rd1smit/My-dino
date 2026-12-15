@@ -165,7 +165,7 @@ export class Hud {
     b.addEventListener('pointerdown', calm, { once: true });
     setTimeout(calm, 30000);
     // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
-    if (b.parentNode === this.bar && !this.open && key !== 'visit') { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
+    if (b.parentNode === this.bar && !this.open && key !== 'visit' && !this.game.quietArrivals?.delete(key)) { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
   }
 
   /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
