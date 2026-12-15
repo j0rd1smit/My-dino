@@ -676,7 +676,7 @@ export function buildDino(spec) {
   const anchors = {
     hat: { bone: B.head, pos: hl(0, hatY, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone() },
     glasses: { bone: B.head, pos: hl(0, ey, E.t * H.len).sub(headJoint), halfWidth: ex, eyeR: E.r, up: hu.clone(), fwd: hf.clone() },
-    neck: (() => { const r = spine.atS(lerp(sChest, 1, spec.scarfAt ?? 0.72)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y, r.z), w: r.w, ht: r.ht, hb: r.hb, tan: new V3(0, r.ty, r.tz) }; })(),
+    neck: (() => { const r = spine.atS(lerp(sChest, 1, spec.scarfAt ?? 0.72)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y, r.z), w: r.w, ht: r.ht, hb: r.hb, head: H.len, tan: new V3(0, r.ty, r.tz) }; })(),
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
   };
   for (const k of ['neck', 'back']) anchors[k].pos.sub(bones[anchors[k].bone].pos);

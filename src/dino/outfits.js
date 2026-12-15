@@ -118,9 +118,14 @@ function ringAroundNeck(a, thick, hex, lift = 1.0) {
   return g;
 }
 
+// Neck wear is sized from the *thin* side of the neck, and never bigger than suits the head.
+// The half-width alone made a tyre of the scarf on a wide, flat neck (Ankylosaurus: twice as
+// wide as high) and a horse collar on a neck that is nearly the body (Triceratops).
+const pieceSize = (a) => Math.max(Math.min(a.w, (a.ht + a.hb) / 2, (a.head ?? 9) * 0.3), 0.06);
+
 const NECK = {
   bow(a) {
-    const s = Math.max(a.w, 0.06);
+    const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.14, 0xe8425a);
     const y = -a.hb - s * 0.05;
     const red = M(0xe8425a);
@@ -129,20 +134,20 @@ const NECK = {
     return g;
   },
   scarf(a) {
-    const s = Math.max(a.w, 0.06);
+    const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.34, 0x3fa0e8, 1.02);
     g.add(mesh(new THREE.BoxGeometry(s * 0.5, s * 1.5, s * 0.16), M(0x3fa0e8), [s * 0.55, -a.hb - s * 0.55, s * 0.15], [0.2, 0, -0.25]));
     g.add(mesh(new THREE.BoxGeometry(s * 0.5, s * 0.22, s * 0.17), M(0xffffff), [s * 0.67, -a.hb - s * 1.0, s * 0.24], [0.2, 0, -0.25]));
     return g;
   },
   medal(a) {
-    const s = Math.max(a.w, 0.06);
+    const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.1, 0x3f7fe0);
     g.add(mesh(new THREE.CylinderGeometry(s * 0.42, s * 0.42, s * 0.1, 20), M(0xffcf3f, { metalness: 0.6, roughness: 0.3 }), [0, -a.hb - s * 0.5, s * 0.15], [Math.PI / 2, 0, 0]));
     return g;
   },
   binocs(a) { // a pair of binoculars on a strap, for a dinosaur that likes to look far
-    const s = Math.max(a.w, 0.06);
+    const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.07, 0x6b4a2e);
     const y = -a.hb - s * 0.55, z = s * 0.2;
     const body = M(0x2f3a4d, { roughness: 0.5 }), lens = M(0x7fd0ff, { roughness: 0.1, metalness: 0.2 }), rim = M(0xffcf3f, { metalness: 0.5, roughness: 0.35 });
@@ -155,14 +160,22 @@ const NECK = {
     return g;
   },
   flowers(a) {
-    const s = Math.max(a.w, 0.06);
+    const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.08, 0x4fa64a);
     const cols = [0xff8fc0, 0xffd23f, 0xffffff, 0xff7a5a, 0xc58bff];
-    const n = 12;
-    const ry = (a.ht + a.hb) / 2 + s * 0.05;
-    for (let i = 0; i < n; i++) {
-      const th = (i / n) * Math.PI * 2;
-      g.add(mesh(new THREE.SphereGeometry(s * 0.26, 8, 6), M(cols[i % cols.length]), [Math.cos(th) * (a.w + s * 0.05), Math.sin(th) * ry, 0], [0, 0, 0], [1, 1, 0.7]));
+    const rx = a.w + s * 0.05, ry = (a.ht + a.hb) / 2 + s * 0.05;
+    // one flower every 0.55 s along the ring: a wide, flat neck takes more than twelve
+    const N = 96, arc = [0];
+    for (let i = 1; i <= N; i++) {
+      const t0 = ((i - 1) / N) * Math.PI * 2, t1 = (i / N) * Math.PI * 2;
+      arc.push(arc[i - 1] + Math.hypot((Math.cos(t1) - Math.cos(t0)) * rx, (Math.sin(t1) - Math.sin(t0)) * ry));
+    }
+    let n = Math.max(12, Math.round(arc[N] / (s * 0.55)));
+    if (n % cols.length === 1) n++; // or the first and the last would have the same colour
+    for (let i = 0, k = 0; i < n; i++) {
+      while (k < N && arc[k + 1] < (i / n) * arc[N]) k++;
+      const th = (k / N) * Math.PI * 2;
+      g.add(mesh(new THREE.SphereGeometry(s * 0.26, 8, 6), M(cols[i % cols.length]), [Math.cos(th) * rx, Math.sin(th) * ry, 0], [0, 0, 0], [1, 1, 0.7]));
     }
     return g;
   },
