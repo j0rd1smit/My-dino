@@ -21,7 +21,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
 | Night: everybody walks to its own bed | yes | moon / sun button |
 | Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace; **giving a second snack** is the clever way (both eat, a star). Left alone they make up. Grown-ups can switch squabbles off |
-| Binoculars: Pteranodon, dragonfly, volcano | yes | |
+| Binoculars: 14 things to find | yes | **easy**: Pteranodon in the sky, giant dragonfly, volcano (valley, desert), the moon (night), a turtle plodding behind the park · **medium**: long-necks walking over the far hill, the Pteranodon nest with a chick on the tall rock, Archaeopteryx on a dead tree, a lizard on a stone, a plesiosaur coming up for air (beach only) · **hard**: a snail on a log, an ammonite in a boulder, a little mammal that looks out of its burrow now and then (more often at night), a shooting star (night). Something a tree, a decoration or a dinosaur hides is not found. What he has found is remembered in the save (no page shows it yet). The snow has no turtle, lizard or snail |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
 | Album with spoken names and facts | yes | English / Dutch, follows the device. The pictures show the head and the front half, so every species is about as big in its card |
@@ -69,7 +69,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (77 steps), old
+Checked by machine on every push: the code loads, a full play-through works (87 steps), old
 saves still open, English and Dutch are complete, the tags for search engines and link
 previews are up to date. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.

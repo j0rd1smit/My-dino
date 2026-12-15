@@ -189,6 +189,7 @@ export class World {
     this.water = null;
     this.snow = null;
     this.smoke = [];
+    this.occluders = []; // the big things of the scenery, for `blocked()`
     this.decor = new THREE.Group();
     scene.add(this.decor);
 
@@ -247,6 +248,18 @@ export class World {
     };
     const rockA = col(T.rock[0]), rockB = col(T.rock[1]);
     const buf = new GeoBuf();
+    // every big thing remembers which triangles are its own and a ball around them: `blocked()` asks them whether
+    // something far away can be seen at all (the binoculars must not "find" what a tree is hiding)
+    const occ = this.occluders = [];
+    const big = (kind, build) => {
+      const i0 = buf.pos.length;
+      build();
+      const P = buf.pos, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (let i = i0; i < P.length; i++) { const c = i % 3; if (P[i] < lo[c]) lo[c] = P[i]; if (P[i] > hi[c]) hi[c] = P[i]; }
+      const o = { kind, i0, i1: P.length, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: 0, top: hi[1] };
+      for (let i = i0; i < P.length; i += 3) o.r = Math.max(o.r, Math.hypot(P[i] - o.x, P[i + 1] - o.y, P[i + 2] - o.z));
+      occ.push(o);
+    };
     const kinds = Object.entries(T.plants);
     const total = kinds.reduce((a, [, w]) => a + w, 0);
     const pick = () => { let r = rnd() * total; for (const [k, w] of kinds) { r -= w; if (r <= 0) return k; } return kinds[0][0]; };
@@ -261,11 +274,13 @@ export class World {
       let k = pick();
       if (front && (k === 'palm' || k === 'conifer')) k = rnd() < 0.5 ? 'fern' : 'rock';
       const depth = Math.max(0, Math.min(1, (-z + 4) / 16));
-      if (k === 'palm') palm(buf, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
-      else if (k === 'conifer') conifer(buf, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
-      else if (k === 'fern') fern(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
-      else if (k === 'bush') bush(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
-      else rock(buf, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
+      big(k, () => {
+        if (k === 'palm') palm(buf, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
+        else if (k === 'conifer') conifer(buf, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
+        else if (k === 'fern') fern(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
+        else if (k === 'bush') bush(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
+        else rock(buf, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
+      });
     }
     // grass tufts + flowers sprinkled everywhere, including the play area edge
     for (let i = 0; i < 420; i++) {
@@ -281,9 +296,9 @@ export class World {
     const hl = col(T.hills[0]), hh = col(T.hills[1]);
     for (let i = 0; i < 9; i++) {
       const x = -52 + i * 13 + rnd() * 6;
-      hill(buf, new V3(x, -0.5, -30 - rnd() * 14), 10 + rnd() * 8, 4 + rnd() * 5, rnd, hl, hh);
+      big('hill', () => hill(buf, new V3(x, -0.5, -30 - rnd() * 14), 10 + rnd() * 8, 4 + rnd() * 5, rnd, hl, hh));
     }
-    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) hill(buf, new V3(sx * (30 + i * 12 + rnd() * 6), -0.5, -14 + i * 4 - rnd() * 8), 9 + rnd() * 6, 3 + rnd() * 4, rnd, hl, hh);
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) big('hill', () => hill(buf, new V3(sx * (30 + i * 12 + rnd() * 6), -0.5, -14 + i * 4 - rnd() * 8), 9 + rnd() * 6, 3 + rnd() * 4, rnd, hl, hh));
     this.scenery = new THREE.Mesh(buf.build(), this.sceneryMat);
     this.scenery.castShadow = true;
     this.scenery.receiveShadow = true;
@@ -321,6 +336,42 @@ export class World {
       this.snow.frustumCulled = false;
       this.scene.add(this.snow);
     }
+  }
+
+  /**
+   * Is the straight line between two points cut by the scenery (a tree, a bush, a rock, a hill)?
+   * Exact and cheap: only the triangles of the few things whose ball the line passes are tested
+   * (typically a few hundred), so it can be asked a few times a second on an old tablet.
+   */
+  blocked(from, to) {
+    const P = this.scenery?.geometry.attributes.position.array;
+    if (!P) return false;
+    let dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return false;
+    dx /= len; dy /= len; dz /= len;
+    const ox = from.x, oy = from.y, oz = from.z, far = len - 0.05;
+    for (const o of this.occluders) {
+      const mx = o.x - ox, my = o.y - oy, mz = o.z - oz;
+      const t = mx * dx + my * dy + mz * dz;
+      if (t < -o.r || t > len + o.r || mx * mx + my * my + mz * mz - t * t > o.r * o.r) continue;
+      for (let i = o.i0; i < o.i1; i += 9) { // Möller–Trumbore, both faces
+        const ax = P[i], ay = P[i + 1], az = P[i + 2];
+        const e1x = P[i + 3] - ax, e1y = P[i + 4] - ay, e1z = P[i + 5] - az, e2x = P[i + 6] - ax, e2y = P[i + 7] - ay, e2z = P[i + 8] - az;
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+        const det = e1x * px + e1y * py + e1z * pz;
+        if (det > -1e-9 && det < 1e-9) continue;
+        const inv = 1 / det, sx = ox - ax, sy = oy - ay, sz = oz - az;
+        const u = (sx * px + sy * py + sz * pz) * inv;
+        if (u < 0 || u > 1) continue;
+        const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+        const v = (dx * qx + dy * qy + dz * qz) * inv;
+        if (v < 0 || u + v > 1) continue;
+        const w = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (w > 0.05 && w < far) return true;
+      }
+    }
+    return false;
   }
 
   setNight(on, instant = false) {

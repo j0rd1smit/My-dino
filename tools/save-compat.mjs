@@ -63,6 +63,15 @@ for (const file of files) {
   check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && stageForXp(d.xp) === stageForXp(now.dinos[i].xp)), at('does not survive a transfer link'));
   check(same(moved.decor, now.decor), at('decorations do not survive a transfer link'));
   check(same(moved.open, now.open), at('buttons do not survive a transfer link'));
+  check(Array.isArray(now.found) && same(moved.found, now.found), at('the things found with the binoculars do not survive a transfer link'));
+}
+
+// what was found with the binoculars is kept (a list of ids; junk in it is dropped), and travels with the save
+{
+  const s = sanitize({ v: SAVE_VERSION, dinos: [], found: ['turtle', 'moon', 'turtle', 7, null, 'Not An Id', 'x'.repeat(99)] });
+  check(same(s.found, ['turtle', 'moon']), `found list is not cleaned up: ${JSON.stringify(s.found)}`);
+  check(same((await decodeSave(await encodeSave(s))).found, ['turtle', 'moon']), 'found list does not survive a transfer link');
+  check(same(sanitize({ v: SAVE_VERSION, dinos: [] }).found, []), 'a save without a found list does not get an empty one');
 }
 
 // nonsense in the save slot must never crash the game
