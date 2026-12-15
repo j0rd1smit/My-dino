@@ -60,9 +60,20 @@ await until('game.actors.length === 1 && game.mode === "play"');
 const sp = await state('game.actors[0].data.sp');
 check('a baby hatched', !!sp, `(${sp})`);
 
-// the first wish comes by itself; with one dinosaur there is only ever one thing asked
+// a new game has no buttons: he meets his dinosaur first
+const shown = () => state('[...Object.entries(game.hud.cats).filter(([, b]) => !b.hidden).map(([k]) => k), ...(game.hud.lookBtn.hidden ? [] : ["look"]), ...(game.hud.albumBtn.hidden ? [] : ["album"])].join(" ")');
+check('a new game starts without buttons', await shown() === '');
+// the first wish comes by itself – hungry – and brings the food button; with one dinosaur there is only ever one thing asked
 await until('game.wishes.list.length === 1');
-check('the baby asks for something by itself', await state('game.wishes.max === 1 && game.wishes.asked === 1 && !!game.wishes.list[0].icon'));
+check('the baby asks for something by itself: it is hungry', await state('game.wishes.max === 1 && game.wishes.asked === 1 && game.wishes.list[0].kind === "food"'));
+await until('!game.hud.cats.food.hidden');
+check('…and the food button arrives with it', await shown() === 'food');
+// then, one at a time: a cuddle (the close-up button), play (the toy box) – and much later the moon
+const nextWish = async () => { await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.wishes.gap = 0, game.actors[0].wishAt = -1e9, 1)'); await until('game.wishes.list.length === 1'); await until('game.arrivals.length === 0'); return state('game.wishes.list[0].kind'); };
+check('the next wish is a cuddle and brings the close-up button', await nextWish() === 'cuddle' && await shown() === 'food visit');
+check('then play, with the toy box', await nextWish() === 'play' && await shown() === 'food toys visit');
+await state('(game.wishes.dayT = 200, 1)');
+check('and after a good while it gets sleepy: the moon', await nextWish() === 'sleepy' && await shown() === 'food toys visit sleep');
 // (from here on the test asks for wishes by hand)
 const wish = (kind, item = null) => state(`(() => { const W = game.wishes, a = game.actors[0]; W.off = true; for (const w of [...W.list]) W._end(w, false, true);
   a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0;
@@ -233,7 +244,8 @@ check('present opens a reward scene', await state('game.rewards.active'));
 await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself, with something new in the toy box', await state('game.save.unlocked.length === window.__un + 1'));
 await state('(game.hud.closeTray(), 1)');
-await until('game.mode === "play"');
+await until('game.mode === "play" && game.arrivals.length === 0');
+check('the first gift is his own binoculars: the button arrives', await state('game.save.unlocked[0] === "look" && !game.hud.lookBtn.hidden && game.hud.cats.dress.hidden && game.hud.albumBtn.hidden'));
 
 // a new dinosaur is earned by raising the baby: when it has grown, a nest of eggs arrives (no stars involved)
 check('no nest while the baby is still a baby', await state('game._eggDue() === false && game.actors[0].stage === 0'));
@@ -244,6 +256,8 @@ check('the baby has grown: a nest of eggs arrives', await state('game.save.stars
 await state('game.openPresent()');
 await until('!game.rewards.active && game.actors.length === 2', 90000);
 check('…and a second dinosaur hatches', await state('game.actors[1].stage === 0 && game._eggDue() === false'));
+await until('game.arrivals.length === 0');
+check('with two dinosaurs come the album and the megaphone', await state('!game.hud.albumBtn.hidden && !game.hud.cats.call.hidden'));
 
 // binoculars: the view narrows, a finger looks around, and what rests in the middle is named
 check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));

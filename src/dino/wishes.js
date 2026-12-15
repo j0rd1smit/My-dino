@@ -51,7 +51,7 @@ export class Wishes {
   _can(kind) {
     const G = this.game;
     if (kind === 'food') return G.opened('food');
-    if (kind === 'cuddle') return true;
+    if (kind === 'cuddle') return G.opened('visit');
     if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
     if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240;
     return false;
@@ -97,6 +97,12 @@ export class Wishes {
     const bag = [];
     for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest ? 2 : 0); i > 0; i--) bag.push(a);
     const a = pick(bag), N = a.data.needs;
+    // In a new game the first wishes bring the buttons, one at a time, each at the moment its
+    // reason is on screen: hungry → food, cuddle → the close-up, play → the toy box, and after
+    // a good while of play: sleepy → the moon (notes/game-loop.md, "When things arrive").
+    const intro = [['food', 'food'], ['visit', 'cuddle'], ['toys', 'play']].find(([key]) => !G.opened(key));
+    if (intro) { G.openUp(intro[0]); return this.start(a, intro[1], intro[1] === 'play' ? 'ball' : null); }
+    if (!G.opened('night') && this.dayT > 150) { G.openUp('night'); return this.start(a, 'sleepy'); }
     let kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k) && k !== a.lastWish);
     if (!kinds.length) kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k));
     if (!kinds.length) return null;
@@ -111,7 +117,7 @@ export class Wishes {
   start(actor, kind, item = null) {
     const G = this.game;
     if (this.of(actor)) return null;
-    if (kind === 'food') item ??= pick(actor.spec.likes);
+    if (kind === 'food') item ??= Math.random() < 0.7 ? actor.spec.likes[0] : pick(actor.spec.likes); // mostly its favourite: "a T. rex eats meat"
     if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
     const icon = kind === 'cuddle' ? G.icon('heart') : kind === 'sleepy' ? G.icon('moon') : G.icon(item);
     const N = actor.data.needs;

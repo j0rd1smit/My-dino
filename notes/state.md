@@ -36,7 +36,12 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
   more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
-- Everything is on screen from the first second (eleven buttons) — to change, issue #4.
+- **The buttons arrive one at a time.** A new game shows only the star and the gear. The
+  first wish (hungry) brings the food button, the next (cuddle) the close-up, then play brings
+  the toy box, and after a few minutes a sleepy dinosaur brings the moon. The first gift box
+  holds his own binoculars, the second a hat (dress-up), the third a decoration (the place
+  tray). The album and the megaphone come with the second dinosaur. A park from before this
+  change keeps every button.
 
 Why it works this way: [game-loop.md](game-loop.md).
 

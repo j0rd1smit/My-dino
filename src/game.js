@@ -15,7 +15,7 @@ import { Wishes } from './dino/wishes.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
-import { storeSave } from './engine/save.js';
+import { storeSave, OPEN_KEYS } from './engine/save.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
@@ -35,9 +35,13 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  */
 const STAR_STEPS = [4, 7, 10, 12, 14, 16, 18, 20, 22, 24];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
-/** Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed). */
+/**
+ * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
+ * The first three open a button each: `look` is the child's own binoculars, the first hat
+ * brings dress-up, the first decoration brings the place tray (notes/game-loop.md).
+ */
 export const UNLOCK_ORDER = [
-  'cowboy', 'binocs', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
+  'look', 'cowboy', 'flowerbed', 'binocs', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
@@ -97,6 +101,8 @@ export class Game {
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
     this.wishes = new Wishes(this);
+    this.arrivals = []; this.arriveT = 0; // buttons that have just been earned and still have to pop in
+    if (this.params.get('open')) for (const k of OPEN_KEYS) this.save.open[k] = true; // ?open=1: every button at once (for tests and screenshots)
     this.held = null; // { id, t }: a food the child has taken from the tray and not given to anybody yet
     this.sights = new Sights(this); // far things to find with the binoculars
     this.lookout = new Lookout(this);
@@ -243,6 +249,7 @@ export class Game {
   addDino(sp, seed, pos) {
     const data = { id: this.save.nextId++, sp, seed, xp: 0, in: true, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
     this.save.dinos.push(data);
+    if (this.save.dinos.length >= 2) { this.openUp('album'); this.openUp('call'); } // things that need two
     const a = this._spawn(data, pos);
     a.bubbleT = 5;
     this.persist();
@@ -297,7 +304,18 @@ export class Game {
   get starsNeeded() { return STAR_STEPS[Math.min(this.save.rewards, STAR_STEPS.length - 1)]; }
 
   /** Has this button arrived yet? (The bar grows with the child: notes/game-loop.md.) */
-  opened(key) { return this.save.open?.[key] !== false; }
+  opened(key) { return !!this.save.open[key]; }
+
+  /** A button arrives. It pops in with a sparkle as soon as the park is on screen (see step). */
+  openUp(key) {
+    if (!OPEN_KEYS.includes(key) || this.save.open[key]) return false;
+    this.save.open[key] = true;
+    this.arrivals.push(key);
+    this.persistSoon();
+    return true;
+  }
+
+  openAll() { for (const k of OPEN_KEYS) this.save.open[k] = true; this.arrivals.length = 0; this.hud?.refreshOpen(); }
 
   /** Called by actors when the child did something kind for them: growth for that dinosaur, and (stars) a star. */
   reward(actor, kind, xp = 1, stars = 1) {
@@ -518,6 +536,13 @@ export class Game {
   applyUnlock(id) {
     if (!id) { this.party(); return; }
     if (!this.save.unlocked.includes(id)) this.save.unlocked.push(id);
+    if (id === 'look') { // his own binoculars: the button arrives, and the dinosaurs are curious
+      this.openUp('look');
+      for (const a of this.actors) if (!a.asleep && !a.busy) { a.faceCamera(); a.play('peek'); }
+      this.persist();
+      return;
+    }
+    this.openUp(OUTFITS[id] ? 'dress' : TOY_IDS.includes(id) ? 'toys' : 'place');
     if (OUTFITS[id]) {
       const awake = this.actors.filter((a) => !a.asleep);
       const a = this.selected && !this.selected.asleep && !this.selected.removed ? this.selected : pick(awake.length ? awake : this.actors);
@@ -1263,6 +1288,10 @@ export class Game {
     this.lookout.update(dt);
     this._careStep(dt);
     this.wishes.update(dt);
+    if (this.arrivals.length && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) { // one new button at a time
+      this.arriveT -= dt;
+      if (this.arriveT <= 0) { this.arriveT = 1.6; this.hud.arrive(this.arrivals.shift()); this.audio.sfx('heal', { gain: 0.6 }); }
+    }
     if (this.held) { // food in the hand never gets stuck there
       this.held.t += dt;
       if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > 6) this.dropHeld();

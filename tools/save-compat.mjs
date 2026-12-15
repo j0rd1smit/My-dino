@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, encodeSave, decodeSave } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave } = await import(resolve(root, 'src/engine/save.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 
 const problems = [];
@@ -46,6 +46,8 @@ for (const file of files) {
     check(n.xp >= 0 && Number.isFinite(n.xp), at(`${d.sp} has a broken xp value`));
   }
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
+  // a park from before version 4 had every button from the start: it keeps them, and never gets an empty first gift
+  if (v < 4) check(OPEN_KEYS.every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
   const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
   check(same(decorIds(old.decor), decorIds(now.decor)), at(`decorations changed: had ${decorIds(old.decor)}, has ${decorIds(now.decor)}`));
   check(now.decor.every((d) => Number.isFinite(d.u) && Number.isFinite(d.v) && Math.hypot(d.u, d.v) <= 3), at('a decoration has no proper place'));
@@ -60,6 +62,7 @@ for (const file of files) {
   const moved = await decodeSave(await encodeSave(now));
   check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && stageForXp(d.xp) === stageForXp(now.dinos[i].xp)), at('does not survive a transfer link'));
   check(same(moved.decor, now.decor), at('decorations do not survive a transfer link'));
+  check(same(moved.open, now.open), at('buttons do not survive a transfer link'));
 }
 
 // nonsense in the save slot must never crash the game

@@ -98,7 +98,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - One dinosaur per species (8 today). `save.dinos[].in` is reserved for "who is in the
   park" (issue #5).
 
-## Save format (version 3, localStorage key `my-dino-save-v1`)
+## Save format (version 4, localStorage key `my-dino-save-v1`)
 
 ```js
 { v: 3, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
@@ -329,8 +329,27 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 - Stars: a wish = 1 star + 2 xp. Food given to the right dinosaur without a wish = 1 xp and a
   star at most every 45 s. Food eaten off the ground = 1 xp, no star. Free play (tap, stroke,
   ball) still pays a star, but only every 36–60 s per dinosaur.
-- `Game.opened(key)` is the hook for the release schedule (issue #4): until that is built it
-  says yes to everything.
+
+## Buttons that arrive one at a time (`save.open`)
+
+A new game shows the star meter and the gear, nothing else (why and when: `notes/game-loop.md`,
+"When things arrive"). `save.open` holds the buttons that have arrived (`OPEN_KEYS` in
+`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call).
+
+- `Game.opened(key)` asks; `Game.openUp(key)` sets the flag and queues the key in
+  `game.arrivals`. `Game.step` hands one arrival every 1.6 s to `hud.arrive(key)`, but only while
+  the park is on screen (not during a reward scene, the growing-up show or the night), so the
+  pop is never missed. The button gets the classes `arrive` (pop) and `fresh` (it beckons
+  until pressed once).
+- Who opens what: the wish director's intro order (`Wishes._next`: hungry → `food`, cuddle →
+  `visit`, play → `toys`, and after 150 s of day: sleepy → `night`); `Game.applyUnlock` (the
+  first gift is `look`, his own binoculars; the first outfit opens `dress`, the first
+  decoration or place opens `place`); `Game.addDino` (the second dinosaur opens `album` and
+  `call`).
+- `hud.refreshOpen()` hides what has not arrived (`[hidden]`). The visit button is also
+  hidden while there is no dinosaur.
+- `?open=1` opens everything at once (screenshots, tests). Migration 3 → 4 gives every older
+  park all its buttons and marks `look` as unlocked.
 
 ## Binoculars (`src/scenes/lookout.js`, `src/world/sights.js`), mode `look`
 

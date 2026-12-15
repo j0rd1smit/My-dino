@@ -1,0 +1,19 @@
+{
+  "v": 3,
+  "dinos": [
+    { "id": 1, "sp": "triceratops", "seed": 7932, "xp": 86, "in": true, "outfit": { "hat": "cowboy", "eyes": null, "neck": "binocs" }, "needs": { "food": 0.4, "fun": 0.7, "love": 0.9 }, "ouch": null, "plaster": 0 },
+    { "id": 2, "sp": "trex", "seed": 15851, "xp": 31, "in": true, "outfit": { "hat": null, "eyes": "glasses", "neck": null }, "needs": { "food": 0.6, "fun": 0.5, "love": 0.7 }, "ouch": "bump", "plaster": 0 },
+    { "id": 3, "sp": "spinosaurus", "seed": 23770, "xp": 6, "in": true, "outfit": { "hat": "party", "eyes": null, "neck": null }, "needs": { "food": 0.3, "fun": 0.6, "love": 0.8 }, "ouch": null, "plaster": 0 }
+  ],
+  "nextId": 4,
+  "stars": 5,
+  "rewards": 5,
+  "unlocked": ["cowboy", "binocs", "flowerbed"],
+  "decor": [{ "id": "balloons", "u": 0.21, "v": -1.24 }, { "id": "flowerbed", "u": -0.6, "v": 0.3 }, { "id": "flowerbed", "u": 0.9, "v": -0.2 }],
+  "tips": { "food": 4, "toys": 2, "present": 3 },
+  "theme": "valley",
+  "night": false,
+  "pending": { "kind": "gift", "sp": [] },
+  "settings": { "lang": "nl", "sound": true, "music": false, "voice": true, "mic": false, "ouch": true },
+  "t": 1797000000000
+}

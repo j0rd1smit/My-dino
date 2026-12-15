@@ -8,7 +8,7 @@ import { CARE_ITEMS } from '../dino/care.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
-import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave } from '../engine/save.js';
+import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -138,17 +138,39 @@ export class Hud {
     this._setPic(this.cats.dress, I.outfit('party'));
     this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
-    this.refreshVisit();
+    this.refreshOpen();
     this._labels();
     if (this.open) this._fillTray(this.open);
     if (this.albumOpen) this._fillAlbum();
+  }
+
+  /** The button that belongs to a key of the release schedule (save.js OPEN_KEYS). */
+  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : this.cats[key === 'night' ? 'sleep' : key]; }
+
+  /** Only the buttons that have arrived are there: the bar grows with the child. */
+  refreshOpen() {
+    const G = this.game;
+    for (const key of OPEN_KEYS) if (key !== 'visit') this._openBtn(key).hidden = !G.opened(key);
+    this.refreshVisit();
+  }
+
+  /** A button has just been earned: it pops in with a glow and beckons until it has been pressed once. */
+  arrive(key) {
+    this.refreshOpen();
+    const b = this._openBtn(key);
+    if (!b || b.hidden) return;
+    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive', 'fresh');
+    const calm = () => b.classList.remove('fresh');
+    b.addEventListener('pointerdown', calm, { once: true });
+    setTimeout(calm, 30000);
+    if (b.parentNode === this.bar && !this.open) { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
   }
 
   /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
   refreshVisit() {
     const G = this.game, b = this.cats.visit;
     const a = G.visit?.actor ?? G.visitCandidate?.();
-    b.hidden = !G.actors.length;
+    b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
     const need = a.needsCare; // somebody with an ouch: the button shows what helps, and beckons
     b.classList.toggle('want', !!need && !G.visit?.actor);

@@ -391,14 +391,14 @@ export class RewardScene {
     this.lidV = new V3((Math.random() - 0.5) * 2, 6.5, -2.5);
     // what was inside?
     let obj;
-    if (OUTFITS[id] || DECOR_IDS.includes(id) || TOY_IDS.includes(id)) {
-      obj = OUTFITS[id] ? outfitPreview(id) : DECOR_IDS.includes(id) ? makeDecor(id) : makeItemMesh(id);
+    if (id === 'look' || OUTFITS[id] || DECOR_IDS.includes(id) || TOY_IDS.includes(id)) {
+      obj = id === 'look' ? outfitPreview('binocs') /* his own binoculars */ : OUTFITS[id] ? outfitPreview(id) : DECOR_IDS.includes(id) ? makeDecor(id) : makeItemMesh(id);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new V3()), c = box.getCenter(new V3());
       const holder = new THREE.Group();
       obj.position.sub(c);
       holder.add(obj);
-      holder.userData.k = (OUTFITS[id] ? 0.75 : 1.1) / Math.max(size.x, size.y, size.z);
+      holder.userData.k = (OUTFITS[id] || id === 'look' ? 0.75 : 1.1) / Math.max(size.x, size.y, size.z);
       obj = holder;
     } else if (id) {
       const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
