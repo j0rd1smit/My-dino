@@ -13,6 +13,7 @@ import { EMOTES, TAP_REACTIONS } from './emotes.js';
 import { applyOutfit } from './outfits.js';
 import { t, dinoText } from '../engine/i18n.js';
 import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
+import { applyMud } from './mud.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 
 const V3 = THREE.Vector3;
@@ -90,6 +91,7 @@ export class Actor {
     this.turnSpeed = [4.2, 3.4, 2.6][stage];
     applyOutfit(this.model, this.data.outfit);
     applyCare(this.model, this.data);
+    if (this.mud) applyMud(this.model, this.mud.on); // (growing up: still muddy)
     this.game.scene.add(this.model.group);
     this._place();
   }

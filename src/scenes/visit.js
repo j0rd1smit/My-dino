@@ -2,7 +2,8 @@
 // everything a finger does is for this one animal: stroke its head (it purrs),
 // rub its tummy (it flops down and wriggles), tap it (tricks), or hand it
 // food straight to the mouth. A dinosaur with a small ouch gets its plaster or
-// its spoon of syrup here. Nothing can go wrong and it ends by itself.
+// its spoon of syrup here, and a muddy one its wash with the sponge. Nothing can go wrong and it
+// ends by itself.
 import * as THREE from '../three.js';
 import { makeItemMesh, FOODS } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
@@ -24,6 +25,7 @@ export class Visit {
     this.lookT = 0;
     this.ball = null; // catch (#45): { mesh, phase: 'toss' | 'back' | 'hand', t, n, idle, size, from }
     this.bumpT = 0;
+    this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
   }
 
   get active() { return !!this.actor; }
@@ -57,6 +59,7 @@ export class Visit {
     this._dropFood(false);
     this._dropCure(false);
     this._dropBall(false);
+    this._dropSponge(false);
   }
 
   close() {
@@ -69,6 +72,7 @@ export class Visit {
   /** A tap on the visited dinosaur. */
   tap(part) {
     const a = this.actor, G = this.game;
+    if (a && this.wash) { this.scrub(); return; } // the sponge is in the hand: a touch scrubs
     if (!a || this.food?.phase === 'bite' || this.cure || this.ball) return;
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
@@ -87,6 +91,7 @@ export class Visit {
   /** A finger is rubbing the dinosaur (every frame while it does). */
   rubbing(part, dt) {
     const a = this.actor, G = this.game;
+    if (a && this.wash) { this.scrub(); return; } // rubbing with the sponge: washing
     if (!a || this.food || this.cure || this._ballBusy()) return;
     const belly = part !== 2 && !a.data.ouch; // a sore dinosaur is stroked, not tickled
     if (a.data.ouch) part = 2;
@@ -112,7 +117,7 @@ export class Visit {
   feed(type) {
     const a = this.actor, G = this.game;
     if (!a || !FOODS[type] || this.cure || this._ballBusy()) return;
-    this._dropBall(false);
+    this._dropBall(false); this._dropSponge(false);
     if (this.food) { if (this.food.phase !== 'fly') return; this._dropFood(false); }
     this.rubT = 0;
     const mesh = makeItemMesh(type);
@@ -130,7 +135,7 @@ export class Visit {
   treat(kind) {
     const a = this.actor, G = this.game;
     if (!a || !CARE_ITEMS.includes(kind) || this.food || this._ballBusy()) return;
-    this._dropBall(false);
+    this._dropBall(false); this._dropSponge(false);
     if (this.cure) { if (this.cure.phase === 'sip') return; this._dropCure(false); } // changed its mind: the other thing, then
     this.rubT = 0;
     const mesh = makeItemMesh(kind === 'medicine' ? 'spoon' : 'plaster');
@@ -192,6 +197,7 @@ export class Visit {
   toss() {
     const a = this.actor, G = this.game;
     if (!a || this.food || this.cure || a.data.ouch) return false;
+    this._dropSponge(false);
     let b = this.ball;
     if (b && b.phase !== 'hand') return false; // still in the air: it is coming
     if (!b) {
@@ -292,6 +298,111 @@ export class Visit {
     return out;
   }
 
+  // ------------------------------------------------------------ washing (#9)
+  /**
+   * The sponge from the tray (only a muddy dinosaur has it there: dino/mud.js). It waits in the
+   * hand; then every touch, anywhere, or a rub on the dinosaur scrubs one patch of mud off.
+   * A second tap on the sponge puts it away again.
+   */
+  sponge() {
+    const a = this.actor, G = this.game;
+    if (!a?.mud || this.food || this.cure || this._ballBusy()) return false;
+    if (this.wash) { this._dropSponge(true); return false; }
+    this._dropBall(false);
+    const mesh = makeItemMesh('sponge');
+    mesh.castShadow = false;
+    G.scene.add(mesh);
+    this.wash = { mesh, phase: 'hand', t: 0, idle: 0, i: -1, queued: false, size: Math.min(0.42, Math.max(0.16, a.model.dims.headLen * a.model.scale * 0.6)) };
+    this._hand(mesh.position); mesh.scale.setScalar(0.01);
+    this.rubT = 0;
+    G.audio.sfx('pop', { gain: 0.6 });
+    return true;
+  }
+
+  /** Scrub the next patch (the one the child sees best); while one is being scrubbed, the next waits its turn. */
+  scrub() {
+    const W = this.wash, a = this.actor;
+    if (!W || !a) return;
+    W.idle = 0;
+    if (!a.mud) { this._dropSponge(true); return; }
+    if (W.phase !== 'hand') { W.queued = true; return; }
+    this._goScrub();
+  }
+
+  _goScrub() {
+    const W = this.wash, a = this.actor;
+    W.i = this.game.mud.nextPatch(a);
+    W.phase = 'go'; W.t = 0; W.queued = false; W.from = W.mesh.position.clone();
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+  }
+
+  /** Where the sponge rubs patch i: on it, a little out of the skin. */
+  _patchSpot(i, out) {
+    const a = this.actor, M = this.game.mud;
+    M.patchPos(a, i, out, _v2);
+    return out.addScaledVector(_v2, this.wash.size * 0.35);
+  }
+
+  _spongeStep(dt) {
+    const W = this.wash, a = this.actor, G = this.game;
+    if (!W) return;
+    W.t += dt;
+    const m = W.mesh;
+    if (W.phase === 'hand') {
+      this._hand(m.position);
+      m.position.y += Math.sin(W.t * 3) * 0.03;
+      m.rotation.set(0.3, Math.sin(W.t * 1.5) * 0.4, 0);
+      m.scale.setScalar(W.size * Math.min(1, 0.2 + W.t * 3));
+      W.idle += dt;
+      if (W.idle > 12 || !a.mud) this._dropSponge(true); // (left alone: back in the tray)
+    } else if (W.phase === 'go' || W.phase === 'back') {
+      const to = W.phase === 'go' ? this._patchSpot(W.i, _w) : this._hand(_w);
+      const k = Math.min(1, W.t / 0.32);
+      m.position.lerpVectors(W.from, to, k * k * (3 - 2 * k));
+      m.scale.setScalar(W.size);
+      if (k >= 1) {
+        if (W.phase === 'back') { W.phase = 'hand'; W.t = 1; if (W.queued) this._goScrub(); }
+        else { W.phase = 'scrub'; W.t = 0; W.foamT = 0; G.audio.sfx('scrub'); a.say('giggle'); }
+      }
+    } else if (W.phase === 'scrub') { // round and round, foam
+      this._patchSpot(W.i, m.position);
+      m.position.x += Math.cos(W.t * 18) * W.size * 0.35; m.position.y += Math.sin(W.t * 18) * W.size * 0.25;
+      m.rotation.z = Math.sin(W.t * 18) * 0.3;
+      W.foamT -= dt;
+      if (W.foamT < 0) { W.foamT = 0.14; G.fx.foam(m.position, 2, W.size * 0.5); }
+      if (W.t > 0.55) {
+        const left = G.mud.scrub(a, W.i);
+        G.audio.sfx('pop', { gain: 0.4 });
+        if (!left) { this._washed(); return; }
+        W.from = m.position.clone(); W.t = 0;
+        if (W.queued) { W.i = G.mud.nextPatch(a); W.phase = 'go'; W.queued = false; } else W.phase = 'back';
+      }
+    }
+  }
+
+  /** The last patch is off: all clean! A sparkle, a shake, and a star. */
+  _washed() {
+    const a = this.actor, G = this.game;
+    this._dropSponge(false);
+    G.audio.sfx('heal');
+    G.fx.sparkle(a.centre(), 12, 0.5);
+    G.fx.hearts(a.bubbleAnchor(), 3);
+    a.play('shiver', true); a.play('cheer');
+    G.speech.say(t('clean'));
+    a.data.needs.love = Math.min(1, a.data.needs.love + 0.2);
+    if (!G.wishes.did(a, 'wash')) a.reward('wash', 2, 60);
+    this.lookT = 5;
+    G.hud.refreshTray();
+  }
+
+  _dropSponge(puff = true) {
+    const W = this.wash;
+    if (!W) return;
+    if (puff) this.game.fx.puff(W.mesh.position, 4, 0xffffff, 0.5);
+    this.game.scene.remove(W.mesh);
+    this.wash = null;
+  }
+
   // -------------------------------------------------------------- per frame
   /** Called from inside the actor's update: the pose of a dinosaur that is being visited. */
   _pose(P, dt) {
@@ -316,6 +427,7 @@ export class Visit {
       if (c.kind === 'medicine' && c.right) { P.jaw = c.phase === 'sip' ? 0.25 : 0.6; if (c.phase === 'sip') { P.lidU = 0.8; P.lookPitch = -0.12; } }
       else if (c.right) { P.lidU = 0.5; P.lookPitch = 0.14; }
     }
+    if (this.wash?.phase === 'scrub') { P.lidU = 0.5; P.lidL = 0.7; P.wiggle = 0.7; P.tailWag = 1; P.jaw = 0.3; P.headTilt = 0.2 * Math.sin(t * 6); } // (it tickles)
     if (this.ball) { // eyes on the ball, the tail going; a nod up when the snout bumps it
       P.tailWag = 1;
       if (this.bumpT > 0) { const k = this.bumpT / 0.45; P.lookPitch -= 0.35 * Math.sin(k * Math.PI); P.jaw = 0.25; }
@@ -356,7 +468,7 @@ export class Visit {
   update(dt) {
     const a = this.actor, G = this.game;
     if (!a) return;
-    if (a.removed) { this._dropBall(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
+    if (a.removed) { this._dropBall(false); this._dropSponge(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
       if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
@@ -370,6 +482,7 @@ export class Visit {
     this._cure(dt);
     if (this.bumpT > 0) this.bumpT -= dt;
     this._ballStep(dt);
+    this._spongeStep(dt);
 
     const f = this.food;
     if (!f) return;

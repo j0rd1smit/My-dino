@@ -430,13 +430,37 @@ export class Favourites {
    */
   go(actor) {
     const G = this.game;
+    if (this._puddle(actor)) return true; // a puddle after the rain: everybody loves a wallow
     if ((actor.cool.fav ?? 1) > 0 || G.night || G.mode === 'reward' || G.growShow || G.wishes.of(actor) || actor.data.ouch || actor.script || actor.growing) return false;
     const it = this.thing(actor);
     if (!it) return false;
     if (!actor.favNow && Math.random() < 0.35) { actor.cool.fav = rand(5, 12); return false; } // not this minute
     actor.favNow = false;
     actor.cool.fav = rand(...EVERY);
-    const def = ACTS[it.id];
+    return this._visit(actor, it, ACTS[it.id]);
+  }
+
+  /**
+   * A rain puddle (world/weather.js) lies on the lawn: off to wallow in it, like the Ankylosaurus
+   * in its mud (the same act), once per puddle, and out it comes muddy (dino/mud.js).
+   */
+  _puddle(actor) {
+    const G = this.game, list = G.weather?.puddles;
+    if (!list?.length || (actor.cool.puddle ?? 0) > 0 || actor.mud || G.night || G.mode === 'reward' || G.growShow || G.wishes.of(actor) || actor.data.ouch || actor.script || actor.growing) return false;
+    let it = null, bd = 1e9;
+    for (const p of list) {
+      if (p.user || p.pop < 0.85 || p.rolled.has(actor.id)) continue;
+      const d = actor.distTo(p.pos);
+      if (d < bd) { bd = d; it = p; }
+    }
+    if (!it) return false;
+    actor.cool.puddle = rand(2, 9); // (not all at the same moment)
+    if (Math.random() < 0.3) return false;
+    it.rolled.add(actor.id);
+    return this._visit(actor, it, ACTS.mud);
+  }
+
+  _visit(actor, it, def) {
     const F = { actor, it, def, t: 0, done: {}, face: actor.heading, ready: false, at: it.pos.clone() };
     const p = def.spot(this, actor, it, F);
     F.spot = p;
@@ -466,6 +490,7 @@ export class Favourites {
     if (!over) return;
     this.visits++;
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.25);
+    if (F.def === ACTS.mud) G.mud?.dirty(a); // a wallow in the mud: out it comes, muddy and happy (dino/mud.js)
     const leave = F.def.leave;
     this._end(F);
     if (leave) a.goTo(a._freeSpot(), { then: () => { a.setState('idle'); a.idleFor = rand(1, 2.5); } }); // out of the water / off the rock (after its little cheer)
@@ -492,7 +517,7 @@ export class Favourites {
       const F = this.acts[i], a = F.actor;
       const at = a.state === 'tofav' || a.state === 'fav';
       // the child picked the thing up, tidied it away or put it somewhere else (or the paddock changed size)
-      const gone = !G.decor.list.includes(F.it) || F.it.held || F.it.pos.distanceTo(F.at) > 0.3;
+      const gone = !(F.it.puddle ? G.weather.puddles : G.decor.list).includes(F.it) || F.it.held || F.it.pos.distanceTo(F.at) > 0.3; // (a rain puddle: until it has dried)
       if (!a.removed && !a.frozen && a.fav === F && at && !gone) continue; // (frozen: a close-up has taken it away)
       this._end(F);
       if (gone && at && !a.removed) { a.stop(); a.setState('idle'); a.idleFor = 1.6; a.play('peek'); }

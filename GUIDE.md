@@ -37,6 +37,8 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 | **Cross** | Touch one of them: friends again |
 | **Ouch** | Touch it, then give the plaster |
 | **Poop** | Tap it: a flower grows |
+| **Muddy** | Rolled in a puddle after the rain: in the close-up, rub it with the sponge |
+| **Droopy flowers** | Take the watering can, touch the flowers |
 | **Gift box** | Tap it open |
 
 ### What your child earns
@@ -88,6 +90,8 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 | **Boos** | Raak er één aan: weer vriendjes |
 | **Au** | Raak hem aan en geef de pleister |
 | **Poep** | Tik erop: er groeit een bloem |
+| **Modderig** | Na de regen in een plas gerold: wrijf hem in de close-up schoon met de spons |
+| **Slappe bloemen** | Pak de gieter, raak de bloemen aan |
 | **Cadeau** | Tik het open |
 
 ### Wat je kind verdient

@@ -385,9 +385,10 @@ await until('game.mode === "visit" && game.actors[1].watching === game.actors[0]
   })()`);
   check('in a close-up the other one walks out of the picture and sits to watch', where.startsWith('true'), `(${where})`);
 }
-await state('game.hud.closeTray()');
+// (read in the same tick: a frame later an idle dinosaur may sit down again by itself, as it sometimes does)
+const up = await state('(game.hud.closeTray(), JSON.stringify([game.mode, !!game.actors[1].watching, game.actors[1].state]))');
 await until('game.mode === "play"');
-check('…and gets up again when the close-up ends', await state('!game.actors[1].watching && game.actors[1].state !== "sit"'));
+check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play' && !w && st !== 'sit')(...JSON.parse(up)), `(${up})`);
 
 // its favourite thing: a dinosaur that grows up gets the decoration its species loves as a big present (no stars involved)
 {
@@ -499,6 +500,61 @@ check('…a star for the clever way, and each gets one', await state('game.save.
 await until('game.items.foods.filter((f) => !f.gone).length === 0', 30000).catch(() => {});
 check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'), await state('JSON.stringify({mode: game.mode, night: game.night, fast: game.fast, bounds: [game.world.bounds.rx, game.world.bounds.rz], foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor), !!f.claimedBy, f.waitT, +f.pos.x.toFixed(2), +f.pos.z.toFixed(2)]), act: game.actors.map((a) => [a.data.sp, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.target && [+a.target.x.toFixed(2), +a.target.z.toFixed(2)], a.state, !!a.busy, a.asleep, a.frozen, !!a.script, a.data.needs.food.toFixed(2), !!a.food, a.data.ouch ?? null])})'));
 
+// a rain shower (#9, #10): a puddle on the lawn, a dinosaur wallows in it and comes out muddy; the sponge in the
+// close-up washes it (a star). Drooping flowers: the watering can, touched on the bed, waters them (a star);
+// nobody waters them, then the next shower does (no star).
+await until('game.mode === "play" && game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
+await state('(game.items.clear(), game.actors.forEach((a) => { a.cool.fav = 1e9; }), 1)');
+check('a rain shower comes over', await state('game.weather.start("test")') && await state('!!game.weather.cloud.visible && game.world.gloomTarget === 1'));
+await until('game.weather.puddles.length > 0 && game.weather.puddles[0].pop > 0.85', 90000);
+check('…and leaves a puddle on the lawn', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x))'));
+// (one goes and wallows when it is next at a loose end: no waiting for its turn here)
+await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 180000);
+{
+  const muddy = await state('game.actors.findIndex((a) => !!a.mud)');
+  check('a dinosaur rolls in it and comes out muddy (and not unhappy)', await state(`(() => { const a = game.actors[${muddy}]; return a.mud.on.length >= 4 && a.model.mudObjs.filter(Boolean).length === a.mud.on.length && !a.data.ouch; })()`), `(${await state(`game.actors[${muddy}].data.sp`)})`);
+  await until('!game.weather.shower', 90000);
+  check('…the cloud moves on, the sun comes back', await state('!game.weather.cloud.visible && game.world.gloomTarget === 0'));
+  // it wishes for a wash: the close-up has the sponge, and touches scrub the patches off
+  await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
+  await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
+  check('…and wishes for a wash (the sponge in its bubble)', await state(`game.wishes.of(game.actors[${muddy}])?.kind === 'wash' && game.wishes.of(game.actors[${muddy}]).icon === game.icon('sponge')`));
+  await state(`(game.select(game.actors[${muddy}], true), game.hud._cat('visit'), 1)`);
+  await until(`game.mode === 'visit' && game.visit.actor === game.actors[${muddy}] && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`);
+  const [sx, sy] = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="sponge"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await page.mouse.click(sx, sy);
+  check('…the close-up tray has the sponge, and it comes into the hand', await state('!!game.visit.wash'));
+  // touches anywhere scrub, one patch after another (the next waits its turn)
+  await until(`(() => { const a = game.actors[${muddy}]; if (a.mud) game.visit.scrub(); return !a.mud; })()`, 120000);
+  check('…rubbing washes it clean: a star and growth', await state(`!game.actors[${muddy}].mud && game.actors[${muddy}].model.mudObjs.length === 0 && !game.wishes.of(game.actors[${muddy}]) && game.save.stars > window.__st && game.actors[${muddy}].data.xp > window.__xp && !game.visit.wash`), `(stars +${await state('game.save.stars - window.__st')})`);
+  await state('(game.hud.closeTray(), game.mode === "visit" && game.closeVisit(), 1)');
+  await until('game.mode === "play"');
+}
+{
+  // a flower bed hangs its heads: the watering can, touched on the bed, waters it
+  await state('(window.__bed = game.decor.add("flowerbed", new (game.camera.position.constructor)(0.6, 0, game.world.bounds.rz * 0.35)), 1)');
+  await until('window.__bed.pop > 0.95');
+  check('flowers can droop (and that counts as asking for something)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.garden.asked === 1'));
+  await until('!game.hud.cats.water.hidden');
+  check('…the watering can comes into the bar', true);
+  await state('(window.__st = game.save.stars, 1)');
+  const [cx, cy] = await state(`(() => { const r = game.hud.cats.water.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await page.mouse.click(cx, cy);
+  check('…a touch takes it in the hand', await state('game.held?.id === "can"'));
+  const [bx, by] = await state(`(() => { const p = window.__bed.pos.clone().setY(0.3).project(game.camera), r = game.renderer.domElement.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; })()`);
+  await page.mouse.click(bx, by);
+  await until('!game.garden.thirsty && !game.garden.pour', 60000);
+  check('…a touch on the bed waters it: the flowers stand up, and a star', await state('game.garden.waterings === 1 && window.__bed.obj.userData.droop === 0 && game.save.stars === window.__st + 1 && !game.held && game.hud.cats.water.hidden'), `(stars +${await state('game.save.stars - window.__st')})`);
+  // nobody waters them: the rain does (no star)
+  await until('!game.weather.shower');
+  await state('(window.__st = game.save.stars, game.garden.wilt({ kind: "bed", it: window.__bed }), 1)');
+  check('the next shower waters thirsty flowers too (no star for that)', await state('!!game.garden.thirsty && game.weather.start("test")'));
+  await until('!game.garden.thirsty', 90000);
+  check('…they stand up again', await state('window.__bed.obj.userData.droop === 0 && game.garden.waterings === 1 && game.save.stars === window.__st'));
+  await until('!game.weather.shower', 90000);
+  await state('(game.decor.remove(window.__bed), game._decorChanged?.(), game.weather.clear(), 1)');
+}
+
 // album and grown-ups panel build without errors
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
 await page.click('.overlay .card.have');
@@ -547,7 +603,7 @@ await until('window.game && !document.getElementById("about").hidden');
 await page.click('#about');
 await page.waitForTimeout(500);
 check('start screen: the page for parents opens (and the game has not started)', await state('!!document.querySelector(".sheet.pg .pg-badge") && !game.started'));
-check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 8 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
+check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 10 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
 await page.click('.sheet.pg .close');
 await until('!document.querySelector(".sheet") && !document.getElementById("start").classList.contains("reading")').catch(() => {}); // (the sheet slides away: slow on a slow machine)
 check('…and closes back to the start screen, still not started', await state('!document.querySelector(".sheet") && !game.started && !document.getElementById("start").classList.contains("reading")'));

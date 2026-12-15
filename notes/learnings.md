@@ -265,3 +265,45 @@ the aim point, not a bigger park. First try minimised the distance to the aim po
 moved with the aim: it "improved" the number while the camera stayed put. Optimise the
 quantity you care about (distance to the park), and keep the before/after pictures side by
 side.
+
+## Rain, mud and thirsty flowers (#9, #10, December 2026)
+
+- **See-through sprites that overlap show every circle's edge.** The first rain cloud was five
+  sprites of one puff picture; where they overlapped it looked like a heap of soap bubbles.
+  One sprite with the whole cloud painted into one canvas (grey belly first, white tops over
+  it) is smooth and one draw call.
+- **Size and place sky things from the screen, not in metres.** The park camera on a phone
+  held sideways is only about 2 m up, on a tablet 3 m, upright 6 m: a cloud at a fixed height
+  (or a fixed share of the park's width) was above the picture on one and covered the trees
+  on another. Now its middle is put a quarter from the top of the screen with the overview
+  camera (`camBase`, `baseFov`), its size is a share of the visible height at that distance,
+  clamped so all of it stays on screen.
+- **Light colours on a light lawn disappear.** Rain drawn as thin white streaks was invisible
+  on the grass; wider streaks (a tenth of the picture instead of 7%) with 90% opacity read as
+  rain without adding drops. Mud the colour of wet earth vanished on the orange Triceratops
+  and the red T. rex: it has to be darker than any skin (chocolate brown), a bit bigger, and on
+  the **cheeks** too, because the close-up looks a dinosaur in the face and the flank patches
+  hide behind a frill.
+- **"Thirsty" reads from the shape, not the colour.** Tinting a material colour multiplies the
+  vertex colours: the heads go darker, not duller. What says "droopy" is the head hanging down
+  (1.6 rad, past horizontal), the stem leaning, and the head a quarter smaller; the colour is
+  only a help. The difference shows best next to the watered state (upright, bigger, bloom).
+- **A decoration with moving parts needs separate meshes, not one soup.** The flower bed was
+  63 meshes before; as 7 stem meshes + 7 head meshes (one shared head material per bed, so it
+  can fade) it is 14 draw calls and every head can hang on its own.
+- **Anchors on the body come cheap from `surface(s, θ)`** in build.js: it gives the skin
+  point, its normal, the ring size and the bone weights at any spot along the spine, so a new
+  thing that sits on the skin (mud patches) is a list of `(s, θ)` pairs and needs no per-species
+  tuning.
+- **A pid file can name the wrong process.** `node tools/serve.mjs & echo $! > pid` recorded
+  the shell's pid, the old server kept port 8132, the new one died with EADDRINUSE, and the
+  tests ran against the old snapshot (`game.weather` undefined). Check what is on a port with
+  `/proc/<pid>/cwd` before trusting a pid file, and look for EADDRINUSE in the server's log.
+- A test that needs a dinosaur to do something by itself "when it is next at a loose end"
+  (wallow in a puddle) can reset that one cool-down inside the `until` expression it polls:
+  no waiting for a random turn, and the real decision code still runs.
+- "…and gets up again when the close-up ends" failed once in three smoke runs: at `?fast=8`
+  the watcher was released to `idle` and, before the test's next look, sat down again by
+  itself (an ordinary idle sit). The check now reads the state in the same tick as
+  `hud.closeTray()` (it closes the close-up synchronously). A check of "not in state X" after
+  an `until` races any state the game can also pick by itself.

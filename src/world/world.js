@@ -111,6 +111,7 @@ export class World {
     this.themeId = null;
     this.night = 0; // 0 day … 1 night (smoothed)
     this.nightTarget = 0;
+    this.gloom = 0; this.gloomTarget = 0; // 0 sunny … 1 under a rain cloud (world/weather.js)
     this.time = 0;
     this.camBase = new V3(0, 5, 14);
     this.camLook = new V3(0, 0.9, 0);
@@ -388,7 +389,8 @@ export class World {
     this.hemi.groundColor.copy(D.hemiGround).lerp(N.hemiGround, n);
     this.hemi.intensity = lerp(1.5, 1.7, n);
     this.sun.color.copy(D.sun).lerp(N.sun, n);
-    this.sun.intensity = lerp(2.5, 1.5, n);
+    this.sun.intensity = lerp(2.5, 1.5, n) * (1 - 0.45 * this.gloom); // (gloom: a rain cloud overhead, world/weather.js)
+    this.hemi.intensity *= 1 - 0.12 * this.gloom;
     this.sunSprite.material.opacity = 1 - n;
     this.moon.material.opacity = n;
     this.stars.material.opacity = n * 0.95;
@@ -567,6 +569,11 @@ export class World {
     if (this.night !== this.nightTarget) {
       const dir = Math.sign(this.nightTarget - this.night);
       this.night = THREE.MathUtils.clamp(this.night + dir * dt * 0.6, 0, 1);
+      this._applyLight();
+    }
+    if (this.gloom !== this.gloomTarget) {
+      this.gloom = THREE.MathUtils.clamp(this.gloom + Math.sign(this.gloomTarget - this.gloom) * dt * 0.5, 0, 1);
+      if (Math.abs(this.gloom - this.gloomTarget) < 0.01) this.gloom = this.gloomTarget;
       this._applyLight();
     }
     for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 110) c.position.x = -110; }

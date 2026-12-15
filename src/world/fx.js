@@ -90,6 +90,21 @@ function textures() {
     g.beginPath(); g.moveTo(s * 0.5, s * 0.08); g.bezierCurveTo(s * 0.5, s * 0.3, s * 0.82, s * 0.5, s * 0.82, s * 0.66); g.arc(s * 0.5, s * 0.66, s * 0.32, 0, Math.PI); g.bezierCurveTo(s * 0.18, s * 0.5, s * 0.5, s * 0.3, s * 0.5, s * 0.08); g.closePath(); g.stroke(); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(s * 0.4, s * 0.62, s * 0.06, s * 0.1, 0.4, 0, 7); g.fill();
   });
+  // a raindrop: a short soft streak (world/weather.js draws the rain as points with this picture)
+  TEX.drop = draw(32, (g, s) => {
+    const gr = g.createLinearGradient(0, 0, 0, s);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(240,248,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(s / 2, s / 2, s * 0.1, s * 0.46, 0, 0, 7); g.fill();
+  });
+  // a butterfly (white, tinted per particle): flowers that were watered (world/garden.js)
+  TEX.fly = draw(64, (g, s) => {
+    g.lineWidth = 3; g.strokeStyle = '#3a2a40'; g.fillStyle = '#fff';
+    for (const d of [-1, 1]) {
+      g.beginPath(); g.ellipse(s / 2 + d * s * 0.2, s * 0.36, s * 0.19, s * 0.23, d * 0.5, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(s / 2 + d * s * 0.15, s * 0.68, s * 0.13, s * 0.15, -d * 0.4, 0, 7); g.fill(); g.stroke();
+    }
+    g.fillStyle = '#3a2a40'; g.beginPath(); g.ellipse(s / 2, s / 2, s * 0.045, s * 0.26, 0, 0, 7); g.fill();
+  });
   TEX.ring = draw(128, (g, s) => {
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.beginPath(); g.arc(s / 2, s / 2, s * 0.42, 0, 7); g.stroke();
   });
@@ -156,6 +171,12 @@ export class Fx {
   crumbs(pos, color, n = 5) { this.burst('crumb', pos, n, { speed: 1.2, up: 1.6, gravity: -7, life: 0.6, size: 0.13, color }); }
   confetti(pos, n = 40) { this.burst('confetti', pos, n, { speed: 3, up: 5, gravity: -6, life: 2.2, size: 0.22, colors: CONFETTI, spin: 9, spread: 0.4 }); }
   shells(pos, color, n = 10) { this.burst('shell', pos, n, { speed: 2.4, up: 3.6, gravity: -9, life: 1.3, size: 0.3, color, spin: 7 }); }
+
+  butterflies(pos, n = 3) { this.burst('fly', pos, n, { speed: 0.45, up: 0.55, life: 3.4, size: 0.34, sway: 1.1, spin: 1.5, spread: 0.5, colors: [0xffd23f, 0xff8fc0, 0x8fd3ff, 0xffa64f, 0xc6a2ff], stagger: 0.15 }); }
+  /** Foam while washing: soap bubbles and a soft white puff. */
+  foam(pos, n = 4, size = 0.22) { this.burst('bubble', pos, n, { speed: 0.5, up: 0.7, life: 0.9, size, spread: size, grow: 0.3 }); this.burst('puff', pos, 2, { speed: 0.3, up: 0.3, life: 0.6, size: size * 2.2, grow: 0.8 }); }
+  /** Water: little drops that fall and bounce (from the watering can, or a splash). */
+  drops(pos, n = 5, o = {}) { this.burst('crumb', pos, n, { speed: 0.6, up: 0.4, gravity: -9, life: 0.7, size: 0.09, color: 0x9fdcff, spread: 0.12, ...o }); }
 
   tears(pos, n = 1) { this.burst('tear', pos, n, { speed: 0.25, up: 0.2, gravity: -3.2, life: 0.9, size: 0.2, spread: 0.1 }); }
 

@@ -274,6 +274,12 @@ export class AudioSys {
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
+      case 'rain': // a soft hiss and a pitter-patter (played over and over while it rains: world/weather.js)
+        this._noise(t, 0.5, 2600, 0.4, 0.035 * g, 'bandpass');
+        for (let i = 0; i < 5; i++) { const f = rand(1500, 3200); this._tone(t + rand(0, 0.4), f, f * 0.6, 0.025, rand(0.015, 0.035) * g); }
+        break;
+      case 'pour': this._noise(t, 1.1, 1700, 0.9, 0.14 * g, 'bandpass'); this._noise(t + 0.2, 0.8, 900, 1.2, 0.08 * g, 'bandpass'); break; // the watering can
+      case 'scrub': for (let i = 0; i < 4; i++) { this._noise(t + i * 0.12, 0.08, 2200 + i * 300, 2, 0.1 * g, 'bandpass'); } this._tone(t + 0.45, 900, 1500, 0.08, 0.06 * g); break; // sponge squeaks
       default: break;
     }
   }

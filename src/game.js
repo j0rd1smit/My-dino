@@ -13,6 +13,9 @@ import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Wishes } from './dino/wishes.js';
 import { Favourites } from './dino/favourites.js';
+import { Mud } from './dino/mud.js';
+import { Weather } from './world/weather.js';
+import { Garden } from './world/garden.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
@@ -114,6 +117,9 @@ export class Game {
     this.visit = new Visit(this);
     this.wishes = new Wishes(this);
     this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
+    this.mud = new Mud(this); // muddy dinosaurs and their wash (dino/mud.js, #9)
+    this.weather = new Weather(this); // a rain shower now and then, and the puddle it leaves (world/weather.js)
+    this.garden = new Garden(this); // thirsty flowers and the watering can (world/garden.js, #10)
     this.arrivals = []; this.arriveT = 0; // buttons that have just been earned and still have to pop in
     this.quietArrivals = new Set(); // … of those, the ones that pop in without the pointing hand
     if (this.params.get('open')) for (const k of OPEN_KEYS) this.save.open[k] = true; // ?open=1: every button at once (for tests and screenshots)
@@ -734,7 +740,17 @@ export class Game {
   dropHeld() {
     const id = this.held?.id;
     this._clearHeld();
-    if (id) this.useItem(id);
+    if (id && id !== 'can') this.useItem(id); // (the watering can just goes back)
+  }
+
+  /** The watering can (world/garden.js): in the hand, like food, until he touches the thirsty flowers. A second tap puts it back. */
+  holdCan() {
+    if (this.mode !== 'play' || !this.garden.thirsty) return;
+    if (this.held?.id === 'can') { this._clearHeld(); return; }
+    this.held = { id: 'can', t: 0 };
+    this.hud.setHeld('can');
+    this.audio.sfx('pop', { gain: 0.7 });
+    this.garden.took();
   }
 
   /** This food is for that dinosaur: it lands right under its nose and nobody else takes it. */
@@ -998,6 +1014,8 @@ export class Game {
     if (!awake.length) return null;
     const sore = awake.find((a) => a.data.ouch);
     if (sore) return sore;
+    const muddy = awake.find((a) => this.wishes.of(a)?.kind === 'wash'); // "wash me!": the sponge is in the close-up
+    if (muddy) return muddy;
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
 
@@ -1228,6 +1246,7 @@ export class Game {
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
     if (this.mode === 'play' && this.held) { // something is in the child's hand: this touch says who (or where) it is for
+      if (this.held.id === 'can') { P.kind = 'gave'; this.garden.pourAt(ray); return; } // the watering can: on the thirsty flowers it pours
       const id = this.held.id, a = this._pickActor(ray);
       if (a) { P.kind = 'gave'; this.give(id, a); return; }
       if (this._ground(ray)) { P.kind = 'gave'; this._clearHeld(); this.useItem(id, e.clientX, e.clientY); return; }
@@ -1257,6 +1276,7 @@ export class Game {
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
     if (this.mode === 'visit' && this.visit.ball?.phase === 'hand') { this.visit.toss(); return; } // catch: any touch throws (#45)
+    if (this.mode === 'visit' && this.visit.wash && !this._pickActor(ray)) { this.visit.scrub(); return; } // the sponge: a touch anywhere scrubs (#9)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
@@ -1298,7 +1318,7 @@ export class Game {
       if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this.visit.open(a); this.audio.sfx('pop'); this.hud.refreshVisit(); }
       return;
     }
-    if (a.data.ouch && !a.asleep && !a.script && !P.petted) { // "it hurts!" → straight to the close-up, where the plaster is
+    if ((a.data.ouch || this.wishes.of(a)?.kind === 'wash') && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!") → straight to the close-up, where the plaster (the sponge) is
       this.select(a, true);
       this.audio.sfx('pop', { gain: 0.5 });
       if (this.hud.open !== 'visit') this.hud._cat('visit');
@@ -1391,6 +1411,9 @@ export class Game {
     this._careStep(dt);
     this.wishes.update(dt);
     this.favourites.update(dt);
+    this.mud.update(dt);
+    this.weather.update(dt);
+    this.garden.update(dt);
     { // a pile that has been lying there for a moment: the hand shows it (the first times)
       const pile = this.items.poops.find((p) => p.phase === 'sit' && p.age > 5);
       this.pileT = (this.pileT ?? 0) - dt;
@@ -1406,7 +1429,7 @@ export class Game {
     }
     if (this.held) { // food in the hand never gets stuck there
       this.held.t += dt;
-      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > 6) this.dropHeld();
+      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > (this.held.id === 'can' ? 10 : 6)) this.dropHeld();
     }
     if (this.present) {
       const P = this.present;

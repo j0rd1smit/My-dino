@@ -61,6 +61,7 @@ svg { width: 100%; height: 100%; display: block; }
   transition: opacity .3s;
 }
 .cat.food { --c: #ff9d3c; } .cat.toys { --c: #3f9bff; } .cat.dress { --c: #b57bff; }
+.cat.water { --c: #8fd8ff; } .cat.water.want:not(.arrive) { animation: want 1.1s ease-in-out infinite; }
 .cat.place { --c: #45c46a; } .cat.sleep { --c: #4a5fc4; } .cat.call { --c: #ff5d7a; } .cat.visit { --c: #ffd166; }
 .cat.visit > canvas { width: 96%; height: 96%; }
 #hud[data-night="1"] .cat:not(.sleep) { display: none; }
@@ -334,5 +335,5 @@ svg { width: 100%; height: 100%; display: block; }
 [hidden] { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .nudge, #play, #hud[data-night="1"] .cat.sleep, .cat.visit.want, .tray .item.want { animation: none; }
+  .nudge, #play, #hud[data-night="1"] .cat.sleep, .cat.visit.want, .cat.water.want, .tray .item.want { animation: none; }
 }

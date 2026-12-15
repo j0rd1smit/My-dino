@@ -90,17 +90,50 @@ const BUILD = {
   },
 
   flowerbed() {
+    // seven flowers, each a stem (with its leaf) and a head on the upper half of the stem: one mesh each, so
+    // a thirsty bed (world/garden.js, userData.droop) can lean its stems and hang its heads, and bloom when watered
     const g = new THREE.Group();
     const cols = [0xff6f91, 0xffd23f, 0xffffff, 0xc58bff, 0xff9f43, 0x6fd3ff, 0xff6f91];
+    const stem = col(0x3f9a45), leaf = col(0x4fae4f), mid = col(0xffc93f);
+    const headMat = soupMat.clone(); // (its own: the colours fade while it is thirsty)
+    const cyl = new THREE.CylinderGeometry(0.0225, 0.0225, 1, 5);
+    const flowers = [];
     cols.forEach((c, i) => {
       const a = i * 2.4, r = i === 0 ? 0 : 0.28 + (i % 3) * 0.14, h = 0.4 + (i % 3) * 0.16;
       const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
-      add(g, new THREE.CylinderGeometry(0.02, 0.025, h, 5), M(0x3f9a45), [x, h / 2, z]);
-      add(g, sphere(0.055, 8, 6), M(0xffc93f), [x, h + 0.02, z]);
-      for (let k = 0; k < 6; k++) { const p = (k / 6) * Math.PI * 2; add(g, sphere(0.07, 8, 6), M(c), [x + Math.cos(p) * 0.09, h, z + Math.sin(p) * 0.09], [0, 0, 0], [1, 0.45, 1]); }
-      add(g, sphere(0.09, 6, 5), M(0x4fae4f), [x + 0.07, h * 0.35, z], [0, 0, 0.6], [1, 0.3, 0.6]);
+      const F = new THREE.Group(), top = new THREE.Group();
+      F.position.set(x, 0, z);
+      soup(F, (b) => {
+        b.add(cyl, M4([0, h / 4, 0], [1, h / 2, 1]), () => stem);
+        b.add(ICO, M4([0.07, h * 0.35, 0], [0.09, 0.027, 0.054], [0, 0, 0.6]), () => leaf);
+      });
+      top.position.y = h / 2;
+      soup(top, (b) => {
+        b.add(cyl, M4([0, h / 4, 0], [1, h / 2, 1]), () => stem);
+        b.add(ICO, M4([0, h / 2 + 0.02, 0], [0.055, 0.055, 0.055]), () => mid);
+        for (let k = 0; k < 6; k++) { const p = (k / 6) * Math.PI * 2; b.add(ICO, M4([Math.cos(p) * 0.09, h / 2, Math.sin(p) * 0.09], [0.07, 0.032, 0.07]), () => col(c)); }
+      }, headMat);
+      F.add(top); g.add(F);
+      // a thirsty flower leans away from the middle (the one in the middle: towards the front)
+      const out = r ? new V3(x, 0, z).normalize() : new V3(0.3, 0, 1).normalize();
+      flowers.push({ F, top, axis: new V3(out.z, 0, -out.x), k: 0.85 + 0.3 * ((i * 0.37) % 1) });
     });
-    g.userData.tick = (o, t) => { o.rotation.z = Math.sin(t * 1.2) * 0.03; };
+    cyl.dispose();
+    const dry = new THREE.Color(0xa08a66);
+    g.userData.droop = 0; g.userData.bloom = 0;
+    let cur = 0;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      cur += (o.userData.droop - cur) * Math.min(1, dt * 2.5);
+      o.userData.bloom = Math.max(0, o.userData.bloom - dt * 0.8);
+      const bl = 1 + 0.35 * Math.sin(Math.PI * Math.min(1, o.userData.bloom));
+      o.rotation.z = Math.sin(t * 1.2) * 0.03 * (1 - cur);
+      for (const f of flowers) {
+        f.F.quaternion.setFromAxisAngle(f.axis, 0.42 * cur * f.k);
+        f.top.quaternion.setFromAxisAngle(f.axis, 1.6 * cur * f.k); // the head hangs down
+        f.top.scale.setScalar(bl * (1 - 0.25 * cur)); // and the petals close a little
+      }
+      headMat.color.setRGB(1, 1, 1).lerp(dry, cur * 0.85);
+    };
     g.userData.poke = 'petals';
     return g;
   },

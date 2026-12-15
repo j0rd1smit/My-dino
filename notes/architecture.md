@@ -23,7 +23,8 @@ src/
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
     care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
-    favourites.js     each species' favourite thing: who is owed one, the visits, the acts
+    favourites.js     each species' favourite thing: who is owed one, the visits, the acts; wallowing in rain puddles
+    mud.js            muddy dinosaurs: patches on the bones (anchors.mud), scrubbing, drying off (#9)
     wishes.js         the wish director: who asks for what, when, and what counts as fulfilling it
   world/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
@@ -31,11 +32,13 @@ src/
     fx.js             pooled sprite particles, ground ripples, thought bubbles
     items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
+    weather.js        rain showers: the cloud, the rain, puddles, the rainbow (#9, #10)
+    garden.js         thirsty flowers (a bed or the poop-flower row) and the watering can (#10)
     beds.js           a straw bed per dinosaur at night
     sights.js         things to find with the binoculars: the catalogue (SIGHTS), their models, where they stand
   scenes/
     reward.js         egg choosing + hatching, gift box opening
-    visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup
+    visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup, catch, the sponge
     lookout.js        binoculars: look around, find and name things
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
@@ -531,7 +534,9 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 - A wish is `{ kind, item, actor, icon, age, ttl }`. Kinds: `food` (item = a food it likes),
   `cuddle`, `play` (item = a toy from the toy box), `sleepy`, `outfit` (item = a piece from the
   dress-up box it is not wearing; about one wish in six once dress-up is open; `Game.wear`
-  fulfils it, and `openDress` goes to the wisher first), `place` (item = its favourite thing,
+  fulfils it, and `openDress` goes to the wisher first), `wash` (a muddy dinosaur, `actor.mud`,
+  muddy for 12 s with more than two patches left; icon the sponge; a tap on it and the close-up
+  button go to it first; `Visit._washed` fulfils it, the mud drying off ends it quietly), `place` (item = its favourite thing,
   owned but not in the park, `Wishes._place`; about one wish in five while that is so and the
   place tray is open; icon `icons.decor(id)`; `Decor.add` → `Favourites.placed` fulfils it). A food wish for a species with
   `save.know[sp] >= KNOW_AFTER` (3) is `hidden`: its icon is the empty bowl until
@@ -541,7 +546,7 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   over that head (a "no, I eat this" bubble may cover it for three seconds) and removes while
   the dinosaur sleeps, squabbles, is sore, or a scene has the stage.
 - `wishes.max` is 1 with one dinosaur, else 2; `wishes.asked` counts wishes + a running
-  squabble + every ouch. A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
+  squabble + every ouch + sitting piles + thirsty flowers (`garden.asked`). A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
   after one started) has run out and `asked < max`. The youngest dinosaur is drawn most often.
   `?care=N` speeds the clock up; `wishes.off = true` stops new ones (tests ask by hand with
   `wishes.start(actor, kind, item)`).
@@ -584,6 +589,69 @@ sits and `items.spawnPoop` puts a pile behind it. `items.pick` returns kind `poo
 flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ignored pile
 turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
 pointing hand shows the first two piles after 5 s (`save.tips.poop`).
+
+## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10)
+
+Three small directors, stepped after `favourites.update` in `Game.step`. **Nothing of them is
+saved**: a reload is a dry, clean, watered park (no save field, no migration).
+
+- **`Weather`** (`game.weather`). `rainT` counts play time (×`careK`, capped at 6) only while a
+  shower may start (`_can`: play mode, day, no reward, no grow show) and once `save.wishes >= 4`
+  and the close-up is open: the first after 160–280 s, then every 5–8 min (`EVERY`). The
+  garden also calls `start('thirst')` when flowers have drooped 90 s. A shower: the cloud
+  (one sprite with one canvas picture: overlapping see-through sprites showed every circle's
+  edge) drifts in for 3 s, rains 15 s (`RAIN`), drifts off 3½ s. Its height and size come from
+  the overview camera (`camBase`, `baseFov`): its middle a quarter from the top of the screen
+  but above the tallest head, a third of the screen high, at most 60% of its width, all of it
+  on the screen (on a phone held sideways the park camera is only 2 m up: a fixed height put
+  the cloud above the picture). The rain is one `Points` of 240 streaks (`fxTexture('drop')`),
+  recycled at the ground, plus a ripple ring every 0.16 s; `world.gloomTarget = 1` dims the sun
+  by 45% (eased in `World.update`). After 3 s of rain `garden.rained()`, after 4 s `_puddle()`:
+  one puddle (two with three or more dinosaurs), a `makeDecor('mud')` scaled to the longest
+  dinosaur, at `items.clearSpot`. A puddle looks like a decoration to the favourites code
+  (`{ id: 'puddle', puddle: true, obj, pos, user, pop, …, rolled: Set }`) but lives in
+  `weather.puddles`, not in `decor.list` (not saved, not draggable). It dries after 170 s
+  (`PUDDLE_TIME`) or at night, never while somebody is in it. When the rain stops: sunshine, a
+  hop or two, and a rainbow far behind the park for 14 s (or the owned rainbow decoration
+  sparkles).
+- **Wallowing** (`Favourites._puddle`, tried first in `Favourites.go`): a dinosaur that is not
+  muddy and has no wish, ouch or script goes to the nearest grown puddle it has not rolled in
+  yet and does the Ankylosaurus' `ACTS.mud`; when that act ends, `G.mud.dirty(actor)` (also
+  after the Ankylosaurus' own mud puddle). `cool.puddle` (2–9 s) and a 30% "not now" keep them
+  from all going at once.
+- **`Mud`** (`game.mud`; `actor.mud = { on: [patch indices], n0, age, asked, dripT }`). The
+  builder marks ten spots (`anchors.mud` in build.js: flanks, outer thighs, back, tail root,
+  shoulder and both cheeks, each `{ bone, pos, n, size }`, body spots from `surface()`); the
+  first eight are used. `applyMud` hangs one shared splotch mesh (a flat blob with splashes,
+  dark brown so it reads on orange and red skins too) on the bone at each, like the plaster;
+  `Actor._buildModel` re-applies them when the model is rebuilt (growing). `scrub(actor, i)`
+  takes one off with foam; `nextPatch(actor)` is the one facing the camera best. Left alone,
+  the patches drop off one by one in the last quarter of `MUD_TIME` (180 s); a night's sleep
+  cleans everybody; the clock stops while the dinosaur is in the close-up. `clean` quietly ends
+  a `wash` wish.
+- **The sponge** (`Visit.sponge`, `Visit.scrub`, `_spongeStep`). The visit tray puts the
+  sponge first while `visit.actor.mud` (class `want` when it is the wish). `sponge()` puts it
+  in the hand (`visit.wash = { mesh, phase: hand | go | scrub | back, i, queued }`); after that
+  a tap or rub on the dinosaur (`Visit.tap` / `rubbing`) or a touch anywhere in the close-up
+  (`Game._down`) calls `scrub()`: the sponge flies to the next patch and rubs round for 0.55 s
+  with foam, the patch goes, and a touch meanwhile queues the next one. The last patch:
+  `_washed` (sparkle, shake, "All clean!", `wishes.did(a, 'wash')` or else
+  `a.reward('wash', 2, 60)`). Left 12 s, it goes back in the tray; food, treats and the ball
+  put it away.
+- **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
+  `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
+  picks a flower bed decoration or, with three or more flowers, the poop-flower row, if a care
+  task fits (`asked < max`, `save.wishes >= 4`, day, no shower). Drooping is drawn by the bed
+  itself (`userData.droop`: each of its 7 flowers is a stem mesh plus a head group that tilts,
+  shrinks and fades through the bed's own head material; 14 draw calls, was 63) and by the
+  row (`items.droop`, one shared head material). While thirsty the HUD shows the **water** cat
+  button (first in the bar, `want`) and a `can` item in front of an open food / toy / place
+  tray; both call `Game.holdCan()`: `held = { id: 'can' }` (10 s before it is put back). The
+  next touch on the park goes to `garden.pourAt(ray)` (the held branch of `Game._down`): on the
+  bed or near it (1.6 m on the ground, 0.9 m from the ray), or near a row flower, the can flies
+  over and pours for 1.4 s, then `water(true)` (bloom, butterflies, `giveStar`); elsewhere it
+  sprinkles (a dinosaur giggles) and the can stays in the hand. `rained()` → `water(false)`: no
+  star, and a can still in the hand goes away. The night waters everything.
 
 ## The page for parents
 

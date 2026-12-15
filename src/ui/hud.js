@@ -78,7 +78,7 @@ export class Hud {
     this.tray = el('div', 'tray hidden');
     this.bar = el('div', 'bar');
     this.cats = {};
-    for (const id of ['food', 'toys', 'dress', 'place', 'visit', 'sleep', 'call']) {
+    for (const id of ['water', 'food', 'toys', 'dress', 'place', 'visit', 'sleep', 'call']) { // (water: the watering can, only while flowers are thirsty: world/garden.js)
       const b = el('button', `round cat ${id}`);
       this.cats[id] = b;
       this.bar.append(b);
@@ -100,7 +100,7 @@ export class Hud {
   }
 
   _labels() {
-    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', visit: 'a_visit', call: 'a_call' };
+    const L = { food: 'a_food', toys: 'a_toys', dress: 'a_dress', place: 'a_place', visit: 'a_visit', call: 'a_call', water: 'a_water' };
     for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
@@ -141,6 +141,7 @@ export class Hud {
     this._setPic(this.cats.dress, I.outfit('party'));
     this._setPic(this.cats.place, I.theme(G.world.themeId ?? 'valley'));
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
+    this._setPic(this.cats.water, I.item('can'));
     this.refreshOpen();
     this._labels();
     if (this.open) this._fillTray(this.open);
@@ -155,6 +156,16 @@ export class Hud {
     const G = this.game;
     for (const key of OPEN_KEYS) if (key !== 'visit') this._openBtn(key).hidden = !G.opened(key);
     this.refreshVisit();
+    this.refreshWater();
+  }
+
+  /** The watering can is in the bar (and in front in an open tray) only while something is thirsty (world/garden.js). */
+  refreshWater() {
+    const G = this.game, b = this.cats.water, on = !!G.garden?.thirsty && !G.night;
+    if (b.hidden === !on) return;
+    b.hidden = !on;
+    if (on) { b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive', 'want'); }
+    if (['food', 'toys', 'place'].includes(this.open)) this.refreshTray();
   }
 
   /** A button has just been earned: it pops in with a glow and beckons until it has been pressed once. */
@@ -177,7 +188,7 @@ export class Hud {
     const a = G.visit?.actor ?? G.visitCandidate?.() ?? G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
-    const need = a.needsCare; // somebody with an ouch: the button shows what helps, and beckons
+    const need = a.needsCare ?? (G.wishes?.of(a)?.kind === 'wash' ? 'sponge' : null); // somebody with an ouch (or who wants a wash): the button shows what helps, and beckons
     b.classList.toggle('want', !!need && !G.visit?.actor);
     if (this.open === 'visit' && (this.tray.dataset.need ?? '') !== (G.visit?.actor?.needsCare ?? '')) this.refreshTray(); // food ⇄ the doctor's things
     const key = `${a.id}:${a.stage}:${need ?? ''}`;
@@ -229,6 +240,7 @@ export class Hud {
     const G = this.game;
     if (id === 'sleep') { G.setNight(!G.night); return; }
     if (id === 'call') { G.callAll(false); return; }
+    if (id === 'water') { G.holdCan(); return; }
     if (this.open === id) { this.closeTray(); return; }
     this.closeTray();
     if (id === 'dress' && !G.openDress()) return;
@@ -278,6 +290,7 @@ export class Hud {
       this.tray.append(b);
       return b;
     };
+    if (G.garden?.thirsty && ['food', 'toys', 'place'].includes(cat)) add('can', I.item('can'), { cls: 'want' }); // something is thirsty: the watering can, in front
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     if (cat === 'toys') for (const id of G.toysOwned) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
     if (cat === 'place') {
@@ -294,6 +307,7 @@ export class Hud {
       else {
         // the play row first (#43): one picture per game this dinosaur can play here; a wish for it beckons
         const w = G.wishes.of(G.visit.actor);
+        if (G.visit.actor?.mud) add('sponge', I.item('sponge'), { cls: w?.kind === 'wash' ? 'care want' : 'care' }); // muddy (#9): the sponge first
         for (const id of G.visit.plays()) add(id, I.item(PLAY_ICON[id]), { cls: w?.kind === 'play' && w.item === PLAY_ICON[id] && !w.hidden ? 'play want' : 'play' });
         for (const f of FOOD_IDS) add(f, I.item(f));
       }
@@ -322,6 +336,8 @@ export class Hud {
 
   _use(id) {
     const G = this.game;
+    if (id === 'can') { G.holdCan(); return; } // (in front of any tray while flowers are thirsty)
+    if (id === 'sponge') { G.visit.sponge(); return; }
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
     } else if (this.open === 'visit') {
@@ -592,7 +608,7 @@ export class Hud {
 
     // 3. the pictures a dinosaur can show
     body.append(el('h3', '', t('guide_pics')));
-    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), 'gift'];
+    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), I.item('sponge'), I.item('can'), 'gift'];
     const tiles = el('div', 'pg-tiles');
     pairs('guide_tiles').forEach(([a, b], i) => {
       const pic = el('div', 'pg-tp');

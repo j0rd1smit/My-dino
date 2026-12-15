@@ -244,7 +244,7 @@ export class Icons {
 
   /** Canvas for anything a thought bubble or button may ask for by name. */
   get(name) {
-    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine', 'poop'].includes(name)) return this.item(name);
+    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine', 'poop', 'sponge', 'can'].includes(name)) return this.item(name);
     return this.symbol(name);
   }
 }
