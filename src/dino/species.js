@@ -18,6 +18,7 @@ export const SPECIES = {
     id: 'trex',
     diet: meat,
     likes: ['meat', 'fish'],
+    favourite: 'roarrock',
     scale: 1.5,
     sq: 2.3,
     spine: [
@@ -80,6 +81,7 @@ export const SPECIES = {
     id: 'triceratops',
     diet: plants,
     likes: ['fern', 'fruit'],
+    favourite: 'ferns',
     scale: 1.25,
     sq: 2.3,
     spine: [ // short, thick, drooping tail: less than a third of the animal
@@ -147,6 +149,7 @@ export const SPECIES = {
     id: 'stegosaurus',
     diet: plants,
     likes: ['fern', 'fruit'],
+    favourite: 'sunrock',
     scale: 1.2,
     sq: 2.2,
     spine: [
@@ -207,6 +210,7 @@ export const SPECIES = {
     id: 'brachiosaurus',
     diet: plants,
     likes: ['fern', 'fruit'],
+    favourite: 'tree',
     scale: 1.62, // clearly the biggest animal in the park
     sq: 2.15,
     spine: [ // shoulders well above the hips: the back slopes down to the tail
@@ -267,6 +271,7 @@ export const SPECIES = {
     id: 'ankylosaurus',
     diet: plants,
     likes: ['fern', 'fruit'],
+    favourite: 'mud',
     scale: 1.25,
     sq: 2.7,
     spine: [ // low, wide and flat: the belly is close to the ground; the tail is carried low
@@ -339,6 +344,7 @@ export const SPECIES = {
     id: 'parasaurolophus',
     diet: plants,
     likes: ['fern', 'fruit'],
+    favourite: 'log',
     scale: 1.3,
     sq: 2.2,
     spine: [ // deep, flat-sided tail
@@ -404,6 +410,7 @@ export const SPECIES = {
     id: 'velociraptor',
     diet: meat,
     likes: ['meat', 'fish'],
+    favourite: 'grass',
     scale: 1.15,
     sq: 2.2,
     spine: [
@@ -475,6 +482,7 @@ export const SPECIES = {
     id: 'spinosaurus',
     diet: fish,
     likes: ['fish', 'meat'],
+    favourite: 'pond', // the decoration it loves: given when it grows up, and it goes there by itself (favourites.js)
     scale: 1.42, // longer than T. rex, shorter than Brachiosaurus
     sq: 2.2,
     spine: [ // the tail is a tall, flat-sided paddle (like a newt's)

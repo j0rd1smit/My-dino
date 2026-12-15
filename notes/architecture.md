@@ -23,6 +23,7 @@ src/
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
     care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
+    favourites.js     each species' favourite thing: who is owed one, the visits, the acts
     wishes.js         the wish director: who asks for what, when, and what counts as fulfilling it
   world/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
@@ -94,10 +95,14 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   the binoculars, dress-up or a close-up is closed: it only acts in the park) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
+- **A favourite thing comes from growing up.** `Favourites.owed()` is a state too: a
+  dinosaur of stage 2 whose `spec.favourite` is not in `save.unlocked`. `_checkMeter()` asks
+  `favourites.pay()`, which lands a big present (`save.pending = { kind: 'gift', sp: [], id }`)
+  beside that dinosaur. See "Favourite things" below.
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
-  catalogues). When everything is unlocked the box throws a dance party instead.
+  catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead.
 - At most one present stands in the park (`game.present`, `save.pending`); a nest that is
   due waits until the gift box has been opened, and the other way round.
 - One dinosaur per species (8 today). `save.dinos[].in` is reserved for "who is in the
@@ -106,7 +111,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 4, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
+{ v: 4, nextId, stars, rewards, pending: {kind, sp, id?} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
   intro, playT, dayT, wishes, flowers, know: { trex: 3, … },   // the start, the clocks, wishes done, flowers, meals learned
   tips: { food, toys, present, dress, visit, … }, theme, night,
@@ -172,6 +177,69 @@ all; when full, the oldest copy moves instead (never a "no").
 - `solid` > 0: dinosaurs walk around it (`Actor._move`), dropped things avoid it
   (`Items.clearSpot`), `_goDecor` stops with the nose at it.
 - every change → `Game._decorChanged()` → `save.decor = decor.toSave()`.
+- `INSIDE_IDS`: things the dinosaurs use (the favourite things) are kept within `INSIDE`
+  (0.76) of the paddock instead of `REACH`, also when loaded from an older save: a pond that
+  stood on the rim slides in. `it.user` = the dinosaur using it right now (`random()` skips it,
+  and `Actor._move` does not push that dinosaur off a solid thing it stands on).
+- The seven newer models are built with `soup(g, (b) => …)`: one `GeoBuf` (props.js) =
+  one mesh = one draw call. `mound()` makes slabs, boulders and puddles. Sizes the acts need
+  are exported (`TREE_TIERS`, `SUNROCK_TOP`, `ROARROCK_TOP`, `LOG_R`, `LOG_LEN`).
+  `userData.low` / `.flat`: the picture is taken from above.
+
+## Favourite things (`src/dino/favourites.js`, issue #12)
+
+Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the manager;
+`Game.step` calls `favourites.update(dt)`.
+
+- **Who loves what**: `spec.favourite` in species.js (a decoration id). `favouriteOf(sp)`
+  returns it only if the decoration and its act exist.
+- **Earning**: `owed()` → `[{ id, data }]` for every grown-up whose thing is not unlocked.
+  `pay()` (called from `Game._checkMeter`, after a waiting `save.pending`, before the nest and
+  the stars) decides: the one that just grew up (`game.growProud`) at once; otherwise a nest
+  that is due first; otherwise the first owed one, but not before `nextAt` (40 s after the last
+  favourite arrived). It sets `save.pending = { kind: 'gift', sp: [], id }` and calls
+  `Game._landPresent`, which asks `boxed(pending)` and builds `makeGift(true)` (big, blue and
+  gold); `present.id` goes to `RewardScene.startGift`, and `Game.applyUnlock(id)` does the rest
+  like for any decoration. No stars, `save.rewards` unchanged, no new save version (`id` is an
+  optional field that `sanitize` keeps only when it is some species' favourite).
+- **Visiting**: `Actor.think()` asks `favourites.go(actor)` after the toys and before its
+  idle choices. Conditions: `actor.cool.fav` has run out (55–85 s after a visit started, 8–30 s
+  after loading), no wish, no ouch, no script, not night, a free copy of the thing in the park
+  (`thing(actor)`: the nearest whose `user` is nobody). It claims the thing, creates the visit
+  `F = { actor, it, def, t, done, spot, face, at }` (`actor.fav`), and walks there in state
+  `tofav`; on arrival state `fav` (part of `Actor.busy`), turns to `F.face`, then
+  `def.act(M, actor, F, dt, P)` runs every frame from `Actor._behave` → `favourites.behave`
+  until it returns true (`favourites.visits` counts those).
+- **Never stuck**: `update()` ends a visit as soon as the dinosaur is in any other state
+  (a call, bedtime, a scene, a finger leading it), is `frozen` (a close-up), or the thing was
+  picked up, moved or tidied away. `_end` frees the claim and runs `def.end` (props such as
+  the fish). `tap()`, `pet()` and `follow()` leave a dinosaur in state `fav` alone, like one
+  that is eating, so a toddler's hand does not cut every act short.
+- **Putting the thing in the park**: `Decor.add` → `favourites.placed(it)`: a `place` wish for
+  it is done (`wishes.did`), and its dinosaur comes at once (`cool.fav = 0`, `favNow`).
+
+**How to add a favourite** (or change one):
+
+1. The model: a `BUILD` entry in decor.js (one `soup`), its id in `INSIDE_IDS`, a `SOLID`
+   radius if others must walk round it, `userData.poke` for a tap. Check the id against
+   outfits, places and toys (one namespace).
+2. `favourite: '<id>'` in the species.
+3. The act in `ACTS` in favourites.js: `spot(M, a, it, F)` returns where to stand and sets
+   `F.face` (helpers: `standOn`, `standAlong`, `standBeside`: three quarters towards the
+   child, inside the paddock); `act(M, a, F, dt, P)` writes pose targets from `F.t` (seconds
+   since it stood ready) and returns true when over; `once(F, key, time)` for one-off moments;
+   `height(a, it)` for a thing one stands on; `leave: true` if it should walk off afterwards;
+   `end` to remove props. Emotes that set `hopY` (hop, cheer, giggle) must not be played while
+   it stands on something: use `leap()` and write `hopY` in the act.
+4. Sizes: write everything from `a.reach`, `a.radius`, `a.hopHeight`, `a.mouthPos()` – never
+   a number that only fits an adult. A baby is half the size and a Brachiosaurus' mouth is at
+   1.5 m (baby) to 3.7 m (adult).
+5. Look at it for a baby and an adult from a fixed camera: inject a save
+   (`localStorage['my-dino-save-v1']`) with that species, the thing unlocked and in
+   `decor`, then `a.cool.fav = 0; a.favNow = true; a.setState('idle'); a.idleFor = 0`, wait
+   for `a.fav.ready`, `game.world.focus(camPos, lookAt)` and screenshot at chosen `a.fav.t`.
+6. Nothing else: the present, the tray picture (`icons.decor`), the wish and the smoke test
+   (which plays the act of whichever species hatched first) pick it up.
 
 ## Deployment
 
@@ -424,7 +492,9 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 - A wish is `{ kind, item, actor, icon, age, ttl }`. Kinds: `food` (item = a food it likes),
   `cuddle`, `play` (item = a toy from the toy box), `sleepy`, `outfit` (item = a piece from the
   dress-up box it is not wearing; about one wish in six once dress-up is open; `Game.wear`
-  fulfils it, and `openDress` goes to the wisher first). A food wish for a species with
+  fulfils it, and `openDress` goes to the wisher first), `place` (item = its favourite thing,
+  owned but not in the park, `Wishes._place`; about one wish in five while that is so and the
+  place tray is open; icon `icons.decor(id)`; `Decor.add` → `Favourites.placed` fulfils it). A food wish for a species with
   `save.know[sp] >= KNOW_AFTER` (3) is `hidden`: its icon is the empty bowl until
   `wishes.reveal(actor)` (called where food is refused) swaps the food back in. `know` goes
   up by one for every food wish answered by hand. The bubble is an ordinary

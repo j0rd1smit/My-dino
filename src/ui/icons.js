@@ -99,7 +99,7 @@ export class Icons {
   }
 
   decor(id) {
-    return this._cached('decor:' + id, () => this.snapshot(makeDecor(id), { dir: id === 'pond' ? [0.3, 0.8, 1] : [0.35, 0.3, 1] }));
+    return this._cached('decor:' + id, () => { const m = makeDecor(id); return this.snapshot(m, { dir: m.userData.low || m.userData.flat ? [0.3, 0.8, 1] : [0.35, 0.3, 1] }); }); // (flat things are shown from above)
   }
 
   /**

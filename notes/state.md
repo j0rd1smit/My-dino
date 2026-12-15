@@ -23,7 +23,8 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace (a star for helping); **giving a second snack** is the clever way (a star, and both eat). Left alone they make up, and the snack is eaten without a star. Grown-ups can switch squabbles off |
 | Binoculars: 14 things to find | yes | **easy**: Pteranodon in the sky, giant dragonfly, volcano (valley, desert), the moon (night), a turtle plodding behind the park · **medium**: long-necks walking over the far hill, the Pteranodon nest with a chick on the tall rock, Archaeopteryx on a dead tree, a lizard on a stone, a plesiosaur coming up for air (beach only) · **hard**: a snail on a log, an ammonite in a boulder, a little mammal that looks out of its burrow now and then (more often at night), a shooting star (night). Something a tree, a decoration or a dinosaur hides is not found. What he has found is remembered in the save (no page shows it yet). The snow has no turtle, lizard or snail |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
-| 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
+| 4 places, 16 decorations to put anywhere | yes | most come out of gift boxes; eight are the dinosaurs' favourite things (next row) |
+| A favourite thing for every species, earned when it grows up | yes | a dinosaur that becomes adult gets a **big blue present**: the thing its species loves, to put in the park like any decoration (it stands inside the park, where they can walk). The dinosaur then goes there by itself about once a minute and does its own little act, whatever its size; tidied away, it sometimes wishes for it (the picture of the thing: put it back = a star). **Spinosaurus – pond**: wades in, a fish jumps, it catches and eats it · **Brachiosaurus – tall tree**: eats the leaves at its own height (the baby the lowest, the grown-up the top) · **Triceratops – fern patch**: rummages and munches · **Stegosaurus – sunny rock**: lies on it and basks · **Ankylosaurus – mud puddle**: wallows from side to side, shakes itself (nobody is ever dirty) · **T. rex – roar rock**: jumps on, roars, an echo answers · **Velociraptor – tall grass**: hides, peeks, pounces out (at a friend if one is near) · **Parasaurolophus – hollow log**: toots into one end, the notes come out of the other |
 | Album with spoken names and facts | yes | English / Dutch, follows the device. The pictures show the head and the front half, so every species is about as big in its card |
 | Washing, watering plants | **no** | milestone 2 |
 | A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description |
@@ -34,12 +35,17 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - A **wish fulfilled** is a star and growth for that dinosaur. Free play (tapping, stroking,
   the ball) also earns a star now and then: at most one every 30 s for the whole park.
 - Food poured on the ground is still eaten, but earns no star.
-- A full star meter turns into a **gift box** (25 things in a fixed order: hats, toys,
+- A full star meter turns into a **gift box** (25 things in a fixed order: binoculars, hats, toys,
   decorations, places). 3, 5, 7, 9 … 20 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
   The **first baby grows one and a half times as fast** (so the second dinosaur, and the two
   of them together, come in the first or second short session); later babies grow slower
   each time.
+- **Its favourite thing is earned by raising it all the way**: when a dinosaur becomes adult
+  a big present lands beside it with the thing its species loves (no stars involved). A park
+  from before this existed gets the things its grown-ups never had, one present at a time. The
+  pond used to come out of a gift box: who has it keeps it, and a Spinosaurus that grows up in
+  such a park gets no second one.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
   more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
 - **The buttons arrive one at a time, but nothing can get stuck.** A new game starts with
@@ -69,7 +75,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (87 steps), old
+Checked by machine on every push: the code loads, a full play-through works (97 steps), old
 saves still open, English and Dutch are complete, the tags for search engines and link
 previews are up to date. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.

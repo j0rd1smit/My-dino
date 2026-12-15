@@ -3,7 +3,7 @@
 //
 // Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
-//   nextId, stars, rewards, pending, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
+//   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
 //   settings:{lang,sound,music,voice,mic,ouch}, t }
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
@@ -86,7 +86,7 @@ export function freshSave() {
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
-    pending: null, // a present that left the star meter and waits in the park: { kind, sp:[species] }
+    pending: null, // a present that waits in the park: { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
     settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true, poop: true }, // ouch: squabbles and small ouches happen
     t: Date.now(),
   };
@@ -117,6 +117,8 @@ export function sanitize(raw) {
   if (raw.know && typeof raw.know === 'object') for (const sp of Object.keys(SPECIES)) { const n = Math.floor(Number(raw.know[sp]) || 0); if (n > 0) s.know[sp] = Math.min(99, n); }
   const pd = raw.pending;
   if (pd && ['egg', 'gift', 'party'].includes(pd.kind)) s.pending = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
+  // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
+  if (s.pending?.kind === 'gift' && typeof pd.id === 'string' && Object.values(SPECIES).some((sp) => sp.favourite === pd.id)) s.pending.id = pd.id;
   Object.assign(s.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {});
   let maxId = 0;
   for (const d of Array.isArray(raw.dinos) ? raw.dinos.slice(0, 40) : []) {

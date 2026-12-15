@@ -96,7 +96,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -178,7 +178,7 @@ export class Actor {
       this.game.fx.zzz(this.bubbleAnchor());
       return;
     }
-    if (this.state === 'eat') { this.game.fx.hearts(this.bubbleAnchor(), 1); return; }
+    if (this.state === 'eat' || this.state === 'fav') { this.game.fx.hearts(this.bubbleAnchor(), 1); return; } // (fav: busy with its favourite thing, favourites.js)
     this.stop();
     this.setState('idle'); this.idleFor = 2.2;
     this.faceCamera();
@@ -195,7 +195,7 @@ export class Actor {
     if (this.script?.touched(this)) return;
     if (this.asleep) { this.petHeartT -= dt; if (this.petHeartT < 0) { this.petHeartT = 0.9; this.game.fx.hearts(this.bubbleAnchor(), 1); } return; }
     if (this.state !== 'pet') {
-      if (this.state === 'eat') return;
+      if (this.state === 'eat' || this.state === 'fav') return;
       this.stop(); this.setState('pet'); this.petAcc = 0; this.petHeartT = 0;
       if (this.emote) { this.emote.end?.(this); this.emote = null; }
       this.say('purr');
@@ -210,7 +210,7 @@ export class Actor {
 
   /** The finger is on the ground: come here! */
   follow(p) {
-    if (this.frozen || this.asleep || this.state === 'eat' || this.state === 'pet') return;
+    if (this.frozen || this.asleep || this.state === 'eat' || this.state === 'pet' || this.state === 'fav') return;
     this.lookTarget = p; this.lookTime = 0.6;
     if (this.emote && this.state !== 'follow') return;
     const d = this.distTo(p);
@@ -342,6 +342,7 @@ export class Actor {
     if (tramp && (this.cool.tramp ?? 0) <= 0 && (D.needs.fun < 0.95 || Math.random() < 0.6)) { this._goBounce(tramp); return; }
     const ball = G.items.findToy(this);
     if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
+    if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
     const r = Math.random();
     const others = G.actors.filter((o) => o !== this && !o.busy && !o.asleep);
@@ -743,6 +744,9 @@ export class Actor {
         } else if (this.stateT > 7) { b.claimedBy = null; this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.6; }
         break;
       }
+      case 'tofav': case 'fav': // walking to its favourite thing / doing its act there (favourites.js)
+        G.favourites.behave(this, dt, P);
+        break;
       case 'drowsy':
         if (!this.emote && (this.faceTo == null || this.stateT > 3)) { this.setState('sleep'); this.zT = rand(0.5, 2); }
         break;
@@ -820,7 +824,7 @@ export class Actor {
       if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
     }
     for (const o of G.decor?.list ?? []) { // decorations stand where they were put: walk round them
-      if (!o.solid || o.held) continue;
+      if (!o.solid || o.held || o.user === this) continue; // (user: it is standing on its favourite rock)
       const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
       const d = Math.hypot(dx, dz), min = this.radius * 0.6 + o.solid;
       if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }

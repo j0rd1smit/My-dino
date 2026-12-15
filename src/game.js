@@ -12,6 +12,7 @@ import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Wishes } from './dino/wishes.js';
+import { Favourites } from './dino/favourites.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
@@ -47,9 +48,11 @@ const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1;
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
  * The first three open a button each: `look` is the child's own binoculars, the first hat
  * brings dress-up, the first decoration brings the place tray (notes/game-loop.md).
+ * The species' favourite things (the pond among them) are not in here: those are earned by
+ * a dinosaur growing up (dino/favourites.js).
  */
 export const UNLOCK_ORDER = [
-  'look', 'cowboy', 'flowerbed', 'binocs', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
+  'look', 'cowboy', 'flowerbed', 'binocs', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
@@ -109,6 +112,7 @@ export class Game {
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
     this.wishes = new Wishes(this);
+    this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
     this.arrivals = []; this.arriveT = 0; // buttons that have just been earned and still have to pop in
     if (this.params.get('open')) for (const k of OPEN_KEYS) this.save.open[k] = true; // ?open=1: every button at once (for tests and screenshots)
     this.held = null; // { id, t }: a food the child has taken from the tray and not given to anybody yet
@@ -474,6 +478,7 @@ export class Game {
   _checkMeter() {
     if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play') return;
     if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
+    if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
       const proud = this.growProud && !this.growProud.removed ? this.growProud : null;
       this.growProud = null;
@@ -510,12 +515,13 @@ export class Game {
     let kind = pending.kind;
     let sp = (pending.sp ?? []).filter((x) => !this.save.dinos.some((d) => d.sp === x));
     if (kind === 'egg' && !sp.length) { sp = this._eggChoices(); if (!sp.length) kind = 'gift'; }
-    const prop = kind === 'egg' ? makeNest(sp) : makeGift();
+    const fav = kind === 'egg' ? null : this.favourites.boxed(pending); // a favourite thing is in it: a big present
+    const prop = kind === 'egg' ? makeNest(sp) : makeGift(!!fav);
     prop.y = fresh ? 1.2 : 7; prop.landed = false;
     prop.group.position.copy(pos);
     this.scene.add(prop.group);
-    this.present = { kind, prop, pos, t: 0, sparkT: 1 };
-    this.obstacles.push({ pos, radius: kind === 'egg' ? 0.8 : 0.55, present: true });
+    this.present = { kind, prop, pos, t: 0, sparkT: 1, id: fav };
+    this.obstacles.push({ pos, radius: kind === 'egg' || fav ? 0.8 : 0.55, present: true });
     this._updateMeter();
   }
 
@@ -533,7 +539,7 @@ export class Game {
     this.persist();
     this._updateMeter();
     if (P.kind === 'egg') this.rewards.startEgg(P.prop);
-    else this.rewards.startGift(UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null, P.prop);
+    else this.rewards.startGift(P.id ?? UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null, P.prop);
   }
 
   rewardDone() {
@@ -837,7 +843,7 @@ export class Game {
   hint(need, actor = null) {
     if (this.mode !== 'play') return;
     if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true); return; } // "stroke me": the hand shows where
-    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'dress' ? 'dress' : null;
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'dress' ? 'dress' : need === 'place' ? 'place' : null;
     if (!cat) return;
     this.hud.nudge(cat);
     if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
@@ -1325,6 +1331,7 @@ export class Game {
     this.lookout.update(dt);
     this._careStep(dt);
     this.wishes.update(dt);
+    this.favourites.update(dt);
     { // a pile that has been lying there for a moment: the hand shows it (the first times)
       const pile = this.items.poops.find((p) => p.phase === 'sit' && p.age > 5);
       this.pileT = (this.pileT ?? 0) - dt;

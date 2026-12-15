@@ -52,9 +52,9 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
-| favourite place *(to build)* | a decoration | puts that decoration in the park | it forgets |
+| favourite place | its favourite thing (the pond, the tall tree …) | puts that decoration in the park | it forgets |
 
-The director (`src/dino/wishes.js`; built for hungry, cuddle, play and sleepy — how it works in code: `architecture.md`, "Wishes and giving"):
+The director (`src/dino/wishes.js`; built for hungry, cuddle, play, sleepy, outfit and favourite place — how it works in code: `architecture.md`, "Wishes and giving"):
 
 - at most **1 wish while there is one dinosaur, 2 from then on** (a squabble or an ouch
   counts as one);
@@ -109,11 +109,53 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | --- | --- | --- |
 | **Growing** (per dinosaur) | caring for *that* dinosaur: its wishes, playing with it | "I made it big" |
 | **A new egg** | the youngest dinosaur growing from baby to kid | "my baby is big, now there is room for a new one" |
-| **Its favourite thing** *(to build)* | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
+| **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
 dinosaur → pick an egg → a new baby to care for. One baby at a time.
+
+**Favourite things** (built, issue #12; owner: "it might be nice if specific dinos want
+specific features in the environment, e.g. one that likes a water pool where they can fish
+or bathe", and: ideas that "give more personality to them and something to watch even if he
+decides not to press anything"). The second growth step pays too: right after the
+growing-up show a **big blue present** lands beside the new grown-up, and in it is the thing
+its species loves. It is an ordinary decoration from then on (in the place tray, movable,
+can be tidied away), except that it always stands *inside* the park, where the dinosaurs
+can reach it.
+
+| Species | Its thing | What it does there |
+| --- | --- | --- |
+| Spinosaurus | pond | wades in, a fish jumps, it catches and eats it |
+| Brachiosaurus | tall tree | eats the leaves at its own height: the baby the lowest, the grown-up the top |
+| Triceratops | fern patch | nose in, a rummage, three mouthfuls |
+| Stegosaurus | sunny rock | lies on it and basks, stretches, hops off |
+| Ankylosaurus | mud puddle | wallows from side to side, shakes itself |
+| T. rex | roar rock | jumps on, roars, an echo answers |
+| Velociraptor | tall grass | hides, peeks, pounces out (at a friend if one is near) |
+| Parasaurolophus | hollow log | toots into one end, the notes come out of the other |
+
+- **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby
+  of that species (there is one dinosaur per species, so: the same animal in an old park,
+  or after a transfer) uses it just the same.
+- **Something to watch, nothing to do.** About once a minute at most, never while it has a
+  wish, an ouch or a squabble, a dinosaur walks to its thing by itself. No star for it: the
+  act is the reward (a star would make it a machine). A tap on a dinosaur that is busy there
+  gives a heart and lets it finish. The others only come and sniff, like at any decoration.
+- **Putting the thing in the park calls its dinosaur**: it comes within a few seconds. So
+  the present, and the place tray, show at once what the thing is for.
+- **The wish.** With the thing tidied away its dinosaur now and then wishes for it (the
+  picture of the thing; about one wish in five, never two such wishes in a row); putting it
+  back is the wish done. Only once the place tray is open.
+- **One present at a time.** A favourite thing waits for a gift box or a nest that already
+  stands in the park. The one that just grew up goes first; a nest that is due goes before
+  things owed from earlier. A park from before this existed is paid its grown-ups' things
+  one at a time, with a pause of ¾ minute after each, so every thing gets its moment.
+- **The pond** was a gift-box decoration before. It no longer is (favourite things are
+  their own currency: 25 things are left in the boxes). A park that already has the pond
+  keeps it; a Spinosaurus that grows up there gets no second one, it simply uses it.
+- Nothing is ever dirty or broken by it: the mud is shaken off at once (washing is its own
+  issue), the leaves and ferns stay.
 
 **Pace** (owner, December 2026: "10–15 minutes is long for a play session, I rather think
 0–5"; "maybe the 2nd you get slightly faster and 3rd slower and the 4th even slower …
@@ -170,7 +212,8 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | third gift box | a decoration → the **place** button | | 10 min |
 | the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two | |
 | after his fourth wish | poop | something new once the basics sit | |
-| with its decoration | mud + washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task | |
+| a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
+| with its decoration | washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task | |
 | later gift boxes | more toys, hats, decorations, the other places | | |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
