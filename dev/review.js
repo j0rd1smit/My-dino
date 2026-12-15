@@ -116,7 +116,7 @@ function lineup(main, stage, title) {
   const box = new THREE.Box3();
   for (const m of models) box.union(bodyBox(m));
   const tiles = el('div', '', 'tiles');
-  tile(tiles, shot(box, [-1, 0.08, 0.02], 1400, 260, 1.04), SPECIES_IDS.map((id) => dinoText(id).name).reverse().join(' · '), 'full');
+  tile(tiles, shot(box, [-1, 0.08, 0.02], 1400, 260, 1.04), SPECIES_IDS.map((id) => dinoText(id).name).join(' · '), 'full');
   sec.append(tiles);
   main.append(sec);
   for (const m of models) { holder.remove(m.group); m.dispose(); }

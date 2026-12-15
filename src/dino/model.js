@@ -21,6 +21,7 @@ const sstep = THREE.MathUtils.smoothstep;
 const TAU = Math.PI * 2;
 
 const BROW_TILT = 0.62; // radians of lid slant at brow = ±1
+const LID_OPEN = -1.0, LID_SHUT = 0.22; // upper lid rot.x: tucked back … rim across the lower half of the eye
 const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const hiGeo = new THREE.SphereGeometry(1, 8, 6);
 
@@ -96,10 +97,24 @@ export class DinoModel {
 
   _buildEyes() {
     const irisHex = this.spec.eyeColor ?? 0xc98a2b;
-    const lidCol = new THREE.Color(this.palette.base).multiplyScalar(0.8);
     const eyeMat = new THREE.MeshStandardMaterial({ map: getEyeTexture(irisHex), roughness: 0.12, metalness: 0 });
-    const lidMat = new THREE.MeshStandardMaterial({ color: lidCol, roughness: 0.8 });
+    const lidMat = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
     this.eyeMats = [eyeMat, lidMat];
+    // Lids are half spheres whose rim is painted dark: open it is an eyeliner / brow line over
+    // the eye, shut the two rims meet in one dark curved lash line (not a skin-coloured bulge).
+    const r0 = this.built.eyes[0].r;
+    const lidGeo = (rad, hex) => {
+      const g = new THREE.SphereGeometry(rad, 16, 8, 0, TAU, 0, Math.PI / 2);
+      const skin = new THREE.Color(hex), lash = new THREE.Color(0x1d1210), c = new THREE.Color();
+      const p = g.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) c.copy(skin).lerp(lash, 1 - sstep(p.getY(i) / rad, 0.26, 0.42)).toArray(col, i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return g;
+    };
+    // lids take the colour of the face, so a shut eye is a lash line on the head and not a ball stuck on it
+    const upperGeo = lidGeo(r0 * 1.13, new THREE.Color(this.palette.base).lerp(new THREE.Color(this.palette.back), 0.25).getHex());
+    const lowerGeo = lidGeo(r0 * 1.08, this.palette.base);
+    this.lidGeos = [upperGeo, lowerGeo];
     this.eyes = this.built.eyes.map((e) => {
       const socket = new THREE.Group();
       socket.position.copy(e.pos);
@@ -110,12 +125,11 @@ export class DinoModel {
       ballGeo.rotateX(Math.PI / 2);
       const ball = new THREE.Mesh(ballGeo, eyeMat);
       const hi = new THREE.Mesh(hiGeo, hiMat);
-      hi.scale.setScalar(e.r * 0.2);
-      hi.position.set(-e.side * e.r * 0.28, e.r * 0.42, e.r * 0.82);
-      const lidGeo = new THREE.SphereGeometry(e.r * 1.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-      const upper = new THREE.Mesh(lidGeo, lidMat);
+      hi.scale.setScalar(e.r * 0.22);
+      hi.position.set(-e.side * e.r * 0.3, e.r * 0.42, e.r * 0.82);
+      const upper = new THREE.Mesh(upperGeo, lidMat);
       upper.rotation.order = 'ZYX'; // close (x) first, then tilt the lid line (z) = the "eyebrow"
-      const lower = new THREE.Mesh(lidGeo, lidMat);
+      const lower = new THREE.Mesh(lowerGeo, lidMat);
       lower.scale.y = -1;
       socket.add(ball, hi, upper, lower);
       this.B.head.add(socket);
@@ -128,13 +142,20 @@ export class DinoModel {
    * upper/lower: 0 = wide open … 1 = closed.
    * brow: tilt of the upper lid line. +1 = frown (lid low over the front of the eye: cross),
    * -1 = the opposite slant (lid low over the back of the eye: sad, sorry, ouch).
+   * A shut eye is a "⌣" lash line: the upper lid stops below the middle and the lower lid
+   * comes up to meet it. A raised lower lid alone gives the happy "⌒" squint.
    */
   setLids(upper, lower, brow = 0) {
+    const up = lerp(LID_OPEN, LID_SHUT, Math.max(upper, Math.abs(brow) * 0.42));
+    const meet = sstep(upper, 0.35, 1);
+    const low = Math.min(lerp(1.25, -0.2, lower), lerp(1.25, LID_SHUT - 0.1, meet));
+    const flat = 1 - 0.42 * meet; // a shut eye lies flatter in its socket
     for (const e of this.eyes) {
-      e.upper.rotation.x = lerp(-1.05, 1.5, Math.max(upper, Math.abs(brow) * 0.3));
+      e.upper.rotation.x = up;
       e.upper.rotation.z = brow * e.side * BROW_TILT;
-      e.lower.rotation.x = lerp(1.25, -0.2, lower);
+      e.lower.rotation.x = low;
       e.hi.visible = upper < 0.6;
+      e.socket.scale.z = flat;
     }
   }
 
@@ -161,6 +182,10 @@ export class DinoModel {
       roll: g.roll ?? (quad ? 0.03 : 0.05),
       yaw: g.yaw ?? 0.06,
       duty: g.duty ?? (quad ? 0.64 : 0.58),
+      // [from, to] speed (design units / s) over which a four-legged walker rears up and runs
+      // on its hind legs (Parasaurolophus), and how far the body tips up (radians)
+      runUp: quad && g.runUp ? g.runUp : null,
+      runPitch: g.runPitch ?? 0.34,
     };
     this.legs = built.legs.map((l) => {
       let offset;
@@ -174,44 +199,32 @@ export class DinoModel {
         parentIsChest: l.kind === 'fore',
         jointRest: l.joint,
         offset,
+        fold: (l.kind === 'fore' ? this.spec.fore.fold : null) ?? [1.0, -1.75],
       };
     });
-    // reach weights: how much each forward-chain bone pitches when the head goes down
-    const nN = built.chains.neck.length, nS = built.chains.spine.length;
-    const w = names.map((n) => {
-      if (n === 'hips') return quad ? 0.02 : 0.5;
-      if (n.startsWith('spine')) return (quad ? 0.08 : 0.12) / Math.max(1, nS);
-      if (n === 'chest') return quad ? 0.12 : 0.1;
-      if (n.startsWith('neck')) return (quad ? 0.6 : 0.38) / Math.max(1, nN);
-      return quad ? 0.16 : -0.1;
-    });
-    const sum = w.reduce((a, b) => a + b, 0);
-    this.reachW = w.map((x) => x / sum);
-    // lying height: belly resting on the ground
-    const belly = Math.max(...this.spec.spine.slice(this.spec.hip, this.spec.chest + 1).map((r) => (r[4] ?? r[3])));
-    this.lieDrop = Math.max(0, this.restHipY - belly * 1.02);
-    // find the pitch that brings the mouth to the ground
+    const n = names.length;
+    this._pit = new Array(n).fill(0);
+    this._fkBuf = { pos: names.map(() => ({ y: 0, z: 0 })), acc: new Array(n).fill(0), mouth: { y: 0, z: 0 } };
     this.mouthRest = this.dims.chin.clone();
-    let lo = 0, hi = 2.6;
-    this.reachCrouch = quad ? 0.05 : 0.3;
-    const mouthY = (a) => this._fk(this.reachW.map((x) => x * a), this.restHipY - this.lieDrop * this.reachCrouch, this.restHipZ).mouth.y;
-    if (mouthY(hi) > 0.05) lo = hi;
-    else for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (mouthY(mid) > 0.03) lo = mid; else hi = mid; }
-    this.reachAngle = lo;
-    this._fkOut = null;
+    // how freely each tail bone swings (1 = supple … ~0 = a stiff rod, e.g. the back half of an Ankylosaurus tail)
+    const nT = this.tail.length, stiff = this.spec.tailStiff ?? 0;
+    this.tailFlex = this.tail.map((_, i) => 1 - (stiff > 0 ? 0.88 * sstep((i + 0.5) / nT, 1 - stiff - 0.12, 1 - stiff + 0.12) : 0));
+    this._solveLie();
+    this._solveEat();
   }
 
   /**
    * 2-D forward kinematics of hips → spine → chest → neck → head in the
    * sagittal plane. pitches[i] is the local rot.x of chain bone i.
+   * Writes into a shared buffer (no garbage per frame): use the result before the next call.
    */
   _fk(pitches, hipY, hipZ) {
-    const n = this.fwd.length;
-    const pos = new Array(n), acc = new Array(n);
+    const n = this.fwd.length, out = this._fkBuf;
+    const pos = out.pos, acc = out.acc;
     let a = 0, y = hipY, z = hipZ;
     for (let i = 0; i < n; i++) {
       a += pitches[i];
-      pos[i] = { y, z }; acc[i] = a;
+      pos[i].y = y; pos[i].z = z; acc[i] = a;
       if (i < n - 1) {
         const dy = this.fwd[i + 1].rest.y - this.fwd[i].rest.y, dz = this.fwd[i + 1].rest.z - this.fwd[i].rest.z;
         const c = Math.cos(a), s = Math.sin(a);
@@ -221,7 +234,174 @@ export class DinoModel {
     const h = this.fwd[n - 1].rest;
     const my = this.mouthRest.y - h.y, mz = this.mouthRest.z - h.z;
     const c = Math.cos(a), s = Math.sin(a);
-    return { pos, acc, mouth: { y: y + my * c - mz * s, z: z + my * s + mz * c } };
+    out.mouth.y = y + my * c - mz * s; out.mouth.z = z + my * s + mz * c;
+    return out;
+  }
+
+  /** Lowest point of the underside of the head for an _fk result (sagittal plane). */
+  _headLow(fk, out = _low) {
+    const n = this.fwd.length, p = fk.pos[n - 1];
+    const c = Math.cos(fk.acc[n - 1]), s = Math.sin(fk.acc[n - 1]);
+    out.y = 1e9;
+    for (const q of this.built.rest.headBottom) {
+      const y = p.y + q.y * c - q.z * s;
+      if (y < out.y) { out.y = y; out.z = p.z + q.y * s + q.z * c; }
+    }
+    return out;
+  }
+
+  /** The same, but through the real bones (so it also counts the sideways curl of the neck). */
+  _headLow3(pit, yaw, hipY, hipZ) {
+    const f = this.fwd;
+    _m.identity();
+    for (let i = 0; i < f.length; i++) {
+      const b = f[i].bone;
+      if (i === 0) b.position.set(0, hipY, hipZ);
+      b.rotation.set(pit[i], yaw[i], 0, 'YXZ');
+      b.updateMatrix();
+      _m.multiply(b.matrix);
+    }
+    let low = 1e9;
+    for (const q of this.built.rest.headBottom) low = Math.min(low, _v.set(0, q.y, q.z).applyMatrix4(_m).y);
+    return low;
+  }
+
+  /**
+   * The lying pose (pose.crouch = 1), solved once per build: belly on the ground under hips
+   * and shoulders, neck curled to one side until the chin rests on the ground, tail laid
+   * down and curled the same way. Species can tune it with spec.lie = { yaw, head, tail, … }.
+   */
+  _solveLie() {
+    const sp = this.spec, st = sp.spine, R = this.built.rest, L = sp.lie ?? {};
+    const n = this.fwd.length, iC = this.iChest, nNeck = n - iC - 2;
+    const bot = (r) => r[1] - (r[4] ?? r[3]);
+    const hipS = st[sp.hip], chS = st[sp.chest];
+    const bp = Math.atan2(bot(chS) - bot(hipS), chS[0] - hipS[0]) * (L.level ?? 1);
+    let low = 1e9;
+    for (let i = sp.hip; i <= sp.chest; i++) {
+      const dy = bot(st[i]) - hipS[1], dz = st[i][0] - hipS[0];
+      low = Math.min(low, dy * Math.cos(bp) - dz * Math.sin(bp));
+    }
+    const hipY = -low * (L.sink ?? 0.94); // a soft belly flattens a little
+    this.lieDrop = Math.max(0, this.restHipY - hipY);
+
+    // head: lay the underside of the jaw flat
+    const hb = R.headBottom;
+    let deep = hb[0];
+    for (const q of hb) if (q.y < deep.y) deep = q;
+    const chin = hb[hb.length - 2];
+    const flat = chin.z > deep.z + 1e-3 ? Math.atan2(chin.y - deep.y, chin.z - deep.z) : 0;
+    const headAbs = flat * (L.flat ?? 0.85) + (L.head ?? 0);
+    const side = (this.genes.seed & 1) ? 1 : -1; // every individual has its own favourite side
+    const yawTot = (L.yaw ?? (nNeck >= 2 ? 0.7 : 0.34)) * side;
+    const pit = new Array(n).fill(0), yaw = new Array(n).fill(0);
+    for (let j = 1; j <= nNeck; j++) yaw[iC + j] = (yawTot * 0.75) / nNeck;
+    yaw[n - 1] = yawTot * 0.25;
+    // neck: like a rope laid down from the shoulders. Each joint sinks towards the ground as
+    // far as it can bend, the last one sets the head down flat.
+    let headRest = -1e9;
+    for (const q of hb) headRest = Math.max(headRest, -(q.y * Math.cos(headAbs) - q.z * Math.sin(headAbs)));
+    pit[0] = bp;
+    const fk0 = this._fk(pit, hipY, this.restHipZ);
+    let acc = fk0.acc[iC - 1] ?? bp, y = fk0.pos[iC].y;
+    for (let i = iC; i < n - 1; i++) {
+      const a0 = this.fwd[i].rest, a1 = this.fwd[i + 1].rest;
+      const dy = a1.y - a0.y, dz = a1.z - a0.z, len = Math.hypot(dy, dz), phi = Math.atan2(dz, dy);
+      const target = i + 1 === n - 1 ? headRest + (L.ground ?? -0.005) : R.neckR[i - iC] * 0.9 + 0.012;
+      const A = Math.acos(clamp((target - y) / len, -1, 1)) - phi;
+      const cap = i === iC ? (L.chest ?? 0.3) : (L.joint ?? 0.65);
+      pit[i] = clamp(A - acc, -cap, cap);
+      acc += pit[i];
+      y += dy * Math.cos(acc) - dz * Math.sin(acc);
+    }
+    pit[n - 1] = headAbs - acc;
+    // the sideways curl lifts or lowers the head a little: settle it through the real bones
+    const base = pit[iC + 1], hBase = pit[n - 1];
+    const f = (d) => { pit[iC + 1] = base + d; pit[n - 1] = hBase - d; return this._headLow3(pit, yaw, hipY, this.restHipZ) - (L.ground ?? -0.005); };
+    let lo = -0.4, hi = 0.4;
+    if (f(lo) > 0 && f(hi) < 0) for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; }
+    else hi = f(lo) <= 0 ? lo : hi;
+    f(hi);
+    this.lie = { pit: pit.slice(), yaw: yaw.slice(), side, hipY };
+
+    // tail: each joint comes to rest on the ground, then it curls round the body
+    const B = this.built, nT = this.tail.length;
+    const tb = B.chains.tail.map((i) => B.bones[i].pos);
+    const hips = this.fwd[0].rest;
+    acc = bp;
+    y = hipY + (tb[0].y - hips.y) * Math.cos(bp) - (tb[0].z - hips.z) * Math.sin(bp);
+    const tp = [], ty = [];
+    const curl = (L.tail ?? 2.3) * (sp.tailCurl ?? 1);
+    const fsum = this.tailFlex.reduce((x, q) => x + q, 0) || 1;
+    for (let k = 0; k < nT; k++) {
+      const nx = k < nT - 1 ? tb[k + 1] : R.tailTip;
+      const dy = nx.y - tb[k].y, dz = nx.z - tb[k].z;
+      const len = Math.hypot(dy, dz), phi = Math.atan2(dz, dy);
+      const target = R.tailR[k + 1] * 0.9 + 0.012;
+      const A = -Math.acos(clamp((target - y) / len, -1, 1)) - phi;
+      const r = clamp(A - acc, -0.5, 0.5);
+      acc += r;
+      y += dy * Math.cos(acc) - dz * Math.sin(acc);
+      tp.push(r);
+      ty.push((-side * curl * this.tailFlex[k]) / fsum);
+    }
+    this.lieTail = { pit: tp, yaw: ty };
+    // back to the rest pose: update() owns these bones from here on
+    for (const o of this.fwd) o.bone.rotation.set(0, 0, 0, 'YXZ');
+    this.fwd[0].bone.position.set(0, this.restHipY, this.restHipZ);
+  }
+
+  /**
+   * The eating pose (pose.headDown = 1), solved once per build. The mouth has to reach the
+   * ground where the food lies WITHOUT the head tucking under the chest: the snout never
+   * points further down than `nose`, so short-necked animals dip their shoulders (the front
+   * legs bend) and long-necked ones lower the neck in an even arc. Species can tune it with
+   * spec.eat = { nose, body, crouch, lean, joint }.
+   */
+  _solveEat() {
+    const sp = this.spec, E = sp.eat ?? {};
+    const n = this.fwd.length, iC = this.iChest, nNeck = n - iC - 2, quad = this.quad;
+    const nose = (E.nose ?? (quad ? 46 : 50)) * DEG;
+    const headAbs = nose - this.dims.headPitch;
+    const capB = E.body ?? (quad ? 0.36 : 0.85);
+    this.reachCrouch = E.crouch ?? (quad ? 0.1 : 0.4);
+    const leanMax = (E.lean ?? (quad ? 0.2 : 0)) * this.restHipY;
+    const hipY = this.restHipY - this.lieDrop * this.reachCrouch;
+    const zT = (this.dims.front - 0.1) * 0.92; // where actor.js puts the food
+    const ground = 0.02, jointCap = E.joint ?? 0.5, zTol = this.dims.headLen * 0.5;
+    const pit = this._pit, w = new Array(n).fill(0);
+    let best = null, bestCost = 1e9, lowest = null, lowestY = 1e9;
+    for (const e of [0, 0.7, 1.6]) { // 0 = an even arc … larger = swing from the base of the neck
+      w.fill(0);
+      for (let i = 1; i < iC; i++) w[i] = 0.08;
+      w[iC] = quad ? 0.3 : 0.2;
+      for (let j = 1; j <= nNeck; j++) w[iC + j] = Math.pow(1 - (j - 1) / nNeck, e);
+      const ws = w.reduce((x, q) => x + q, 0), wMax = Math.max(...w) / ws;
+      const nMax = jointCap / wMax;
+      for (let il = 0; il <= 2; il++) {
+        const lean = (leanMax * il) / 2;
+        for (let ib = 0; ib <= 10; ib++) {
+          const Bp = (capB * ib) / 10;
+          const f = (N) => {
+            pit[0] = Bp;
+            for (let i = 1; i < n - 1; i++) pit[i] = (N * w[i]) / ws;
+            pit[n - 1] = headAbs - Bp - N;
+            return this._headLow(this._fk(pit, hipY, this.restHipZ - lean));
+          };
+          let lo = -0.5, hi = lo, found = f(lo).y <= ground;
+          while (!found && hi < nMax) { lo = hi; hi = Math.min(nMax, hi + 0.07); found = f(hi).y <= ground; }
+          if (!found) { const q = f(nMax); if (q.y < lowestY) { lowestY = q.y; lowest = { pit: pit.slice(), lean }; } continue; }
+          for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (f(mid).y > ground) lo = mid; else hi = mid; }
+          const q = f(hi);
+          const joint = (hi * wMax) / jointCap, head = Math.max(0, Math.abs(pit[n - 1]) - 0.5);
+          const dz = (q.z - zT) / zTol;
+          const cost = (quad ? 1.1 : 0.45) * (ib / 10) ** 2 + joint * joint + 0.5 * dz * dz + 0.35 * (il / 2) ** 2 + 6 * head * head;
+          if (cost < bestCost) { bestCost = cost; best = { pit: pit.slice(), lean }; }
+        }
+      }
+    }
+    this.eat = best ?? lowest ?? { pit: new Array(n).fill(0), lean: 0 };
+    pit.fill(0);
   }
 
   /** Advance animation. dt in seconds. */
@@ -249,27 +429,32 @@ export class DinoModel {
 
     // ---- body ----
     const reach = C.headDown;
+    const LIE = this.lie, EAT = this.eat;
     const bobN = this.quad ? 2 : 2;
     const bob = -G.bob * amp * (0.5 - 0.5 * Math.cos(TAU * ph * bobN));
     const sitDrop = C.sit * this.lieDrop * (this.quad ? 0.55 : 0.5);
     const hipY = this.restHipY - this.lieDrop * Math.max(lie, reach * this.reachCrouch) - sitDrop + bob * stand + br * 0.004;
-    const hipZ = this.restHipZ;
+    const hipZ = this.restHipZ - reach * EAT.lean * stand;
     const n = this.fwd.length;
-    const pit = new Array(n).fill(0);
-    const ra = reach * this.reachAngle;
-    for (let i = 0; i < n; i++) pit[i] = this.reachW[i] * ra;
-    pit[0] += -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) + amp * 0.02 * Math.sin(TAU * ph * 2);
+    const pit = this._pit;
+    // eating and lying are whole poses that were solved when the model was built
+    for (let i = 0; i < n; i++) pit[i] = reach * EAT.pit[i] * stand + lie * LIE.pit[i];
+    // running on two legs: the front comes up, the neck bends back down so the head stays level
+    const up = G.runUp ? sstep(Math.abs(vd), G.runUp[0], G.runUp[1]) * stand * (1 - reach) * (1 - C.sit) : 0;
+    const upP = up * G.runPitch;
+    const poseP = -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) - upP + amp * 0.02 * Math.sin(TAU * ph * 2);
+    pit[0] += poseP;
     // sitting: keep the chest and head upright by counter-rotating the spine
     const sitBack = C.sit * (this.quad ? 0.42 : 0.3);
-    const lookP = clamp(C.lookPitch, -0.9, 0.9) * (1 - reach * 0.8);
+    const lookP = clamp(C.lookPitch, -0.9, 0.9) * (1 - reach * 0.8) * (1 - lie * 0.7);
     const nNeck = n - this.iChest - 2;
     for (let i = 1; i < n; i++) {
       const isNeck = i > this.iChest && i < n - 1;
       if (i <= this.iChest) pit[i] += sitBack / this.iChest;
-      if (isNeck) pit[i] += (lookP * 0.55) / Math.max(1, nNeck) + lie * (this.spec.lieNeck ?? 0.5) / Math.max(1, nNeck) * (1 - C.sideLie * 0);
-      if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) - lie * (this.spec.lieNeck ?? 0.5) * 0.6 + br * 0.008;
+      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75) / Math.max(1, nNeck);
+      if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) + br * 0.008 * stand;
     }
-    pit[this.iChest] += br * 0.006;
+    pit[this.iChest] += br * 0.006 * stand;
     const fk = this._fk(pit, hipY, hipZ);
     this._fkOut = fk;
 
@@ -280,36 +465,37 @@ export class DinoModel {
     const wig = C.wiggle * Math.sin(t * 7.5) * 0.14;
     hips.rotation.set(pit[0], swayYaw + wig, swayRoll + C.bodyRoll - clamp(C.turn, -2, 2) * 0.05 * amp + C.sideLie * 0, 'YXZ');
 
-    const lookY = clamp(C.lookYaw, -1.5, 1.5);
+    const lookY = clamp(C.lookYaw, -1.5, 1.5) * (1 - lie * 0.7);
     const shake = C.shake * Math.sin(t * 13) * 0.4;
     for (let i = 1; i < n; i++) {
       const b = this.fwd[i].bone;
       const isNeck = i > this.iChest && i < n - 1;
-      let yaw = 0, roll = 0;
-      if (i <= this.iChest) yaw = -swayYaw * 0.5 / this.iChest - wig * 0.6 / this.iChest + lookY * 0.12 / this.iChest;
-      if (isNeck) yaw = (lookY * 0.5 + shake * 0.4) / Math.max(1, nNeck);
-      if (i === n - 1) { yaw = lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5; }
+      let yaw = lie * LIE.yaw[i], roll = 0;
+      if (i <= this.iChest) yaw += -swayYaw * 0.5 / this.iChest - wig * 0.6 / this.iChest + lookY * 0.12 / this.iChest;
+      if (isNeck) yaw += (lookY * 0.5 + shake * 0.4) / Math.max(1, nNeck);
+      if (i === n - 1) { yaw += lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5; }
       b.rotation.set(pit[i], yaw, roll, 'YXZ');
     }
-    const cs = 1 + br * 0.012;
+    // breathing: deeper and slower when asleep, so a sleeping animal visibly breathes
+    const cs = 1 + br * (0.012 + lie * 0.022);
     this.B.chest.scale.set(cs, cs, 1);
 
     // ---- jaw ----
-    this.B.jaw.rotation.x = C.jaw * (this.spec.head.jawOpen ?? 0.62);
+    this.B.jaw.rotation.x = C.jaw * (this.spec.head.jawOpen ?? 0.56); // ~32° at most: a yawn, not a threat
 
     // ---- tail ----
     const nT = this.tail.length;
     const wagF = [9, 7.5, 6][this.stage];
+    const TL = this.lieTail, flex = this.tailFlex, liftK = this.spec.tailLiftK ?? 1;
     for (let i = 0; i < nT; i++) {
-      const u = (i + 1) / nT;
-      const idle = 0.05 * u * Math.sin(t * 1.3 - i * 0.7);
+      const u = (i + 1) / nT, fx = flex[i];
+      const idle = 0.05 * u * Math.sin(t * 1.3 - i * 0.7) * stand;
       const walk = -swayYaw * 0.9 * u * 1.2 + amp * 0.06 * u * Math.sin(TAU * ph - i * 0.6);
-      const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55);
+      const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55) * (1 - lie * 0.75);
       const follow = -clamp(C.turn, -2.5, 2.5) * 0.09 * u;
-      const curl = lie * 0.32 * (this.spec.tailCurl ?? 1);
       this.tail[i].rotation.set(
-        C.tailLift * 0.12 + (i === 0 ? -pit[0] * 0.7 : 0) + lie * (this.spec.lieTail ?? 0.02) + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) + br * 0.004,
-        idle + walk + wag + follow + curl + wig * 0.8 * u,
+        C.tailLift * 0.12 * liftK * fx * stand + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 : 0) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
+        (idle + walk + wag + follow + wig * 0.8 * u) * (i === 0 ? 1 : fx) + lie * TL.yaw[i],
         0, 'YXZ');
     }
 
@@ -327,8 +513,9 @@ export class DinoModel {
       if (!L.ground) {
         // free limbs (little theropod arms): gentle idle sway + wave
         const wave = C.armWave * (0.5 + 0.5 * Math.sin(t * 10 + L.side)) * 0.9;
-        L.bones[0].rotation.x = -wave * 0.8 + Math.sin(t * 1.7 + L.side) * 0.05 + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * 0.3;
-        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - C.jaw * 0.15;
+        // lying down they fold against the chest (upper arm back, forearm forward) instead of hanging
+        L.bones[0].rotation.x = -wave * 0.8 + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * L.fold[0];
+        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - C.jaw * 0.15 * stand + lie * L.fold[1];
         continue;
       }
       // foot target in root space
@@ -341,6 +528,13 @@ export class DinoModel {
         fz += stride * (-0.5 + e);
         fy += G.lift * amp * Math.sin(Math.PI * swingU) * (1 - lie);
         footPitch = amp * 0.5 * Math.sin(TAU * swingU) * (stride >= 0 ? 1 : -1);
+      }
+      if (up > 0 && L.kind === 'fore') {
+        // carried under the chest, swinging a little with the stride
+        const len = L.L[0] + L.L[1];
+        fy = lerp(fy, jy - len * 0.6, up);
+        fz = lerp(fz, jz + len * (0.42 + 0.1 * Math.sin(TAU * lp)), up);
+        footPitch = lerp(footPitch, 0.5, up);
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;
@@ -433,8 +627,12 @@ export class DinoModel {
     this.skinMat.dispose();
     this.hardMat.dispose();
     for (const m of this.eyeMats) m.dispose();
-    for (const e of this.eyes) { e.ball.geometry.dispose(); e.upper.geometry.dispose(); }
+    for (const e of this.eyes) e.ball.geometry.dispose();
+    for (const g of this.lidGeos) g.dispose();
   }
 }
 
 const _v = new V3();
+const _m = new THREE.Matrix4();
+const _low = { y: 0, z: 0 };
+const DEG = Math.PI / 180;

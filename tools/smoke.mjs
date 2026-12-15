@@ -23,7 +23,19 @@ const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
 const state = (js) => page.evaluate(js);
-const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 200 });
+// what the park looked like when a wait ran out (so a failure in CI can be understood from its log)
+const DUMP = `(() => { const G = window.game; if (!G) return 'no game'; const f = (v) => [+v.x.toFixed(2), +v.z.toFixed(2)]; const t = G.items.tramps[0], s = G.items.sticks[0];
+  return JSON.stringify({ mode: G.mode, night: G.night, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null,
+    actors: G.actors.map((a) => ({ sp: a.data.sp, stage: a.stage, state: a.state, t: +a.stateT.toFixed(1), emote: a.emote ? a.emoteName : null, pos: f(a.pos), target: a.target ? f(a.target) : null, frozen: a.frozen, r: +a.radius.toFixed(2), cool: a.cool })),
+    tramp: t ? { pos: f(t.pos), landed: t.landed, user: !!t.user } : null, stick: s ? { pos: f(s.pos), flying: !!s.flying, carrier: !!s.carrier, home: !!s.home } : null,
+    obstacles: (G.obstacles ?? []).map((o) => [...f(o.pos), o.radius]), decor: G.decor.list.map((d) => [d.id, ...f(d.pos), d.solid]) }); })()`;
+const until = async (js, ms = 60000) => {
+  try { return await page.waitForFunction(js, null, { timeout: ms, polling: 200 }); } catch (e) {
+    console.log(`TIMEOUT waiting for: ${js}`);
+    for (let i = 0; i < 3; i++) { console.log('  ' + await page.evaluate(DUMP).catch((x) => String(x))); await page.waitForTimeout(600); }
+    throw e;
+  }
+};
 
 await page.goto(url, { waitUntil: 'load' });
 await until('window.game && window.game.started');
@@ -115,11 +127,18 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   await page.mouse.up(); await page.waitForTimeout(200);
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
-  const [x2, y2] = await at(0);
+  // (a dinosaur standing in front of a nest gets the touch, as it should: take a nest that is free)
+  const what = (x, y) => state(`(() => { const ray = game._ray(${x}, ${y}); return game.items.pick(ray) ? 'item' : game._pickActor(ray) ? 'dino' : game.decor.pick(ray)?.id ?? 'ground'; })()`);
+  let x2 = 0, y2 = 0, under = '';
+  for (let n = 0; n < 40 && under !== 'nest'; n++) {
+    [x2, y2] = await at(n % 2);
+    under = await what(x2, y2);
+    if (under !== 'nest') await page.waitForTimeout(150);
+  }
   await page.mouse.move(x2, y2); await page.mouse.down();
   await page.mouse.move(512, 740, { steps: 8 }); await page.waitForTimeout(300);
   await page.mouse.up(); await page.waitForTimeout(200);
-  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
+  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'), `(touched: ${under})`);
 }
 
 // a full star meter turns into a present that flies into the park; opening it starts a reward scene

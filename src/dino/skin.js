@@ -34,7 +34,8 @@ export function resolvePalette(spec, genes) {
   const rnd = mulberry32(genes.seed);
   const pals = spec.skin.palettes;
   const p = pals[Math.floor(rnd() * pals.length) % pals.length];
-  const dh = (rnd() - 0.5) * 0.05, ds = (rnd() - 0.5) * 0.12, dl = (rnd() - 0.5) * 0.08;
+  // small shifts only: an individual must stay recognisably its species' signature colour
+  const dh = (rnd() - 0.5) * 0.022, ds = (rnd() - 0.5) * 0.1, dl = (rnd() - 0.5) * 0.07;
   const out = {};
   for (const k of Object.keys(p)) out[k] = tweak(p[k], dh, ds, k === 'belly' ? dl * 0.4 : dl);
   out.rnd = rnd;
@@ -55,7 +56,7 @@ export function makeSkinTexture(spec, genes) {
   grad.addColorStop(0, hex(pal.back));
   grad.addColorStop(S.backEnd ?? 0.28, hex(pal.base));
   grad.addColorStop(S.bellyStart ?? 0.5, hex(pal.base));
-  grad.addColorStop(S.bellyEnd ?? 0.88, hex(pal.belly));
+  grad.addColorStop(S.bellyEnd ?? 0.76, hex(pal.belly));
   grad.addColorStop(1, hex(pal.belly));
   g.fillStyle = grad;
   g.fillRect(0, 0, W, Hh);

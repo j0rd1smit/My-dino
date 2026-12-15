@@ -7,6 +7,8 @@
 // hip / chest : index into `spine` where the pelvis / shoulders sit
 // head.st: [t, halfWidth, top, bottom] along the skull (t = 0 back … 1 snout tip)
 // limbs  : segs = [relative length, rest angle in degrees (+ = forward)] hip → foot
+// skin   : ONE signature palette per species (see notes/dino-builder.md "Colours"):
+//          a three-year-old tells the animals apart by colour first.
 // See notes/dino-builder.md for the full parameter guide.
 
 const meat = 'meat', plants = 'plants', fish = 'fish';
@@ -19,57 +21,57 @@ export const SPECIES = {
     scale: 1.5,
     sq: 2.3,
     spine: [
-      [-2.05, 0.97, 0.012, 0.015],
-      [-1.62, 1.0, 0.04, 0.05],
-      [-1.2, 1.03, 0.075, 0.095],
-      [-0.8, 1.06, 0.115, 0.15],
-      [-0.4, 1.08, 0.175, 0.22, 0.23],
-      [0.0, 1.08, 0.245, 0.28, 0.33],
-      [0.34, 1.05, 0.275, 0.29, 0.37],
-      [0.66, 1.08, 0.25, 0.27, 0.34],
-      [0.9, 1.17, 0.2, 0.22, 0.26],
-      [1.04, 1.31, 0.165, 0.18, 0.2],
-      [1.14, 1.42, 0.145, 0.15, 0.16],
-      [1.24, 1.48, 0.13, 0.13, 0.14],
+      [-2.05, 0.95, 0.014, 0.018],
+      [-1.62, 0.99, 0.05, 0.065],
+      [-1.2, 1.03, 0.1, 0.125, 0.13],
+      [-0.8, 1.06, 0.16, 0.2, 0.21],
+      [-0.4, 1.08, 0.25, 0.29, 0.31],
+      [0.0, 1.08, 0.35, 0.33, 0.4],
+      [0.34, 1.05, 0.4, 0.34, 0.47],
+      [0.66, 1.08, 0.37, 0.33, 0.44],
+      [0.9, 1.19, 0.28, 0.27, 0.32],
+      [1.04, 1.33, 0.22, 0.21, 0.24],
+      [1.14, 1.44, 0.19, 0.17, 0.19],
+      [1.24, 1.5, 0.17, 0.15, 0.16],
     ],
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 2 },
     head: {
-      len: 0.68, pitch: 8, sq: 2.8,
+      len: 0.76, pitch: 8, sq: 2.8,
       st: [
-        [0.0, 0.14, 0.15, 0.15],
-        [0.12, 0.178, 0.185, 0.2],
-        [0.3, 0.19, 0.195, 0.23],
-        [0.46, 0.158, 0.16, 0.215],
-        [0.66, 0.135, 0.145, 0.19],
-        [0.85, 0.125, 0.135, 0.165],
-        [0.95, 0.105, 0.11, 0.13],
-        [1.0, 0.06, 0.06, 0.075],
+        [0.0, 0.17, 0.17, 0.17],
+        [0.12, 0.215, 0.22, 0.24],
+        [0.3, 0.225, 0.24, 0.275],
+        [0.44, 0.185, 0.195, 0.255],
+        [0.64, 0.158, 0.175, 0.225],
+        [0.84, 0.148, 0.162, 0.195],
+        [0.95, 0.125, 0.13, 0.155],
+        [1.0, 0.07, 0.07, 0.09],
       ],
-      mouth: { hinge: 0.2, y0: -0.04, y1: -0.035, corner: 0.1, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.3, y: 0.55, r: 0.048, fwd: 28 },
-      teeth: { n: 9, len: 0.045, t0: 0.38 },
+      mouth: { hinge: 0.2, y0: -0.045, y1: -0.04, corner: 0.1, smile: 0.04, narrow: 0.9 },
+      eye: { t: 0.31, y: 0.5, r: 0.074, fwd: 28 },
+      teeth: { n: 5, len: 0.09, t0: 0.42 },
     },
     hind: {
       at: 5, x: 0.62, y: -0.05,
       segs: [[0.46, 38], [0.5, -34], [0.3, 24]],
-      r: [0.3, 0.14, 0.07, 0.065], flat: 0.6, bulge: [0.05, 0.28, 0],
+      r: [0.4, 0.2, 0.095, 0.085], flat: 0.6, bulge: [0.08, 0.36, 0],
       footX: 0.85,
-      foot: { type: 'toes', n: 3, len: 0.26, claw: 0.075, h: 0.055, spread: 26 },
+      foot: { type: 'toes', n: 3, len: 0.28, claw: 0.075, h: 0.06, spread: 26 },
     },
-    fore: {
-      at: 7.1, x: 0.78, y: -0.62, ground: false,
-      segs: [[0.13, -30], [0.12, 50]],
-      r: [0.05, 0.036, 0.028], bend: -1,
-      foot: { type: 'hand', n: 2, claw: 0.05 },
+    fore: { // small arms at the front of the chest, just below the base of the neck
+      at: 7.75, x: 0.72, y: -0.6, ground: false,
+      segs: [[0.15, -25], [0.13, 55]],
+      r: [0.06, 0.044, 0.034], bend: -1,
+      foot: { type: 'hand', n: 2, claw: 0.055 },
     },
+    extras: [
+      { type: 'lumps', list: [{ t: 0.27, x: 0.135, y: 0.215, r: [0.06, 0.04, 0.085], v: 0.97 }] }, // brow ridges, set back so they do not frown
+    ],
+    // signature colour: terracotta red
     skin: {
-      palettes: [
-        { base: 0x6f7a4a, back: 0x3f4a2c, belly: 0xd9cfa3, mark: 0x2c3320 },
-        { base: 0x8a6a4a, back: 0x4d3a2a, belly: 0xe2d2aa, mark: 0x33251c },
-        { base: 0x7d8c8a, back: 0x3e4a50, belly: 0xdcd9c4, mark: 0x2a3238 },
-      ],
-      pattern: 'stripes',
+      palettes: [{ base: 0xb5523a, back: 0x7a2c20, belly: 0xf6e4bf, mark: 0x571c14 }],
+      pattern: 'stripes', depth: 0.42,
     },
     voice: 'roar',
   },
@@ -80,65 +82,64 @@ export const SPECIES = {
     likes: ['fern', 'fruit'],
     scale: 1.25,
     sq: 2.3,
-    spine: [
-      [-1.5, 0.6, 0.015, 0.02],
-      [-1.18, 0.72, 0.06, 0.07],
-      [-0.85, 0.86, 0.12, 0.14],
-      [-0.5, 0.97, 0.2, 0.22, 0.24],
-      [-0.2, 1.03, 0.29, 0.29, 0.34],
-      [0.0, 1.05, 0.34, 0.32, 0.4],
-      [0.4, 1.01, 0.4, 0.34, 0.46],
-      [0.8, 0.95, 0.36, 0.31, 0.42],
-      [1.04, 0.9, 0.27, 0.25, 0.3],
-      [1.2, 0.87, 0.21, 0.2, 0.22],
+    spine: [ // short, thick, drooping tail: less than a third of the animal
+      [-1.04, 0.4, 0.03, 0.035],
+      [-0.84, 0.52, 0.09, 0.1],
+      [-0.62, 0.7, 0.17, 0.18],
+      [-0.4, 0.87, 0.26, 0.25, 0.27],
+      [-0.18, 0.99, 0.35, 0.3, 0.35],
+      [0.0, 1.05, 0.42, 0.33, 0.42],
+      [0.4, 1.03, 0.52, 0.36, 0.5],
+      [0.8, 0.97, 0.47, 0.33, 0.46],
+      [1.04, 0.92, 0.33, 0.26, 0.32],
+      [1.2, 0.89, 0.24, 0.2, 0.22],
     ],
     hip: 5, chest: 7,
-    bones: { tail: 5, spine: 2, neck: 1 },
+    bones: { tail: 4, spine: 2, neck: 1 },
     head: {
-      len: 0.66, pitch: 20, sq: 2.4,
+      len: 0.74, pitch: 20, sq: 2.4,
       st: [
-        [0.0, 0.17, 0.18, 0.18],
-        [0.15, 0.215, 0.225, 0.215],
-        [0.36, 0.2, 0.21, 0.21],
-        [0.58, 0.14, 0.155, 0.175],
-        [0.78, 0.095, 0.12, 0.145],
-        [0.92, 0.058, 0.075, 0.115],
-        [1.0, 0.02, 0.015, 0.06],
+        [0.0, 0.2, 0.21, 0.2],
+        [0.15, 0.25, 0.26, 0.245],
+        [0.36, 0.235, 0.245, 0.24],
+        [0.58, 0.165, 0.18, 0.2],
+        [0.78, 0.115, 0.14, 0.165],
+        [0.9, 0.08, 0.1, 0.14],
+        [0.97, 0.05, 0.05, 0.14],
+        [1.0, 0.02, 0.008, 0.125],
       ],
-      mouth: { hinge: 0.46, y0: -0.07, y1: -0.05, corner: 0.08, smile: 0.03, narrow: 0.88 },
-      eye: { t: 0.4, y: 0.42, r: 0.04, fwd: 12 },
-      beak: { t: 0.9, color: 0x8f7f5a },
-      nostril: { t: 0.82, v: 0.7 },
-      hatT: 0.3,
+      // hooked parrot beak: the upper beak curves down in front of the shorter lower jaw
+      mouth: { hinge: 0.46, y0: -0.08, y1: -0.055, corner: 0.08, smile: 0.03, narrow: 0.88, jawEnd: 0.92, hook: 0.07 },
+      eye: { t: 0.4, y: 0.42, r: 0.06, fwd: 12 },
+      beak: { t: 0.88, color: 0xe2d2a6 },
+      nostril: { t: 0.8, v: 0.7 },
+      hatT: 0.36,
     },
     hind: {
       at: 5, x: 0.5, y: -0.1,
-      segs: [[0.5, 14], [0.5, -12]],
-      r: [0.32, 0.15, 0.12], flat: 0.72, bulge: [0, 0.08],
+      segs: [[0.5, 20], [0.5, -18]],
+      r: [0.36, 0.17, 0.135], flat: 0.72, bulge: [0.04, 0.1],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     fore: {
       at: 7, x: 0.58, y: -0.2,
-      segs: [[0.42, -10], [0.42, 8]],
-      r: [0.25, 0.125, 0.11], flat: 0.72, bend: -1, bulge: [0, 0.06],
+      segs: [[0.42, -14], [0.42, 12]],
+      r: [0.27, 0.14, 0.12], flat: 0.72, bend: -1, bulge: [0, 0.08],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     extras: [
-      { type: 'frill', t: 0.1, inner: 0.15, r: 0.6, span: 122, tilt: 36, wide: 1.05, notch: 0.12, scallop: 0.035, lobes: 12, rim: 0xff9a7a, studs: 0.022 },
+      { type: 'frill', t: 0.16, len: 0.62, tilt: 46, dish: -20, span: 116, thick: 0.06, wide: 1.05, rim: 0xcf3d2a, spot: 0x8c2f1c, studs: 0.03 },
       { type: 'horns', list: [
-        { t: 0.34, x: 0.12, y: 0.185, dir: [0.3, 0.75, 0.75], bend: [0.15, 0.1, 1], curl: 0.55, len: 0.5, r: 0.05 },
-        { t: 0.74, x: 0, y: 0.125, dir: [0, 1, 0.45], len: 0.15, r: 0.042, sym: false },
+        { t: 0.36, x: 0.13, y: 0.215, dir: [0.3, 0.75, 0.75], bend: [0.15, 0.1, 1], curl: 0.55, len: 0.56, r: 0.058 },
+        { t: 0.75, x: 0, y: 0.145, dir: [0, 1, 0.45], len: 0.17, r: 0.05, sym: false },
       ] },
     ],
+    // signature colour: sandy orange (frill with a red rim and two dark spots)
     skin: {
-      palettes: [
-        { base: 0x8f8468, back: 0x5c543f, belly: 0xe0d6b4, mark: 0x3d382b },
-        { base: 0xa3794f, back: 0x6a4a2e, belly: 0xe8d7b0, mark: 0x4a3320 },
-        { base: 0x7f8f7a, back: 0x4d5c4c, belly: 0xdfe0c4, mark: 0x354035 },
-      ],
-      pattern: 'blotches', count: 12, depth: 0.42, speckle: 120,
+      palettes: [{ base: 0xe89a3c, back: 0xb96a22, belly: 0xf9ecc9, mark: 0x8a4318 }],
+      pattern: 'blotches', count: 9, depth: 0.36, speckle: 60,
     },
-    lieNeck: 0.15,
+    scarfAt: 0.78, // neck wear sits at the throat, tucked under the frill
     voice: 'bellow',
   },
 
@@ -150,58 +151,55 @@ export const SPECIES = {
     sq: 2.2,
     spine: [
       [-1.9, 0.55, 0.012, 0.015],
-      [-1.5, 0.66, 0.05, 0.06],
-      [-1.1, 0.82, 0.1, 0.12],
-      [-0.7, 1.0, 0.17, 0.2],
-      [-0.3, 1.13, 0.26, 0.3, 0.3],
-      [0.0, 1.17, 0.31, 0.36, 0.4],
-      [0.4, 1.1, 0.34, 0.37, 0.46],
-      [0.8, 0.9, 0.28, 0.29, 0.36],
-      [1.05, 0.73, 0.17, 0.17, 0.19],
-      [1.3, 0.62, 0.105, 0.105, 0.115],
-      [1.5, 0.58, 0.08, 0.08, 0.085],
+      [-1.5, 0.66, 0.06, 0.07],
+      [-1.1, 0.82, 0.13, 0.15],
+      [-0.7, 1.0, 0.22, 0.24],
+      [-0.3, 1.13, 0.33, 0.33, 0.34],
+      [0.0, 1.17, 0.4, 0.38, 0.44],
+      [0.4, 1.1, 0.45, 0.39, 0.52],
+      [0.8, 0.9, 0.36, 0.3, 0.4],
+      [1.05, 0.73, 0.2, 0.18, 0.2],
+      [1.3, 0.62, 0.115, 0.11, 0.12],
+      [1.5, 0.58, 0.085, 0.085, 0.09],
     ],
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 2 },
     head: {
-      len: 0.34, pitch: 6, sq: 2.3,
+      len: 0.38, pitch: 6, sq: 2.3,
       st: [
-        [0.0, 0.07, 0.075, 0.075],
-        [0.2, 0.085, 0.09, 0.085],
-        [0.5, 0.07, 0.075, 0.075],
-        [0.8, 0.052, 0.052, 0.06],
-        [1.0, 0.02, 0.02, 0.032],
+        [0.0, 0.078, 0.082, 0.082],
+        [0.2, 0.095, 0.1, 0.094],
+        [0.5, 0.078, 0.084, 0.084],
+        [0.8, 0.058, 0.058, 0.066],
+        [1.0, 0.024, 0.024, 0.036],
       ],
-      mouth: { hinge: 0.42, y0: -0.018, y1: -0.014, corner: 0.08, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.32, y: 0.5, r: 0.024, fwd: 12 },
-      beak: { t: 0.9, color: 0x7a6c50 },
+      mouth: { hinge: 0.42, y0: -0.02, y1: -0.016, corner: 0.08, smile: 0.03, narrow: 0.9 },
+      eye: { t: 0.32, y: 0.5, r: 0.04, fwd: 12 },
+      beak: { t: 0.9, color: 0x6a6048 },
       nostril: { t: 0.86, v: 0.75 },
     },
     hind: {
       at: 5, x: 0.5, y: -0.1,
-      segs: [[0.55, 10], [0.55, -8]],
-      r: [0.32, 0.14, 0.115], flat: 0.7, bulge: [0, 0.08],
+      segs: [[0.55, 16], [0.55, -14]],
+      r: [0.36, 0.16, 0.125], flat: 0.7, bulge: [0.04, 0.1],
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     fore: {
       at: 7, x: 0.6, y: -0.3,
-      segs: [[0.3, -12], [0.3, 10]],
-      r: [0.2, 0.105, 0.095], flat: 0.75, bend: -1,
+      segs: [[0.3, -16], [0.3, 14]],
+      r: [0.22, 0.12, 0.105], flat: 0.75, bend: -1,
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     extras: [
-      { type: 'plates', n: 17, f0: 9.6, f1: 1.6, size: 0.44, skew: 0.75, spread: 0.2, lean: 0.16, base: 0xb9a87a, tip: 0xe0623a },
-      { type: 'tailSpikes', pairs: 2, f0: 0.25, f1: 0.75, len: 0.34, r: 0.035, up: 0.75, back: 0.6 },
+      // 17 thin kite-shaped plates in two staggered rows: small on the neck, biggest over the hips
+      { type: 'plates', n: 17, f0: 9.7, f1: 1.5, size: 0.56, min: 0.22, skew: 1.2, wide: 1.0, spread: 0.2, lean: 0.14, base: 0xf7d27a, tip: 0xee5a24 },
+      { type: 'tailSpikes', pairs: 2, f0: 0.25, f1: 0.75, len: 0.36, r: 0.04, up: 0.75, back: 0.6 },
     ],
+    // signature colour: teal (with orange plates)
     skin: {
-      palettes: [
-        { base: 0x7d8a55, back: 0x4c5a35, belly: 0xdcd6a8, mark: 0x3a4428 },
-        { base: 0x9a7b52, back: 0x5f4730, belly: 0xe6d6ae, mark: 0x4a3524 },
-        { base: 0x6f8f86, back: 0x3f5a55, belly: 0xd9dfc8, mark: 0x2f4440 },
-      ],
-      pattern: 'spots', count: 70, depth: 0.55, spotR: 8,
+      palettes: [{ base: 0x3fa59b, back: 0x1f6f6c, belly: 0xeaf0d2, mark: 0x15534f }],
+      pattern: 'spots', count: 60, depth: 0.5, spotR: 8,
     },
-    lieNeck: 0.1,
     voice: 'grunt',
   },
 
@@ -209,61 +207,58 @@ export const SPECIES = {
     id: 'brachiosaurus',
     diet: plants,
     likes: ['fern', 'fruit'],
-    scale: 1.35,
+    scale: 1.62, // clearly the biggest animal in the park
     sq: 2.15,
-    spine: [
-      [-1.75, 0.5, 0.012, 0.015],
-      [-1.35, 0.68, 0.05, 0.06],
-      [-0.95, 0.84, 0.1, 0.12],
-      [-0.55, 0.97, 0.17, 0.2],
-      [-0.2, 1.05, 0.25, 0.28, 0.3],
-      [0.0, 1.08, 0.3, 0.32, 0.36],
-      [0.4, 1.15, 0.34, 0.34, 0.42],
-      [0.8, 1.26, 0.32, 0.32, 0.4],
-      [1.06, 1.5, 0.22, 0.24, 0.27],
-      [1.3, 1.86, 0.155, 0.165, 0.175],
-      [1.5, 2.26, 0.125, 0.125, 0.135],
-      [1.66, 2.66, 0.105, 0.105, 0.11],
-      [1.78, 2.98, 0.095, 0.095, 0.095],
+    spine: [ // shoulders well above the hips: the back slopes down to the tail
+      [-1.75, 0.4, 0.014, 0.018],
+      [-1.35, 0.56, 0.06, 0.07],
+      [-0.95, 0.72, 0.13, 0.14],
+      [-0.55, 0.87, 0.22, 0.24],
+      [-0.2, 0.97, 0.33, 0.32, 0.34],
+      [0.0, 1.03, 0.4, 0.36, 0.42],
+      [0.4, 1.17, 0.46, 0.4, 0.5],
+      [0.8, 1.36, 0.42, 0.38, 0.48],
+      [1.06, 1.62, 0.29, 0.29, 0.33],
+      [1.3, 1.98, 0.2, 0.2, 0.215],
+      [1.5, 2.38, 0.155, 0.15, 0.165],
+      [1.66, 2.78, 0.125, 0.12, 0.13],
+      [1.78, 3.1, 0.11, 0.105, 0.11],
     ],
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 5 },
     head: {
-      len: 0.4, pitch: 14, sq: 2.3,
-      st: [
-        [0.0, 0.085, 0.09, 0.09],
-        [0.2, 0.105, 0.135, 0.1],
-        [0.4, 0.1, 0.15, 0.1],
-        [0.58, 0.092, 0.1, 0.092],
-        [0.82, 0.09, 0.07, 0.085],
-        [1.0, 0.045, 0.03, 0.045],
+      len: 0.5, pitch: 14, sq: 2.3,
+      st: [ // domed forehead, broad snout
+        [0.0, 0.1, 0.105, 0.105],
+        [0.2, 0.125, 0.16, 0.12],
+        [0.38, 0.122, 0.19, 0.12],
+        [0.58, 0.112, 0.125, 0.11],
+        [0.82, 0.108, 0.085, 0.1],
+        [1.0, 0.055, 0.036, 0.055],
       ],
-      mouth: { hinge: 0.5, y0: -0.035, y1: -0.03, corner: 0.08, smile: 0.035, narrow: 0.92 },
-      eye: { t: 0.3, y: 0.3, r: 0.03, fwd: 12 },
-      nostril: { t: 0.45, v: 0.93 },
+      mouth: { hinge: 0.5, y0: -0.04, y1: -0.035, corner: 0.08, smile: 0.04, narrow: 0.92 },
+      eye: { t: 0.3, y: 0.3, r: 0.058, fwd: 12 },
+      nostril: { t: 0.8, v: 0.82 },
       hatT: 0.36,
     },
     hind: {
       at: 5, x: 0.5, y: -0.1,
       segs: [[0.5, 10], [0.5, -8]],
-      r: [0.3, 0.145, 0.125], flat: 0.75, bulge: [0, 0.06],
+      r: [0.34, 0.165, 0.14], flat: 0.75, bulge: [0, 0.06],
       foot: { type: 'stump', h: 0.11, nails: 3 },
     },
     fore: {
       at: 7, x: 0.52, y: -0.15,
       segs: [[0.62, -6], [0.6, 6]],
-      r: [0.26, 0.135, 0.12], flat: 0.75, bend: -1, bulge: [0, 0.04],
+      r: [0.29, 0.15, 0.13], flat: 0.75, bend: -1, bulge: [0, 0.04],
       foot: { type: 'stump', h: 0.11, nails: 1, nail: 0.34 },
     },
+    // signature colour: slate blue
     skin: {
-      palettes: [
-        { base: 0x8d9a6a, back: 0x566042, belly: 0xe2dcb6, mark: 0x424a32 },
-        { base: 0xa08c6c, back: 0x6a5a44, belly: 0xe8dcc0, mark: 0x4f4333 },
-        { base: 0x7f93a0, back: 0x4c5c68, belly: 0xdfe2d6, mark: 0x38454f },
-      ],
-      pattern: 'bands', gap: 44, depth: 0.4,
+      palettes: [{ base: 0x7896c4, back: 0x486598, belly: 0xeef0e4, mark: 0x35507e }],
+      pattern: 'bands', gap: 44, depth: 0.36,
     },
-    lieNeck: 0.55,
+    eat: { nose: 62 },
     gait: { f0: 0.6, lift: 0.14 },
     voice: 'rumble',
   },
@@ -274,65 +269,69 @@ export const SPECIES = {
     likes: ['fern', 'fruit'],
     scale: 1.25,
     sq: 2.7,
-    spine: [
-      [-1.62, 0.5, 0.05, 0.05],
-      [-1.3, 0.52, 0.055, 0.055],
-      [-0.9, 0.58, 0.1, 0.09],
-      [-0.5, 0.66, 0.2, 0.15],
-      [-0.2, 0.72, 0.36, 0.21, 0.24],
-      [0.0, 0.74, 0.46, 0.24, 0.28],
-      [0.4, 0.74, 0.56, 0.26, 0.32],
-      [0.8, 0.7, 0.48, 0.23, 0.3],
-      [1.05, 0.66, 0.3, 0.18, 0.2],
-      [1.2, 0.64, 0.22, 0.15, 0.16],
+    spine: [ // low, wide and flat: the belly is close to the ground; the tail is carried low
+      [-1.62, 0.36, 0.05, 0.05],
+      [-1.3, 0.38, 0.06, 0.055],
+      [-0.95, 0.42, 0.1, 0.085],
+      [-0.6, 0.5, 0.22, 0.15],
+      [-0.25, 0.57, 0.44, 0.2, 0.22],
+      [0.0, 0.6, 0.58, 0.23, 0.27],
+      [0.4, 0.6, 0.7, 0.25, 0.31],
+      [0.8, 0.57, 0.6, 0.22, 0.29],
+      [1.05, 0.54, 0.37, 0.17, 0.2],
+      [1.2, 0.52, 0.28, 0.15, 0.16],
     ],
     hip: 5, chest: 7,
+    scarfAt: 0.92, // neck wear right behind the head, where the short neck is narrowest
     bones: { tail: 5, spine: 2, neck: 1 },
     head: {
-      len: 0.42, pitch: 10, sq: 3,
+      len: 0.46, pitch: 10, sq: 3,
       st: [
-        [0.0, 0.18, 0.13, 0.13],
-        [0.2, 0.235, 0.155, 0.15],
-        [0.48, 0.2, 0.14, 0.14],
-        [0.78, 0.15, 0.105, 0.12],
-        [0.94, 0.11, 0.07, 0.09],
-        [1.0, 0.05, 0.03, 0.05],
+        [0.0, 0.2, 0.14, 0.14],
+        [0.2, 0.255, 0.165, 0.16],
+        [0.48, 0.22, 0.15, 0.15],
+        [0.78, 0.165, 0.115, 0.13],
+        [0.94, 0.12, 0.075, 0.1],
+        [1.0, 0.055, 0.035, 0.055],
       ],
-      mouth: { hinge: 0.42, y0: -0.035, y1: -0.03, corner: 0.08, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.42, y: 0.32, r: 0.03, fwd: 14 },
-      beak: { t: 0.92, color: 0x7a6c50 },
+      mouth: { hinge: 0.42, y0: -0.04, y1: -0.035, corner: 0.08, smile: 0.035, narrow: 0.9 },
+      eye: { t: 0.42, y: 0.32, r: 0.05, fwd: 14 },
+      beak: { t: 0.92, color: 0x5e4630 },
       nostril: { t: 0.88, v: 0.72 },
     },
     hind: {
-      at: 5, x: 0.58, y: -0.25,
-      segs: [[0.36, 12], [0.34, -10]],
-      r: [0.24, 0.125, 0.11], flat: 0.8, bulge: [0, 0.06],
+      at: 5, x: 0.6, y: -0.25,
+      segs: [[0.36, 16], [0.34, -14]],
+      r: [0.27, 0.15, 0.13], flat: 0.8, bulge: [0, 0.08],
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     fore: {
-      at: 7, x: 0.6, y: -0.3,
-      segs: [[0.32, -10], [0.3, 8]],
-      r: [0.2, 0.115, 0.1], flat: 0.8, bend: -1,
+      at: 7, x: 0.62, y: -0.3,
+      segs: [[0.32, -14], [0.3, 12]],
+      r: [0.23, 0.135, 0.115], flat: 0.8, bend: -1,
       foot: { type: 'stump', h: 0.08, nails: 3 },
     },
     extras: [
-      { type: 'armor', rows: 11, f0: 2.2, f1: 8.3, angles: [0.22, 0.66, 1.08], size: 0.062, height: 0.6, taper: true, color: 0xb5a47c, tipColor: 0xe9dfc0 },
-      { type: 'armor', rows: 8, f0: 3.6, f1: 7.6, angles: [1.5], size: 0.055, spiky: true, spikeLen: 2.4, color: 0xb5a47c, tipColor: 0xf3ead2 },
-      { type: 'club', f: 0.1, r: 0.17, color: 0xb5a47c },
+      // rows of large pale keeled scutes over the back, getting smaller down the tail
+      { type: 'armor', rows: 6, f0: 4.25, f1: 7.75, angles: [0.2, 0.62, 1.04], size: 0.105, height: 0.55, taper: true, color: 0xe2cf9c, tipColor: 0xfff6dc },
+      { type: 'armor', rows: 3, f0: 2.4, f1: 3.7, angles: [0, 0.75], size: 0.075, height: 0.6, color: 0xe2cf9c, tipColor: 0xfff6dc },
+      // two half rings of fused plates across the neck
+      { type: 'armor', rows: 2, f0: 8.2, f1: 8.75, angles: [0, 0.5, 1.0], size: 0.075, wide: 1.25, long: 0.85, height: 0.5, color: 0xe2cf9c, tipColor: 0xfff6dc },
+      // a fringe of short spikes low along the flanks
+      { type: 'armor', rows: 6, f0: 3.9, f1: 7.7, angles: [1.5], size: 0.07, spiky: true, spikeLen: 2.3, lift: 0.1, color: 0xe2cf9c, tipColor: 0xfff6dc },
+      { type: 'club', f: 0.12, r: 0.28, color: 0xc4a274, dark: 0x5a3d28 },
       { type: 'horns', list: [
-        { t: 0.12, x: 0.2, y: 0.11, dir: [1, 0.5, -0.5], len: 0.13, r: 0.055 },
-        { t: 0.26, x: 0.22, y: -0.09, dir: [1, -0.35, -0.3], len: 0.11, r: 0.05 },
+        { t: 0.12, x: 0.22, y: 0.12, dir: [1, 0.5, -0.5], len: 0.15, r: 0.065 },
+        { t: 0.26, x: 0.24, y: -0.09, dir: [1, -0.35, -0.3], len: 0.13, r: 0.06 },
       ] },
     ],
+    // signature colour: warm brown under pale armour, dark tail club
     skin: {
-      palettes: [
-        { base: 0x8a7a58, back: 0x5c5038, belly: 0xdccfa6, mark: 0x40372a },
-        { base: 0x74805e, back: 0x4a5540, belly: 0xd8d8b4, mark: 0x353d2c },
-        { base: 0x9c6f52, back: 0x664534, belly: 0xe6d2b2, mark: 0x452e22 },
-      ],
-      pattern: 'none', speckle: 200,
+      palettes: [{ base: 0xa3714a, back: 0x7d5034, belly: 0xf2e1bd, mark: 0x4f2f1c }],
+      pattern: 'none', speckle: 120,
     },
-    lieNeck: 0.05,
+    tailStiff: 0.55, // the back half of the tail is a stiff handle for the club
+    tailLiftK: 0.15, // …and it stays low: no curling up when roaring
     voice: 'grunt',
   },
 
@@ -342,63 +341,62 @@ export const SPECIES = {
     likes: ['fern', 'fruit'],
     scale: 1.3,
     sq: 2.2,
-    spine: [
-      [-2.0, 0.85, 0.012, 0.02],
-      [-1.6, 0.92, 0.04, 0.08],
-      [-1.2, 1.0, 0.07, 0.14],
-      [-0.8, 1.06, 0.1, 0.2],
-      [-0.4, 1.1, 0.15, 0.25, 0.26],
-      [0.0, 1.1, 0.21, 0.29, 0.34],
-      [0.4, 1.04, 0.24, 0.29, 0.38],
-      [0.8, 0.98, 0.21, 0.25, 0.33],
-      [1.0, 1.06, 0.15, 0.19, 0.22],
-      [1.14, 1.2, 0.115, 0.14, 0.15],
-      [1.24, 1.34, 0.1, 0.115, 0.115],
-      [1.34, 1.43, 0.095, 0.1, 0.1],
+    spine: [ // deep, flat-sided tail
+      [-2.0, 0.85, 0.014, 0.03],
+      [-1.6, 0.92, 0.045, 0.12],
+      [-1.2, 1.0, 0.08, 0.19],
+      [-0.8, 1.06, 0.12, 0.25],
+      [-0.4, 1.1, 0.2, 0.29, 0.3],
+      [0.0, 1.1, 0.29, 0.31, 0.36],
+      [0.4, 1.04, 0.33, 0.31, 0.41],
+      [0.8, 0.98, 0.29, 0.27, 0.36],
+      [1.0, 1.06, 0.19, 0.2, 0.24],
+      [1.14, 1.2, 0.14, 0.15, 0.16],
+      [1.24, 1.34, 0.115, 0.12, 0.12],
+      [1.34, 1.43, 0.105, 0.105, 0.105],
     ],
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 3 },
     head: {
-      len: 0.52, pitch: 22, sq: 2.3,
-      st: [
-        [0.0, 0.09, 0.1, 0.1],
-        [0.2, 0.1, 0.118, 0.108],
-        [0.45, 0.088, 0.1, 0.094],
-        [0.68, 0.078, 0.075, 0.08],
-        [0.88, 0.09, 0.05, 0.065],
-        [1.0, 0.06, 0.02, 0.035],
+      len: 0.56, pitch: 22, sq: 2.3,
+      st: [ // long face ending in a broad, flat duck bill
+        [0.0, 0.1, 0.11, 0.11],
+        [0.2, 0.112, 0.128, 0.118],
+        [0.45, 0.098, 0.108, 0.1],
+        [0.66, 0.09, 0.08, 0.084],
+        [0.84, 0.118, 0.052, 0.062],
+        [0.95, 0.122, 0.034, 0.045],
+        [1.0, 0.085, 0.014, 0.024],
       ],
-      mouth: { hinge: 0.5, y0: -0.035, y1: -0.02, corner: 0.08, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.32, y: 0.45, r: 0.032, fwd: 12 },
-      beak: { t: 0.9, color: 0x857456 },
+      mouth: { hinge: 0.5, y0: -0.038, y1: -0.022, corner: 0.08, smile: 0.035, narrow: 0.92 },
+      eye: { t: 0.32, y: 0.45, r: 0.052, fwd: 12 },
+      beak: { t: 0.86, color: 0x8a5a2a },
       nostril: { t: 0.8, v: 0.72 },
-      hatT: 0.42,
+      hatT: 0.4, hatS: 1.25,
     },
     hind: {
       at: 5, x: 0.62, y: -0.2,
       segs: [[0.44, 26], [0.46, -24], [0.24, 14]],
-      r: [0.22, 0.115, 0.066, 0.062], flat: 0.62, bulge: [0.05, 0.22, 0],
+      r: [0.27, 0.135, 0.075, 0.068], flat: 0.62, bulge: [0.05, 0.24, 0],
       footX: 0.9,
       foot: { type: 'toes', n: 3, len: 0.17, claw: 0.03, h: 0.05, spread: 24 },
     },
     fore: {
       at: 7.1, x: 0.62, y: -0.5,
       segs: [[0.38, -8], [0.4, 6]],
-      r: [0.12, 0.062, 0.055], flat: 0.8, bend: -1,
+      r: [0.13, 0.07, 0.06], flat: 0.8, bend: -1,
       foot: { type: 'stump', h: 0.05, nails: 2, nail: 0.4, flare: 1.25 },
     },
     extras: [
-      { type: 'crest', path: [[0.2, 0.085], [-0.1, 0.34], [-0.52, 0.34]], r0: 0.068, r1: 0.042, flat: 0.7, tintEnd: 0xff9f7a },
+      // the tube crest carries the line of the snout and forehead on backwards in one curve
+      { type: 'crest', path: [[0.37, 0.035], [-0.1, 0.21], [-0.62, 0.21]], r0: 0.115, r1: 0.075, flat: 0.72, taper: 0.3, color0: 0xe9b92e, color: 0xd6246e, blend: 0.4 },
     ],
+    // signature colour: golden yellow (with a magenta crest)
     skin: {
-      palettes: [
-        { base: 0x7a9a5a, back: 0x48663a, belly: 0xe3dfb0, mark: 0x2f4a2a, },
-        { base: 0xb08a4e, back: 0x74552c, belly: 0xeadbb0, mark: 0x4f3920 },
-        { base: 0x6f97a0, back: 0x3d6068, belly: 0xdfe6d0, mark: 0x2b464d },
-      ],
-      pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.42,
+      palettes: [{ base: 0xe9b92e, back: 0xb7801c, belly: 0xfbf1cf, mark: 0xa8452e }],
+      pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.4,
     },
-    gait: { duty: 0.6 },
+    gait: { duty: 0.6, runUp: [2.6, 3.4] }, // walks on four legs, runs on two
     voice: 'honk',
   },
 
@@ -406,63 +404,69 @@ export const SPECIES = {
     id: 'velociraptor',
     diet: meat,
     likes: ['meat', 'fish'],
-    scale: 0.9,
+    scale: 1.15,
     sq: 2.2,
     spine: [
       [-2.0, 1.03, 0.008, 0.01],
       [-1.5, 1.04, 0.02, 0.025],
-      [-1.0, 1.05, 0.04, 0.05],
-      [-0.5, 1.05, 0.075, 0.09],
-      [-0.2, 1.05, 0.12, 0.14],
-      [0.0, 1.05, 0.15, 0.17, 0.19],
-      [0.3, 1.04, 0.16, 0.18, 0.21],
-      [0.55, 1.07, 0.14, 0.16, 0.19],
-      [0.72, 1.19, 0.1, 0.115, 0.125],
-      [0.8, 1.35, 0.08, 0.09, 0.095],
-      [0.87, 1.5, 0.075, 0.08, 0.08],
-      [0.97, 1.59, 0.072, 0.075, 0.075],
+      [-1.0, 1.05, 0.045, 0.055],
+      [-0.5, 1.05, 0.09, 0.1],
+      [-0.2, 1.05, 0.15, 0.16],
+      [0.0, 1.05, 0.2, 0.19, 0.21],
+      [0.3, 1.04, 0.22, 0.2, 0.23],
+      [0.55, 1.07, 0.19, 0.18, 0.21],
+      [0.72, 1.19, 0.125, 0.13, 0.14],
+      [0.8, 1.35, 0.095, 0.1, 0.105],
+      [0.87, 1.5, 0.085, 0.088, 0.088],
+      [0.97, 1.59, 0.08, 0.082, 0.082],
     ],
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 3 },
     head: {
-      len: 0.44, pitch: 6, sq: 2.3,
+      len: 0.46, pitch: 6, sq: 2.3,
       st: [
-        [0.0, 0.07, 0.075, 0.075],
-        [0.15, 0.088, 0.093, 0.09],
-        [0.35, 0.084, 0.088, 0.09],
-        [0.6, 0.062, 0.062, 0.074],
-        [0.85, 0.048, 0.05, 0.058],
-        [1.0, 0.02, 0.02, 0.03],
+        [0.0, 0.078, 0.082, 0.082],
+        [0.15, 0.098, 0.102, 0.098],
+        [0.35, 0.092, 0.096, 0.098],
+        [0.6, 0.068, 0.066, 0.08],
+        [0.85, 0.052, 0.052, 0.062],
+        [1.0, 0.024, 0.022, 0.034],
       ],
-      mouth: { hinge: 0.24, y0: -0.022, y1: -0.016, corner: 0.1, smile: 0.035, narrow: 0.9 },
-      eye: { t: 0.3, y: 0.5, r: 0.036, fwd: 25 },
-      teeth: { n: 8, len: 0.02, t0: 0.42 },
+      mouth: { hinge: 0.24, y0: -0.024, y1: -0.018, corner: 0.1, smile: 0.04, narrow: 0.9 },
+      eye: { t: 0.3, y: 0.5, r: 0.056, fwd: 25 },
+      teeth: { n: 5, len: 0.032, t0: 0.45 },
     },
     hind: {
       at: 5, x: 0.7, y: -0.15,
       segs: [[0.4, 40], [0.52, -36], [0.34, 22]],
-      r: [0.17, 0.085, 0.042, 0.04], flat: 0.6, bulge: [0.05, 0.25, 0],
+      r: [0.21, 0.1, 0.048, 0.044], flat: 0.6, bulge: [0.05, 0.28, 0],
       footX: 0.85,
-      foot: { type: 'toes', n: 3, len: 0.2, claw: 0.075, h: 0.04, spread: 24 },
+      // the inner toe is held up and carries the big sickle claw
+      foot: { type: 'toes', n: 3, len: 0.2, claw: 0.06, h: 0.04, spread: 24, sickle: 0.2 },
     },
     fore: {
-      at: 7.05, x: 0.8, y: -0.45, ground: false,
-      segs: [[0.2, -35], [0.2, 40]],
-      r: [0.042, 0.032, 0.024], bend: -1,
-      foot: { type: 'hand', n: 3, claw: 0.065 },
+      at: 7.05, x: 0.8, y: -0.35, ground: false,
+      segs: [[0.2, -48], [0.22, 34]],
+      r: [0.05, 0.038, 0.028], bend: -1,
+      foot: { type: 'hand', n: 3, claw: 0.06 },
+      // wing feathers along the forearm: white with a dark bar and blue tips
+      wing: { n: 7, len: 0.42, wid: 0.1, splay: 0.28, cols: [0xd97a34, 0xfff8e6, 0xfff8e6, 0x4a2a16, 0x3f8fe0] },
+      fold: [0.5, -0.3],
     },
     extras: [
-      { type: 'quills', n: 7, f0: 10.9, f1: 9.2, th: 0, len: 0.16, r: 0.03, back: 1, up: 0.7, out: 0.2, color: 0x5a3d2a, tip: 0xd9a05a },
-      { type: 'quills', n: 6, f0: 0.05, f1: 1.4, th: 1.35, sym: true, len: 0.3, r: 0.05, back: 1, up: 0.05, out: 0.5, color: 0x5a3d2a, tip: 0xe8c890 },
+      // soft feathered outline: a shaggy mane down the neck and back
+      { type: 'feathers', n: 15, f0: 10.7, f1: 4.0, th: 0, plane: 'up', len: 0.2, len0: 1.2, len1: 0.8, wid: 0.17, back: 1, out: 0.42, tip: 0.75, cols: [0x9c4a1c, 0xc8642a, 0xe89a58] },
+      // feather fan at the end of the stiff tail, banded like a raccoon's, blue at the tip
+      { type: 'fan', f0: 1.75, f1: 0, ext: 0.22, wid: 0.3, tilt: 40, n: 12, cols: [0xd97a34, 0xfff8e6, 0x4a2a16, 0xfff8e6, 0x4a2a16, 0xfff8e6, 0x3f8fe0] },
+      // a soft blue crest instead of spines
+      { type: 'plume', n: 5, t: 0.24, dt: 0.22, y: 0.088, len: 0.2, wid: 0.09, a0: 10, a1: 48, cols: [0xd97a34, 0x3f8fe0, 0x7fc0ff] },
     ],
+    // signature colour: ginger over white, with blue feather tips
     skin: {
-      palettes: [
-        { base: 0xa8804e, back: 0x5e4228, belly: 0xeadfbe, mark: 0x3f2c1c },
-        { base: 0x8f8f76, back: 0x4f5144, belly: 0xe6e2cc, mark: 0x35372e },
-        { base: 0xb06a48, back: 0x6a3a26, belly: 0xecd9b8, mark: 0x452418 },
-      ],
-      pattern: 'stripes', gap: 20, stripeW: 6, depth: 0.45,
+      palettes: [{ base: 0xd97a34, back: 0x9c4a1c, belly: 0xfff8e6, mark: 0x6a3214 }],
+      pattern: 'stripes', gap: 22, stripeW: 6, depth: 0.36, bellyStart: 0.42, bellyEnd: 0.6,
     },
+    tailStiff: 0.6, // stiffened tail: it only bends near the hips
     gait: { f0: 1.3 },
     voice: 'chirp',
   },
@@ -471,64 +475,62 @@ export const SPECIES = {
     id: 'spinosaurus',
     diet: fish,
     likes: ['fish', 'meat'],
-    scale: 1.5,
+    scale: 1.42, // longer than T. rex, shorter than Brachiosaurus
     sq: 2.2,
-    spine: [
-      [-2.3, 0.9, 0.01, 0.03],
-      [-1.8, 0.93, 0.03, 0.1],
-      [-1.3, 0.97, 0.06, 0.16],
-      [-0.8, 1.0, 0.1, 0.2],
-      [-0.4, 1.02, 0.16, 0.23, 0.24],
-      [0.0, 1.02, 0.22, 0.27, 0.32],
-      [0.4, 1.0, 0.25, 0.28, 0.36],
-      [0.8, 1.02, 0.22, 0.25, 0.32],
-      [1.05, 1.12, 0.165, 0.18, 0.21],
-      [1.25, 1.28, 0.125, 0.135, 0.145],
-      [1.4, 1.42, 0.11, 0.115, 0.12],
-      [1.52, 1.5, 0.105, 0.105, 0.105],
+    spine: [ // the tail is a tall, flat-sided paddle (like a newt's)
+      [-2.3, 0.92, 0.012, 0.1, 0.05],
+      [-1.8, 0.95, 0.035, 0.3, 0.13],
+      [-1.3, 0.98, 0.06, 0.34, 0.17],
+      [-0.8, 1.0, 0.11, 0.3, 0.21],
+      [-0.4, 1.02, 0.2, 0.26, 0.26],
+      [0.0, 1.02, 0.29, 0.28, 0.33],
+      [0.4, 1.0, 0.33, 0.29, 0.38],
+      [0.8, 1.02, 0.29, 0.26, 0.34],
+      [1.05, 1.12, 0.2, 0.19, 0.22],
+      [1.25, 1.28, 0.145, 0.14, 0.15],
+      [1.4, 1.42, 0.12, 0.118, 0.122],
+      [1.52, 1.5, 0.112, 0.108, 0.108],
     ],
     hip: 5, chest: 7,
     bones: { tail: 7, spine: 2, neck: 3 },
     head: {
-      len: 0.8, pitch: 12, sq: 2.4,
+      len: 0.8, pitch: 12, sq: 2.4, jawOpen: 0.44,
       st: [
-        [0.0, 0.09, 0.1, 0.1],
-        [0.12, 0.112, 0.125, 0.122],
-        [0.28, 0.105, 0.118, 0.12],
-        [0.45, 0.076, 0.08, 0.095],
-        [0.65, 0.06, 0.06, 0.08],
-        [0.82, 0.056, 0.055, 0.074],
-        [0.93, 0.066, 0.05, 0.07],
-        [1.0, 0.03, 0.022, 0.035],
+        [0.0, 0.095, 0.105, 0.105],
+        [0.12, 0.12, 0.132, 0.128],
+        [0.28, 0.112, 0.125, 0.126],
+        [0.45, 0.08, 0.084, 0.1],
+        [0.65, 0.064, 0.064, 0.084],
+        [0.82, 0.06, 0.058, 0.078],
+        [0.93, 0.07, 0.054, 0.074],
+        [1.0, 0.034, 0.026, 0.04],
       ],
-      mouth: { hinge: 0.22, y0: -0.03, y1: -0.02, corner: 0.1, smile: 0.03, narrow: 0.9 },
-      eye: { t: 0.27, y: 0.5, r: 0.036, fwd: 20 },
-      teeth: { n: 11, len: 0.028, t0: 0.36 },
+      mouth: { hinge: 0.22, y0: -0.03, y1: -0.02, corner: 0.1, smile: 0.035, narrow: 0.9 },
+      eye: { t: 0.27, y: 0.5, r: 0.056, fwd: 20 },
+      teeth: { n: 7, len: 0.04, t0: 0.4 },
       nostril: { t: 0.7, v: 0.86 },
     },
     hind: {
       at: 5, x: 0.68, y: -0.15,
       segs: [[0.38, 36], [0.42, -32], [0.25, 22]],
-      r: [0.25, 0.125, 0.066, 0.062], flat: 0.62, bulge: [0.05, 0.25, 0],
+      r: [0.3, 0.15, 0.076, 0.07], flat: 0.62, bulge: [0.05, 0.28, 0],
       footX: 0.88,
       foot: { type: 'toes', n: 3, len: 0.24, claw: 0.065, h: 0.05, spread: 28 },
     },
-    fore: {
-      at: 7.1, x: 0.78, y: -0.55, ground: false,
-      segs: [[0.23, -25], [0.23, 45]],
-      r: [0.062, 0.046, 0.036], bend: -1,
-      foot: { type: 'hand', n: 3, claw: 0.085 },
+    fore: { // stout arms with big claws
+      at: 7.2, x: 0.8, y: -0.55, ground: false,
+      segs: [[0.3, -20], [0.28, 50]],
+      r: [0.115, 0.085, 0.062], bend: -1, bulge: [0.1, 0.05],
+      foot: { type: 'hand', n: 3, claw: 0.16, clawR: 0.5 },
     },
     extras: [
-      { type: 'sail', f0: 3.1, f1: 8.4, h: 0.72, thick: 0.03, pow: 0.55, skew: 0.85, tint: 0xffffff, tintTop: 0xffb090 },
+      // long, low sail with a flat top, from the shoulders to past the hips; bright bands
+      { type: 'sail', f0: 3.5, f1: 8.1, h: 0.62, thick: 0.035, pow: 0.3, skew: 1.0, n: 24, bandW: 2, bands: [0xff8a1e, 0xe2452a], baseColor: 0x54489a, edge: 0xffd23f },
     ],
+    // signature colour: blue-violet (with an orange-and-red banded sail)
     skin: {
-      palettes: [
-        { base: 0x6d8a8c, back: 0x3a5258, belly: 0xe0dcc0, mark: 0x26393e },
-        { base: 0x8f7a52, back: 0x5a4a30, belly: 0xe6d8b0, mark: 0x3e3220 },
-        { base: 0x6a8560, back: 0x3c5238, belly: 0xdcdcb8, mark: 0x283a26 },
-      ],
-      pattern: 'bands', gap: 38, depth: 0.5,
+      palettes: [{ base: 0x6c5fb8, back: 0x3f3680, belly: 0xf1ecdc, mark: 0x2c265e }],
+      pattern: 'bands', gap: 38, depth: 0.46,
     },
     voice: 'roar',
   },
@@ -542,8 +544,10 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 /**
  * Morph an adult spec into a younger one. age 0 = hatchling, 1 = adult.
- * Babies get a bigger head and eyes, shorter snout/tail/neck, chubbier body,
- * stubbier horns – the classic "baby schema" that reads as cute.
+ * Babies get a bigger head and eyes, shorter snout/tail/neck, chubbier body.
+ * Signature features (frill, plates, sail, armour, feathers) stay big enough to tell the
+ * species at a glance; only what really grew late is small: horns are stubs, the
+ * Parasaurolophus crest is a low bump and the Ankylosaurus club is a tiny knob.
  */
 export function applyAge(spec, age) {
   const a = Math.min(1, Math.max(0, age));
@@ -566,27 +570,38 @@ export function applyAge(spec, age) {
   s.head.len = spec.head.len * hk * snout;
   s.head.st = spec.head.st.map((r) => [r[0], r[1] * hk, r[2] * hk * lerp(1, 1.06, k), (r[3] ?? r[2]) * hk]);
   s.head.mouth.y0 *= hk; s.head.mouth.y1 *= hk;
-  s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.35, k);
-  if (s.head.teeth) { s.head.teeth.len *= lerp(1, 0.75, k) * hk; }
+  s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.18, k);
+  if (s.head.teeth) { s.head.teeth.len *= lerp(1, 0.7, k) * hk; }
   for (const limb of [s.hind, s.fore]) {
     if (!limb) continue;
     limb.r = limb.r.map((r) => r * lerp(1, 1.22, k));
     if (limb.foot.claw) limb.foot.claw *= lerp(1, 0.8, k);
+    if (limb.foot.sickle) limb.foot.sickle *= lerp(1, 0.75, k);
     if (limb.ground === false) limb.segs = limb.segs.map(([l, ang]) => [l * lerp(1, 1.1, k), ang]);
+    if (limb.wing) { limb.wing.len *= lerp(1, 0.7, k); limb.wing.wid *= lerp(1, 1.15, k); } // downy stubs
   }
-  const ek = lerp(1, 0.4, k);
+  const ek = lerp(1, 0.45, k);
   s.extras = (spec.extras ?? []).map((e) => {
     const o = structuredClone(e);
-    if (o.type === 'horns') o.list.forEach((h) => { h.len *= ek * hk; h.r *= lerp(1, 0.75, k) * hk; h.x *= hk; h.y *= hk; });
-    if (o.type === 'frill') { o.r *= lerp(1, 0.62, k) * hk; o.inner *= hk; if (o.studs) o.studs *= hk * 0.8; }
-    if (o.type === 'plates') o.size *= lerp(1, 0.5, k);
+    if (o.type === 'horns') o.list.forEach((h) => { h.len *= ek * hk; h.r *= lerp(1, 0.8, k) * hk; h.x *= hk; h.y *= hk; });
+    if (o.type === 'lumps') o.list.forEach((l) => { l.x *= hk; l.y *= hk; l.r = l.r.map((q) => q * hk * lerp(1, 0.8, k)); });
+    if (o.type === 'frill') { o.len *= lerp(1, 0.72, k) * hk; o.thick *= hk; if (o.studs) o.studs *= hk * 0.8; }
+    if (o.type === 'plates') { o.size *= lerp(1, 0.8, k); o.wide = (o.wide ?? 1) * lerp(1, 1.15, k); o.min = lerp(o.min ?? 0.2, 0.4, k); }
     if (o.type === 'tailSpikes') { o.len *= ek; o.r *= lerp(1, 0.7, k); }
-    if (o.type === 'club') o.r *= lerp(1, 0.6, k);
-    if (o.type === 'armor') { o.size *= lerp(1, 0.8, k); if (o.spikeLen) o.spikeLen *= lerp(1, 0.6, k); }
-    if (o.type === 'sail') o.h *= lerp(1, 0.45, k);
-    if (o.type === 'crest') { o.path = o.path.map(([z, y], i) => (i === 0 ? [z * hk * snout, y * hk] : [lerp(o.path[0][0] * snout, z, lerp(1, 0.45, k)) * hk, lerp(o.path[0][1], y, lerp(1, 0.45, k)) * hk])); o.r0 *= hk; o.r1 *= hk; }
+    if (o.type === 'club') o.r *= lerp(1, 0.34, k);
+    if (o.type === 'armor') { o.size *= lerp(1, 1.08, k); if (o.spikeLen) o.spikeLen *= lerp(1, 0.6, k); }
+    if (o.type === 'sail') o.h *= lerp(1, 0.62, k);
+    if (o.type === 'crest') {
+      // hatchlings only have a low bump where the tube will grow
+      const g = lerp(1, 0.26, k);
+      o.path = o.path.map(([z, y], i) => (i === 0 ? [z * hk * snout, y * hk] : [lerp(o.path[0][0] * snout, z, g) * hk, lerp(o.path[0][1], y, g) * hk]));
+      o.r0 *= hk * lerp(1, 0.9, k); o.r1 *= hk * lerp(1, 1.1, k);
+    }
     if (o.type === 'fins') o.list.forEach((f) => { f.h *= ek * hk; f.len *= hk * snout; f.x *= hk; f.y *= hk; });
     if (o.type === 'quills') o.len *= lerp(1, 0.7, k);
+    if (o.type === 'feathers') { o.len *= lerp(1, 0.75, k); o.wid *= lerp(1, 1.2, k); }
+    if (o.type === 'fan') o.wid *= lerp(1, 0.8, k);
+    if (o.type === 'plume') { o.y *= hk; o.len *= lerp(1, 0.8, k) * hk; o.wid *= hk; }
     return o;
   });
   s.scale = spec.scale * lerp(1, 0.5, k);

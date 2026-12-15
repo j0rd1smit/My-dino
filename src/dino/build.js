@@ -29,11 +29,12 @@ const COL = {
   horn: lin(0xd9c9a3),
   hornDark: lin(0x6b5a45),
   claw: lin(0x3a332d),
-  mouth: lin(0xb8485a),
-  mouthDark: lin(0x5a1f2c),
-  tongue: lin(0xe8788a),
+  // the inside of a mouth is friendly: light pink, never a dark red that could read as blood
+  mouth: lin(0xf6b3b6),
+  mouthDark: lin(0xd97f8e),
+  tongue: lin(0xf0708f),
 };
-const LIP = lin(0x2a1a1c);
+const LIP = lin(0x3a2420);
 
 function catmull(p0, p1, p2, p3, t) {
   const out = new Array(p1.length);
@@ -233,7 +234,7 @@ export function buildDino(spec) {
    * Tapered, optionally curved spike/horn/claw/tooth.
    * dir = initial direction, bend = vector the tip curls towards.
    */
-  const spike = (base, dir, len, rad, skin, colBase, colTip, { bend = null, curl = 0, seg = 6, rings = 4, group = HARD, flat = 1, side = null, uv = [0.5, 0.5], name = 'spike' } = {}) => {
+  const spike = (base, dir, len, rad, skin, colBase, colTip, { bend = null, curl = 0, seg = 6, rings = 4, group = HARD, flat = 1, side = null, uv = [0.5, 0.5], name = 'spike', blunt = false } = {}) => {
     const part = mb.newPart(name);
     const d = dir.clone().normalize();
     // ring frame: right = sideV, up = d × sideV, so that right × up = d (outward faces)
@@ -245,7 +246,8 @@ export function buildDino(spec) {
     const step = len / rings;
     for (let i = 0; i < rings; i++) {
       const t = i / rings;
-      const r = rad * (1 - t * 0.92) * (i === 0 ? 1.05 : 1);
+      // blunt = a rounded peg (friendly teeth, toe nails) instead of a needle
+      const r = rad * (blunt ? Math.pow(1 - t * t, 0.6) : 1 - t * 0.92) * (i === 0 ? 1.05 : 1);
       upV.crossVectors(d, sideV).normalize();
       const row = [];
       for (let j = 0; j <= seg; j++) {
@@ -263,6 +265,30 @@ export function buildDino(spec) {
     return pos.clone();
   };
 
+  /**
+   * A flat feather: a ribbon from `base` along `dir`, `len` long and `wid` wide across `across`.
+   * cols = colours from root to tip (2 or more: bands). Drawn with both windings (two
+   * smoothing parts) so it shows from either side; costs 4 triangles per colour step.
+   */
+  const feather = (base, dir, across, len, wid, skin, cols, { tip = 0.4, root = 0.5, bow = 0 } = {}) => {
+    const n = cols.length - 1;
+    const pa = mb.newPart('feather'), pb = mb.newPart('feather');
+    const d = dir.clone().normalize();
+    const a = across.clone().addScaledVector(d, -across.dot(d)).normalize();
+    const nrm = new V3().crossVectors(d, a);
+    const ra = [], rb = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const w = wid * 0.5 * (i === 0 ? root : i === n ? tip : 1);
+      const cen = base.clone().addScaledVector(d, len * t).addScaledVector(nrm, bow * len * 4 * t * (1 - t));
+      const l = cen.clone().addScaledVector(a, -w), r = cen.addScaledVector(a, w);
+      ra.push([mb.v(l, [0.5, 0.5], [0, t], cols[i], skin, pa), mb.v(r, [0.5, 0.5], [1, t], cols[i], skin, pa)]);
+      rb.push([mb.v(l, [0.5, 0.5], [0, t], cols[i], skin, pb), mb.v(r, [0.5, 0.5], [1, t], cols[i], skin, pb)]);
+    }
+    mb.grid(ra, HARD, false);
+    mb.grid(rb, HARD, true);
+  };
+
   // ------------------------------------------------------------------ head
   const H = spec.head;
   const headPitch = (H.pitch ?? 0) * DEG; // + = nose down
@@ -274,9 +300,11 @@ export function buildDino(spec) {
     .map((r) => ({ t: r[0], w: Math.max(r[1], 0.003), top: Math.max(r[2], 0.003), bot: Math.max(r[3], 0.003) }));
   const hn = H.sq ?? 2.4;
   const hinge = H.mouth.hinge;
+  const jawEnd = H.mouth.jawEnd ?? 1;
   const mouthY = (t) => {
     const k = clamp((t - hinge) / (1 - hinge), 0, 1);
-    return lerp(H.mouth.y0, H.mouth.y1, k) - (H.mouth.smile ?? 0.02) * Math.sin(Math.PI * k) * H.len;
+    // hook: the upper beak curves down in front of a shorter lower jaw (parrot beak)
+    return lerp(H.mouth.y0, H.mouth.y1, k) - (H.mouth.smile ?? 0.02) * Math.sin(Math.PI * k) * H.len - (H.mouth.hook ?? 0) * sstep(jawEnd - 0.06, 1, t) * H.len;
   };
   const cutY = (r) => {
     if (r.t <= hinge) return -r.bot;
@@ -299,7 +327,6 @@ export function buildDino(spec) {
   const jawHinge = hl(0, H.mouth.y0, hinge * H.len);
   addBone('jaw', 'head', jawHinge);
   const jawSkin = [[B.jaw, 1]];
-  const jawEnd = H.mouth.jawEnd ?? 1;
   const jawNarrowAt = (t) => lerp(1, H.mouth.narrow ?? 0.9, sstep(hinge + 0.02, hinge + (H.mouth.corner ?? 0.1) + 0.16, t));
   const lipPts = []; // for teeth: [{t, x, y}]
   for (const r of hs) {
@@ -325,7 +352,7 @@ export function buildDino(spec) {
         prow.push(mb.v(hl(xc * u, yc + vault * (1 - u * u), z, tmp), [0.5, 0.5], [0, 0], Math.abs(u) > 0.99 ? LIP : mcol, headSkin, palatePart));
       }
       palateRows.push(prow);
-      lipPts.push({ t: r.t, x: Math.abs(xc), y: yc, z });
+      lipPts.push({ t: r.t, x: Math.abs(xc), y: yc, z, v: (1 + Math.cos(thm)) / 2, vault, yj: yc, xj: Math.abs(xc) });
       // lower jaw
       if (r.t <= jawEnd + 1e-6) {
         const jrow = [], frow = [];
@@ -337,9 +364,10 @@ export function buildDino(spec) {
           jrow.push(mb.v(hl(x, Math.min(y, yj), z, tmp), [headU(r.t), (1 + Math.cos(th)) / 2], [z * BUMP_DENSITY, (th / (2 * Math.PI)) * reps], WHITE, jawSkin, jawPart));
         }
         const xj = Math.abs(xc) * nrw;
+        lipPts[lipPts.length - 1].yj = yj; lipPts[lipPts.length - 1].xj = xj;
         for (let j = 0; j <= J; j++) {
           const u = -1 + (2 * j) / J;
-          frow.push(mb.v(hl(xj * u, yj - vault * 0.5 * (1 - u * u), z, tmp), [0.5, 0.5], [0, 0], Math.abs(u) > 0.99 ? LIP : mixc(mcol, COL.mouthDark, 0.6), jawSkin, floorPart));
+          frow.push(mb.v(hl(xj * u, yj - vault * 0.5 * (1 - u * u), z, tmp), [0.5, 0.5], [0, 0], Math.abs(u) > 0.99 ? LIP : mixc(mcol, COL.mouthDark, 0.25), jawSkin, floorPart));
         }
         jawRows.push(jrow); floorRows.push(frow);
       }
@@ -349,6 +377,41 @@ export function buildDino(spec) {
   mb.grid(palateRows, HARD);
   mb.grid(jawRows);
   mb.grid(floorRows, HARD);
+  { // throat: closes the back of the mouth, so an open mouth never shows the sky through the head
+    const b = lipPts[0], part = mb.newPart('throat');
+    const half = [[B.head, 0.5], [B.jaw, 0.5]];
+    const rows = [[], [], []];
+    const deep = Math.min(b.x * 0.9, H.len * 0.12);
+    for (let j = 0; j <= J; j++) {
+      const u = -1 + (2 * j) / J;
+      rows[0].push(mb.v(hl(b.x * u, b.y + b.vault * (1 - u * u), b.z, tmp), [0.5, 0.5], [0, 0], COL.mouthDark, headSkin, part));
+      rows[1].push(mb.v(hl(b.x * u * 0.85, b.y, b.z - deep * (1 - u * u * 0.6), tmp), [0.5, 0.5], [0, 0], COL.mouthDark, half, part));
+      rows[2].push(mb.v(hl(b.xj * u, b.yj - b.vault * 0.5 * (1 - u * u), b.z, tmp), [0.5, 0.5], [0, 0], COL.mouthDark, jawSkin, part));
+    }
+    mb.grid(rows, HARD);
+  }
+  { // cheeks: a web of skin from the corner of the mouth forwards. Shut it has no area; when the
+    // jaw drops it stretches, so the mouth opens at the front and the head stays solid from the side.
+    const t1 = hinge + (H.mouth.cheek ?? (H.teeth ? 0.34 : 0.55)) * (jawEnd - hinge);
+    const pts = lipPts.filter((q) => q.t <= t1 + 1e-6);
+    if (pts.length >= 2) {
+      for (const sd of [1, -1]) {
+        const outer = mb.newPart('cheek'), inner = mb.newPart('cheekIn');
+        const ro = [], ri = [];
+        pts.forEach((q, k) => {
+          const f = k / (pts.length - 1);
+          const wj = 1 - f * f; // the web tapers into the upper lip towards the front
+          const low = wj > 0.001 ? [[B.jaw, wj], [B.head, 1 - wj]] : headSkin;
+          const uv = [headU(q.t), q.v], uvb = [q.z * BUMP_DENSITY, 0];
+          const top = hl(sd * q.x, q.y, q.z), bot = hl(sd * q.xj, q.yj, q.z);
+          ro.push([mb.v(top, uv, uvb, WHITE, headSkin, outer), mb.v(bot, uv, uvb, WHITE, low, outer)]);
+          ri.push([mb.v(top, uv, uvb, COL.mouthDark, headSkin, inner), mb.v(bot, uv, uvb, COL.mouthDark, low, inner)]);
+        });
+        mb.grid(ro, SKIN, sd < 0);
+        mb.grid(ri, HARD, sd > 0);
+      }
+    }
+  }
   { // close the snout tip, the back of the skull and both ends of the jaw
     const last = hs[hs.length - 1];
     const yc = cutY(last);
@@ -369,8 +432,8 @@ export function buildDino(spec) {
     const mid = k[Math.floor(k.length * 0.55)];
     const [xc] = secPoint(mid, cutTheta(mid, cutY(mid)));
     const tl = (jawEnd - hinge) * H.len * 0.36;
-    ellipsoid(hl(0, cutY(mid) - Math.min(mid.top * 0.35, xc * 0.6) * 0.42, lerp(hinge, jawEnd, 0.52) * H.len), Math.abs(xc) * jawNarrowAt(0.7) * 0.55, Math.abs(xc) * 0.16, tl,
-      jawSkin, COL.tongue, HARD, [X, hu, hf]);
+    ellipsoid(hl(0, cutY(mid) - Math.min(mid.top * 0.35, xc * 0.6) * 0.36, lerp(hinge, jawEnd, 0.5) * H.len), Math.abs(xc) * jawNarrowAt(0.7) * 0.62, Math.abs(xc) * 0.24, tl,
+      jawSkin, COL.tongue, HARD, [X, hu, hf], [0.5, 0.5], 8, 6);
   }
   // teeth
   if (H.teeth) {
@@ -380,10 +443,11 @@ export function buildDino(spec) {
       const f = (i + 0.5) / T.n;
       const x = f * (pts.length - 1), i0 = Math.floor(x), tt = x - i0;
       const a = pts[i0], b = pts[Math.min(pts.length - 1, i0 + 1)];
-      const px = lerp(a.x, b.x, tt) * 0.93, py = lerp(a.y, b.y, tt), pz = lerp(a.z, b.z, tt);
-      const len = T.len * (0.65 + 0.5 * Math.sin(Math.PI * f)) * (i % 2 ? 0.8 : 1);
+      // set in behind the lip: hidden by the lower jaw when the mouth is shut (lips, and a calm face)
+      const px = lerp(a.x, b.x, tt) * (T.inset ?? 0.74), py = lerp(a.y, b.y, tt), pz = lerp(a.z, b.z, tt);
+      const len = T.len * (0.7 + 0.4 * Math.sin(Math.PI * f)) * (i % 2 ? 0.85 : 1);
       for (const sd of [-1, 1]) {
-        spike(hl(sd * px, py + len * 0.15, pz), hu.clone().negate().addScaledVector(X, sd * 0.12), len, T.r ?? len * 0.3, headSkin, COL.ivory, COL.ivory, { seg: 5, rings: 2, name: 'tooth' });
+        spike(hl(sd * px, py + len * 0.1, pz), hu.clone().negate().addScaledVector(X, sd * 0.1), len, T.r ?? len * 0.36, headSkin, COL.ivory, COL.ivory, { seg: 6, rings: 3, blunt: true, name: 'tooth' });
       }
     }
   }
@@ -439,7 +503,9 @@ export function buildDino(spec) {
       return [[B[names[i]], 0.5 + u], [B[names[i - 1]], 0.5 - u]];
     };
     const uBase = at.s * U_BODY;
-    const [vTop, vBot] = cfg.v ?? [0.62, 0.5];
+    // limbs stay out of the belly gradient: a pale top of a leg reads as a sticking plaster
+    const vMin = 1 - (spec.skin?.bellyStart ?? 0.5) + 0.02;
+    const [vTop, vBot] = cfg.v ?? [vMin + 0.1, vMin];
     let dist = 0;
     const pushRing = (center, dir, rf, rs, w, frac) => {
       const fwd = new V3().crossVectors(dir, X).normalize(); // "up" of the ring = forward side of the limb
@@ -452,7 +518,7 @@ export function buildDino(spec) {
         // project the body's side pattern onto the upper limb so stripes flow across the thigh
         const br = projRing(tmp.z);
         const rel = clamp((tmp.y - br.y) / (tmp.y > br.y ? br.ht : br.hb), -0.2, 1);
-        const pu = br.s * U_BODY, pv = (1 + rel) / 2;
+        const pu = br.s * U_BODY, pv = Math.max(vMin, (1 + rel) / 2);
         row.push(mb.v(tmp, [lerp(pu, uBase + 0.015 * Math.cos(th), own), lerp(pv, lerp(vTop, vBot, frac), own)], [dist * BUMP_DENSITY, (j / Ml) * Math.max(3, Math.round(reps * 0.4))], WHITE, w, part));
       }
       rows.push(row);
@@ -490,11 +556,13 @@ export function buildDino(spec) {
       const spread = (F.spread ?? 24) * DEG;
       for (let tI = 0; tI < nToe; tI++) {
         const a = nToe === 1 ? 0 : lerp(-spread, spread, tI / (nToe - 1));
-        const len = F.len * k * (1 - 0.22 * Math.abs(a / (spread || 1)));
+        // dromaeosaurs: the inner toe is held up off the ground and carries one big curved claw
+        const sickle = !!F.sickle && tI === (side > 0 ? 0 : nToe - 1);
+        const len = F.len * k * (1 - 0.22 * Math.abs(a / (spread || 1))) * (sickle ? 0.62 : 1);
         const rt = rEnd * 0.5;
         const dirT = new V3(Math.sin(a), 0, Math.cos(a));
         const start = end.clone().addScaledVector(dirT, -rEnd * 0.3);
-        const tipP = new V3(end.x + dirT.x * len, rt * 0.75, end.z + dirT.z * len);
+        const tipP = new V3(end.x + dirT.x * len, rt * 0.75 + (sickle ? len * 0.55 : 0), end.z + dirT.z * len);
         const toeRows = [];
         const tp = mb.newPart('toe');
         const sideV = new V3().crossVectors(new V3(0, 1, 0), dirT).normalize();
@@ -513,7 +581,8 @@ export function buildDino(spec) {
         mb.grid(toeRows, SKIN);
         { const tc = mb.v(tipP, uvFoot, [2, 0], WHITE, fs, tp); mb.fan(tc, toeRows[3]); }
         const cl = F.claw * k;
-        spike(tipP.clone().setY(rt * 0.8), new V3(dirT.x, 0.25, dirT.z), cl, rt * 0.8, fs, COL.claw, COL.claw, { bend: new V3(dirT.x, -1.2, dirT.z).normalize(), curl: 1.4, seg: 5, rings: 3, name: 'claw' });
+        if (sickle) spike(tipP.clone().addScaledVector(dirT, -rt * 0.3), new V3(dirT.x * 0.5, 1, dirT.z * 0.5), F.sickle * k, rt * 1.15, fs, COL.horn, COL.ivory, { bend: new V3(dirT.x, -0.9, dirT.z).normalize(), curl: 2.6, seg: 6, rings: 5, flat: 0.6, side: new V3(-dirT.z, 0, dirT.x), name: 'claw' });
+        else spike(tipP.clone().setY(rt * 0.8), new V3(dirT.x, 0.25, dirT.z), cl, rt * 0.8, fs, COL.claw, COL.claw, { bend: new V3(dirT.x, -1.2, dirT.z).normalize(), curl: 1.4, seg: 5, rings: 3, name: 'claw' });
       }
     } else if (F.type === 'stump') {
       const rows2 = [];
@@ -545,7 +614,19 @@ export function buildDino(spec) {
       for (let q = 0; q < nF; q++) {
         const off = nF === 1 ? 0 : lerp(-1, 1, q / (nF - 1));
         const dd = d.clone().addScaledVector(X, off * 0.35 * 1).normalize();
-        spike(end.clone().addScaledVector(X, off * rEnd * 0.5).addScaledVector(d, rEnd * 0.5), dd, F.claw * k, rEnd * 0.42, fs, COL.claw, COL.claw, { bend: new V3(0, -0.3, -1), curl: 0.8, seg: 5, rings: 3 });
+        spike(end.clone().addScaledVector(X, off * rEnd * 0.5).addScaledVector(d, rEnd * 0.5), dd, F.claw * k, rEnd * (F.clawR ?? 0.42), fs, COL.claw, COL.claw, { bend: new V3(0, -0.3, -1), curl: 0.8, seg: 5, rings: 3 });
+      }
+      if (cfg.wing) {
+        // wing feathers along the trailing edge of the forearm, longest at the wrist
+        const Wg = cfg.wing, cols = Wg.cols.map(lin);
+        // they trail backwards (a folded wing), fanning down a little towards the hand
+        const fore = [[B[names[n - 1]], 1]];
+        for (let q = 0; q < Wg.n; q++) {
+          const f = Wg.n === 1 ? 1 : q / (Wg.n - 1);
+          const at2 = pts[n - 1].clone().lerp(end, 0.04 + 0.96 * f);
+          const dir = new V3(side * (Wg.splay ?? 0.3), lerp(Wg.drop0 ?? -0.05, Wg.drop1 ?? -0.6, f), -1).normalize();
+          feather(at2.addScaledVector(X, side * rEnd * 0.6), dir, d, Wg.len * (0.65 + 0.45 * Math.sin(Math.PI * (0.25 + 0.6 * f))), Wg.wid, f > 0.85 ? fs : fore, cols, { tip: 0.6 });
+        }
       }
     }
     legs.push({
@@ -563,7 +644,7 @@ export function buildDino(spec) {
   const sOf = (f) => spine.atF(f).s;
   /** Extras address the spine by station index (f0/f1) so they survive age morphing. */
   const span = (cfg) => [cfg.f0 != null ? sOf(cfg.f0) : cfg.s0, cfg.f1 != null ? sOf(cfg.f1) : cfg.s1];
-  const ctx = { sOf, span, mb, spine, surface, spike, ellipsoid, hl, hu, hf, X, B, headSkin, tubeWeights, COL, H, hs, secPoint, headU, spec, lin, mixc, reps };
+  const ctx = { sOf, span, mb, spine, surface, spike, ellipsoid, feather, hl, hu, hf, X, B, headSkin, tubeWeights, COL, H, hs, secPoint, headU, spec, lin, mixc, reps, hn };
   for (const ex of spec.extras ?? []) EXTRAS[ex.type](ctx, ex);
 
   // ----------------------------------------------------- eyes and anchors
@@ -579,9 +660,21 @@ export function buildDino(spec) {
   const topAt = (t) => hs.reduce((best, r) => (Math.abs(r.t - t) < Math.abs(best.t - t) ? r : best), hs[0]);
   const hatT = H.hatT ?? Math.max(0.12, E.t - 0.12);
   const hatR = topAt(hatT);
+  // a hat sits on top of a tube crest where one covers that spot of the skull
+  let hatY = hatR.top * 0.92;
+  for (const cr of spec.extras ?? []) {
+    if (cr.type !== 'crest') continue;
+    const [p0, p1, p2] = cr.path;
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+      const z = a * p0[0] + b * p1[0] + c * p2[0], y = a * p0[1] + b * p1[1] + c * p2[1];
+      const r = lerp(cr.r0, cr.r1, t) * (cr.taper ? lerp(0.3, 1, sstep(0, cr.taper, t)) : 1);
+      if (Math.abs(z - hatT * H.len) < 0.035 * H.len) hatY = Math.max(hatY, (y + r) * 0.94);
+    }
+  }
   const neckEnd = spine.rings[spine.rings.length - 3];
   const anchors = {
-    hat: { bone: B.head, pos: hl(0, hatR.top * 0.92, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2), up: hu.clone(), fwd: hf.clone() },
+    hat: { bone: B.head, pos: hl(0, hatY, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone() },
     glasses: { bone: B.head, pos: hl(0, ey, E.t * H.len).sub(headJoint), halfWidth: ex, eyeR: E.r, up: hu.clone(), fwd: hf.clone() },
     neck: (() => { const r = spine.atS(lerp(sChest, 1, spec.scarfAt ?? 0.72)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y, r.z), w: r.w, ht: r.ht, hb: r.hb, tan: new V3(0, r.ty, r.tz) }; })(),
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
@@ -606,6 +699,16 @@ export function buildDino(spec) {
       bodyR: Math.max(...spine.rings.map((r) => r.w)),
     },
     jawHinge,
+    // rest-pose measurements the rig needs to lay the animal down or bring its mouth to the ground
+    rest: {
+      // underside of the head, relative to the head joint (sagittal plane): [{y, z}]
+      headBottom: hs.filter((_, i) => i % 2 === 0 || i === hs.length - 1).map((r) => { const q = hl(0, -r.bot, r.t * H.len).sub(headJoint); return { y: q.y, z: q.z }; }),
+      // half thickness of the tail at each tail bone, base → tip
+      tailR: tailS.map((ts) => spine.atS(ts).hb).concat([spine.rings[0].hb]),
+      tailTip: new V3(0, spine.rings[0].y, spine.rings[0].z),
+      // half thickness of the neck below each neck bone
+      neckR: neckS.map((ns) => spine.atS(ns).hb),
+    },
   };
 }
 
@@ -625,67 +728,89 @@ const EXTRAS = {
     }
   },
 
-  /** Ceratopsian neck frill: a dished fan rising from the back of the skull. */
+  /**
+   * Ceratopsian frill: a solid bony shield that grows out of the skull roof and sweeps back
+   * over the neck. t = where on the skull it starts, len = how far it reaches, tilt = angle
+   * between the shield and the skull's long axis (degrees), dish = extra curl towards the rim.
+   * Painted with vertex colours over the skin: a coloured rim and two big spots.
+   */
   frill(c, cfg) {
     const { mb, hl, headSkin } = c;
-    const N = 16, Rn = 4;
-    const part = mb.newPart(), partB = mb.newPart();
-    const front = [], back = [];
-    const tint = c.lin(cfg.tint ?? 0xffffff), rim = c.lin(cfg.rim ?? 0xffb0a0);
+    const N = cfg.n ?? 20, Rn = 5;
+    const partF = mb.newPart('frill'), partB = mb.newPart('frillBack'), partR = mb.newPart('frillRim');
+    const rim = c.lin(cfg.rim ?? 0xd8452e), spot = c.lin(cfg.spot ?? 0x8a3a1e);
+    const tilt = (cfg.tilt ?? 32) * DEG, dish = (cfg.dish ?? 10) * DEG, span = (cfg.span ?? 118) * DEG;
+    const wide = cfg.wide ?? 1, thick = cfg.thick ?? 0.05;
+    const r0 = c.hs.reduce((best, r) => (Math.abs(r.t - cfg.t) < Math.abs(best.t - cfg.t) ? r : best), c.hs[0]);
     const z0 = cfg.t * c.H.len;
-    const tilt = (cfg.tilt ?? 40) * DEG;
+    const lenAt = (phi) => cfg.len * (1 - 0.8 * Math.pow(Math.abs(phi) / span, cfg.round ?? 2.4)) * (1 - (cfg.notch ?? 0.06) * Math.exp(-((phi / 0.22) ** 2)));
+    const point = (phi, u, back) => {
+      const [x0, y0] = c.secPoint(r0, phi);
+      const a = tilt + dish * u, L = lenAt(phi) * u;
+      const th = back ? thick * (1 - 0.6 * u) : 0;
+      // grows backwards (−z) and outwards; the back face lies `th` behind the front face
+      const out = L * Math.sin(a) - th * Math.cos(a), zz = -L * Math.cos(a) - th * Math.sin(a);
+      return hl((x0 * 0.86 + Math.sin(phi) * out) * wide, y0 * 0.86 + Math.cos(phi) * out, z0 + zz);
+    };
+    const colAt = (phi, u) => {
+      const sx = (Math.abs(phi) - (cfg.spotAt ?? 0.72)) / (cfg.spotW ?? 0.34), su = (u - 0.48) / 0.3;
+      const d = sx * sx + su * su;
+      const col = d < 1 ? mixc(WHITE, spot, Math.min(1, (1 - d) * 2.4)) : WHITE;
+      return mixc(col, rim, sstep(0.74, 0.92, u));
+    };
+    const front = [], back = [];
     for (let i = 0; i <= Rn; i++) {
-      const u = i / Rn;
-      const rowF = [], rowB = [];
+      const u = i / Rn, rowF = [], rowB = [];
       for (let j = 0; j <= N; j++) {
-        const f = j / N;
-        const phi = lerp(-cfg.span, cfg.span, f) * DEG;
-        const scallop = 1 + (cfg.scallop ?? 0.04) * Math.cos(f * Math.PI * (cfg.lobes ?? 10));
-        const R = cfg.r * (1 - (cfg.notch ?? 0.1) * Math.pow(Math.abs(Math.sin(phi * 0.5)), 2)) * (u === 1 ? scallop : 1);
-        const rr = lerp(cfg.inner, R, u);
-        const dish = Math.sin(u * Math.PI * 0.5);
-        const x = Math.sin(phi) * rr * (cfg.wide ?? 1), y = Math.cos(phi) * rr * Math.cos(tilt * dish) + (cfg.y ?? 0);
-        const z = z0 - rr * Math.sin(tilt * dish) * (0.6 + 0.4 * Math.cos(phi));
-        const col = mixc(tint, rim, Math.pow(u, 2.5));
-        const uv = [c.headU(0.02 + 0.1 * (1 - u)), (1 + Math.cos(phi)) / 2];
-        rowF.push(mb.v(hl(x, y, z + 0.012 * (1 - u)), uv, [f * 6, u * 2], col, headSkin, part));
-        rowB.push(mb.v(hl(x, y, z - 0.03 * (1 - u) - 0.004), uv, [f * 6, u * 2], col, headSkin, u === 1 ? part : partB));
+        const f = j / N, phi = lerp(-span, span, f);
+        const uv = [c.headU(0.02), (1 + Math.cos(phi)) / 2], uvb = [f * 8, u * 3];
+        rowF.push(mb.v(point(phi, u, false), uv, uvb, colAt(phi, u), headSkin, partF));
+        rowB.push(mb.v(point(phi, u, true), uv, uvb, mixc(WHITE, rim, 0.35 * u), headSkin, partB));
       }
       front.push(rowF); back.push(rowB);
     }
     mb.grid(front, SKIN, true);
     mb.grid(back, SKIN, false);
+    { // the rim joins front and back
+      const a = [], b = [];
+      for (let j = 0; j <= N; j++) {
+        const f = j / N, phi = lerp(-span, span, f), uv = [c.headU(0.02), (1 + Math.cos(phi)) / 2];
+        a.push(mb.v(point(phi, 1, false), uv, [f * 8, 3], rim, headSkin, partR));
+        b.push(mb.v(point(phi, 1, true), uv, [f * 8, 3.2], rim, headSkin, partR));
+      }
+      mb.grid([a, b], SKIN, true);
+    }
     if (cfg.studs) {
-      for (let j = 0; j <= N; j += 2) {
-        const f = j / N, phi = lerp(-cfg.span, cfg.span, f) * DEG;
-        const R = cfg.r * (1 - (cfg.notch ?? 0.1) * Math.pow(Math.abs(Math.sin(phi * 0.5)), 2));
-        const x = Math.sin(phi) * R * (cfg.wide ?? 1), y = Math.cos(phi) * R * Math.cos(tilt) + (cfg.y ?? 0);
-        const z = z0 - R * Math.sin(tilt) * (0.6 + 0.4 * Math.cos(phi));
-        c.ellipsoid(hl(x, y, z), cfg.studs, cfg.studs, cfg.studs * 0.7, headSkin, c.COL.horn, HARD, null, [0.5, 0.5], 6, 4);
+      const every = cfg.studEvery ?? 2;
+      for (let j = 1; j < N; j += every) {
+        const phi = lerp(-span, span, j / N);
+        c.ellipsoid(point(phi, 1.0, false).lerp(point(phi, 1.0, true), 0.5), cfg.studs, cfg.studs, cfg.studs, headSkin, c.COL.ivory, HARD, null, [0.5, 0.5], 6, 4);
       }
     }
   },
 
-  /** Stegosaur plates: two staggered rows of kite-shaped plates along the back. */
+  /** Stegosaur plates: two staggered rows of thin, flat, kite-shaped plates along the back. */
   plates(c, cfg) {
     const { mb } = c;
     const tintA = c.lin(cfg.base ?? 0xffffff), tintB = c.lin(cfg.tip ?? 0xff8855);
     const [s0, s1] = c.span(cfg);
+    const outline = [[-0.3, 0], [-0.5, 0.34], [-0.3, 0.72], [0, 1], [0.3, 0.72], [0.5, 0.34], [0.3, 0]];
     for (let i = 0; i < cfg.n; i++) {
       const f = i / (cfg.n - 1);
       const s = lerp(s0, s1, f);
-      const size = cfg.size * (0.25 + 0.75 * Math.pow(Math.sin(Math.PI * Math.pow(f, cfg.skew ?? 0.8)), 0.8));
+      const size = cfg.size * ((cfg.min ?? 0.2) + (1 - (cfg.min ?? 0.2)) * Math.pow(Math.sin(Math.PI * Math.pow(f, cfg.skew ?? 0.8)), 0.8));
       const sd = i % 2 ? 1 : -1;
       const sf = c.surface(s, sd * (cfg.spread ?? 0.22));
       const upV = sf.up.clone().addScaledVector(c.X, sd * (cfg.lean ?? 0.18)).normalize();
       const along = sf.tan;
       const thick = new V3().crossVectors(along, upV).normalize();
-      const base = sf.p.clone().addScaledVector(upV, -size * 0.12);
-      const outline = [[-0.42, 0], [-0.52, 0.42], [-0.3, 0.8], [0, 1], [0.3, 0.8], [0.52, 0.42], [0.42, 0]];
-      const part = mb.newPart();
-      const ring = outline.map(([a, h]) => mb.v(base.clone().addScaledVector(along, a * size * (cfg.wide ?? 0.9)).addScaledVector(upV, h * size), [0.5, 0.5], [a, h], mixc(tintA, tintB, h), sf.w, part));
+      const base = sf.p.clone().addScaledVector(upV, -size * 0.1);
+      const colAt = (h) => mixc(tintA, tintB, sstep(0.1, 0.9, h));
+      // two nearly flat faces (own smoothing part each, so the edge stays crisp)
       for (const q of [1, -1]) {
-        const cen = mb.v(base.clone().addScaledVector(upV, size * 0.42).addScaledVector(thick, q * size * 0.07), [0.5, 0.5], [0, 0.4], mixc(tintA, tintB, 0.35), sf.w, part);
+        const part = mb.newPart('plate');
+        const ring = outline.map(([a, h]) => mb.v(base.clone().addScaledVector(along, a * size * (cfg.wide ?? 1)).addScaledVector(upV, h * size), [0.5, 0.5], [a, h], colAt(h), sf.w, part));
+        const cen = mb.v(base.clone().addScaledVector(upV, size * 0.4).addScaledVector(thick, q * size * (cfg.thick ?? 0.035)), [0.5, 0.5], [0, 0.4], colAt(0.4), sf.w, part);
         mb.fan(cen, ring, HARD, q < 0);
       }
     }
@@ -704,51 +829,69 @@ const EXTRAS = {
     }
   },
 
-  /** Ankylosaur tail club. */
+  /** Ankylosaur tail club: two big side knobs and a smaller end knob (pale on top, `dark` below). */
   club(c, cfg) {
     const sf = c.surface(cfg.f != null ? c.sOf(cfg.f) : (cfg.s ?? 0.02), 0);
     const cen = new V3(0, sf.r.y, sf.r.z);
-    const col = c.lin(cfg.color ?? 0xcbbd9a);
-    for (const sd of [1, -1]) {
-      c.ellipsoid(cen.clone().addScaledVector(c.X, sd * cfg.r * 0.55), cfg.r * 0.8, cfg.r * 0.62, cfg.r, sf.w, col, HARD, null, [0.5, 0.5], 8, 6);
-    }
-    c.ellipsoid(cen.clone().addScaledVector(sf.tan, -cfg.r * 0.5), cfg.r * 0.6, cfg.r * 0.5, cfg.r * 0.7, sf.w, col, HARD, null, [0.5, 0.5], 8, 6);
+    const col = c.lin(cfg.color ?? 0xcbbd9a), dark = c.lin(cfg.dark ?? cfg.color ?? 0xcbbd9a);
+    const shade = (t) => mixc(col, dark, sstep(0.15, 0.7, t));
+    for (const sd of [1, -1]) c.ellipsoid(cen.clone().addScaledVector(c.X, sd * cfg.r * 0.55), cfg.r * 0.8, cfg.r * 0.62, cfg.r, sf.w, shade, HARD, null, [0.5, 0.5], 8, 6);
+    c.ellipsoid(cen.clone().addScaledVector(sf.tan, -cfg.r * 0.55), cfg.r * 0.6, cfg.r * 0.5, cfg.r * 0.7, sf.w, shade, HARD, null, [0.5, 0.5], 8, 6);
   },
 
-  /** Rows of armour: bumps or spikes laid out on the back. */
+  /**
+   * Rows of armour on the back. Default: keeled scutes (low roof-shaped plates with a ridge
+   * along the body, 6 triangles each); spiky: cones pointing outwards (side spikes).
+   * angles = where round the body (radians from the back midline), mirrored left / right.
+   */
   armor(c, cfg) {
+    const { mb } = c;
     const col = c.lin(cfg.color ?? 0xd6c9a8), tipCol = c.lin(cfg.tipColor ?? 0xf3ead2);
-    const rowsN = cfg.rows;
     const [s0, s1] = c.span(cfg);
-    for (let i = 0; i < rowsN; i++) {
-      const f = i / (rowsN - 1);
+    for (let i = 0; i < cfg.rows; i++) {
+      const f = cfg.rows === 1 ? 0.5 : i / (cfg.rows - 1);
       const s = lerp(s0, s1, f);
       const r = c.spine.atS(s);
-      const scale = (cfg.taper ? Math.max(0.35, Math.min(1, r.w / c.spec._maxW * 1.15)) : 1);
+      const scale = cfg.taper ? Math.max(0.4, Math.min(1, (r.w / c.spec._maxW) * 1.15)) : 1;
       for (const th of cfg.angles) {
         for (const sd of th === 0 ? [1] : [1, -1]) {
-          const a = sd * th + ((i % 2) ? (cfg.stagger ?? 0) : 0) * sd;
-          const sf = c.surface(s, a);
-          const size = cfg.size * scale * (th > 1.2 ? (cfg.edgeScale ?? 1) : 1);
-          if (cfg.spiky || (cfg.edgeSpikes && th > 1.2)) {
-            const dir = sf.n.clone().addScaledVector(sf.up, 0.25).normalize();
-            c.spike(sf.p.clone().addScaledVector(sf.n, -size * 0.3), dir, size * (cfg.spikeLen ?? 2.2), size * 0.75, sf.w, col, tipCol, { seg: 6, rings: 3 });
-          } else {
-            const side = new V3().crossVectors(sf.tan, sf.n).normalize();
-            c.ellipsoid(sf.p.clone().addScaledVector(sf.n, -size * 0.15), size, size * (cfg.height ?? 0.55), size * 1.15, sf.w, (t) => mixc(tipCol, col, Math.min(1, t * 1.6)), HARD, [side, sf.n, sf.tan], [0.5, 0.5], 6, 4);
+          const sf = c.surface(s, sd * th);
+          const size = cfg.size * scale;
+          if (cfg.spiky) {
+            const dir = sf.n.clone().addScaledVector(sf.up, cfg.lift ?? 0.2).addScaledVector(sf.tan, -(cfg.sweep ?? 0)).normalize();
+            c.spike(sf.p.clone().addScaledVector(sf.n, -size * 0.3), dir, size * (cfg.spikeLen ?? 2.2), size * 0.8, sf.w, col, tipCol, { seg: 6, rings: 3 });
+            continue;
+          }
+          // local frame (side, n, tan) is right-handed
+          const side = new V3().crossVectors(sf.n, sf.tan).normalize();
+          const L = size * (cfg.long ?? 1.25), W = size * (cfg.wide ?? 1), Hh = size * (cfg.height ?? 0.5);
+          const o = sf.p.clone().addScaledVector(sf.n, -size * 0.05);
+          const P = (b, h, a) => o.clone().addScaledVector(side, b).addScaledVector(sf.n, h).addScaledVector(sf.tan, a);
+          for (const q of [1, -1]) { // one slope each side of the keel, own smoothing part = crisp ridge
+            const part = mb.newPart('scute');
+            const V = (p, cc) => mb.v(p, [0.5, 0.5], [0, 0], cc, sf.w, part);
+            const F = V(P(0, 0, L), col), K = V(P(0, 0, -L), col), S = V(P(q * W, 0, 0), col);
+            const R1 = V(P(0, Hh, L * 0.35), tipCol), R2 = V(P(0, Hh, -L * 0.35), tipCol);
+            if (q > 0) { mb.tri(F, S, R1, HARD); mb.tri(R1, S, R2, HARD); mb.tri(R2, S, K, HARD); }
+            else { mb.tri(F, R1, S, HARD); mb.tri(R1, R2, S, HARD); mb.tri(R2, K, S, HARD); }
           }
         }
       }
     }
   },
 
-  /** Spinosaur sail / dorsal ridge: thin fin following the spine. */
+  /**
+   * Spinosaur sail / dorsal ridge: thin fin following the spine. With `bands` (a list of
+   * colours) it is painted in bright vertical bands of its own instead of the skin pattern.
+   */
   sail(c, cfg) {
     const { mb } = c;
     const N = cfg.n ?? 22, Hn = 4;
     const left = [], right = [];
-    const part = mb.newPart();
+    const part = mb.newPart('sail'), partR = mb.newPart('sail');
     const tint = c.lin(cfg.tint ?? 0xffffff), tintTop = c.lin(cfg.tintTop ?? 0xffc9a0);
+    const bands = cfg.bands ? cfg.bands.map(c.lin) : null;
+    const baseCol = c.lin(cfg.baseColor ?? 0x777777), edge = c.lin(cfg.edge ?? cfg.bands?.[0] ?? 0xffffff);
     const [s0, s1] = c.span(cfg);
     for (let i = 0; i <= N; i++) {
       const f = i / N;
@@ -761,27 +904,38 @@ const EXTRAS = {
         const u = k / Hn;
         const th = cfg.thick * (1 - u) * (0.4 + 0.6 * prof);
         const p = sf.p.clone().addScaledVector(sf.up, -0.02 + h * u);
-        const col = mixc(tint, tintTop, u * u);
-        const stripe = (i % 2 === 0) ? 1 : 0.9;
-        const cc = [col[0] * stripe, col[1] * stripe, col[2] * stripe];
+        let cc;
+        if (bands) {
+          const band = bands[Math.floor(i / (cfg.bandW ?? 2)) % bands.length];
+          cc = mixc(mixc(baseCol, band, sstep(0.0, 0.3, u)), edge, sstep(0.8, 1, u));
+        } else {
+          const col = mixc(tint, tintTop, u * u);
+          const stripe = (i % 2 === 0) ? 1 : 0.9;
+          cc = [col[0] * stripe, col[1] * stripe, col[2] * stripe];
+        }
         const uv = [sf.r.s * U_BODY, lerp(0.97, cfg.vTop ?? 0.62, Math.min(1, u * 2.5))];
         rowL.push(mb.v(p.clone().addScaledVector(c.X, th), uv, [s * 20, u * 3], cc, sf.w, part));
-        rowR.push(mb.v(p.clone().addScaledVector(c.X, -th), uv, [s * 20, u * 3], cc, sf.w, part));
+        rowR.push(mb.v(p.clone().addScaledVector(c.X, -th), uv, [s * 20, u * 3], cc, sf.w, partR));
       }
       left.push(rowL); right.push(rowR);
     }
-    mb.grid(left, SKIN, true);
-    mb.grid(right, SKIN, false);
+    mb.grid(left, bands ? HARD : SKIN, true);
+    mb.grid(right, bands ? HARD : SKIN, false);
   },
 
-  /** Hadrosaur tube crest (Parasaurolophus) or any curved lump on the skull. */
+  /**
+   * Hadrosaur tube crest (Parasaurolophus) or any curved lump on the skull.
+   * path = quadratic bezier [z, y] in head space. With `color` it gets its own bright
+   * colour (blending in from `color0` at the root) instead of the skin pattern.
+   */
   crest(c, cfg) {
     const { mb, hl, headSkin } = c;
-    const part = mb.newPart();
-    const N = 9, Mr = 8;
+    const part = mb.newPart('crest');
+    const N = cfg.n ?? 9, Mr = 8;
     const rows = [];
-    const tint = c.lin(cfg.tint ?? 0xffffff), tintEnd = c.lin(cfg.tintEnd ?? 0xff9a7a);
-    // quadratic bezier in the head's sagittal plane: [z, y] head-local
+    const hard = cfg.color != null;
+    const tint = c.lin(hard ? (cfg.color0 ?? cfg.color) : (cfg.tint ?? 0xffffff)), tintEnd = c.lin(hard ? cfg.color : (cfg.tintEnd ?? 0xff9a7a));
+    const group = hard ? HARD : SKIN;
     const [p0, p1, p2] = cfg.path;
     for (let i = 0; i <= N; i++) {
       const t = i / N;
@@ -791,18 +945,21 @@ const EXTRAS = {
       const dy = 2 * (1 - t) * (p1[1] - p0[1]) + 2 * t * (p2[1] - p1[1]);
       const l = Math.hypot(dz, dy) || 1;
       const ny = dz / l, nz = -dy / l; // perpendicular in plane
-      const rr = lerp(cfg.r0, cfg.r1, t) * (i === N ? 0.6 : 1);
+      // rounded end: the last rings close in like the end of a sausage
+      // `taper`: the front grows out of the forehead instead of starting as a blunt step
+      const rr = lerp(cfg.r0, cfg.r1, t) * (i === N ? 0.5 : i === N - 1 ? 0.88 : 1) * (cfg.taper ? lerp(0.3, 1, sstep(0, cfg.taper, t)) : 1);
       const row = [];
       for (let j = 0; j <= Mr; j++) {
         const th = (2 * Math.PI * j) / Mr;
         const ox = Math.sin(th) * rr * (cfg.flat ?? 0.7), on = Math.cos(th) * rr;
-        row.push(mb.v(hl(ox, y + ny * on, z + nz * on), [c.headU(0.3), lerp(0.9, 0.62, Math.min(1, t * 3))], [t * 4, j / Mr * 3], mixc(tint, tintEnd, t), headSkin, part));
+        row.push(mb.v(hl(ox, y + ny * on, z + nz * on), [c.headU(0.3), lerp(0.9, 0.62, Math.min(1, t * 3))], [t * 4, j / Mr * 3], mixc(tint, tintEnd, sstep(0, cfg.blend ?? 1, t)), headSkin, part));
       }
       rows.push(row);
     }
-    mb.grid(rows, SKIN);
-    const end = mb.v(hl(0, p2[1] + (p2[1] - p1[1]) * 0.08, p2[0] + (p2[0] - p1[0]) * 0.08), [c.headU(0.3), 0.95], [0, 0], tintEnd, headSkin, part);
-    mb.fan(end, rows[N], SKIN);
+    mb.grid(rows, group);
+    const e = cfg.r1 * 0.35 / (Math.hypot(p2[1] - p1[1], p2[0] - p1[0]) || 1);
+    const end = mb.v(hl(0, p2[1] + (p2[1] - p1[1]) * e, p2[0] + (p2[0] - p1[0]) * e), [c.headU(0.3), 0.95], [0, 0], tintEnd, headSkin, part);
+    mb.fan(end, rows[N], group);
   },
 
   /** Flat bony crests in pairs (Dilophosaurus) or a single midline fin. */
@@ -823,7 +980,7 @@ const EXTRAS = {
     }
   },
 
-  /** Simple feather tufts: flat quills fanned from a point on the body. */
+  /** Simple spiky tufts: narrow cones fanned from a point on the body. */
   quills(c, cfg) {
     const col = c.lin(cfg.color ?? 0xffffff), tipCol = c.lin(cfg.tip ?? 0xffffff);
     const [s0, s1] = c.span(cfg);
@@ -838,4 +995,85 @@ const EXTRAS = {
       }
     }
   },
+
+  /**
+   * Rows of flat feathers on the body: a mane, a tail fan, fluff. th = where round the body
+   * (0 = back midline). plane: 'up' = the vanes stand in the sagittal plane (seen from the
+   * side), 'along' = they lie flat like a fan (seen from above), default = wrapped round the
+   * body. cols = colour bands root → tip. len0/len1 scale the length from f0 to f1.
+   */
+  feathers(c, cfg) {
+    const cols = cfg.cols.map(c.lin);
+    const [s0, s1] = c.span(cfg);
+    for (let i = 0; i < cfg.n; i++) {
+      const f = cfg.n === 1 ? 0.5 : i / (cfg.n - 1);
+      const s = lerp(s0, s1, f);
+      for (const sd of cfg.sym ? [1, -1] : [1]) {
+        const sf = c.surface(s, sd * (cfg.th ?? 0));
+        const dir = sf.n.clone().multiplyScalar(cfg.out ?? 0.3).addScaledVector(sf.tan, -(cfg.back ?? 1)).addScaledVector(sf.up, cfg.up ?? 0).normalize();
+        const len = cfg.len * lerp(cfg.len0 ?? 1, cfg.len1 ?? 1, f);
+        const across = cfg.plane === 'up' ? sf.up.clone() : cfg.plane === 'along' ? sf.tan.clone() : new V3().crossVectors(sf.tan, sf.n);
+        c.feather(sf.p.clone().addScaledVector(dir, -len * 0.06), dir, across, len, cfg.wid * lerp(cfg.wid0 ?? 1, cfg.wid1 ?? 1, f), sf.w, cols, { tip: cfg.tip ?? 0.4 });
+      }
+    }
+  },
+
+  /**
+   * Feather fan at the end of the tail: two banded, leaf-shaped vanes that follow the tail,
+   * tilted up into a shallow V so the fan shows from the side as well as from above.
+   * f0 → f1 = the stretch of tail it covers, ext = how far it runs on past the tip.
+   */
+  fan(c, cfg) {
+    const { mb } = c;
+    const cols = cfg.cols.map(c.lin);
+    const [s0, s1] = c.span(cfg);
+    const N = cfg.n ?? 9, tilt = (cfg.tilt ?? 38) * DEG;
+    const tip = c.surface(s1, 0), ext = cfg.ext ?? 0.2;
+    for (const sd of [1, -1]) {
+      const pa = mb.newPart('fan'), pb = mb.newPart('fan');
+      const ra = [], rb = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, along = t * (1 + ext);
+        const sf = along <= 1 ? c.surface(lerp(s0, s1, along), 0) : tip;
+        const cen = new V3(0, sf.r.y, sf.r.z);
+        if (along > 1) cen.addScaledVector(tip.tan, -(along - 1) * Math.abs(s1 - s0) * c.spine.L);
+        const w = cfg.wid * Math.pow(Math.sin(Math.PI * (0.08 + 0.84 * t)), 0.8) + sf.r.w * (along <= 1 ? 1 : 0);
+        const edge = cen.clone().addScaledVector(c.X, sd * w * Math.cos(tilt)).addScaledVector(sf.up, w * Math.sin(tilt));
+        const col = cols[Math.min(cols.length - 1, Math.floor(t * cols.length))];
+        // a hard edge between bands: every row is written twice, once in each neighbour's colour
+        const prev = cols[Math.min(cols.length - 1, Math.floor(Math.max(0, t - 1e-6) * cols.length))];
+        for (const [rows, part] of [[ra, pa], [rb, pb]]) {
+          if (i > 0 && prev !== col) rows.push([mb.v(cen, [0.5, 0.5], [0, t], prev, sf.w, part), mb.v(edge, [0.5, 0.5], [1, t], prev, sf.w, part)]);
+          rows.push([mb.v(cen, [0.5, 0.5], [0, t], col, sf.w, part), mb.v(edge, [0.5, 0.5], [1, t], col, sf.w, part)]);
+        }
+      }
+      mb.grid(ra, HARD, sd > 0);
+      mb.grid(rb, HARD, sd < 0);
+    }
+  },
+
+  /** A tuft of feathers on the skull, fanned backwards (a soft crest). */
+  plume(c, cfg) {
+    const cols = cfg.cols.map(c.lin);
+    for (let i = 0; i < cfg.n; i++) {
+      const f = cfg.n === 1 ? 0.5 : i / (cfg.n - 1);
+      const a = lerp(cfg.a0 ?? 12, cfg.a1 ?? 55, f) * DEG;
+      const lean = (i % 2 ? 1 : -1) * (cfg.splay ?? 0.25);
+      const base = c.hl(lean * (cfg.x ?? 0.02), cfg.y, (cfg.t - f * (cfg.dt ?? 0.1)) * c.H.len);
+      const dir = c.hf.clone().multiplyScalar(-Math.cos(a)).addScaledVector(c.hu, Math.sin(a)).addScaledVector(c.X, lean * 0.6);
+      // vanes tilted like a roof: seen from the side and from the front
+      const across = c.hu.clone().addScaledVector(c.X, lean > 0 ? -1.2 : 1.2);
+      c.feather(base, dir, across, cfg.len * (0.75 + 0.5 * Math.sin(Math.PI * f)), cfg.wid, c.headSkin, cols);
+    }
+  },
+
+  /** Soft skin-coloured lumps on the head: brow ridges, bosses. list = [{t, x, y, r:[rx,ry,rz], v}] */
+  lumps(c, cfg) {
+    for (const l of cfg.list) {
+      for (const sd of l.sym === false ? [0] : [1, -1]) {
+        c.ellipsoid(c.hl(sd * l.x, l.y, l.t * c.H.len), l.r[0], l.r[1], l.r[2], c.headSkin, WHITE, SKIN, [c.X, c.hu, c.hf], [c.headU(l.t), l.v ?? 0.92], 8, 5);
+      }
+    }
+  },
+
 };
