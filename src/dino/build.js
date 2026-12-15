@@ -934,7 +934,8 @@ const EXTRAS = {
       const l = Math.hypot(dz, dy) || 1;
       const ny = dz / l, nz = -dy / l; // perpendicular in plane
       // rounded end: the last rings close in like the end of a sausage
-      const rr = lerp(cfg.r0, cfg.r1, t) * (i === N ? 0.5 : i === N - 1 ? 0.88 : 1);
+      // `taper`: the front grows out of the forehead instead of starting as a blunt step
+      const rr = lerp(cfg.r0, cfg.r1, t) * (i === N ? 0.5 : i === N - 1 ? 0.88 : 1) * (cfg.taper ? lerp(0.3, 1, sstep(0, cfg.taper, t)) : 1);
       const row = [];
       for (let j = 0; j <= Mr; j++) {
         const th = (2 * Math.PI * j) / Mr;

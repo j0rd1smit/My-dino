@@ -91,8 +91,8 @@ export const SPECIES = {
       [0.0, 1.05, 0.42, 0.33, 0.42],
       [0.4, 1.03, 0.52, 0.36, 0.5],
       [0.8, 0.97, 0.47, 0.33, 0.46],
-      [1.04, 0.92, 0.36, 0.28, 0.34],
-      [1.2, 0.89, 0.29, 0.24, 0.26],
+      [1.04, 0.92, 0.33, 0.26, 0.32],
+      [1.2, 0.89, 0.24, 0.2, 0.22],
     ],
     hip: 5, chest: 7,
     bones: { tail: 4, spine: 2, neck: 1 },
@@ -128,7 +128,7 @@ export const SPECIES = {
       foot: { type: 'stump', h: 0.1, nails: 3 },
     },
     extras: [
-      { type: 'frill', t: 0.16, len: 0.6, tilt: 29, dish: 8, span: 116, thick: 0.06, wide: 1.05, rim: 0xcf3d2a, spot: 0x8c2f1c, studs: 0.03 },
+      { type: 'frill', t: 0.16, len: 0.62, tilt: 46, dish: -20, span: 116, thick: 0.06, wide: 1.05, rim: 0xcf3d2a, spot: 0x8c2f1c, studs: 0.03 },
       { type: 'horns', list: [
         { t: 0.36, x: 0.13, y: 0.215, dir: [0.3, 0.75, 0.75], bend: [0.15, 0.1, 1], curl: 0.55, len: 0.56, r: 0.058 },
         { t: 0.75, x: 0, y: 0.145, dir: [0, 1, 0.45], len: 0.17, r: 0.05, sym: false },
@@ -139,6 +139,7 @@ export const SPECIES = {
       palettes: [{ base: 0xe89a3c, back: 0xb96a22, belly: 0xf9ecc9, mark: 0x8a4318 }],
       pattern: 'blotches', count: 9, depth: 0.36, speckle: 60,
     },
+    scarfAt: 0.78, // neck wear sits at the throat, tucked under the frill
     voice: 'bellow',
   },
 
@@ -387,14 +388,14 @@ export const SPECIES = {
     },
     extras: [
       // the tube crest carries the line of the snout and forehead on backwards in one curve
-      { type: 'crest', path: [[0.26, 0.085], [-0.12, 0.2], [-0.62, 0.21]], r0: 0.115, r1: 0.075, flat: 0.72, color0: 0xe9b92e, color: 0xd6246e, blend: 0.32 },
+      { type: 'crest', path: [[0.37, 0.035], [-0.1, 0.21], [-0.62, 0.21]], r0: 0.115, r1: 0.075, flat: 0.72, taper: 0.3, color0: 0xe9b92e, color: 0xd6246e, blend: 0.4 },
     ],
     // signature colour: golden yellow (with a magenta crest)
     skin: {
       palettes: [{ base: 0xe9b92e, back: 0xb7801c, belly: 0xfbf1cf, mark: 0xa8452e }],
       pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.4,
     },
-    gait: { duty: 0.6 },
+    gait: { duty: 0.6, runUp: [2.6, 3.4] }, // walks on four legs, runs on two
     voice: 'honk',
   },
 
@@ -473,7 +474,7 @@ export const SPECIES = {
     id: 'spinosaurus',
     diet: fish,
     likes: ['fish', 'meat'],
-    scale: 1.5,
+    scale: 1.42, // longer than T. rex, shorter than Brachiosaurus
     sq: 2.2,
     spine: [ // the tail is a tall, flat-sided paddle (like a newt's)
       [-2.3, 0.92, 0.012, 0.1, 0.05],

@@ -182,6 +182,10 @@ export class DinoModel {
       roll: g.roll ?? (quad ? 0.03 : 0.05),
       yaw: g.yaw ?? 0.06,
       duty: g.duty ?? (quad ? 0.64 : 0.58),
+      // [from, to] speed (design units / s) over which a four-legged walker rears up and runs
+      // on its hind legs (Parasaurolophus), and how far the body tips up (radians)
+      runUp: quad && g.runUp ? g.runUp : null,
+      runPitch: g.runPitch ?? 0.34,
     };
     this.legs = built.legs.map((l) => {
       let offset;
@@ -344,6 +348,7 @@ export class DinoModel {
     this.lieTail = { pit: tp, yaw: ty };
     // back to the rest pose: update() owns these bones from here on
     for (const o of this.fwd) o.bone.rotation.set(0, 0, 0, 'YXZ');
+    this.fwd[0].bone.position.set(0, this.restHipY, this.restHipZ);
   }
 
   /**
@@ -434,7 +439,10 @@ export class DinoModel {
     const pit = this._pit;
     // eating and lying are whole poses that were solved when the model was built
     for (let i = 0; i < n; i++) pit[i] = reach * EAT.pit[i] * stand + lie * LIE.pit[i];
-    const poseP = -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) + amp * 0.02 * Math.sin(TAU * ph * 2);
+    // running on two legs: the front comes up, the neck bends back down so the head stays level
+    const up = G.runUp ? sstep(Math.abs(vd), G.runUp[0], G.runUp[1]) * stand * (1 - reach) * (1 - C.sit) : 0;
+    const upP = up * G.runPitch;
+    const poseP = -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) - upP + amp * 0.02 * Math.sin(TAU * ph * 2);
     pit[0] += poseP;
     // sitting: keep the chest and head upright by counter-rotating the spine
     const sitBack = C.sit * (this.quad ? 0.42 : 0.3);
@@ -443,7 +451,7 @@ export class DinoModel {
     for (let i = 1; i < n; i++) {
       const isNeck = i > this.iChest && i < n - 1;
       if (i <= this.iChest) pit[i] += sitBack / this.iChest;
-      if (isNeck) pit[i] += (lookP * 0.55) / Math.max(1, nNeck);
+      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75) / Math.max(1, nNeck);
       if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) + br * 0.008 * stand;
     }
     pit[this.iChest] += br * 0.006 * stand;
@@ -520,6 +528,13 @@ export class DinoModel {
         fz += stride * (-0.5 + e);
         fy += G.lift * amp * Math.sin(Math.PI * swingU) * (1 - lie);
         footPitch = amp * 0.5 * Math.sin(TAU * swingU) * (stride >= 0 ? 1 : -1);
+      }
+      if (up > 0 && L.kind === 'fore') {
+        // carried under the chest, swinging a little with the stride
+        const len = L.L[0] + L.L[1];
+        fy = lerp(fy, jy - len * 0.6, up);
+        fz = lerp(fz, jz + len * (0.42 + 0.1 * Math.sin(TAU * lp)), up);
+        footPitch = lerp(footPitch, 0.5, up);
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;
