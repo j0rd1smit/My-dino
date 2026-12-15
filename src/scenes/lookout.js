@@ -107,7 +107,10 @@ export class Lookout {
       for (const s of targets) if (!this.toured.has(s.id) && (!next || s.ang < next.ang)) next = s;
       if (!next) { this.toured.clear(); return; }
       aimAt(next, 1, DRIFT_SPEED * dt);
-    } else if (best && this.aimT > FIND_TIME && this.idle > 0.35) aimAt(best, Math.min(1, dt * 3)); // hold on to what HAS been found: it may walk or fly on
+    } else if (best && this.idle > 0.35) {
+      // he brought it to the middle himself: steady it a little while it is being recognised, then hold on to it (it may walk or fly on)
+      aimAt(best, Math.min(1, dt * (this.aimT > FIND_TIME ? 3 : 1.2)));
+    }
   }
 
   /** Something has been in the middle of the glass long enough. */

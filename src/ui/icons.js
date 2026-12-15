@@ -171,6 +171,11 @@ export class Icons {
       const cv = document.createElement('canvas'); cv.width = cv.height = s;
       const g = cv.getContext('2d');
       if (name === 'star') { starPath(g, s / 2, s / 2 + 4, s * 0.44, s * 0.2); g.fillStyle = '#ffd53d'; g.fill(); g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.stroke(); }
+      if (name === 'moon') { // "I am sleepy"
+        g.fillStyle = '#ffd95e'; g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineJoin = 'round';
+        g.beginPath(); g.arc(s * 0.5, s * 0.52, s * 0.36, 0.5, Math.PI * 2 - 1.3); g.arc(s * 0.68, s * 0.4, s * 0.3, Math.PI * 2 - 1.86, 1.02, true); g.closePath(); g.stroke(); g.fill();
+        starPath(g, s * 0.74, s * 0.3, s * 0.1, s * 0.045); g.fillStyle = '#fff'; g.fill();
+      }
       if (name === 'bubbles') {
         for (const [x, y, r] of [[0.36, 0.6, 0.26], [0.7, 0.36, 0.18], [0.72, 0.76, 0.11]]) g.drawImage(fxTexture('bubble').image, s * (x - r), s * (y - r), s * r * 2, s * r * 2);
       }
@@ -189,7 +194,7 @@ export class Icons {
 
   /** Canvas for anything a thought bubble or button may ask for by name. */
   get(name) {
-    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'plaster', 'medicine'].includes(name)) return this.item(name);
+    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine'].includes(name)) return this.item(name);
     return this.symbol(name);
   }
 }

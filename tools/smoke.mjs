@@ -60,15 +60,60 @@ await until('game.actors.length === 1 && game.mode === "play"');
 const sp = await state('game.actors[0].data.sp');
 check('a baby hatched', !!sp, `(${sp})`);
 
-// feed it something it likes → it eats, a star arrives, xp goes up
-await state('game.useItem(game.actors[0].spec.likes[0])');
-await until('game.actors[0].data.xp >= 2');
-check('feeding gives xp and a star', await state('game.save.stars') >= 1);
+// the first wish comes by itself; with one dinosaur there is only ever one thing asked
+await until('game.wishes.list.length === 1');
+check('the baby asks for something by itself', await state('game.wishes.max === 1 && game.wishes.asked === 1 && !!game.wishes.list[0].icon'));
+// (from here on the test asks for wishes by hand)
+const wish = (kind, item = null) => state(`(() => { const W = game.wishes, a = game.actors[0]; W.off = true; for (const w of [...W.list]) W._end(w, false, true);
+  a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0;
+  window.__st = game.save.stars; window.__xp = a.data.xp; const w = W.start(a, ${JSON.stringify(kind)}, ${JSON.stringify(item)}); w.actT = 1e9; return w.item; })()`);
+const xy = (js) => state(`(() => { const r = (${js}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+const onActor = (i = 0) => state(`(() => { const p = game.actors[${i}].centre().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()`);
 
-// food it does not like is refused, never eaten
-await state('(() => { const a = game.actors[0]; const bad = ["fern", "fruit", "meat", "fish"].find((f) => !a.spec.likes.includes(f)); game.items.clear(); window.__xp = a.data.xp; game.useItem(bad); })()');
-await until('game.actors[0].refused.size > 0 && game.actors[0].state !== "refuse"');
-check('disliked food is refused', await state('game.actors[0].data.xp === window.__xp'));
+// hungry: take its food from the tray, then touch the dinosaur → it eats, the wish is done, a star and growth
+const food = await wish('food');
+await state('game.hud._cat("food")');
+await page.waitForTimeout(400);
+await page.mouse.click(...await xy(`game.hud.tray.querySelector('.item[data-id="${food}"]')`));
+check('a food picture is taken in the hand', await state('game.held?.id') === food && await state('!!document.querySelector(".heldfood")'));
+await page.mouse.click(...await onActor());
+check('…a touch on the dinosaur gives it to that one', await state('!game.held && game.items.foods.some((f) => f.forActor === game.actors[0])'));
+await until('!game.wishes.of(game.actors[0]) && game.actors[0].data.xp >= window.__xp + 2');
+check('…the wish is done: a star and growth', await state('game.save.stars === window.__st + 1 && game.wishes.done === 1'));
+
+// the wrong food, given to it: a "no", nothing earned, and the wish stays
+await wish('food');
+const bad = await state('["fern", "fruit", "meat", "fish"].find((f) => !game.actors[0].spec.likes.includes(f))');
+await state(`(game.items.clear(), game.hold(${JSON.stringify(bad)}), game.give(${JSON.stringify(bad)}, game.actors[0]))`);
+await until('game.actors[0].refused.size > 0 && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"'); // (sniffed, said no, and let go of it)
+check('food it does not eat is refused', await state('game.actors[0].data.xp === window.__xp && game.save.stars === window.__st && !!game.wishes.of(game.actors[0]) && game.items.foods.every((f) => !f.forActor)'));
+{ // …and it can be picked up from the ground again, for somebody else
+  const [fx, fy] = await state('(() => { const p = game.items.foods[0].pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+  await page.mouse.click(fx, fy);
+  check('…and can be picked up again from the ground', await state('game.held?.id') === bad && await state('game.items.foods.length') === 0);
+  await state('(game._clearHeld(), 1)');
+}
+
+// food poured on the ground still fills the tummy, but the star is for giving it to the right one
+await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem(game.actors[0].spec.likes[0]))');
+await until('!game.wishes.of(game.actors[0])');
+check('food on the ground is eaten without a star', await state('game.save.stars === window.__st && game.actors[0].data.needs.food > 0.7'));
+
+// a wish nobody fulfils goes away by itself; food in the hand never stays there
+await wish('cuddle');
+await state('(game.wishes.list[0].ttl = 0.3, game.actors[0].idleFor = 30, 1)');
+await until('game.wishes.list.length === 0');
+check('an ignored wish goes away without a star', await state('game.save.stars === window.__st'));
+await state('(game.items.clear(), game.hold("fern"), 1)');
+await until('!game.held && game.items.foods.length === 1');
+check('food in the hand is put down by itself after a moment', await state('!document.querySelector(".heldfood")'));
+await state('(game.items.clear(), game.hud.closeTray(), 1)');
+
+// cuddle: stroking the one that asked
+await wish('cuddle');
+await state('(() => { for (let i = 0; i < 4; i++) game.actors[0].pet(0.5); })()');
+check('stroking the one that asked for a cuddle is a wish done', await state('!game.wishes.of(game.actors[0]) && game.save.stars === window.__st + 1'));
+await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0.5, game.save.stars = 0, game._updateMeter(), 1)'); // (no present yet: the next steps want the park to themselves)
 
 // tap, toys, dress-up, night and day
 await state('(game.actors[0].tap(), game.useItem("ball"), game.useItem("bubbles"), game.useItem("music"))');
@@ -119,7 +164,11 @@ check('the view can be zoomed', await state('game.world.zoom > 1.2'), `(×${awai
 await state('game.setNight(true)');
 await until('game.actors[0].state === "sleep"');
 check('dinosaur sleeps at night', await state('game.world.zoom === 1'));
-check('…in its own bed', await state('(() => { const a = game.actors[0], b = game.beds.spot(a); return !!b && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 0.4; })()'));
+// (a sleeper is drawn to its bed, which may still be settling: what counts is that it ends up there)
+const inBed = '(() => { const a = game.actors[0], b = game.beds.spot(a); return !!b && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 0.4; })()';
+if (!await state(inBed)) console.log('   (not in bed yet: ' + await state('(() => { const a = game.actors[0], b = game.beds.spot(a); return JSON.stringify({ a: [a.pos.x, a.pos.z], bed: b && [b.pos.x, b.pos.z], state: a.state, t: a.stateT }); })()') + ')');
+await until(inBed, 15000);
+check('…in its own bed', true);
 await state('game.setNight(false)');
 await until('game.actors[0].state !== "sleep"');
 check('dinosaur wakes in the morning', true);
@@ -191,8 +240,8 @@ await page.mouse.move(600, 380); await page.mouse.down(); await page.mouse.move(
 check('…a finger slides the view', await state('game.world.binoc.yaw') > yaw0 + 0.02); // (while it is down: let go, and the glass may hold on to a dinosaur)
 await page.mouse.up();
 await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
-  B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = 1; game.idle = 0; })()`);
-await until('game.lookout.said.has("pteranodon")');
+  B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = -1.5; game.lookout.aim = null; game.idle = 0; })()`); // (idle < 0: as if a finger had just steered there – the glass must not pull back to the dinosaur it was holding)
+await until('game.lookout.said.has("pteranodon")', 20000);
 check('…the Pteranodon in the sky is found and named', await state('document.querySelector(".banner b").textContent') === 'Pteranodon');
 { // the big button puts them down (it breathes, so aim at its middle rather than wait for it to hold still)
   const [bx, by] = await state('(() => { game.idle = 0; const r = game.hud.lookExit.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');

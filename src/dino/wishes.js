@@ -1,0 +1,195 @@
+// Wishes: the heart of the game loop (notes/game-loop.md).
+//
+// One dinosaur wants one thing and shows it in a thought bubble that stays over
+// its head. The child works out what the picture means and does it for THAT
+// dinosaur: a star and growth for it. A wish nobody fulfils sorts itself out
+// after a while, without a reward and without a sad face.
+//
+//  - never more than one wish while there is a single dinosaur, never more than
+//    two otherwise (a squabble or an ouch counts as one of them);
+//  - quiet stretches in between, so free play is never nagged;
+//  - the youngest dinosaur asks most often: babies need more care, and raising
+//    the baby is how the next egg is earned.
+//
+// Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy
+// Who fulfils them:
+//   food    Actor (eating food that was given to it) · Visit (feeding by hand)
+//   cuddle  Actor.pet · Visit.rubbing
+//   play    the toys in world/items.js and Actor (kick, pop, fetch, bounce)
+//   sleepy  Game.setNight
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+/** Seconds a wish waits for the child before the dinosaur helps itself. */
+export const WISH_TIME = 90;
+/** Toys a dinosaur can wish for (if they are in the toy box). */
+const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline'];
+
+export class Wishes {
+  constructor(game) {
+    this.game = game;
+    this.list = [];
+    this.gap = 10; // seconds until the next wish may come
+    this.dayT = 0; // how long this day has lasted (nobody gets sleepy in the morning)
+    this.slept = false; // one sleepy wish a day
+    this.done = 0; // fulfilled by the child this session
+  }
+
+  get K() { return this.game.careK ?? 1; }
+  of(actor) { return this.list.find((w) => w.actor === actor) ?? null; }
+
+  /** How many things may be asked at once. */
+  get max() { return this.game.actors.filter((a) => !a.removed).length <= 1 ? 1 : 2; }
+
+  /** Things asked right now: wishes, and a squabble or an ouch each count as one. */
+  get asked() {
+    const G = this.game;
+    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length;
+  }
+
+  /** May this kind of wish be asked yet? (The bar grows with the child: see Game.opened.) */
+  _can(kind) {
+    const G = this.game;
+    if (kind === 'food') return G.opened('food');
+    if (kind === 'cuddle') return true;
+    if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
+    if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240;
+    return false;
+  }
+
+  _toys() { return this.game.toysOwned.filter((t) => WISH_TOYS.includes(t)); }
+
+  update(dt) {
+    const G = this.game;
+    // wishes rest (and their bubbles hide) while something else has the stage
+    const live = G.started && !G.night && !G.rewards.active && !G.growShow && ['play', 'visit', 'dress'].includes(G.mode);
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const w = this.list[i], a = w.actor;
+      if (a.removed) { this.list.splice(i, 1); continue; }
+      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing;
+      if (!show) { if (w.bubble) { G.fx.clearBubble(a); w.bubble = null; } continue; }
+      w.age += dt;
+      if (w.given) { // the toy it asked for is in the park: that is what it wanted
+        w.givenT = (w.givenT ?? 0) + dt;
+        if (w.givenT > 7) { this._end(w, true); continue; }
+      }
+      if (w.age > w.ttl && !a.busy && G.mode === 'play') { this._end(w, false); continue; }
+      // the bubble stays; another bubble (a "no, I eat this") may cover it for a moment
+      if (!G.fx.bubbles.some((b) => b.actor === a && b.age < b.time - 0.25)) w.bubble = G.fx.bubble(a, w.icon, 1e6);
+      w.actT -= dt;
+      if (w.actT < 0 && G.mode === 'play' && !a.busy && !a.frozen && (a.state === 'idle' || a.state === 'sit')) { w.actT = rand(8, 12); this._act(w); }
+    }
+    if (!live) return;
+    if (G.mode !== 'play') return; // new wishes only come up in the park
+    this.dayT += dt * this.K;
+    this.gap -= dt * this.K;
+    if (this.off || this.gap > 0 || this.asked >= this.max) return; // (off: a test asks for wishes by hand)
+    if (!this._next()) this.gap = 4;
+  }
+
+  /** Pick who asks for what. Returns the wish, or null when nobody is free. */
+  _next() {
+    const G = this.game;
+    const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && G.time - (a.wishAt ?? -1e9) > 20 / this.K);
+    if (!free.length) return null;
+    // the youngest asks most often
+    const youngest = Math.max(...G.actors.map((a) => a.id));
+    const bag = [];
+    for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest ? 2 : 0); i > 0; i--) bag.push(a);
+    const a = pick(bag), N = a.data.needs;
+    let kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k) && k !== a.lastWish);
+    if (!kinds.length) kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k));
+    if (!kinds.length) return null;
+    kinds.sort((x, y) => x[1] - y[1]);
+    // mostly what it needs most, sometimes something else: no two days alike
+    let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
+    if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
+    return this.start(a, kind);
+  }
+
+  /** This dinosaur now wishes for this (item: which food / which toy; chosen here if left out). */
+  start(actor, kind, item = null) {
+    const G = this.game;
+    if (this.of(actor)) return null;
+    if (kind === 'food') item ??= pick(actor.spec.likes);
+    if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
+    const icon = kind === 'cuddle' ? G.icon('heart') : kind === 'sleepy' ? G.icon('moon') : G.icon(item);
+    const N = actor.data.needs;
+    if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
+    if (kind === 'sleepy') this.slept = true;
+    const w = { kind, item, actor, icon, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
+    this.list.push(w);
+    actor.lastWish = kind;
+    this.gap = rand(20, 40); // the second thing never comes right on top of the first
+    G.persistSoon?.();
+    return w;
+  }
+
+  /** Acting it out, now and then, so the bubble is not the only clue. */
+  _act(w) {
+    const G = this.game, a = w.actor;
+    if (w.n === undefined) w.n = 0;
+    // every other time, come to the child's side of the park to ask
+    if (w.n++ % 2 === 0 && a.pos.z < G.world.bounds.rz * 0.2) {
+      a.goTo(a._freeSpot(true), { then: () => { a.faceCamera(); a.setState('idle'); a.idleFor = rand(2.5, 4); w.actT = 0.2; } });
+      return;
+    }
+    a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else a.play('yawn');
+    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : 'food', a);
+  }
+
+  /**
+   * The child did this for that dinosaur. Returns true if it was what the dinosaur wished for
+   * (then the wish is done and paid here; the caller pays nothing else).
+   */
+  did(actor, kind, item = null) {
+    const w = this.of(actor);
+    if (!w || w.kind !== kind) return false;
+    if (kind === 'play' && item && w.item !== item) return false;
+    this._end(w, true);
+    return true;
+  }
+
+  /** The right toy has come into the park for this dinosaur (it still has to get to it). */
+  brought(item) {
+    const w = this.list.find((x) => x.kind === 'play' && x.item === item && !x.given);
+    if (w) w.given = true;
+    return w?.actor ?? null;
+  }
+
+  /** It got what it wanted without the child working it out (food it found on the ground): no reward, no fuss. */
+  quiet(actor) {
+    const w = this.of(actor);
+    if (w) this._end(w, false, true);
+  }
+
+  /** Night falls: the sleepy one got its wish; everybody else forgets theirs. */
+  nightfall() {
+    for (const w of [...this.list]) this._end(w, w.kind === 'sleepy', true);
+    this.dayT = 0; this.slept = false;
+    this.gap = rand(12, 20);
+  }
+
+  _end(w, byChild, silent = false) {
+    const G = this.game, a = w.actor, N = a.data.needs;
+    const i = this.list.indexOf(w);
+    if (i >= 0) this.list.splice(i, 1);
+    G.fx.clearBubble(a);
+    a.wishAt = G.time;
+    this.gap = Math.max(this.gap, rand(15, 35));
+    if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play') N.fun = 1;
+    if (byChild) {
+      this.done++;
+      if (w.kind === 'cuddle') G._tip('cuddle');
+      G.save.wishes = (G.save.wishes ?? 0) + 1;
+      G.fx.stars(a.centre(), 7);
+      G.audio.sfx('heart');
+      if (!a.asleep && !a.frozen) a.play('cheer');
+      G.reward(a, 'wish', 2, 1);
+    } else if (!silent && !a.busy && !a.frozen) {
+      a.play('peek'); // "oh well" – and off it goes to help itself
+    }
+    G.hud?.refreshWish?.();
+  }
+}

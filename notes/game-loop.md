@@ -54,7 +54,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | outfit *(to build)* | a hat | dresses it in that hat | it forgets |
 | favourite place *(to build)* | a decoration | puts that decoration in the park | it forgets |
 
-The director (`Game` + `src/dino/wishes.js`):
+The director (`src/dino/wishes.js`; built for hungry, cuddle, play and sleepy — how it works in code: `architecture.md`, "Wishes and giving"):
 
 - at most **1 wish while there is one dinosaur, 2 from then on** (a squabble or an ouch
   counts as one);
@@ -77,6 +77,11 @@ five seconds without a second tap, it drops in front: never stuck.
   the ground for whoever likes it.
 - Food on the ground still gets eaten by whoever is hungry and likes it. That fills the
   tummy but earns no star: the star is for working out who gets what.
+- Food that was refused stays where it is for a few seconds and **can be picked up again**
+  (a touch puts it back in his hand), so a wrong try is followed by a second try, not by the
+  game solving it for him.
+- Toys are not held: a toy lands in the park at once (with the dinosaur that asked for it, if
+  one did). What he works out there is *which* toy.
 
 Later (not built): once he has fed a species right a few times, its hungry bubble shows an
 empty bowl instead of the food. Now he has to *know* that a T. rex eats meat. A wrong try

@@ -11,6 +11,7 @@ import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
+import { Wishes } from './dino/wishes.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
@@ -95,6 +96,8 @@ export class Game {
     this.icons = new Icons();
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
+    this.wishes = new Wishes(this);
+    this.held = null; // { id, t }: a food the child has taken from the tray and not given to anybody yet
     this.sights = new Sights(this); // far things to find with the binoculars
     this.lookout = new Lookout(this);
     // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
@@ -169,6 +172,7 @@ export class Game {
   }
 
   setMode(mode) {
+    this.idle = 0; // every close-up starts its "nobody is here any more" clock afresh
     this.mode = mode;
     this.hud.setMode(mode);
     if (mode !== 'play' && mode !== 'visit') this._dropPointers();
@@ -292,8 +296,11 @@ export class Game {
   // --------------------------------------------------------------- rewards
   get starsNeeded() { return STAR_STEPS[Math.min(this.save.rewards, STAR_STEPS.length - 1)]; }
 
-  /** Called by actors when the child did something kind for them. */
-  reward(actor, kind, xp = 1) {
+  /** Has this button arrived yet? (The bar grows with the child: notes/game-loop.md.) */
+  opened(key) { return this.save.open?.[key] !== false; }
+
+  /** Called by actors when the child did something kind for them: growth for that dinosaur, and (stars) a star. */
+  reward(actor, kind, xp = 1, stars = 1) {
     const D = actor.data;
     D.xp = (D.xp ?? 0) + xp;
     const st = stageForXp(D.xp);
@@ -301,9 +308,11 @@ export class Game {
       actor.growing = true;
       this.after(1.4, () => this._grow(actor));
     }
-    this.save.stars++;
-    const p = actor.bubbleAnchor().project(this.camera);
-    this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); this._checkMeter(); });
+    if (stars > 0) {
+      this.save.stars += stars;
+      const p = actor.bubbleAnchor().project(this.camera);
+      this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); this._checkMeter(); });
+    }
     this.persistSoon();
     void kind;
   }
@@ -520,7 +529,7 @@ export class Game {
       a.stop(); a.setState('idle'); a.idleFor = 4.8; a.faceCamera();
       a.play('dance', true);
       a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.3);
-      a.reward('play', 1, 18);
+      a.reward('play', 1, 36);
     }
   }
 
@@ -553,7 +562,13 @@ export class Game {
     if (this.mode !== 'play') return;
     let pos = null;
     if (clientX != null) pos = this._ground(this._ray(clientX, clientY));
+    // a toy somebody is wishing for lands with the one who asked
+    const fan = TOY_IDS.includes(id) ? this.wishes.brought(id) : null;
     if (FOOD_IDS.includes(id)) {
+      if (clientX != null) { // put down by hand: on a dinosaur, or right under its nose, means "this is for you"
+        const a = this._pickActor(this._ray(clientX, clientY)) ?? (pos && this._nearActor(pos));
+        if (a) { this.give(id, a); return; }
+      }
       // by default drop it near a dinosaur that likes it, so something happens right away
       if (!pos) {
         const fans = this.actors.filter((a) => !a.asleep && a.spec.likes.includes(id));
@@ -564,10 +579,11 @@ export class Game {
       this.audio.sfx('whoosh');
       this._tip('food');
     } else if (id === 'ball') {
-      this.items.spawnBall(pos);
+      const ball = this.items.spawnBall(pos ?? this._inFrontOf(fan, 1.2));
+      if (fan && !fan.busy && !fan.frozen) fan._goPlay(ball);
       this.audio.sfx('whoosh');
     } else if (id === 'bubbles') {
-      this.items.spawnBubbles(pos, 9);
+      this.items.spawnBubbles(pos ?? this._inFrontOf(fan, 0.6), 9);
       this.audio.sfx('pop', { gain: 0.6 });
     } else if (id === 'trampoline') {
       this.items.spawnTrampoline(pos);
@@ -579,6 +595,77 @@ export class Game {
       this.party();
     }
     if (!FOOD_IDS.includes(id)) this._tip('toys');
+  }
+
+  /** The nearest dinosaur that is awake and close enough for "I put it right under your nose". */
+  _nearActor(pos) {
+    let best = null, bd = 1e9;
+    for (const a of this.actors) {
+      if (a.removed || a.asleep || a.frozen) continue;
+      const d = a.distTo(pos) - a.radius;
+      if (d < 0.9 && d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
+
+  /** A spot on the child's side of this dinosaur (null without one). */
+  _inFrontOf(a, dist = 0.3) {
+    if (!a) return null;
+    const cam = this.camera.position, dx = cam.x - a.pos.x, dz = cam.z - a.pos.z, n = Math.hypot(dx, dz) || 1;
+    return this.world.clamp(new V3(a.pos.x + (dx / n) * (a.reach + dist), 0, a.pos.z + (dz / n) * (a.reach + dist)), 0.3);
+  }
+
+  /**
+   * A food picture was tapped: the food is in the child's hand (it hovers over the tray) until
+   * he touches the dinosaur that gets it. A touch on the ground puts it there; the same picture
+   * again, or a few seconds of nothing, puts it down where somebody will find it.
+   */
+  hold(id) {
+    if (this.mode !== 'play' || !FOOD_IDS.includes(id)) return;
+    if (this.held?.id === id) { this.dropHeld(); return; }
+    this.held = { id, t: 0 };
+    this.hud.setHeld(id);
+    this.audio.sfx('pop', { gain: 0.7 });
+    let asker = null;
+    for (const a of this.actors) { // "is that for me?"
+      if (a.removed || a.asleep || a.busy || a.frozen) continue;
+      a.lookTarget = this.camera.position; a.lookTime = 4;
+      if (this.wishes.of(a)?.kind === 'food') {
+        asker ??= a;
+        if (a.spec.likes.includes(id)) { asker = a; a.stop(); a.setState('idle'); a.idleFor = 3.5; a.faceCamera(); a.play('hop'); }
+      }
+    }
+    if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(asker ?? this.actors.find((a) => !a.asleep && !a.frozen));
+  }
+
+  /** The pointing hand taps on a dinosaur: "this one". */
+  _pointAtActor(a) {
+    if (!a || a.removed) return;
+    const p = a.centre(_v).project(this.camera);
+    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.6);
+  }
+
+  _clearHeld() { if (!this.held) return; this.held = null; this.hud.setHeld(null); }
+
+  dropHeld() {
+    const id = this.held?.id;
+    this._clearHeld();
+    if (id) this.useItem(id);
+  }
+
+  /** This food is for that dinosaur: it lands right under its nose and nobody else takes it. */
+  give(id, a) {
+    this._clearHeld();
+    if (this.mode !== 'play' || !a || a.removed) return;
+    const p = this._inFrontOf(a, 0.3);
+    const f = this.items.spawnFood(id, p, a);
+    this.audio.sfx('whoosh');
+    this._tip('food'); this._tip('give');
+    if (!a.asleep && !a.frozen && !a.script && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) {
+      if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+      a.stop(); a.setState('idle'); a.idleFor = 0.75; a.facePoint(f.pos);
+      a.lookTarget = f.pos; a.lookTime = 3;
+    }
   }
 
   setTheme(id) {
@@ -604,7 +691,11 @@ export class Game {
     if (this.mode === 'look') this.closeLook();
     this.world.resetZoom();
     this.beds.show(on);
+    this.wishes.dayT = 0;
     if (on) {
+      this._tip('sleep');
+      this.wishes.nightfall();
+      this._clearHeld();
       this.items.clear();
       this.squabble?.cancel();
       for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
@@ -673,10 +764,13 @@ export class Game {
   }
 
   /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
-  hint(need) {
-    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : null;
-    if (!cat || this.mode !== 'play') return;
+  hint(need, actor = null) {
+    if (this.mode !== 'play') return;
+    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor); return; } // "stroke me": the hand shows where
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : null;
+    if (!cat) return;
     this.hud.nudge(cat);
+    if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
     if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);
   }
 
@@ -988,11 +1082,23 @@ export class Game {
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
+    if (this.mode === 'play' && this.held) { // something is in the child's hand: this touch says who (or where) it is for
+      const id = this.held.id, a = this._pickActor(ray);
+      if (a) { P.kind = 'gave'; this.give(id, a); return; }
+      if (this._ground(ray)) { P.kind = 'gave'; this._clearHeld(); this.useItem(id, e.clientX, e.clientY); return; }
+    }
     if (this.mode === 'play') {
       const it = this.items.pick(ray);
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
+        else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
+          const id = it.item.type;
+          this.fx.puff(it.item.pos.clone().setY(0.2), 3, 0xffffff, 0.4);
+          it.item.consume();
+          this.held = { id, t: 0 }; this.hud.setHeld(id);
+          this.audio.sfx('pop', { gain: 0.7 });
+        }
         else if (it.kind === 'stick') { this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again
         else {
           const dx = ray.direction.x + rand(-0.35, 0.35), dz = ray.direction.z;
@@ -1135,6 +1241,11 @@ export class Game {
     this.sights.update(dt);
     this.lookout.update(dt);
     this._careStep(dt);
+    this.wishes.update(dt);
+    if (this.held) { // food in the hand never gets stuck there
+      this.held.t += dt;
+      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > 6) this.dropHeld();
+    }
     if (this.present) {
       const P = this.present;
       P.t += dt;

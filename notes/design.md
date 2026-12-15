@@ -50,7 +50,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | Rub or hold a dino | Petting: eyes close, purr, hearts |
 | Tap the ground | A ripple; the nearest free dino walks over to look |
 | Hold / drag on the ground | All dinos run after the finger |
-| Tap a food in the tray (or drag it in) | Food drops in; dinos that like it run over and eat. Others sniff, shake their head and think of what they do eat |
+| Tap a food in the tray, then touch a dinosaur (or drag the food onto it) | The food is for that dinosaur: it eats, or sniffs, shakes its head and thinks of what it does eat. A touch on the ground puts the food there for whoever likes it |
 | Tap ball / bubbles / music | Ball to chase and kick (tap it to kick it yourself), bubbles to pop, a dance party |
 | Tap the moon | Night falls, everyone yawns and sleeps; the only button left is the sun |
 | Megaphone, or a shout (microphone, opt-in by a grown-up) | All dinos come running to the front |

@@ -21,6 +21,7 @@ src/
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
     care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
+    wishes.js         the wish director: who asks for what, when, and what counts as fulfilling it
   world/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
     world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
@@ -281,6 +282,46 @@ the actor's `toy` or state no longer matches, so a tap or a call never leaves a 
 - `settings.ouch === false` stops new squabbles and ouches (`game.calmDown()` heals at once).
 - Fixed on the way: an arrival callback that said `faceCamera()` / `facePoint()` lost the
   order on the same step (`_move` cleared `faceTo` whenever it had been moving).
+
+## Wishes and giving (`src/dino/wishes.js`, `Game.hold` / `Game.give`)
+
+The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.step` calls
+`wishes.update(dt)`.
+
+- A wish is `{ kind, item, actor, icon, age, ttl }`. Kinds: `food` (item = a food it likes),
+  `cuddle`, `play` (item = a toy from the toy box), `sleepy`. The bubble is an ordinary
+  `fx.bubble` with a very long life that the director re-creates whenever no other bubble is
+  over that head (a "no, I eat this" bubble may cover it for three seconds) and removes while
+  the dinosaur sleeps, squabbles, is sore, or a scene has the stage.
+- `wishes.max` is 1 with one dinosaur, else 2; `wishes.asked` counts wishes + a running
+  squabble + every ouch. A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
+  after one started) has run out and `asked < max`. The youngest dinosaur is drawn most often.
+  `?care=N` speeds the clock up; `wishes.off = true` stops new ones (tests ask by hand with
+  `wishes.start(actor, kind, item)`).
+- Fulfilling: code that sees the child do something calls `wishes.did(actor, kind, item)`.
+  If that was the wish it returns true and pays (`Game.reward(actor, 'wish', 2 xp, 1 star)`);
+  the caller then pays nothing else. Callers: `Actor.pet`, `Visit.rubbing` (cuddle); the end
+  of eating in `Actor._behave` and `Visit` (food); ball kick, bubble pop, fetch, bounce (play);
+  `Game.setNight` → `wishes.nightfall()` (sleepy). `wishes.brought(toy)` marks a play wish
+  whose toy has come into the park; it is done seven seconds later even if a friend got to
+  the ball first. `wishes.quiet(actor)` ends a wish without a reward (it found food on the
+  ground). After `ttl` (90 s) a wish ends by itself.
+- **Giving.** A tap on a food picture calls `Game.hold(id)`: `game.held = { id, t }`, the HUD
+  shows the food big above the tray (`hud.setHeld`, `.heldfood`). The next touch on the park
+  decides (`Game._down`): on a dinosaur → `give(id, actor)`; on the ground → `useItem(id, x, y)`,
+  which also gives when the spot is on or right next to a dinosaur (`_nearActor`). Dragging a
+  picture from the tray ends in the same `useItem(id, x, y)`. Six seconds without a touch, or a
+  second tap on the same picture → `dropHeld()` (the old "lands near somebody who likes it").
+- `give` spawns the food under the dinosaur's nose with `food.forActor = actor`.
+  `Items.findFood` hands such food only to that actor. It eats (`given` in the eat code) or
+  sniffs and refuses; a refused food gets `waitT = 9` s during which nobody takes it, so the
+  child can **pick it up again** (a touch on food on the ground puts it back in the hand:
+  `items.pick` kind `food`) and try the other dinosaur. After that whoever likes it eats it.
+- Stars: a wish = 1 star + 2 xp. Food given to the right dinosaur without a wish = 1 xp and a
+  star at most every 45 s. Food eaten off the ground = 1 xp, no star. Free play (tap, stroke,
+  ball) still pays a star, but only every 36–60 s per dinosaur.
+- `Game.opened(key)` is the hook for the release schedule (issue #4): until that is built it
+  says yes to everything.
 
 ## Binoculars (`src/scenes/lookout.js`, `src/world/sights.js`), mode `look`
 

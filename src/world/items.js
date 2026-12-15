@@ -141,6 +141,7 @@ class Food {
     this.y = 3; this.vy = 0; this.landed = false;
     this.size = 1; this.sizeCur = 0.01;
     this.claimedBy = null; this.gone = false; this.age = 0;
+    this.forActor = null; // the dinosaur the child gave this to (nobody else touches it until it has said yes or no)
     items.game.scene.add(this.mesh);
   }
 
@@ -167,6 +168,8 @@ class Food {
     this.mesh.position.set(this.pos.x, this.y, this.pos.z);
     this.mesh.scale.setScalar(this.sizeCur * 1.15);
     if (this.claimedBy && (this.claimedBy.removed || (this.claimedBy.food !== this))) this.claimedBy = null;
+    if (this.forActor && !this.claimedBy && (this.forActor.removed || this.age > 12)) this.forActor = null; // it never came: free for all
+    if (this.waitT > 0) this.waitT -= dt; // somebody said "no thank you": the child gets a moment to pick it up and try another dinosaur
     // nobody wanted it: tidy up with a little puff after a while
     if (this.age > 40 && !this.claimedBy) { this.items.game.fx.puff(this.pos.clone().setY(0.2), 6); this.consume(); }
   }
@@ -270,7 +273,7 @@ class Bubble {
         this.pop();
         a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.08);
         if (!a.emote) a.play(Math.random() < 0.5 ? 'giggle' : 'hop');
-        a.reward('play', 1, 7);
+        if (!g.wishes.did(a, 'play', 'bubbles')) a.reward('play', 1, 20);
         return;
       }
     }
@@ -443,12 +446,13 @@ export class Items {
   }
 
   /** Drop food at a point (defaults to a random spot towards the front). */
-  spawnFood(type, pos = null) {
+  spawnFood(type, pos = null, forActor = null) {
     const w = this.game.world;
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.5, w.bounds.rx * 0.5), 0, rand(-w.bounds.rz * 0.1, w.bounds.rz * 0.6));
     this.clearSpot(p, 0.3, 0.7);
     if (this.foods.length >= 6) { const old = this.foods.find((f) => !f.claimedBy) ?? this.foods[0]; old.consume(); }
     const f = new Food(this, type, p);
+    f.forActor = forActor;
     this.foods.push(f);
     // wake up idle dinos that would love this
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.1, 0.5));
@@ -493,7 +497,8 @@ export class Items {
   findFood(actor) {
     let best = null, bd = 1e9, other = null, od = 1e9;
     for (const f of this.foods) {
-      if (f.gone || !f.landed || (f.claimedBy && f.claimedBy !== actor)) continue;
+      if (f.gone || !f.landed || f.waitT > 0 || (f.claimedBy && f.claimedBy !== actor)) continue;
+      if (f.forActor) { if (f.forActor === actor) return f; continue; } // given to somebody: theirs first
       const d = actor.distTo(f.pos);
       if (f.likedBy(actor)) { if (d < bd) { bd = d; best = f; } } else if (d < od) { od = d; other = f; }
     }
@@ -520,6 +525,7 @@ export class Items {
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone) test(b, b.radius * 1.5 + 0.1, 'ball');
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
+    for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy) test(f, 0.5, 'food'); // food that lies about can be picked up again
     return best;
   }
 

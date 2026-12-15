@@ -78,7 +78,7 @@ export class Visit {
     G.fx.stars(a.centre(), 3);
     G.audio.sfx('pop', { gain: 0.5 });
     a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
-    a.reward('tap', 1, 30);
+    a.reward('tap', 1, 60);
   }
 
   /** A finger is rubbing the dinosaur (every frame while it does). */
@@ -102,7 +102,7 @@ export class Visit {
       G.fx.hearts(a.bubbleAnchor(), 1);
       if (Math.random() < 0.6) a.say(belly ? 'giggle' : 'purr');
     }
-    if (this.rubAcc > 1.4) { this.rubAcc = -1.5; a.reward('pet', 1, 25); }
+    if (this.rubAcc > 1.4) { this.rubAcc = -1.5; if (!G.wishes.did(a, 'cuddle')) a.reward('pet', 1, 50); }
   }
 
   /** Hand this food straight to the mouth. */
@@ -260,7 +260,7 @@ export class Visit {
       if (f.t > 0.55) {
         f.t = 0;
         if (f.liked) { f.phase = 'bite'; f.biteT = 0.25; }
-        else { f.phase = 'no'; a.play('sniff', true); a.play('shakeNo'); G.fx.bubble(a, G.icon(a.spec.likes[0]), 3); }
+        else { f.phase = 'no'; a.play('sniff', true); a.play('shakeNo'); const w = G.wishes.of(a); G.fx.bubble(a, w?.kind === 'food' ? w.icon : G.icon(a.spec.likes[0]), 3); }
       }
     } else if (f.phase === 'bite') {
       f.mesh.position.lerp(mouth, Math.min(1, dt * 12));
@@ -276,7 +276,7 @@ export class Visit {
           this._dropFood(false);
           G.fx.hearts(a.bubbleAnchor(), 3);
           a.play(wasFull || Math.random() < 0.3 ? 'burp' : 'giggle', true);
-          if (!wasFull) a.reward('feed', 2, 0);
+          if (!G.wishes.did(a, 'food') && !wasFull) a.reward('feed', 1, 45); // by hand is always "for you"
           return;
         }
       }

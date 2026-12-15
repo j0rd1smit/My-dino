@@ -215,7 +215,15 @@ export class Hud {
     G.audio.sfx('pop', { gain: 0.6 });
   }
 
+  /** A food is in the child's hand: it hovers big above the tray until it is given to somebody (null: gone). */
+  setHeld(id) {
+    this.heldEl?.remove(); this.heldEl = null;
+    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); }
+    for (const b of this.tray.querySelectorAll('.item')) b.classList.toggle('on', !!id && b.dataset.id === id && this.open === 'food');
+  }
+
   _closeTrayDom() {
+    if (this.game.held) this.game._clearHeld();
     if (this.open) this.cats[this.open].classList.remove('on');
     this.open = null;
     delete this.root.dataset.open;
@@ -236,6 +244,7 @@ export class Hud {
     this.tray.dataset.cat = cat;
     const add = (id, canvasOrSvg, { drag = false, on = false, cls = '' } = {}) => {
       const b = el('button', `item ${cls}`);
+      b.dataset.id = id;
       if (typeof canvasOrSvg === 'string') b.innerHTML = canvasOrSvg; else b.append(copyCanvas(canvasOrSvg));
       b.classList.toggle('on', on);
       this._bindItem(b, id, drag);
@@ -286,6 +295,7 @@ export class Hud {
     } else if (this.open === 'visit') {
       if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else G.visit.feed(id);
     } else if (this.open === 'place') G.usePlace(id);
+    else if (this.open === 'food') G.hold(id); // food is taken in the hand first: who gets it?
     else G.useItem(id);
   }
 

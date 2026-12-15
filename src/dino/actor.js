@@ -176,7 +176,7 @@ export class Actor {
     const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
     this.play(name, true);
     this.game.fx.stars(this.centre(), 3);
-    this.reward('tap', 1, 30);
+    this.reward('tap', 1, 60);
   }
 
   /** A finger is rubbing this dino (called every frame while it does). */
@@ -195,7 +195,7 @@ export class Actor {
     this.petHeartT -= dt;
     this.data.needs.love = Math.min(1, this.data.needs.love + dt * 0.22);
     if (this.petHeartT < 0) { this.petHeartT = 0.55; this.game.fx.hearts(this.bubbleAnchor(), 1); if (Math.random() < 0.5) this.say('purr'); }
-    if (this.petAcc > 1.4) { this.petAcc = -1.5; this.reward('pet', 1, 25); }
+    if (this.petAcc > 1.4) { this.petAcc = -1.5; if (!this.game.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50); }
   }
 
   /** The finger is on the ground: come here! */
@@ -294,7 +294,8 @@ export class Actor {
     const food = G.items.findFood(this);
     if (food) {
       if (food.likedBy(this)) { this._goEat(food); return; }
-      if (!this.refused.has(food.uid) && this.distTo(food.pos) < 5 && Math.random() < 0.7) { this._goSniff(food); return; }
+      // not its food: a sniff and a "no" (always when the child gave it to this very dinosaur)
+      if (food.forActor === this || (!this.refused.has(food.uid) && this.distTo(food.pos) < 5 && Math.random() < 0.7)) { this._goSniff(food); return; }
     }
     if (D.ouch) { // not up to playing: mope a little, or come and show the child
       const r = Math.random();
@@ -386,6 +387,7 @@ export class Actor {
 
   _goSniff(food) {
     this.refused.add(food.uid);
+    this.sniffed = food;
     const dir = new V3(this.pos.x - food.pos.x, 0, this.pos.z - food.pos.z).normalize();
     const p = food.pos.clone().addScaledVector(dir, this.reach + 0.15);
     this.lookTarget = food.pos; this.lookTime = 4;
@@ -446,7 +448,7 @@ export class Actor {
         if (stick.carrier === this) stick.drop(this);
         this.play('cheer', true); this.play('hop');
         this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.3);
-        this.reward('play', 2, 18);
+        if (!this.game.wishes.did(this, 'play', 'stick')) this.reward('play', 2, 36);
       } });
     } });
   }
@@ -553,18 +555,7 @@ export class Actor {
       }
       return; // one bubble at a time: the ouch comes first
     }
-    // now and then, ask for what is missing with a picture bubble
-    this.bubbleT -= dt;
-    if (this.bubbleT < 0 && !this.busy && !this.game.night) {
-      this.bubbleT = rand(9, 18);
-      const low = Object.entries(N).filter(([, v]) => v < 0.4).sort((a, b) => a[1] - b[1])[0];
-      if (low) {
-        const icon = low[0] === 'food' ? this.game.icon(this.spec.likes[0]) : low[0] === 'fun' ? this.game.icon('ball') : this.game.icon('heart');
-        this.game.fx.bubble(this, icon, 4);
-        this.game.hint?.(low[0]);
-        this.say(low[0] === 'food' ? 'hungry' : 'chirp');
-      }
-    }
+    // (who asks for what, and when, is decided by the wish director: wishes.js)
   }
 
   _behave(dt) {
@@ -616,6 +607,7 @@ export class Actor {
           f.bite();
           if (this.bites >= 3) {
             const wasFull = D.needs.food > 0.9;
+            const given = f.forActor === this; // the child gave it to this very dinosaur
             D.needs.food = Math.min(1, D.needs.food + 0.45);
             f.consume();
             this.food = null;
@@ -624,14 +616,19 @@ export class Actor {
             G.fx.hearts(this.bubbleAnchor(), 3);
             this.play(wasFull || Math.random() < 0.3 ? 'burp' : 'hop', true);
             if (!wasFull) this.play('giggle');
-            if (!wasFull) this.reward('feed', 2, 0); // a full tummy just burps: no farming stars with food
+            // the star is for working out who gets what: food found on the ground fills the tummy, no more
+            if (G.wishes.of(this)?.kind === 'food') { if (given) G.wishes.did(this, 'food'); else G.wishes.quiet(this); }
+            else if (!wasFull) { if (given) this.reward('feed', 1, 45); else G.reward(this, 'feed', 1, 0); }
           }
         }
         break;
       }
       case 'refuse':
-        if (!this.emote) {
-          G.fx.bubble(this, G.icon(this.spec.likes[0]), 3.2);
+        if (!this.emote) { // "no thank you – I eat this"
+          const w = G.wishes.of(this);
+          G.fx.bubble(this, w?.kind === 'food' ? w.icon : G.icon(this.spec.likes[0]), 3.2);
+          if (this.sniffed?.forActor === this) { this.sniffed.forActor = null; this.sniffed.waitT = 9; } // somebody else may have it – in a moment
+          this.sniffed = null;
           this.setState('idle'); this.idleFor = 2.4;
         }
         break;
@@ -647,7 +644,7 @@ export class Actor {
           G.audio.sfx('boing');
           D.needs.fun = Math.min(1, D.needs.fun + 0.22);
           this.playKicks++;
-          this.reward('play', 1, 18);
+          if (!G.wishes.did(this, 'play', 'ball')) this.reward('play', 1, 36);
           this.stop(); this.setState('idle'); this.idleFor = this.playKicks >= 3 ? 3 : 0.7;
           this.play(pick(['hop', 'cheer', 'giggle']));
           if (this.playKicks >= 3) this.playKicks = 0;
@@ -680,7 +677,7 @@ export class Actor {
           if (Math.random() < 0.45) this.say('giggle');
           if (n >= 5) { // that was fun: make room for the next one
             D.needs.fun = Math.min(1, D.needs.fun + 0.3);
-            this.reward('play', 1, 18);
+            if (!G.wishes.did(this, 'play', 'trampoline')) this.reward('play', 1, 36);
             this.cool.tramp = 14;
             tr.user = null; this.toy = null;
             this.goTo(this._freeSpot(), { run: true, then: () => { this.faceCamera(); this.play('cheer'); this.setState('idle'); this.idleFor = 2; } });

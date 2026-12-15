@@ -13,7 +13,8 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Pick an egg, tap it until it hatches | yes | first thing in a new game; three eggs, a species he does not have yet |
 | 8 species, baby → kid → adult | yes | T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor, Spinosaurus |
 | Touch, stroke, lead them with a finger, call them | yes | megaphone button; shouting works if a grown-up switches the microphone on |
-| Food: meat, fish, fern, fruit | yes | **v1 behaviour**: food lands on the ground and whoever likes it comes. Giving it to one dinosaur is the v2 work |
+| Food: meat, fish, fern, fruit | yes | tap a food: it is in his hand; touch the dinosaur that gets it (or drag it there). Wrong dinosaur: a "no", and the food can be picked up again |
+| Wishes: a dinosaur asks for one thing with a picture | yes | hungry, cuddle, a toy, sleepy. One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves |
 | Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
 | Night: everybody walks to its own bed | yes | moon / sun button |
@@ -22,13 +23,14 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
 | Album with spoken names and facts | yes | English / Dutch, follows the device |
-| Wishes (a dinosaur asks for one thing, he gives it to that one) | **no** | milestone 1 |
 | Washing, poop, watering plants | **no** | milestone 2 |
 | A guide for parents | **no** | milestone 1 |
 
 ## How progress works right now
 
-- Everything he does can earn a **star** (with a pause per kind of care, per dinosaur).
+- A **wish fulfilled** is a star and growth for that dinosaur. Free play (tapping, stroking,
+  the ball) also earns a star now and then, about four times slower.
+- Food poured on the ground is still eaten, but earns no star.
 - A full star meter turns into a **present**: alternately a nest with eggs (a new dinosaur)
   and a gift box (25 things in a fixed order). 4, 7, 10 … 24 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
