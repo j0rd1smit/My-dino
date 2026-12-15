@@ -11,6 +11,19 @@ const lerp = THREE.MathUtils.lerp;
 export const ZOOM_MIN = 0.8, ZOOM_MAX = 3.2;
 /** Height (m) up to which the overview leaves room for a thought bubble above the head (`_layout`). */
 const TALL_CAP = 2.1;
+/**
+ * The family's far meadow (#5) is on the far hill, round this point (world/meadow.js). The tall
+ * trees in a lane from the park towards it are left out, so that the binoculars can see it from
+ * every park size: from a small park the tree wall hid nearly all of the hill.
+ */
+export const MEADOW_AT = { x: -22, z: -53 };
+const LANE = { x0: 0, z0: 12, half: 2 };
+/** Does a tree (its crown: middle x, z and radius r) reach into the lane to the far meadow? */
+const inLane = (x, z, r) => {
+  if (z > -2.5) return false;
+  const dx = MEADOW_AT.x - LANE.x0, dz = MEADOW_AT.z - LANE.z0, L = Math.hypot(dx, dz);
+  return Math.abs((x - LANE.x0) * dz - (z - LANE.z0) * dx) / L < LANE.half + r * 0.55;
+};
 
 /**
  * Themes. Colours are sRGB hex. `plants` weights choose what grows around the
@@ -274,13 +287,17 @@ export class World {
       let k = pick();
       if (front && (k === 'palm' || k === 'conifer')) k = rnd() < 0.5 ? 'fern' : 'rock';
       const depth = Math.max(0, Math.min(1, (-z + 4) / 16));
-      big(k, () => {
-        if (k === 'palm') palm(buf, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
-        else if (k === 'conifer') conifer(buf, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
-        else if (k === 'fern') fern(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
-        else if (k === 'bush') bush(buf, at, 0.7 + rnd() * 0.8, rnd, pal);
-        else rock(buf, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
-      });
+      const make = (B) => {
+        if (k === 'palm') palm(B, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
+        else if (k === 'conifer') conifer(B, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
+        else if (k === 'fern') fern(B, at, 0.7 + rnd() * 0.8, rnd, pal);
+        else if (k === 'bush') bush(B, at, 0.7 + rnd() * 0.8, rnd, pal);
+        else rock(B, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
+      };
+      big(k, () => make(buf));
+      const o = occ[occ.length - 1];
+      // a tall tree in the lane to the far meadow is taken out again (built first, so every other tree stays where it was)
+      if ((k === 'palm' || k === 'conifer') && inLane(o.x, o.z, o.r)) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
     }
     // grass tufts + flowers sprinkled everywhere, including the play area edge
     for (let i = 0; i < 420; i++) {

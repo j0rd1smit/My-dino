@@ -39,6 +39,7 @@ if (setup) {
   await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
 }
 
+const family = await page.evaluate('game.save.dinos.length'); // (the ones out in the far meadow count too: nobody may be lost)
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: Math.round(p[0]), y: Math.round(p[1]), id: i, radiusX: 12, radiusY: 12, force: 1 })) });
 const pt = () => {
@@ -94,7 +95,8 @@ const health = await page.evaluate(() => {
   }
   if (!['intro', 'play', 'dress', 'visit', 'look', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
   try { JSON.parse(JSON.stringify(g.save)); } catch (e) { bad.push('save does not serialise'); }
-  return { bad, mode: g.mode, dinos: g.actors.length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.save.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
+  for (const w of g.walkers) if (![w.pos.x, w.pos.z].every(Number.isFinite)) bad.push(`${w.data.sp}: walking through the gate, position is not a number`);
+  return { bad, mode: g.mode, dinos: g.actors.length, family: g.save.dinos.length, out: g.save.dinos.filter((d) => !d.in).length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.save.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
 });
 // whatever state the mashing left behind, the game must come back to normal play
 const back = await page.evaluate(async () => {
@@ -112,6 +114,6 @@ await browser.close();
 console.log('actions', JSON.stringify(counts));
 console.log('screens', JSON.stringify(where), '(how many touches landed in each screen)');
 console.log('state  ', JSON.stringify(health));
-const problems = [...errors, ...health.bad, ...(back === 'play' ? [] : [`stuck in mode "${back}"`])];
+const problems = [...errors, ...health.bad, ...(health.family < family ? [`the family shrank from ${family} to ${health.family}`] : []), ...(back === 'play' ? [] : [`stuck in mode "${back}"`])];
 if (problems.length) { console.log('PROBLEMS\n  ' + problems.join('\n  ')); process.exit(1); }
 console.log('ok – no errors, everybody is still in the park');

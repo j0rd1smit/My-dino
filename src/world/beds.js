@@ -88,7 +88,7 @@ export class Beds {
         const obj = makeBed(p.r, p.a.model.palette?.base ?? 0x9fc46a);
         obj.visible = false;
         this.group.add(obj);
-        it = { obj, pos: new V3(p.x, 0, p.z), r: p.r, heading: 0, pop: 0, key, fresh: true };
+        it = { obj, pos: new V3(p.x, 0, p.z), r: p.r, heading: 0, pop: 0, key, fresh: true, target: this.on ? 1 : 0, delay: 0 }; // (on: somebody came home at night)
         this.items.set(p.a.id, it);
       }
       it.pos.set(p.x, 0, p.z);

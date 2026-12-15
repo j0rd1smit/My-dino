@@ -81,6 +81,11 @@ const STR = {
     sightfact_shootingstar: 'A little stone from space that glows in the sky.',
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
+    // the far meadow (#5): who goes out, who comes home, who is found out there
+    to_meadow: 'Bye bye, {name}! Off to the meadow.',
+    come_home: '{name}, come home!',
+    back_home: '{name} is home!',
+    in_meadow: 'There is {name}, in the meadow!',
     // counting the bounces of a game of catch (#45)
     n1: 'one!',
     n2: 'two!',
@@ -175,6 +180,11 @@ const STR = {
     sightfact_shootingstar: 'Een steentje uit de ruimte dat gloeit in de lucht.',
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
+    // de wei (#5): wie gaat er naar buiten, wie komt er thuis, wie zie je daar
+    to_meadow: 'Dag dag, {name}! Naar de wei.',
+    come_home: '{name}, kom maar naar huis!',
+    back_home: '{name} is weer thuis!',
+    in_meadow: 'Daar is {name}, in de wei!',
     // de stuiters van een potje overgooien tellen (#45)
     n1: 'een!',
     n2: 'twee!',

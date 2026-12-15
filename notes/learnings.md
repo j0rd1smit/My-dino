@@ -265,3 +265,28 @@ the aim point, not a bigger park. First try minimised the distance to the aim po
 moved with the aim: it "improved" the number while the camera stayed put. Optimise the
 quantity you care about (distance to the park), and keep the before/after pictures side by
 side.
+
+## The far meadow: a lane through the trees, and a camera that must not breathe (#5, December 2026)
+
+- **The tree ring hides the far hill from a small park.** The meadow dinosaurs stand on the
+  long-necks' ridge; from a phone's camera a visibility map along the ridge (every 2 m, three
+  heights, `World.blocked` from `camBase`) was mostly zeros, in patches that changed per
+  theme. Moving the dinosaurs would not do (the ridge is the only far hill), so the world now
+  keeps a narrow **lane** free of palms and conifers towards `MEADOW_AT`. To leave every other
+  tree where it was, each tree is built as before (same random numbers drawn) and then its
+  triangles are cut off again (`buf.pos.length = o.i0`) when it stands in the lane. Test the
+  **crown**, not the trunk: a palm planted 3 m from the lane still covers it with its leaves
+  (use the occluder ball's centre and radius). Looks like a natural clearing.
+- **Count the ones walking out in the herd size.** The paddock (and so the camera) follows
+  the herd; when the leaver left `actors` at once, the camera zoomed in during the goodbye
+  and out again when the new one came. Walkers count in `_herdChanged`; the herd changes when
+  one comes in and when one has finished walking out, so a swap is one small change.
+- **A walk that can always finish.** Every leg of the walk through the gate jumps to its
+  point after 25 s. The walkers are `frozen` (the paddock clamp, needs and taps leave them
+  alone), so nothing in the park can hold them back or send them somewhere else.
+- **Put the gate where every screen sees it.** At 190° (straight left) the gate was half off
+  the edge of a phone; 166° (left, a little towards the back) is in the picture at every
+  size. Check a new thing at the fence at 844×390, 1180×820 and 1728×1000.
+- **A test that finds a meadow dinosaur** aims the glass at it (`fov` 9, `lookout.idle` low so
+  the drift does not take over) and waits for `lookout.said` to have its `far:<id>`, never for
+  a fixed time (they are built lazily and settle on the ridge first).
