@@ -46,7 +46,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 
 | Gesture | Result |
 | --- | --- |
-| Tap a dino | It reacts (hop, roar, spin, giggle…), is selected, its name is shown and spoken |
+| Tap a dino | It reacts (hop, roar, spin, giggle…), is selected, its name is shown; it is **spoken only the first time** that dinosaur is touched in a visit (owner, #37: "plays too often"). A tap on the name banner says the name and a fact again |
 | Rub or hold a dino | Petting: eyes close, purr, hearts |
 | Tap the ground | A ripple; the nearest free dino walks over to look |
 | Hold / drag on the ground | All dinos run after the finger |

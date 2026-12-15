@@ -77,7 +77,7 @@ export class Game {
     this.present = null;
     this.dirty = false;
     this.saveT = 0;
-    this.lastSpoken = { id: 0, at: -99 };
+    this.namesSaid = new Set(); // whose name was said this visit: a touch says it only the first time (owner, #37); the banner says it again
 
     // --- settings
     const S = save.settings;
@@ -281,7 +281,7 @@ export class Game {
   announce(actor, isNew = false) {
     const d = dinoText(actor.data.sp);
     this.hud.showBanner(actor, d.name, '');
-    this.lastSpoken = { id: actor.id, at: this.time };
+    this.namesSaid.add(actor.id);
     this.speech.say(isNew ? t('new_dino', { name: d.say }) : d.say);
   }
 
@@ -306,8 +306,8 @@ export class Game {
     this.ringT = 6;
     const d = dinoText(actor.data.sp);
     this.hud.showBanner(actor, d.name, '');
-    if (speak && (this.lastSpoken.id !== actor.id || this.time - this.lastSpoken.at > 8)) {
-      this.lastSpoken = { id: actor.id, at: this.time };
+    if (speak && !this.namesSaid.has(actor.id)) {
+      this.namesSaid.add(actor.id);
       this.speech.say(d.say);
     }
   }

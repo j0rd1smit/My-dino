@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My Dino – speech test (#36)</title>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #223; }
+  button { display: block; width: 100%; text-align: left; font: inherit; padding: 0.7em 1em; margin: 0.5em 0; border-radius: 10px; border: 1px solid #99a; background: #f4f6ff; cursor: pointer; }
+  button b { display: inline-block; min-width: 1.6em; }
+  #log { white-space: pre-wrap; background: #f6f6f6; padding: 0.8em; border-radius: 8px; font: 13px ui-monospace, monospace; }
+  .warn { background: #fff4d6; padding: 0.6em 0.8em; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Speech test</h1>
+<p class="warn">For issue #36: a loud pop after the voice finishes, in Firefox on a Mac. <b>Turn the volume down first.</b>
+Try each button in turn and note which ones end with a pop. The game itself uses the settings of button 3.</p>
+<button data-t="1"><b>1</b> Plain voice (speed 1, pitch 1), no game sounds</button>
+<button data-t="2"><b>2</b> Plain voice, the language's own voice not chosen (browser default)</button>
+<button data-t="3"><b>3</b> Game settings (speed 0.88, pitch 1.08), no game sounds</button>
+<button data-t="4"><b>4</b> Game settings while a quiet game sound plays (Web Audio running)</button>
+<button data-t="5"><b>5</b> Plain voice while a quiet game sound plays</button>
+<button data-t="6"><b>6</b> Game settings, Web Audio running but silent</button>
+<button data-t="7"><b>7</b> Two sentences quickly after each other (the second cancels the first)</button>
+<button data-t="8"><b>8</b> The silent "warm-up" the game says once at the first tap</button>
+<p><label>Language <select id="lang"><option value="nl">Nederlands</option><option value="en">English</option></select></label></p>
+<div id="log"></div>
+<script type="module">
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+log(navigator.userAgent);
+const LANG = { en: ['en-GB', 'en-US', 'en'], nl: ['nl-NL', 'nl-BE', 'nl'] };
+let voices = speechSynthesis.getVoices();
+speechSynthesis.addEventListener('voiceschanged', () => { voices = speechSynthesis.getVoices(); });
+const voice = (lang) => { for (const tag of LANG[lang]) { const v = voices.find((x) => x.lang.replace('_', '-').toLowerCase().startsWith(tag.toLowerCase())); if (v) return v; } return null; };
+const text = () => (document.getElementById('lang').value === 'nl' ? 'Triceratops. Hij had drie hoorns.' : 'Triceratops. It had three horns.');
+let ctx = null, osc = null;
+const audio = (gain) => {
+  ctx ??= new AudioContext();
+  if (ctx.state === 'suspended') ctx.resume();
+  const g = ctx.createGain(); g.gain.value = gain; g.connect(ctx.destination);
+  osc = ctx.createOscillator(); osc.frequency.value = 220; osc.connect(g); osc.start();
+  log(`web audio on (gain ${gain}, ${ctx.sampleRate} Hz)`);
+};
+const stopAudio = () => { if (osc) { osc.stop(); osc = null; log('web audio off'); } };
+const say = (t, { rate = 1, pitch = 1, own = true, volume = 1 } = {}) => new Promise((done) => {
+  const lang = document.getElementById('lang').value;
+  const u = new SpeechSynthesisUtterance(t);
+  const v = own ? voice(lang) : null;
+  if (v) u.voice = v;
+  u.lang = v?.lang ?? LANG[lang][0]; u.rate = rate; u.pitch = pitch; u.volume = volume;
+  const t0 = performance.now();
+  u.onend = () => { log(`  end after ${Math.round(performance.now() - t0)} ms`); done(); };
+  u.onerror = (e) => { log(`  error ${e.error}`); done(); };
+  log(`say "${t}" voice=${v?.name ?? 'default'} rate=${rate} pitch=${pitch} volume=${volume}`);
+  speechSynthesis.speak(u);
+});
+const GAME = { rate: 0.88, pitch: 1.08 };
+const tests = {
+  1: () => say(text()),
+  2: () => say(text(), { own: false }),
+  3: () => say(text(), GAME),
+  4: async () => { audio(0.03); await say(text(), GAME); setTimeout(stopAudio, 1500); },
+  5: async () => { audio(0.03); await say(text()); setTimeout(stopAudio, 1500); },
+  6: async () => { audio(0); await say(text(), GAME); setTimeout(stopAudio, 1500); },
+  7: async () => { say('Tyrannosaurus rex', GAME); setTimeout(() => { speechSynthesis.cancel(); setTimeout(() => say(text(), GAME), 80); }, 500); },
+  8: () => say(' ', { volume: 0 }),
+};
+for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => { log(`— test ${b.dataset.t}`); tests[b.dataset.t](); });
+</script>
+</body>
+</html>

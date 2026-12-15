@@ -246,3 +246,11 @@ them at once, draw every `icons.dino(sp, 7, stage)` into one canvas in the page 
 - A reward scene's screenshots are easiest with the others parked and `world.focus()` on the
   thing; a nest or present that is due lands in the middle of the picture otherwise (give the
   save a baby so no egg is due).
+
+## A sound you cannot hear here: give the owner a test page (December 2026)
+
+The container has no speakers and no Mac, so "a loud pop after the voice, only in Firefox on
+a Mac" (#36) cannot be reproduced here. Rather than guess at a fix, `dev/tts.html` (deployed
+with the site) has one button per suspect: the game's speed and pitch, plain settings, with
+and without Web Audio running, the cancel-then-speak path, the silent warm-up. The owner
+clicks through it on the machine where it happens; the answer says which line to change.
