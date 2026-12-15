@@ -114,8 +114,9 @@ export function makeEgg(sp, seed = 1) {
 }
 
 const giftMats = {};
-export function makeGift() {
-  const M = (k, c) => (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+/** A gift box. big: the present a dinosaur gets for growing up (its favourite thing): half as big again, sky blue with gold. */
+export function makeGift(big = false) {
+  const M = (k, c) => { if (big) { k += 'B'; c = { box: 0x3f9bff, lid: 0x6fc0ff, rib: 0xffd23f }[k.slice(0, -1)] ?? c; } return (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); };
   const group = new THREE.Group();
   const add = (parent, geo, mat, pos) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.castShadow = true; parent.add(m); return m; };
   add(group, new THREE.BoxGeometry(0.8, 0.6, 0.8), M('box', 0xff6f91), [0, 0.3, 0]);
@@ -129,7 +130,7 @@ export function makeGift() {
   for (const s of [1, -1]) { const b = add(lid, new THREE.SphereGeometry(0.16, 12, 8), M('rib', 0xffe066), [s * 0.15, 0.24, 0]); b.scale.set(1, 0.6, 0.55); b.rotation.z = s * 0.5; }
   add(lid, new THREE.SphereGeometry(0.07, 10, 8), M('rib', 0xffe066), [0, 0.2, 0]);
   group.add(lid);
-  return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: 1 };
+  return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: big ? 1.5 : 1, big };
 }
 
 const NEST_EGG = 0.46; // size of an egg while it sits in the nest
@@ -398,7 +399,7 @@ export class RewardScene {
       const holder = new THREE.Group();
       obj.position.sub(c);
       holder.add(obj);
-      holder.userData.k = (OUTFITS[id] || id === 'look' ? 0.75 : 1.1) / Math.max(size.x, size.y, size.z);
+      holder.userData.k = (OUTFITS[id] || id === 'look' ? 0.75 : this.gift.big ? 1.45 : 1.1) / Math.max(size.x, size.y, size.z);
       obj = holder;
     } else if (id) {
       const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
@@ -484,7 +485,7 @@ export class RewardScene {
         this.lidV.y -= 16 * dt;
         b.lid.position.addScaledVector(this.lidV, dt);
         b.lid.rotation.x -= dt * 5; b.lid.rotation.z += dt * 2;
-        b.size = this.t > 0.5 ? 0.01 : 1;
+        b.size = this.t > 0.5 ? 0.01 : b.big ? 1.5 : 1;
         const o = this.item;
         const k = o.userData.k * easeOutBack(this.t / 0.6);
         o.scale.setScalar(Math.max(0.01, k));

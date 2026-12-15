@@ -475,6 +475,7 @@ export const SPECIES = {
     id: 'spinosaurus',
     diet: fish,
     likes: ['fish', 'meat'],
+    favourite: 'pond', // the decoration it loves: given when it grows up, and it goes there by itself (favourites.js)
     scale: 1.42, // longer than T. rex, shorter than Brachiosaurus
     sq: 2.2,
     spine: [ // the tail is a tall, flat-sided paddle (like a newt's)

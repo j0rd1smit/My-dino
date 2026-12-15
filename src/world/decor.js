@@ -189,12 +189,19 @@ const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwhe
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
+/**
+ * A thing a dinosaur goes to and uses (some species' favourite: dino/favourites.js) stands
+ * inside the paddock, where the dinosaurs can walk: never out on the rim.
+ */
+const INSIDE = 0.76;
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log']);
 
 export function makeDecor(id) {
   const g = BUILD[id]?.() ?? new THREE.Group();
   g.userData.id = id;
   return g;
 }
+
 
 /** The decorations standing in the park. */
 export class Decor {
@@ -223,7 +230,7 @@ export class Decor {
   _make(id, u, v, animate) {
     const obj = makeDecor(id);
     const far = !!obj.userData.far, low = !!obj.userData.low;
-    const it = { id, obj, pos: new V3(), u: 0, v: 0, far, low, solid: SOLID[id] ?? 0, pop: animate ? 0.01 : 1, wob: animate ? 1 : 0, wobT: 0, held: false, lift: 0 };
+    const it = { id, obj, pos: new V3(), u: 0, v: 0, far, low, inside: INSIDE_IDS.has(id), user: null, solid: SOLID[id] ?? 0, pop: animate ? 0.01 : 1, wob: animate ? 1 : 0, wobT: 0, held: false, lift: 0 };
     this._setUV(it, u, v);
     this.list.push(it);
     this.group.add(obj);
@@ -243,8 +250,8 @@ export class Decor {
   _setUV(it, u, v) {
     if (it.far) { it.u = 0; it.v = -2; return; }
     if (!Number.isFinite(u) || !Number.isFinite(v)) { u = 0; v = -1.2; }
-    const k = Math.hypot(u, v);
-    if (k > REACH) { u *= REACH / k; v *= REACH / k; }
+    const k = Math.hypot(u, v), max = it.inside ? INSIDE : REACH;
+    if (k > max) { u *= max / k; v *= max / k; }
     it.u = u; it.v = Math.min(FRONT, v);
   }
 
@@ -256,13 +263,16 @@ export class Decor {
 
   _turn(it) { it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; } // a little towards the middle
 
-  /** A free place on the rim at the back or the sides: where a decoration goes when nobody says where. */
-  _freeSpot() {
+  /**
+   * A free place on the rim at the back or the sides: where a decoration goes when nobody says where.
+   * inside: for a thing the dinosaurs use – the same arc, but within the paddock.
+   */
+  _freeSpot(inside = false) {
     const b = this.game.world.bounds;
     let best = [0, -1.2], bd = -1;
     for (let i = 0; i < 13; i++) {
       const th = ((12 + i * 13) * Math.PI) / 180;
-      const u = Math.cos(th) * (1 + 0.95 / b.rx), v = -Math.sin(th) * (1 + 0.95 / b.rz);
+      const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
       for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
       d -= Math.abs(i - 6) * 0.05; // all else equal: nearer the middle
@@ -278,7 +288,7 @@ export class Decor {
   add(id, ground = null) {
     const G = this.game, b = G.world.bounds;
     if (!BUILD[id]) return null;
-    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : this._freeSpot();
+    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : this._freeSpot(INSIDE_IDS.has(id));
     const far = id === 'rainbow';
     let it = null;
     if ((far && this.has(id)) || this.count(id) >= MAX_COPIES || this.list.length >= MAX_DECOR) {
@@ -298,6 +308,7 @@ export class Decor {
     G.fx.puff(p, 6); G.fx.stars(p, 6);
     G.audio.sfx('plop'); G.audio.sfx('star', { delay: 0.15 });
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = it.pos; a.lookTime = 3; }
+    G.favourites?.placed(it); // somebody's favourite thing? It comes to use it (and a wish for it is done)
     return it;
   }
 
@@ -356,7 +367,7 @@ export class Decor {
 
   /** One to go and look at (for a curious dinosaur). */
   random() {
-    const c = this.list.filter((it) => !it.far && !it.held);
+    const c = this.list.filter((it) => !it.far && !it.held && !it.user);
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   }
 

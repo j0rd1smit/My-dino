@@ -24,6 +24,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Binoculars: Pteranodon, dragonfly, volcano | yes | |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
+| A favourite thing for a species, earned when it grows up | 1 of 8 | a dinosaur that becomes adult gets a **big blue present**: the thing its species loves, to put in the park like any decoration. It then walks there by itself about once a minute and does its own little act; tidied away, it sometimes wishes for it (the picture of the thing: put it back). Built: **Spinosaurus – pond** (wades in, a fish jumps, it catches and eats it). The other seven: issue #12 |
 | Album with spoken names and facts | yes | English / Dutch, follows the device |
 | Washing, watering plants | **no** | milestone 2 |
 | A page for parents | yes | made to skim: four promises (no reading, nothing can go wrong, no ads / data, short sessions), the game in three picture steps, what each picture means, what the child earns, things to ask; the details are folded away. On the start screen behind *For parents: what is this?*, as a card at the top of the grown-ups panel, and as `GUIDE.md` (written from the same words). English / Dutch. The start screen also has a one-line description |
