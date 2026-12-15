@@ -486,11 +486,12 @@ export class Game {
   }
 
   /**
-   * The album: a tap on somebody who is out calls it home. It sets off at once; the one who
-   * has been in longest waves and goes out (at night only in the morning: everybody is asleep).
+   * The album: a tap on somebody who is out calls it home. It sets off at once; then he chooses
+   * who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
    */
   callIn(d) {
     if (!d || d.in || !this.started || !['play', 'visit', 'dress'].includes(this.mode)) return false;
+    if (this.night) return false; // (#54: everybody in the meadow is asleep; the album card yawns, and in the morning it can be called)
     if (this.mode === 'visit') this.closeVisit(); else if (this.mode === 'dress') this.closeDress();
     d.in = true; d.since = Date.now();
     this.lastIn = d; this.lastInAt = this.time; // (#59: he chose who comes; it is not asked whether it goes)

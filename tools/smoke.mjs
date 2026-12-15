@@ -788,6 +788,38 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
+// no call-ins at night (#54): out in the meadow everybody is asleep, so an out card in the album only yawns; one
+// called home just before the night still comes and goes to bed, and nobody is asked who stays until the morning
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const five = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'ferns'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [['trex', 120], ['triceratops', 90], ['stegosaurus', 60], ['ankylosaurus', 45], ['velociraptor', 12]].map(([x, xp], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(five))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, game.setNight(true), 1)');
+  await until('game.actors.every((a) => a.asleep)', 60000);
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
+  check('at night the album shows the ones out asleep', await state('document.querySelectorAll(".overlay .card.out").length === 2 && document.querySelectorAll(".overlay .card.out.asleep").length === 2'));
+  const sleeper = await state('document.querySelector(".overlay .card.out").dataset.sp');
+  const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(...card);
+  await page.waitForTimeout(600);
+  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning)', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn')`));
+  await state('(game.hud.closeOverlay(), game.setNight(false), 1)');
+  await until('game.walkers.length === 0 && game.comers.length === 0 && !game.keep.on', 120000);
+  // called home by day, and the moon straight after: it still comes, and goes to bed
+  const late = await state('(() => { const d = game.save.dinos.find((x) => !x.in); game.leaveHold = 0; game.callIn(d); game.setNight(true); return d.sp; })()');
+  await until(`game.actors.some((a) => a.data.sp === ${JSON.stringify(late)} && a.asleep)`, 120000);
+  await page.waitForTimeout(1500);
+  check('…one called home just before the night still comes and goes to bed, and nobody is asked who stays at night', await state('game.save.dinos.filter((d) => d.in).length > game.parkRoom && !game.keep.on && !game.walkers.length'), await state('JSON.stringify({ park: game.actors.map((a) => [a.data.sp, a.state]), keep: game.keep.on, night: game.night })'));
+  await state('(game.setNight(false), 1)');
+  await until('game.save.dinos.filter((d) => d.in).length === game.parkRoom && !game.walkers.length && !game.comers.length', 180000);
+  check('…in the morning the park is back to its size, nobody lost', await state('game.actors.length === game.parkRoom && game.save.dinos.length === 5'));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game
 await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });
 await until('window.game && !document.getElementById("about").hidden');

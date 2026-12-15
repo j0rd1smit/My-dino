@@ -306,9 +306,11 @@ How it plays (decisions the issue left open, each easy to turn back):
   - Nothing is saved: a reload in the middle trims the park quietly on load, as always.
 - **Coming in**: through the same gate, it runs the last bit, cheers, hearts; "Rex is home!"
   A tap on an out card in the album: the card turns into an in card, "Rex, come home!", the
-  album closes and it comes. Calling one in at night: it comes and goes to bed; nobody goes
-  out at night, so the park can hold more than its size until the morning (calling several
-  in at night fills it: a known gap, see the issue tracker).
+  album closes and it comes. **Not at night** (#54, owner: option C): out in the meadow
+  everybody is asleep. At night their album cards show it (a night sky, the moon in the corner,
+  z z z) and a tap on one only gets a sleepy yawn: nothing happens, nothing to get wrong; in the
+  morning it can be called. One called home just before the moon still comes and goes to bed
+  (nobody leaves at night, so the park holds one more until the morning, and then he chooses).
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
   ones that are in) come in, oldest out first, so each morning brings different faces. Not
   more often than once in 90 s of play.

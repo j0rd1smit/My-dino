@@ -874,7 +874,8 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     director has waited 8 s for it.
   - The tail of `_parkStep` runs the old rule only when `keep.on` is false and either
     `autoOut > 0` (the morning) or `keep.wants(over)` is false (nobody to choose between).
-  - `callIn(d)` (the album): only in play, visit or dress mode (closes the visit / dress-up);
+  - `callIn(d)` (the album): only in play, visit or dress mode (closes the visit / dress-up),
+    and never at night (#54: returns false; the album card yawns);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
   - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
     in 90 s of game time).
@@ -925,4 +926,6 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   triangles and occluder of any palm or conifer whose crown stands in a 2 m lane from the
   camera side to `MEADOW_AT`. Bushes, rocks and hills stay.
 - HUD: an album card of a dinosaur that is out gets class `out` (sky-and-grass background, the
-  `meadow` icon top left); a tap on it calls `G.callIn(d)` and closes the album.
+  `meadow` icon top left); a tap on it calls `G.callIn(d)` and closes the album. At night the
+  card also gets `asleep` (night sky, the `moon` icon in `.nap`, a `.zz`) and a tap adds `yawn`
+  (the z z z float up) and plays the species' `yawn` voice instead of calling (#54).
