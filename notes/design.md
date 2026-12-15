@@ -149,3 +149,17 @@ over. Decisions that came out of it:
   screen (`--vmin`, `--app-h`), not from CSS `vmin` / `100vh`.
 - A new park starts with balloons instead of the egg nest decoration: a nest of eggs now
   means "present".
+- **Zoom is the player's.** "Sometimes too close, sometimes too far." Two fingers pinch
+  (or the mouse wheel) zoom between 0.8× and 3.2×, two fingers dragging slide the view. A
+  pinch only starts when the fingers really move apart or together, so two hands patting two
+  dinosaurs do not zoom. A zoomed-in view goes along with the dinosaur touched last, and if
+  nobody is in the picture for a few seconds it drifts to the nearest one: a toddler cannot
+  get lost in an empty corner. Presents and bedtime bring back the overview.
+- **Everybody has a bed.** "They fall asleep just where they stand." At night a straw bed
+  pops up for each dinosaur – as big as its owner, cushion in its owner's colour, the same
+  place every night – and each one yawns, walks to its own bed and lies down there. In the
+  morning the beds are tidied away, so they never take play space.
+- **No heaps of dinosaurs.** Personal space is two circles per animal (shoulders, hips), so
+  long bodies stay out of each other; idle dinosaurs standing in somebody's way walk to a free
+  spot; a call lines everybody up side by side across the front; following a finger ends in
+  a ring of noses around the finger instead of bodies on top of it.

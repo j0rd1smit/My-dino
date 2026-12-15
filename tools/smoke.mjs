@@ -62,9 +62,14 @@ check('dress-up opens', await state('(game.hud._cat("dress"), game.mode)') === '
 await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
 await state('game.hud.closeTray()');
+// zoom: the wheel (or a pinch) comes closer, and night brings back the overview
+await page.mouse.move(512, 420); await page.mouse.wheel(0, -400);
+await page.waitForTimeout(200);
+check('the view can be zoomed', await state('game.world.zoom > 1.2'), `(×${await state('game.world.zoom.toFixed(2)')})`);
 await state('game.setNight(true)');
 await until('game.actors[0].state === "sleep"');
-check('dinosaur sleeps at night', true);
+check('dinosaur sleeps at night', await state('game.world.zoom === 1'));
+check('…in its own bed', await state('(() => { const a = game.actors[0], b = game.beds.spot(a); return !!b && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 0.4; })()'));
 await state('game.setNight(false)');
 await until('game.actors[0].state !== "sleep"');
 check('dinosaur wakes in the morning', true);

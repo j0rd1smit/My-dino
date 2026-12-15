@@ -69,6 +69,11 @@ export class Actor {
     this.stage = stage;
     const s = this.model.scale;
     this.radius = Math.max(0.35, this.model.dims.bodyR * s * 1.9);
+    // personal space is two circles, one over the shoulders and one over the hips, so a long
+    // animal keeps its whole body (not just its middle) out of its friends
+    const L = this.model.dims.length * s;
+    this.sepR = Math.max(this.radius, L * 0.16);
+    this.sepOff = Math.max(0, L * 0.26 - this.sepR * 0.4);
     this.reach = Math.max(0.3, (this.model.dims.front - 0.1) * s * 0.92);
     this.hopHeight = 0.45 * s + 0.15;
     this.walkSpeed = (this.spec.speed ?? 1) * s * [2.3, 1.9, 1.6][stage];
@@ -80,7 +85,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'pet'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet'].includes(this.state); }
 
   // ----------------------------------------------------------- helpers
   _place() {
@@ -186,26 +191,37 @@ export class Actor {
     if (this.emote && this.state !== 'follow') return;
     const d = this.distTo(p);
     this.target = this.game.world.clamp(new V3(p.x, 0, p.z), this.radius * 0.6);
-    this.arriveR = this.radius + 0.35; this.run = d > 2.2; this.onArrive = null;
+    this.arriveR = this.reach + 0.45; this.run = d > this.arriveR + 1.8; this.onArrive = null; // noses round the finger, not bodies on top of it
     if (this.state !== 'follow') { this.setState('follow'); if (Math.random() < 0.5) this.say('chirp'); }
     this.followT = 0.5;
   }
 
   /** Everyone, come to the front! (microphone / call button) */
-  call() {
+  call(spot = null) {
     if (this.frozen) return;
     if (this.asleep) { this.play('yawn', true); return; }
     if (this.state === 'eat') return;
     const b = this.game.world.bounds;
-    const p = new V3(rand(-b.rx * 0.55, b.rx * 0.55), 0, rand(b.rz * 0.35, b.rz * 0.8));
+    const p = spot ?? new V3(rand(-b.rx * 0.55, b.rx * 0.55), 0, rand(b.rz * 0.35, b.rz * 0.8));
     this.goTo(p, { run: true, state: 'called', then: () => { this.faceCamera(); this.play(pick(['roar', 'cheer', 'hop'])); this.setState('idle'); this.idleFor = 2.5; } });
     this.say('chirp', rand(0, 0.4));
   }
 
+  /** Bedtime: yawn, walk to the own bed, lie down there. */
   sleep() {
-    if (this.frozen || this.asleep) return;
+    if (this.frozen || this.asleep || this.state === 'drowsy' || this.state === 'tobed') return;
     this.stop();
     if (this.emote) { this.emote.end?.(this); this.emote = null; this.emoteQueue.length = 0; }
+    const bed = this.game.beds?.spot(this);
+    this.play('yawn');
+    if (!bed) { this.setState('drowsy'); return; }
+    this.goTo(bed.pos, { arrive: 0.12, state: 'tobed', then: () => this._lieDown() });
+  }
+
+  _lieDown() {
+    const bed = this.game.beds?.spot(this);
+    this.stop();
+    if (bed) this.faceTo = bed.heading;
     this.setState('drowsy');
     this.play('yawn');
   }
@@ -232,8 +248,8 @@ export class Actor {
 
     const r = Math.random();
     const others = G.actors.filter((o) => o !== this && !o.busy && !o.asleep);
-    if (r < 0.28) {
-      this.goTo(G.world.randomPoint(Math.random, this.radius + 0.4), { then: () => { this.setState('idle'); this.idleFor = rand(1, 3); } });
+    if (r < 0.28 || this._crowded()) {
+      this.goTo(this._freeSpot(), { then: () => { this.setState('idle'); this.idleFor = rand(1, 3); } });
     } else if (r < 0.44 && others.length) {
       this._goMeet(pick(others));
     } else if (r < 0.58) {
@@ -246,12 +262,41 @@ export class Actor {
       this.setState('sit'); this.idleFor = rand(3, 6);
     } else if (r < 0.82) {
       // come and look at the player
-      const b = G.world.bounds;
-      this.goTo(new V3(rand(-b.rx * 0.5, b.rx * 0.5), 0, rand(b.rz * 0.3, b.rz * 0.75)), { then: () => { this.faceCamera(); this.play('peek'); this.setState('idle'); this.idleFor = rand(2, 3.5); } });
+      this.goTo(this._freeSpot(true), { then: () => { this.faceCamera(); this.play('peek'); this.setState('idle'); this.idleFor = rand(2, 3.5); } });
     } else {
       this.setState('idle'); this.idleFor = rand(1.2, 3);
       this.lookTarget = Math.random() < 0.5 ? G.camera.position : null; this.lookTime = 2;
     }
+  }
+
+  /** Standing in somebody's way? (Friends should not idle on top of each other.) */
+  _crowded() {
+    for (const o of this.game.actors) {
+      if (o === this || o.removed || o.asleep) continue;
+      if (this.distTo(o.pos) < (this.sepR + this.sepOff + o.sepR + o.sepOff) * 0.8) return true;
+    }
+    return false;
+  }
+
+  /** A place to wander to with room around it. front = somewhere near the child's side of the park. */
+  _freeSpot(front = false) {
+    const G = this.game, b = G.world.bounds;
+    let best = null, bd = -1;
+    for (let i = 0; i < 7; i++) {
+      const p = front
+        ? G.world.clamp(new V3(rand(-b.rx * 0.7, b.rx * 0.7), 0, rand(b.rz * 0.15, b.rz * 0.8)), this.radius + 0.3)
+        : G.world.randomPoint(Math.random, this.radius + 0.4);
+      let d = 1e9;
+      for (const o of G.actors) {
+        if (o === this || o.removed) continue;
+        const q = o.target ?? o.pos;
+        d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z) - o.sepR - o.sepOff);
+      }
+      for (const o of G.obstacles ?? []) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius);
+      if (d > bd) { bd = d; best = p; }
+      if (d > this.sepR + this.sepOff + 0.6) break; // roomy enough: no need to look further
+    }
+    return best;
   }
 
   _goEat(food) {
@@ -306,7 +351,7 @@ export class Actor {
     const dir = new V3(this.pos.x - other.pos.x, 0, this.pos.z - other.pos.z);
     if (dir.lengthSq() < 0.01) dir.set(1, 0, 0);
     dir.normalize();
-    const p = other.pos.clone().addScaledVector(dir, this.radius + other.radius + 0.3);
+    const p = other.pos.clone().addScaledVector(dir, Math.max(this.reach + other.reach + 0.15, this.sepR + this.sepOff + other.sepR + other.sepOff + 0.1));
     this.lookTarget = other.pos; this.lookTime = 4;
     this.goTo(p, { then: () => {
       this.facePoint(other.pos);
@@ -390,6 +435,14 @@ export class Actor {
         if (this.stateT > 14) { this.stop(); this.setState('idle'); this.idleFor = 1; }
         if (this.state === 'walk' && G.night) { this.stop(); this.sleep(); }
         break;
+      case 'tobed': { // sleepy walk to the own bed (the bed may still shift a little while the family settles)
+        const bed = G.beds?.spot(this);
+        P.lidU = 0.35; P.lookPitch = 0.12;
+        if (!G.night || !bed) { this.stop(); this.setState('idle'); this.idleFor = 0.5; break; }
+        if (this.target) this.target.copy(bed.pos);
+        if (this.stateT > 16) this._lieDown();
+        break;
+      }
       case 'follow':
         this.followT -= dt;
         P.tailWag = 0.8;
@@ -453,14 +506,20 @@ export class Actor {
         break;
       }
       case 'drowsy':
-        if (!this.emote) { this.setState('sleep'); this.zT = rand(0.5, 2); }
+        if (!this.emote && (this.faceTo == null || this.stateT > 3)) { this.setState('sleep'); this.zT = rand(0.5, 2); }
         break;
-      case 'sleep':
+      case 'sleep': {
         P.crouch = 1; P.lidU = 1;
+        const bed = G.beds?.spot(this);
+        if (bed) { // stay on the bed, also when it is moved (new baby, screen turned)
+          this.pos.lerp(_v.set(bed.pos.x, 0, bed.pos.z), Math.min(1, dt * 2.5));
+          this.heading += angDiff(bed.heading, this.heading) * Math.min(1, dt * 2.5);
+        }
         this.zT -= dt;
         if (this.zT < 0) { this.zT = rand(2.2, 3.6); G.fx.zzz(this.bubbleAnchor()); if (Math.random() < 0.35) this.say('snore'); }
         if (!G.night && this.stateT > 1) this.wakeUp();
         break;
+      }
       default: break;
     }
   }
@@ -469,13 +528,14 @@ export class Actor {
     const G = this.game;
     let want = 0, turnTo = null;
     const moving = this.target && !this.emote && !['eat', 'pet', 'sleep', 'drowsy', 'sit', 'refuse'].includes(this.state);
+    const slow = this.state === 'tobed' ? 0.7 : 1;
     if (moving) {
       const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > this.arriveR) {
         turnTo = Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
-        want = Math.min(this.walkSpeed * (this.run ? 2 : 1), (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
+        want = Math.min(this.walkSpeed * (this.run ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
       } else if (this.state !== 'follow' && this.state !== 'play') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
@@ -498,14 +558,22 @@ export class Actor {
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
 
-    // keep a little personal space; sleeping dinos are happy to cuddle up
-    for (const o of G.actors) {
-      if (o === this || o.removed) continue;
-      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
-      const d = Math.hypot(dx, dz), min = (this.radius + o.radius) * (this.asleep || o.asleep ? 0.75 : 1);
-      if (d < min && d > 1e-4) {
-        const push = (min - d) * Math.min(1, dt * 6) * (this.asleep ? 0.2 : 0.6);
-        this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push;
+    // keep some personal space (shoulder and hip circles); whoever sleeps or is held still stays put
+    if (!this.asleep && !this.frozen) {
+      const sx = Math.sin(this.heading) * this.sepOff, sz = Math.cos(this.heading) * this.sepOff;
+      const k = Math.min(1, dt * 6) * 0.5;
+      for (const o of G.actors) {
+        if (o === this || o.removed) continue;
+        const cx = this.pos.x - o.pos.x, cz = this.pos.z - o.pos.z;
+        const far = this.sepR + this.sepOff + o.sepR + o.sepOff;
+        if (cx * cx + cz * cz > far * far) continue;
+        const ox = Math.sin(o.heading) * o.sepOff, oz = Math.cos(o.heading) * o.sepOff;
+        const min = (this.sepR + o.sepR) * (o.asleep ? 0.8 : 1);
+        for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) {
+          const dx = cx + sx * i - ox * j, dz = cz + sz * i - oz * j;
+          const d = Math.hypot(dx, dz);
+          if (d < min && d > 1e-4) { const push = (min - d) * k; this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
+        }
       }
     }
     for (const o of G.obstacles ?? []) { // presents waiting in the park: walk around them

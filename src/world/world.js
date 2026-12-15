@@ -7,6 +7,8 @@ import { GeoBuf, fern, palm, conifer, rock, bush, grassTuft, flower, hill, makeR
 
 const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp;
+/** How far fingers (or the mouse wheel) may zoom: 1 = the whole park fits the screen. */
+export const ZOOM_MIN = 0.8, ZOOM_MAX = 3.2;
 
 /**
  * Themes. Colours are sRGB hex. `plants` weights choose what grows around the
@@ -114,6 +116,10 @@ export class World {
     this.camPos = new V3(0, 5, 14);
     this.camLookCur = new V3(0, 0.9, 0);
     this.shake = 0;
+    this.zoom = 1; // chosen by the player (pinch / wheel); the overview is 1
+    this.pan = new V3(); // while zoomed in: where on the ground the camera looks, relative to the overview
+    this.zoomLookY = null; // height to look at while zoomed in (the game sets it when following somebody)
+    this.snappy = 0; // seconds during which the camera answers quickly (fingers are steering it)
 
     // --- sky dome
     this.skyMat = new THREE.ShaderMaterial({
@@ -362,7 +368,8 @@ export class World {
     const t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
     const maxRx = lerp(3.6, small ? 6.2 : 7.0, t), maxRz = lerp(5.2, small ? 3.3 : 3.9, t);
     const herd = this.herd ?? { area: 20, tall: 1.2 };
-    const k = THREE.MathUtils.clamp(Math.sqrt(herd.area / (Math.PI * maxRx * maxRz)), 0.36, 1);
+    // a big family gets a little more room than the standard park (the camera steps back for it)
+    const k = THREE.MathUtils.clamp(Math.sqrt(herd.area / (Math.PI * maxRx * maxRz)), 0.36, 1.15);
     this.bounds.rx = maxRx * k;
     this.bounds.rz = maxRz * k;
     cam.aspect = aspect;
@@ -394,6 +401,63 @@ export class World {
     this.camLook.copy(look);
     // first layout snaps; later changes (tray opening, rotation, new babies) ease in via update()
     if (!this.laidOut) { this.laidOut = true; this.camPos.copy(this.camBase); this.camLookCur.copy(look); }
+    this._clampPan();
+  }
+
+  // ------------------------------------------------------------- zooming
+  /**
+   * Zoom in or out by a factor. `ground` = the spot under the fingers: it stays where it is
+   * on the screen, the way a pinch on a map works.
+   */
+  zoomBy(factor, ground = null) {
+    const z0 = this.zoom, z1 = THREE.MathUtils.clamp(z0 * factor, ZOOM_MIN, ZOOM_MAX);
+    if (z1 === z0) return;
+    if (ground) {
+      const lx = this.camLook.x + this.pan.x, lz = this.camLook.z + this.pan.z, k = z0 / z1;
+      this.pan.x = ground.x + (lx - ground.x) * k - this.camLook.x;
+      this.pan.z = ground.z + (lz - ground.z) * k - this.camLook.z;
+    }
+    this.zoom = z1;
+    this.snappy = 0.4;
+    this._clampPan();
+  }
+
+  /** Slide the zoomed-in view over the ground (two fingers dragging). */
+  panBy(dx, dz) {
+    this.pan.x += dx; this.pan.z += dz;
+    this.snappy = 0.4;
+    this._clampPan();
+  }
+
+  /** Drift the zoomed-in view towards a ground point (following a dinosaur). */
+  panToward(p, dt, rate = 1.6) {
+    const k = 1 - Math.exp(-dt * rate);
+    this.pan.x += (p.x - this.camLook.x - this.pan.x) * k;
+    this.pan.z += (p.z - this.camLook.z - this.pan.z) * k;
+    this._clampPan();
+  }
+
+  /** Back to the overview (big moments call this so nothing happens off screen). */
+  resetZoom() { this.zoom = 1; this.pan.set(0, 0, 0); this.zoomLookY = null; }
+
+  /** The view may wander as far as the zoom allows: never off the park, and not at all in the overview. */
+  _clampPan() {
+    const f = Math.max(0, 1 - 1 / this.zoom);
+    const rx = (this.bounds.rx + 1.2) * f, rz = (this.bounds.rz + 1.2) * f;
+    if (rx < 0.01) { this.pan.set(0, 0, 0); return; }
+    const k = (this.pan.x * this.pan.x) / (rx * rx) + (this.pan.z * this.pan.z) / (rz * rz);
+    if (k > 1) { const s = 1 / Math.sqrt(k); this.pan.x *= s; this.pan.z *= s; }
+  }
+
+  /** Camera position and look point of the (possibly zoomed) overview. */
+  _overview(pos, look) {
+    const z = this.zoom, s = THREE.MathUtils.clamp((z - 1) / 1.6, 0, 1);
+    look.copy(this.camLook);
+    look.x += this.pan.x; look.z += this.pan.z;
+    if (this.zoomLookY != null) look.y = lerp(look.y, this.zoomLookY, s);
+    pos.subVectors(this.camBase, this.camLook).multiplyScalar(1 / z);
+    pos.y *= lerp(1, 0.78, s); // closer also means lower: more face, less back
+    pos.add(look);
   }
 
   /** Temporarily move the camera (close-ups). Pass null to return to the overview. */
@@ -448,8 +512,10 @@ export class World {
     if (this.water) this.water.position.y = 0.03 + Math.sin(this.time * 0.8) * 0.015;
 
     // camera easing + gentle idle drift so the diorama feels alive
-    const target = this.camFocus ?? { pos: this.camBase, look: this.camLook };
-    const k = 1 - Math.exp(-dt * 3.2);
+    let target = this.camFocus;
+    if (!target) { this._overview(_zp, _zl); target = _zt; }
+    this.snappy = Math.max(0, this.snappy - dt);
+    const k = 1 - Math.exp(-dt * (this.snappy > 0 && !this.camFocus ? 16 : 3.2));
     this.camPos.lerp(target.pos, k);
     this.camLookCur.lerp(target.look, k);
     this.shake = Math.max(0, this.shake - dt * 2.2);
@@ -462,3 +528,6 @@ export class World {
     this.camera.lookAt(this.camLookCur);
   }
 }
+
+const _zp = new V3(), _zl = new V3();
+const _zt = { pos: _zp, look: _zl };

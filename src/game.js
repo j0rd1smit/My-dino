@@ -5,6 +5,7 @@ import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
 import { Items, FOOD_IDS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
+import { Beds } from './world/beds.js';
 import { Actor } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
@@ -108,9 +109,18 @@ export class Game {
     this.audio.setMode(this.night ? 'night' : 'day');
     this._catchUp();
     this.decor = new Decor(this);
+    this.beds = new Beds(this);
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
     this.decor.sync(save.decor.filter((id) => this.decorOwned.includes(id)));
-    if (this.night) for (const a of this.actors) { a.setState('sleep'); a.zT = rand(0.5, 3); }
+    if (this.night) { // everybody is already tucked up in their own bed
+      this.beds.show(true, true);
+      for (const a of this.actors) {
+        const bed = this.beds.spot(a);
+        if (bed) { a.pos.copy(bed.pos); a.heading = bed.heading; }
+        a.setState('sleep'); a.zT = rand(0.5, 3);
+        a.model.pose.crouch = 1; a.model.pose.lidU = 1; a.model.snap(); a._place();
+      }
+    }
     this.hud.setNight(this.night);
     this.hud.refresh();
     this._updateMeter();
@@ -166,7 +176,7 @@ export class Game {
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
     if (!this.save.dinos.length) { this.save.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
     else {
-      for (const a of this.actors) if (!a.asleep) a.call();
+      this._gather();
       this.after(2.5, () => this._checkMeter());
     }
   }
@@ -177,6 +187,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0);
     this.decor?.layout();
+    if (this.beds?.on) this.beds.layout();
     if (this.dressing) this._dressCamera();
   }
 
@@ -192,14 +203,15 @@ export class Game {
 
   /** Tell the world how much room the family needs (the paddock grows with it). */
   _herdChanged() {
-    let area = 7, tall = 1;
+    let area = 6, tall = 1;
     for (const a of this.actors) {
       const s = a.model.scale, L = a.model.dims.length * s;
-      area += 3.4 * L * L;
+      area += 2.0 * L * L;
       tall = Math.max(tall, a.model.dims.height * s);
     }
     this.world.setHerd(area, tall);
     this.decor?.layout();
+    if (this.beds?.on) this.beds.layout();
   }
 
   /** A brand-new baby: creates the save record and the actor. */
@@ -240,6 +252,7 @@ export class Game {
   select(actor, speak = true) {
     if (this.selected && this.selected !== actor) this.selected.ring = null;
     this.selected = actor;
+    this.zoomFollow = actor; // a zoomed-in camera goes along with whoever was touched last
     if (!actor) { this.ring.material.opacity = 0; this.scene.remove(this.ring); return; }
     actor.ring = this.ring;
     this.scene.add(this.ring);
@@ -396,6 +409,7 @@ export class Game {
     this.save.pending = pending;
     this.persist();
     this.presentFlying = true;
+    this.world.resetZoom(); // a present is a big moment: everybody should see where it lands
     const pos = this._presentSpot();
     this.audio.sfx(kind === 'egg' ? 'egg' : 'gift');
     for (const a of this.actors) if (!a.busy) { a.lookTarget = pos; a.lookTime = 5; }
@@ -542,9 +556,11 @@ export class Game {
     this.audio.sfx(on ? 'night' : 'morning');
     this.hud.setNight(on);
     this.hud.closeTray();
+    this.world.resetZoom();
+    this.beds.show(on);
     if (on) {
       this.items.clear();
-      for (const a of this.actors) this.after(rand(0.3, 2.6), () => { if (this.night && !a.removed) a.sleep(); });
+      for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
     }
     this.persistSoon();
   }
@@ -554,7 +570,29 @@ export class Game {
     if (this.mode !== 'play' || !this.started) return;
     if (!fromMic) this.audio.sfx('whistle');
     this.hud.pulseCall();
-    for (const a of this.actors) a.call();
+    this._gather();
+  }
+
+  /** Everybody to the front, side by side with room between them (no heap of dinosaurs). */
+  _gather() {
+    const b = this.world.bounds;
+    const list = this.actors.filter((a) => !a.frozen && !a.asleep && a.state !== 'eat').sort((p, q) => p.pos.x - q.pos.x);
+    const wOf = (a) => 2 * (a.sepR + a.sepOff * 0.4) + 0.3;
+    const room = b.rx * 1.56;
+    const total = list.reduce((w, a) => w + wOf(a), 0);
+    // one row while it fits (squeezing up a little is fine), else two rows that stand in each other's gaps
+    const rows = total * 0.75 > room ? [list.filter((_, i) => i % 2 === 0), list.filter((_, i) => i % 2 === 1)] : [list];
+    rows.forEach((row, r) => {
+      const W = row.reduce((w, a) => w + wOf(a), 0), k = Math.min(1.5, room / Math.max(W, 1e-3));
+      let x = (-W * k) / 2 + (r ? (W * k) / row.length / 2 : 0);
+      const z = b.rz * (rows.length === 2 ? (r ? 0.05 : 0.62) : 0.45);
+      for (const a of row) {
+        const w = wOf(a) * k;
+        a.call(this.world.clamp(new V3(x + w / 2, 0, z + rand(-0.15, 0.15)), a.radius * 0.6));
+        x += w;
+      }
+    });
+    for (const a of this.actors) if (a.asleep) a.call(); // sleepers only yawn
   }
 
   async setMic(on) {
@@ -669,11 +707,11 @@ export class Game {
     return this.raycaster.ray;
   }
 
-  _ground(ray) {
+  _ground(ray, inside = true) {
     if (ray.direction.y > -0.02) return null;
     const tt = -ray.origin.y / ray.direction.y;
     const p = ray.origin.clone().addScaledVector(ray.direction, tt);
-    return this.world.clamp(p, 0.4);
+    return inside ? this.world.clamp(p, 0.4) : p;
   }
 
   _pickActor(ray) {
@@ -704,6 +742,66 @@ export class Game {
     el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // mouse wheel / trackpad pinch: zoom towards the pointer
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!this._canZoom()) return;
+      const f = Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0022));
+      this.world.zoomBy(f, this._ground(this._ray(e.clientX, e.clientY)));
+      this._zoomTouched();
+    }, { passive: false });
+  }
+
+  _canZoom() { return this.started && this.mode === 'play' && !this.rewards.active && !this.growShow && !this.world.camFocus; }
+  _zoomTouched() { this.zoomFollow = null; this.zoomIdle = 0; }
+
+  /**
+   * Two fingers: pinch to zoom, drag to slide the view. It only starts once the fingers
+   * really move apart / together (two hands patting dinosaurs are not a pinch).
+   */
+  _pinch() {
+    if (this.pointers.size !== 2 || !this._canZoom()) { this.pinch = null; return; }
+    const [a, b] = [...this.pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let S = this.pinch;
+    if (!S || S.a !== a || S.b !== b) { this.pinch = { a, b, d0: d, mx0: mx, my0: my, d, mx, my, on: false }; return; }
+    if (!S.on) {
+      const spread = Math.abs(d - S.d0), slide = Math.hypot(mx - S.mx0, my - S.my0);
+      if (spread > 26 || (slide > 40 && spread < 16 && this.world.zoom > 1.05)) {
+        S.on = true; S.d = d; S.mx = mx; S.my = my;
+        a.kind = b.kind = 'pinch'; // these two fingers no longer pet, tap or lead anybody
+        for (const o of this.actors) if (o.state === 'follow') o.followT = 0;
+      }
+      return;
+    }
+    const before = this._ground(this._ray(S.mx, S.my), false), now = this._ground(this._ray(mx, my), false);
+    if (before && now) this.world.panBy(before.x - now.x, before.z - now.z);
+    if (S.d > 1 && d > 1) this.world.zoomBy(d / S.d, now);
+    S.d = d; S.mx = mx; S.my = my;
+    this._zoomTouched();
+  }
+
+  /** While zoomed in, keep somebody in the picture: the one touched last, else whoever is nearest. */
+  _zoomFollowStep(dt) {
+    const W = this.world;
+    if (W.zoom <= 1.1 || W.camFocus || this.mode !== 'play') { W.zoomLookY = null; return; }
+    this.zoomIdle = (this.zoomIdle ?? 99) + dt;
+    let a = this.zoomFollow;
+    if (a?.removed) a = this.zoomFollow = null;
+    if (!a) {
+      if (this.zoomIdle < 4) return; // the fingers chose this view: leave it alone for a moment
+      let near = null, nd = 1e9;
+      for (const o of this.actors) {
+        const p = o.centre(_v).project(this.camera);
+        if (Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.8) return; // somebody is in view: fine
+        const d = Math.hypot(o.pos.x - W.camLook.x - W.pan.x, o.pos.z - W.camLook.z - W.pan.z);
+        if (d < nd) { nd = d; near = o; }
+      }
+      if (!near) return;
+      a = this.zoomFollow = near;
+    }
+    W.zoomLookY = a.model.dims.height * a.model.scale * 0.5;
+    W.panToward(a.pos, dt);
   }
 
   _down(e) {
@@ -745,7 +843,7 @@ export class Game {
       for (const o of this.actors) { if (o.busy || o.asleep) continue; const d = o.distTo(g); if (d < bd) { bd = d; best = o; } }
       if (best) {
         best.lookTarget = g; best.lookTime = 2;
-        best.goTo(g, { arrive: best.radius + 0.2, then: () => { best.faceCamera(); best.play('peek'); best.setState('idle'); best.idleFor = 1.8; } });
+        best.goTo(g, { arrive: best.reach + 0.3, then: () => { best.faceCamera(); best.play('peek'); best.setState('idle'); best.idleFor = 1.8; } });
       }
     }
   }
@@ -765,6 +863,7 @@ export class Game {
   }
 
   _pointers(dt) {
+    this._pinch();
     for (const P of this.pointers.values()) {
       P.t += dt;
       if (P.kind === 'dino' && this.mode === 'play') {
@@ -821,6 +920,8 @@ export class Game {
     this._growStep(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
+    this.beds.update(dt);
+    this._zoomFollowStep(dt);
     this.rewards.update(dt);
     if (this.present) {
       const P = this.present;

@@ -45,7 +45,7 @@ svg { width: 100%; height: 100%; display: block; }
 .round > canvas { width: 84%; height: 84%; pointer-events: none; }
 .round > svg { width: 62%; height: 62%; pointer-events: none; }
 .round.small { --btn: clamp(46px, calc(9.5 * var(--vmin)), 72px); }
-.round.tiny { --btn: clamp(34px, calc(6.4 * var(--vmin)), 48px); opacity: .7; }
+.round.tiny { --btn: clamp(44px, calc(6.4 * var(--vmin)), 48px); opacity: .7; }
 .round.on { filter: brightness(1.08); box-shadow: 0 0 0 calc(.8 * var(--vmin)) #ffffffaa, 0 calc(1 * var(--vmin)) calc(2.2 * var(--vmin)) #00000033; }
 .pop { animation: pop .28s ease-out; }
 @keyframes pop { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }

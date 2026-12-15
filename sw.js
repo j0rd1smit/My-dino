@@ -12,7 +12,7 @@ const CORE = [
   'src/dino/outfits.js', 'src/dino/skin.js', 'src/dino/species.js',
   'src/engine/audio.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/speech.js',
   'src/scenes/reward.js', 'src/ui/hud.js', 'src/ui/icons.js',
-  'src/world/decor.js', 'src/world/fx.js', 'src/world/items.js', 'src/world/props.js', 'src/world/world.js',
+  'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/items.js', 'src/world/props.js', 'src/world/world.js',
 ];
 
 self.addEventListener('install', (e) => {

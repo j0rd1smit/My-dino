@@ -200,3 +200,26 @@ Growth thresholds live in `dino/growth.js` (pure, so the test can import it in n
 smaller visible side) on every resize, including `visualViewport` resizes when a phone's
 address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not write plain
 `vmin` / `vh` in the stylesheet.
+
+## Camera: overview, zoom, close-ups (`src/world/world.js`)
+
+- `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
+  The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
+  0.36–1.15 of the largest park).
+- The player's zoom sits on top: `world.zoom` (1 = overview) and `world.pan` (ground offset
+  of the look point, only non-zero when zoomed in; `_clampPan`). `zoomBy(factor, ground)`
+  keeps the pinched spot in place, `panBy`, `panToward` (follow), `resetZoom`.
+  `_overview()` turns both into a camera position (closer also means a lower angle).
+- `world.focus(pos, look)` overrides everything for scripted close-ups (dress-up, growing,
+  reward scenes); `focus(null)` returns to the (zoomed) overview.
+- Input: `Game._pinch()` watches the two active pointers each frame; `wheel` zooms towards
+  the cursor; `Game._zoomFollowStep` keeps somebody in view while zoomed in.
+
+## Beds (`src/world/beds.js`)
+
+`Beds.layout()` gives every actor a bed spot (ring start, then pairwise relaxation inside
+the paddock ellipse; deterministic, so everybody finds the same place every night).
+`show(true)` pops the beds in when night falls, `show(false)` puts them away a few seconds
+after morning. `Actor.sleep()` → state `tobed` (walk) → `_lieDown()` → `drowsy` → `sleep`;
+a sleeping actor keeps gliding to its bed spot, so beds may move (new baby, rotated
+screen). Without beds (`spot()` returns null) the old sleep-where-you-stand still works.
