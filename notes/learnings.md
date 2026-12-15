@@ -379,3 +379,20 @@ feature set, plus one for the menus) got the code and the notes, not our conclus
   touch in its first frames hits nothing. Locally the test was always late enough; on CI it
   tapped the watering can at once, twice in a row, and the merged game's deploy was blocked.
   Wait for the `arrive` animation to finish (`getAnimations()`) before touching a new button.
+
+## He chooses who stays (#59, December 2026)
+
+- **Stage a moment in the real game before building it.** The design sketches for the
+  choosing were real frames: a save with the right family, the dinosaurs posed by hand, and the
+  game's own `fx.bubble`, `fx.badge`, `hud.pointAt` and `_goOut` called from the page. An hour,
+  no new code, and the owner saw what it would look like (and one gap showed at once: the
+  `meadow` symbol existed only as SVG for the album; `Icons.symbol('meadow')` drew an empty
+  canvas inside the bubble).
+- **A test that taps twice can be overtaken by the rule it is not about.** The second tap
+  looked for a free spot (another dinosaur stood in front) while the 20 s "he did not choose"
+  clock ran at eight times speed: the rule sent the wrong one out and the check failed. Hold
+  the clock that the check is not about (`keep.t = 0` while looking), and record what the tap
+  did (wrap `keep.keep`) instead of reading state that the next frame may have cleared
+  (`keep.end()` empties `kept` the moment the last one is decided).
+- **A tap that finishes the choosing ends it in the same frame.** Code that reads "is it
+  kept?" after a tap must also accept "the choosing is over"; the smoke test now logs keeps.

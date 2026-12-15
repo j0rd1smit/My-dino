@@ -3,7 +3,8 @@
 // Needs the dev server (npm start) running.
 //   node tools/monkey.mjs [actions=400] [seed=1] [width=1180] [height=820] [setup.js]
 // setup.js (optional) is evaluated in the page first and the page is reloaded,
-// e.g. a script that writes a save with many dinosaurs to localStorage.
+// e.g. a script that writes a save with many dinosaurs to localStorage. AFTER (env) is evaluated
+// once the game runs, before the first touch.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -39,6 +40,7 @@ if (setup) {
   await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
 }
 
+if (process.env.AFTER) await page.evaluate(process.env.AFTER); // AFTER='game.addDino("velociraptor", 9)': something to start before the mashing (a full park: #59)
 const family = await page.evaluate('game.save.dinos.length'); // (the ones out in the far meadow count too: nobody may be lost)
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: Math.round(p[0]), y: Math.round(p[1]), id: i, radiusX: 12, radiusY: 12, force: 1 })) });

@@ -8,7 +8,7 @@ const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png',
   'vendor/three.min.js', 'vendor/qrcode.mjs',
   'src/main.js', 'src/game.js', 'src/three.js',
-  'src/dino/actor.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/favourites.js', 'src/dino/growth.js', 'src/dino/meshbuilder.js', 'src/dino/model.js', 'src/dino/mud.js', 'src/dino/wishes.js',
+  'src/dino/actor.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/favourites.js', 'src/dino/growth.js', 'src/dino/keep.js', 'src/dino/meshbuilder.js', 'src/dino/model.js', 'src/dino/mud.js', 'src/dino/wishes.js',
   'src/dino/outfits.js', 'src/dino/skin.js', 'src/dino/species.js',
   'src/engine/audio.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/speech.js',
   'src/scenes/lookout.js', 'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/hud.js', 'src/ui/icons.js',

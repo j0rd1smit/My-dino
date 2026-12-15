@@ -872,10 +872,39 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     `_leaver()` out = the longest in (`since`, then id), not pinned, not in a script or
     growing, and calm (not `busy`, state idle / walk / sit / follow / called) unless the
     director has waited 8 s for it.
+  - The tail of `_parkStep` runs the old rule only when `keep.on` is false and either
+    `autoOut > 0` (the morning) or `keep.wants(over)` is false (nobody to choose between).
   - `callIn(d)` (the album): only in play, visit or dress mode (closes the visit / dress-up);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
   - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
     in 90 s of game time).
+- **He chooses who stays** (`Keep`, `src/dino/keep.js`, #59; the design: game-loop.md, "He
+  chooses who stays"). `G.keep.update(dt)` runs every frame from `_parkStep`.
+  - `over` = ins − `parkRoom`. Nothing to do when `over <= 0` or `G.autoOut > 0` (the morning
+    change-over adds the comers it brings to `autoOut`; each `_goOut` of the old rule takes one
+    off; `over <= 0` resets it).
+  - Starts (`_begin`) in `play`, by day, with no reward / grow show / flying present, when
+    `leaveHold <= 24` (6 s after a reward), nobody is walking in and `wants(over)`: more
+    `candidates()` than must go. Candidates: `_may(a)` = the `_leaver` rules plus "not the one
+    he called home in the last 90 s" (`G.lastIn`, `G.lastInAt`, set in `callIn`).
+  - `cands` (sorted longest-in first), `kept` (Set), `t` (play seconds since the start or the
+    last keep), `at` (game time it began). `asks(a)` = has a bubble and it is not decided yet;
+    `holds(a)` = asked or kept (wishes `_next`, `canPoop` skip those; `_careStep` starts no
+    squabble or cold while `keep.on`).
+  - `Game._up`: in `play`, after the ouch / wash branch, `keep.asks(a)` → `keep.keep(a)` and
+    `select(a, false)` instead of `a.tap()` (no free-play star for it; the name is said by
+    `keep`). A one being cared for (`_caredFor`: wish, ouch, food with `forActor`, squabble) is
+    kept quietly, and so is the close-up's or the dress-up's dinosaur (`visit.actor`,
+    `G.dressing`) while the choosing waits.
+  - Decided (`left.length <= over`): the longest-in of them that `_may` go and is not under a
+    finger or being stroked is sent with `_goOut`; the kept wave back 0.5 s later. Otherwise
+    after `KEEP_WAIT` (20 s; `t` does not run while `hud.overlay` is shown) and
+    `leaveHold <= 0` the longest-in of `left` goes.
+  - Bubbles: `fx.bubble(a, icon('meadow'), 1e6)`, re-shown like wish bubbles; kept: `fx.badge(a,
+    'heart', 1e6)`. Paused (not `live`): `_hide()` clears both, the clock stops. `end()` when
+    `over <= 0`.
+  - `Icons.symbol('meadow')` draws the album's sunny hill (`svgIcon('meadow')`) with an ink
+    outline for the white bubble.
 - `Gate` (meadow.js) stands on the fence at `GATE_DEG` (166°, left side, slightly behind the
   middle) and is only shown while `dinos > parkRoom` or someone walks (pops in with a puff).
   `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for

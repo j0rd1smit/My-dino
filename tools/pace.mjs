@@ -1,10 +1,13 @@
 // How long does it take? A scripted child plays the real game (no drawing, twenty steps a
 // frame) and the minutes of play to every milestone are printed. Needs the dev server.
 //   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring]
+//   ROOM=3 node tools/pace.mjs …   ← a phone's park of three (full, and so a choosing who stays, from the fourth dinosaur)
 // The children:
 //   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
 //   casual    answers half of the wishes, after about 12 s; taps and plays in between
 //   ignoring  never answers a wish: taps dinosaurs, pours food on the ground, throws the ball
+// When the park is full and the bubbles ask who stays (#59), the keen and (half the time) the
+// casual child keep some on purpose; any free-play tap on one that asks keeps it too.
 // Targets (notes/game-loop.md, "Pace"): a session is 3–5 minutes and holds at least one
 // event; the first gift box in the first session; the second dinosaur in the second or third.
 import { createRequire } from 'node:module';
@@ -42,6 +45,7 @@ function installBot(P, minutes) {
     for (let i = 1; i <= S.rewards; i++) mark('gift box ' + i);
     // (counted in the save: from the fourth or fifth on, some of the family is out in the far meadow, #5)
     if (S.dinos.length > hatched) { hatched = S.dinos.length; mark('dinosaur ' + hatched + ' hatched'); }
+    if (G.keep?.on) { B.marks['park full: he chooses who stays'] ??= +(B.t / 60).toFixed(2); /* (not an event: it is not a reward) */ if (!B.keepOn) { B.keepOn = true; B.keepAt = B.t; } } else if (B.keepOn) { B.keepOn = false; B.log.push({ keep: +(B.t - B.keepAt).toFixed(1), at: +(B.t / 60).toFixed(2) }); }
     S.dinos.forEach((d, i) => { const a = G.actors.find((x) => x.data === d); if (!a) return; if (a.stage >= 1) mark('dinosaur ' + (i + 1) + ' is a kid'); if (a.stage >= 2) mark('dinosaur ' + (i + 1) + ' is adult'); });
     if (S.flowers > 0) mark('first pile scooped');
     for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: S.dinos.map((d) => d.sp + ':' + Math.round(d.xp) + (d.in ? '' : ':out')).join(' ') }); }
@@ -74,11 +78,13 @@ function installBot(P, minutes) {
         else if (w.kind === 'teeth' || w.kind === 'trick') { G.select?.(a, true); if (G.openVisit() && G.visit.actor === a) { visitT = 0; if (w.kind === 'teeth') G.visit.takeBrush(); else G.visit.trick(w.item); } } // (the toothbrush: scrub, scrub; a trick: its picture)
         actT = 2; break;
       }
+      // the park is full (#59): the bubbles ask who stays; this child keeps the ones it fusses over, one by one
+      if (actT < 0 && G.keep?.on && G.keep.t > P.react && will(G.keep)) { const L = G.keep.left; if (L.length > 1) { G.keep.keep(pick(L)); actT = 1.5; } }
       if (actT < 0) actT = 1;
     }
     // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
     tapT -= dt;
-    if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
+    if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (G.keep?.asks(a)) G.keep.keep(a); /* (#59: any touch on one that asks keeps it, as in Game._up) */ else if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
     if (P.pour) { pourT -= dt; if (pourT < 0) { pourT = rnd(P.pour * 0.6, P.pour * 1.4); if (G.opened('toys') && Math.random() < 0.5) G.useItem('ball'); else if (G.opened('food')) G.useItem(pick(['meat', 'fish', 'fern', 'fruit'])); } }
   };
 }
@@ -90,7 +96,7 @@ for (const name of profilesArg.split(',')) {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20`, { waitUntil: 'load' });
+    await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20${process.env.ROOM ? '&room=' + process.env.ROOM : ''}`, { waitUntil: 'load' }); // (ROOM=3: a phone's park, full from the fourth dinosaur on)
     await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: 20 * 60000, polling: 1000 });
@@ -116,5 +122,5 @@ for (const k of keys) console.log(`| ${k} | ${results.map((r) => r.marks[k] ?? '
 console.log(`| longest stretch without an event (min) | ${results.map((r) => r.gap).join(' | ')} |`);
 console.log(`| 4-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
 console.log('');
-for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
+for (const r of results) for (const l of r.log) if (l.keep !== undefined) console.log(`${r.name} @${l.at} min: a choosing who stays ended after ${l.keep} s`); else console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }
