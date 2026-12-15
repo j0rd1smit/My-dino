@@ -260,7 +260,7 @@ export class Visit {
       if (f.t > 0.55) {
         f.t = 0;
         if (f.liked) { f.phase = 'bite'; f.biteT = 0.25; }
-        else { f.phase = 'no'; a.play('sniff', true); a.play('shakeNo'); const w = G.wishes.of(a); G.fx.bubble(a, w?.kind === 'food' ? w.icon : G.icon(a.spec.likes[0]), 3); }
+        else { f.phase = 'no'; a.play('sniff', true); a.play('shakeNo'); G.wishes.reveal(a); const w = G.wishes.of(a); G.fx.bubble(a, w?.kind === 'food' ? w.icon : G.icon(a.spec.likes[0]), 3); }
       }
     } else if (f.phase === 'bite') {
       f.mesh.position.lerp(mouth, Math.min(1, dt * 12));

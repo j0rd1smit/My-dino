@@ -110,6 +110,18 @@ check('food it does not eat is refused', await state('game.actors[0].data.xp ===
   await state('(game._clearHeld(), 1)');
 }
 
+// a species he has fed right a few times asks with an empty bowl; a wrong try shows the food after all
+await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.items.clear(), game.save.know = { [game.actors[0].data.sp]: 3 }, 1)');
+await wish('food');
+check('a species he knows asks with an empty bowl', await state('game.wishes.list[0].hidden === true && game.wishes.list[0].icon === game.icon("bowl")'));
+await state(`(game.hold(${JSON.stringify(bad)}), game.give(${JSON.stringify(bad)}, game.actors[0]))`);
+await until('game.wishes.list[0]?.hidden === false && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"');
+check('…a wrong try shows the food again', await state('game.wishes.list[0].icon === game.icon(game.wishes.list[0].item)'));
+await state('(game.items.clear(), game.hold(game.wishes.list[0].item), game.give(game.wishes.list[0].item, game.actors[0]))');
+await until('!game.wishes.of(game.actors[0])');
+check('…and the right food counts as knowing it', await state('game.save.know[game.actors[0].data.sp] === 4 && game.save.stars === window.__st + 1'));
+await state('(game.save.stars = window.__st, game.actors[0].data.xp = window.__xp, game.save.know = {}, game._updateMeter(), 1)');
+
 // food poured on the ground still fills the tummy, but the star is for giving it to the right one
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem(game.actors[0].spec.likes[0]))');
 await until('!game.wishes.of(game.actors[0])');
@@ -138,6 +150,15 @@ check('dress-up opens', await state('(game.hud._cat("dress"), game.mode)') === '
 await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
 await state('game.hud.closeTray()');
+// a wish for a certain piece: another piece does nothing for it, that piece is a star
+await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.save.open.dress = true, window.__st2 = game.save.stars, 1)');
+check('a dinosaur can wish for a hat it is not wearing', await state('(() => { const w = game.wishes.start(game.actors[0], "outfit"); return !!w && w.item !== "party" && w.icon === game.icons.outfit(w.item); })()'));
+const piece = await state('game.wishes.list[0].item'), other = await state('game.outfitsOwned.find((id) => id !== game.wishes.list[0].item && id !== "party")');
+await state(`(game.openDress(), game.wear(${JSON.stringify(other)}), 1)`);
+check('…another piece is not it', await state('game.wishes.list.length === 1'));
+await state(`(game.wear(${JSON.stringify(piece)}), 1)`);
+check('…that very piece is the wish done', await state('game.wishes.list.length === 0 && game.save.stars === window.__st2 + 1'), `(${piece})`);
+await state('(game.closeDress(), game.hud.closeTray(), game.save.stars = 0, game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), game._updateMeter(), 1)');
 
 // bubbles are chased and popped; a visit feeds one dinosaur by hand
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("bubbles"), window.__n = game.items.bubbles.length)');
@@ -243,9 +264,13 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
   const [x2, y2] = await freeNest();
   await page.mouse.move(x2, y2); await page.mouse.down();
-  await page.mouse.move(512, 740, { steps: 8 }); await page.waitForTimeout(300);
-  await page.mouse.up(); await page.waitForTimeout(200);
-  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
+  await page.mouse.move(512, 740, { steps: 8 });
+  // (on a slow machine the frame that notices "over the toy box" can be a while: wait for it, do not guess)
+  const over = await page.waitForFunction('document.getElementById("hud").dataset.carry === "over"', null, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+  await page.mouse.up();
+  const tidy = 'game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry';
+  await page.waitForFunction(tidy, null, { timeout: 8000, polling: 100 }).catch(() => {});
+  check('…or tidied away into the toy box', await state(tidy), `(over the box: ${over}, nests: ${await state('game.decor.count("nest")')}, carry: ${await state('document.getElementById("hud").dataset.carry ?? "-"')}, picked from ${Math.round(x2)},${Math.round(y2)})`);
 }
 
 await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
@@ -303,12 +328,15 @@ await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, 1)');
-check('two dinosaurs can squabble', await state('!!game.startSquabble(game.actors[0], game.actors[1]) && game.actors.every((a) => a.state === "tiff")'));
-const tiff = await state(`new Promise((done) => { const t0 = Date.now(); const i = setInterval(() => {
+// (at eight steps a frame on a slow machine a whole squabble can pass between two looks: real speed for this bit)
+check('two dinosaurs can squabble', await state('(window.__fast = game.fast, game.fast = 1, !!game.startSquabble(game.actors[0], game.actors[1])) && game.actors.every((a) => a.state === "tiff")'));
+const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = []; const i = setInterval(() => {
   const s = game.squabble;
-  if (!s || Date.now() - t0 > 40000) { clearInterval(i); done('over before a touch'); }
+  if (s && seen[seen.length - 1] !== s.phase) seen.push(s.phase);
+  if (!s || Date.now() - t0 > 60000) { clearInterval(i); done('over before a touch; phases seen: ' + seen.join(', ')); }
   else if (['grumble', 'bonk', 'sulk'].includes(s.phase) && game.fx.badges.length) { clearInterval(i); const ph = s.phase; game.actors[0].tap(); done(ph + ' → ' + s.phase); }
 }, 20); })`);
+await state('(game.fast = window.__fast, 1)');
 check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff})`);
 await until('!game.squabble');
 check('…and they are friends again', await state('game.actors.every((a) => !a.script && a.state !== "tiff" && !a.data.ouch) && game.save.stars > window.__st'));

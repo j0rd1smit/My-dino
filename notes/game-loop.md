@@ -51,7 +51,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | muddy *(to build)* | sponge | washes it | the mud dries and falls off |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |
-| outfit *(to build)* | a hat | dresses it in that hat | it forgets |
+| outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
 | favourite place *(to build)* | a decoration | puts that decoration in the park | it forgets |
 
 The director (`src/dino/wishes.js`; built for hungry, cuddle, play and sleepy — how it works in code: `architecture.md`, "Wishes and giving"):
@@ -96,9 +96,10 @@ job: the shovel flies it to the flower row, a flower pops up (the row is his rec
 at most, saved) and a star. The others sniff it and shake their heads. Nobody is ever dirty
 or sad about it; after 2½ minutes a dung beetle rolls it away. A switch for grown-ups.
 
-Later (not built): once he has fed a species right a few times, its hungry bubble shows an
-empty bowl instead of the food. Now he has to *know* that a T. rex eats meat. A wrong try
-shows the food again.
+**The empty bowl** (built). Once he has fed a species right three times by hand
+(`save.know`), its hungry bubble shows an empty bowl instead of the food. Now he has to
+*know* that a T. rex eats meat. A wrong try shows the food again, and a hungry dinosaur
+still hops when he takes the right food in his hand: two quiet clues, no dead end.
 
 ## Rewards: three currencies, three meanings
 

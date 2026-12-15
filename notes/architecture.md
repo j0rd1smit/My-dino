@@ -222,6 +222,10 @@ smaller visible side) on every resize, including `visualViewport` resizes when a
 address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not write plain
 `vmin` / `vh` in the stylesheet.
 
+Trays (`.tray`) **wrap** into a second or third row when their pictures do not fit; nothing
+scrolls sideways and nothing is ever off-screen (a toddler does not look for what he cannot
+see). 19 dress-up pictures are two rows on a tablet and four on a phone held upright.
+
 ## Camera: overview, zoom, close-ups (`src/world/world.js`)
 
 - `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
@@ -299,7 +303,12 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 `wishes.update(dt)`.
 
 - A wish is `{ kind, item, actor, icon, age, ttl }`. Kinds: `food` (item = a food it likes),
-  `cuddle`, `play` (item = a toy from the toy box), `sleepy`. The bubble is an ordinary
+  `cuddle`, `play` (item = a toy from the toy box), `sleepy`, `outfit` (item = a piece from the
+  dress-up box it is not wearing; about one wish in six once dress-up is open; `Game.wear`
+  fulfils it, and `openDress` goes to the wisher first). A food wish for a species with
+  `save.know[sp] >= KNOW_AFTER` (3) is `hidden`: its icon is the empty bowl until
+  `wishes.reveal(actor)` (called where food is refused) swaps the food back in. `know` goes
+  up by one for every food wish answered by hand. The bubble is an ordinary
   `fx.bubble` with a very long life that the director re-creates whenever no other bubble is
   over that head (a "no, I eat this" bubble may cover it for three seconds) and removes while
   the dinosaur sleeps, squabbles, is sore, or a scene has the stage.

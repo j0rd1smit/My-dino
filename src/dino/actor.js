@@ -655,6 +655,7 @@ export class Actor {
       }
       case 'refuse':
         if (!this.emote) { // "no thank you – I eat this"
+          G.wishes.reveal(this); // (an empty bowl now shows the food)
           const w = G.wishes.of(this);
           G.fx.bubble(this, w?.kind === 'food' ? w.icon : G.icon(this.spec.likes[0]), 3.2);
           if (this.sniffed?.forActor === this) { this.sniffed.forActor = null; this.sniffed.waitT = 9; G.speech.say(t('not_eat', { name: dinoText(this.data.sp).say })); } // somebody else may have it – in a moment

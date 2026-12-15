@@ -11,12 +11,13 @@
 //  - the youngest dinosaur asks most often: babies need more care, and raising
 //    the baby is how the next egg is earned.
 //
-// Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy
+// Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
 // Who fulfils them:
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
 //   play    the toys in world/items.js and Actor (kick, pop, fetch, bounce)
 //   sleepy  Game.setNight
+//   outfit  Game.wear
 import { t, dinoText } from '../engine/i18n.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -34,6 +35,11 @@ const INTRO = [['food', 'food'], ['toys', 'play'], ['visit', 'cuddle']];
 const INTRO_TIME = 40;
 /** Seconds of play after which a button is there whatever happened (never stuck on a step). */
 const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420, place: 600 };
+/**
+ * Right meals by hand after which a species' hungry bubble shows an empty bowl instead of its
+ * food: from "copy the picture" to "I know what a T. rex eats". A wrong try shows the food again.
+ */
+export const KNOW_AFTER = 3;
 /** Toys a dinosaur can wish for (if they are in the toy box). */
 const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline'];
 
@@ -67,6 +73,13 @@ export class Wishes {
     if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
     if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240;
     return false;
+  }
+
+  /** Hats, glasses and neck pieces from the dress-up box that this dinosaur is not wearing. */
+  _outfits(actor) {
+    const G = this.game, o = actor.data.outfit ?? {};
+    if (!G.opened('dress')) return [];
+    return G.outfitsOwned.filter((id) => o.hat !== id && o.eyes !== id && o.neck !== id);
   }
 
   _toys() { return this.game.toysOwned.filter((t) => WISH_TOYS.includes(t)); }
@@ -132,6 +145,7 @@ export class Wishes {
     // mostly what it needs most, sometimes something else: no two days alike
     let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
     if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
+    else if (a.lastWish !== 'outfit' && this._outfits(a).length && Math.random() < 0.16) kind = 'outfit'; // "I want that hat" (now and then)
     return this.start(a, kind);
   }
 
@@ -141,11 +155,14 @@ export class Wishes {
     if (this.of(actor)) return null;
     if (kind === 'food') item ??= Math.random() < 0.7 ? actor.spec.likes[0] : pick(actor.spec.likes); // mostly its favourite: "a T. rex eats meat"
     if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
-    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : G.icon(item);
+    if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
+    // a species he has fed right a few times asks with an empty bowl: he knows what it eats (a wrong try shows the food again)
+    const hidden = kind === 'food' && (G.save.know?.[actor.data.sp] ?? 0) >= KNOW_AFTER;
+    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'outfit' ? G.icons.outfit(item) : hidden ? G.icon('bowl') : G.icon(item);
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
-    const w = { kind, item, actor, icon, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
+    const w = { kind, item, actor, icon, hidden, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
     actor.lastWish = kind;
     this.gap = rand(20, 40); // the second thing never comes right on top of the first
@@ -163,8 +180,8 @@ export class Wishes {
       return;
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else a.play('yawn');
-    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : 'food', a);
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else a.play('yawn');
+    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'outfit' ? 'dress' : 'food', a);
   }
 
   /**
@@ -174,7 +191,7 @@ export class Wishes {
   did(actor, kind, item = null) {
     const w = this.of(actor);
     if (!w || w.kind !== kind) return false;
-    if (kind === 'play' && item && w.item !== item) return false;
+    if ((kind === 'play' || kind === 'outfit') && item && w.item !== item) return false;
     this._end(w, true);
     return true;
   }
@@ -184,6 +201,14 @@ export class Wishes {
     const w = this.list.find((x) => x.kind === 'play' && x.item === item && !x.given);
     if (w) w.given = true;
     return w?.actor ?? null;
+  }
+
+  /** A wrong try at an empty-bowl wish: the bubble shows the food after all (no dead end). */
+  reveal(actor) {
+    const w = this.of(actor);
+    if (!w?.hidden) return;
+    w.hidden = false; w.icon = this.game.icon(w.item);
+    this.game.fx.clearBubble(actor); w.bubble = null;
   }
 
   /** It got what it wanted without the child working it out (food it found on the ground): no reward, no fuss. */
@@ -206,11 +231,12 @@ export class Wishes {
     G.fx.clearBubble(a);
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly
-    if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play') N.fun = 1;
+    if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play' || w.kind === 'outfit') N.fun = 1;
     if (byChild) {
       this.done++;
       if (w.kind === 'cuddle') G._tip('cuddle');
       G.save.wishes = (G.save.wishes ?? 0) + 1;
+      if (w.kind === 'food') { const k = (G.save.know ??= {}); k[a.data.sp] = Math.min(99, (k[a.data.sp] ?? 0) + 1); } // (by hand, for a wish: that is knowing)
       G.fx.stars(a.centre(), 7);
       G.audio.sfx('heart');
       if (!a.asleep && !a.frozen) a.play('cheer');

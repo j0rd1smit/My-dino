@@ -74,9 +74,9 @@ svg { width: 100%; height: 100%; display: block; }
 .tray {
   flex: 0 1 auto; min-width: 0; display: flex; gap: calc(var(--gap) * .8); padding: calc(var(--pad) * .55);
   background: #ffffffcc; border-radius: calc(var(--btn) * .42); box-shadow: 0 calc(1 * var(--vmin)) calc(3 * var(--vmin)) #00000030;
-  overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; pointer-events: auto;
+  /* many pictures make a second row (or a third on a narrow phone): nothing is ever off-screen, nothing scrolls */
+  flex-wrap: wrap; justify-content: center; align-content: flex-end; touch-action: none; pointer-events: auto;
 }
-.tray::-webkit-scrollbar { display: none; }
 .tray.hidden { display: none; }
 /* while a tray is open the bar shows only its own button (tap it again to go back) */
 #hud[data-open] .cat:not(.on) { display: none; }
@@ -87,7 +87,7 @@ svg { width: 100%; height: 100%; display: block; }
 .tray .item {
   flex: 0 0 auto; width: calc(var(--btn) * .86); height: calc(var(--btn) * .86); border-radius: 26%;
   background: linear-gradient(#fff, #e9f1fb); border: 3px solid #d7e2f1; display: grid; place-items: center;
-  box-shadow: 0 calc(.4 * var(--vmin)) 0 #00000022; pointer-events: auto; touch-action: pan-x;
+  box-shadow: 0 calc(.4 * var(--vmin)) 0 #00000022; pointer-events: auto; touch-action: none;
 }
 .tray .item canvas { width: 88%; height: 88%; pointer-events: none; }
 .tray .item svg { width: 58%; height: 58%; pointer-events: none; }

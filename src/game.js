@@ -833,7 +833,7 @@ export class Game {
   hint(need, actor = null) {
     if (this.mode !== 'play') return;
     if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true); return; } // "stroke me": the hand shows where
-    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : null;
+    const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'dress' ? 'dress' : null;
     if (!cat) return;
     this.hud.nudge(cat);
     if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
@@ -846,7 +846,8 @@ export class Game {
   openDress() {
     const awake = this.actors.filter((a) => !a.asleep);
     if (!awake.length) return false;
-    const a = this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
+    // whoever wishes for a hat goes first; else the one touched last; else whoever stands nearest the child
+    const a = awake.find((x) => this.wishes.of(x)?.kind === 'outfit') ?? (this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b)));
     this.setMode('dress');
     this._dressTarget(a);
     return true;
@@ -907,7 +908,8 @@ export class Game {
     this.fx.sparkle(p, 8, 0.5); this.fx.puff(p, 4, 0xffffff, 0.5);
     this.audio.sfx('dress');
     a.play(pick(['giggle', 'cheer', 'hop', 'spin']), true);
-    if (id !== 'none') a.reward('dress', 1, 40);
+    const on = id !== 'none' && o[OUTFITS[id].slot] === id;
+    if (!(on && this.wishes.did(a, 'outfit', id)) && id !== 'none') a.reward('dress', 1, 40); // (the very hat it wished for: a star from the wish)
     this.hud.refreshDress();
     this.persistSoon();
   }

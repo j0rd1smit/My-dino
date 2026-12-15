@@ -14,7 +14,8 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | 8 species, baby → kid → adult | yes | T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor, Spinosaurus |
 | Touch, stroke, lead them with a finger, call them | yes | megaphone button; shouting works if a grown-up switches the microphone on |
 | Food: meat, fish, fern, fruit | yes | tap a food: it is in his hand; touch the dinosaur that gets it (or drag it there). Wrong dinosaur: a "no", and the food can be picked up again |
-| Wishes: a dinosaur asks for one thing with a picture | yes | hungry (its food), stroke me (a hand on a happy head), a toy, sleepy (moon). One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves. The voice helps: "Who is it for?", "Rex likes that!", "Rex does not eat that." |
+| Wishes: a dinosaur asks for one thing with a picture | yes | hungry (its food), stroke me (a hand on a happy head), a toy, sleepy (moon). Later also *a certain hat* from the dress-up box. One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves. The voice helps: "Who is it for?", "Rex likes that!", "Rex does not eat that." |
+| Hungry without the answer | yes | after three right meals by hand a species asks with an **empty bowl**: he has to know what it eats. A wrong try shows the food again (and the dinosaur still hops when he picks up the right food) |
 | Poop to scoop | yes | now and then after a meal a dinosaur leaves a little pile. A tap: a shovel carries it to the back of the park, a flower grows there (up to 14, they stay) and it is a star. Left alone, a dung beetle rolls it away after a few minutes. Starts after his fourth wish; grown-ups can switch it off |
 | Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
@@ -66,7 +67,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (66 steps), old
+Checked by machine on every push: the code loads, a full play-through works (77 steps), old
 saves still open, English and Dutch are complete. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.
 
