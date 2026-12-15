@@ -179,3 +179,10 @@ over. Decisions that came out of it:
   at once: a trampoline (they queue up, bounce five times, big ones shake the ground) and a
   stick (one runs for it, carries it back in its mouth and drops it at the child's side;
   tap the stick to throw it again).
+- **Decorations go where you put them, and there can be several.** Tap a picture in the
+  place tray: one more appears on the rim. Drag the picture into the park, or drag a
+  decoration that already stands there: it goes where the finger lets go, anywhere in or
+  around the paddock; dinosaurs walk around it. While one is carried, the buttons make way
+  for a toy box: let go over it and the decoration is tidied away. Three of a kind at most;
+  a fourth tap moves the oldest. (Save format 3; old parks keep their decorations in place.)
+

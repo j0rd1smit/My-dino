@@ -1,7 +1,9 @@
-// Decorations: things the child can put in the park (and take away again) from
-// the "place" tray. Each one has its own fixed spot on the rim of the paddock,
-// so there is nothing to aim or arrange – tap the picture and it is there.
-// Tapping a decoration in the park makes it do its little trick.
+// Decorations: things the child can put in the park from the "place" tray.
+// Tap a picture and one more of it appears at a free spot on the rim (nothing to
+// aim); drag the picture, or a decoration that already stands in the park, and
+// it goes exactly where the finger lets go. Dragged onto the toy box at the
+// bottom of the screen it is tidied away. A tap on a decoration in the park
+// makes it do its little trick.
 import * as THREE from '../three.js';
 
 const V3 = THREE.Vector3;
@@ -180,6 +182,13 @@ const BUILD = {
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
 export const STARTER_DECOR = ['balloons', 'nest'];
+/** How many copies of one decoration, and how many decorations in all, the park holds. */
+export const MAX_COPIES = 3, MAX_DECOR = 16;
+/** How much room a decoration takes on the ground (dinosaurs walk around it). */
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75 };
+/** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
+const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
+const FRONT = 0.9; // but not in front of it, where presents are opened
 
 export function makeDecor(id) {
   const g = BUILD[id]?.() ?? new THREE.Group();
@@ -192,93 +201,168 @@ export class Decor {
   constructor(game) {
     this.game = game;
     this.group = game.world.decor;
-    this.items = new Map(); // id → { obj, pos, pop, wob }
+    this.list = []; // { id, obj, pos, u, v, far, low, solid, pop, wob, wobT, held, lift }
   }
 
-  has(id) { return this.items.has(id); }
+  count(id) { let n = 0; for (const it of this.list) if (it.id === id) n++; return n; }
+  has(id) { return this.count(id) > 0; }
 
-  /** Where decoration `id` stands for the current paddock size. */
-  spot(id, out = new V3()) {
-    const b = this.game.world.bounds;
-    const obj = this.items.get(id)?.obj;
-    if (obj?.userData.far) return out.set(0, 0, -(b.rz + 3.2));
-    const rim = DECOR_IDS.filter((d) => d !== 'rainbow');
-    const i = rim.indexOf(id), n = rim.length;
-    // spread over the back arc, alternating left / right of centre so neighbours differ
-    const order = [3, 4, 2, 5, 1, 6, 0, 7];
-    const th = ((18 + (order[i % order.length] / (n - 1)) * 144) * Math.PI) / 180;
-    const m = obj?.userData.low ? 1.25 : 0.95;
-    return out.set(Math.cos(th) * (b.rx + m), 0, -Math.sin(th) * (b.rz + m));
-  }
+  /** What goes into the save. */
+  toSave() { return this.list.map((it) => ({ id: it.id, u: +it.u.toFixed(3), v: +it.v.toFixed(3) })); }
 
-  /** Make the placed set equal to `ids` (no fanfare; used at load). */
-  sync(ids) {
-    for (const id of [...this.items.keys()]) if (!ids.includes(id)) this._remove(id);
-    for (const id of ids) if (BUILD[id] && !this.items.has(id)) this._add(id, false);
+  /** Rebuild from the save (no fanfare). */
+  load(arr) {
+    for (const it of [...this.list]) this._drop(it);
+    for (const d of arr) {
+      if (!BUILD[d.id] || this.list.length >= MAX_DECOR || this.count(d.id) >= MAX_COPIES) continue;
+      this._make(d.id, d.u, d.v, false);
+    }
     this.layout(true);
   }
 
-  _add(id, animate) {
+  _make(id, u, v, animate) {
     const obj = makeDecor(id);
-    const it = { obj, pos: new V3(), pop: animate ? 0.01 : 1, wob: animate ? 1 : 0, wobT: 0 };
-    this.items.set(id, it);
+    const far = !!obj.userData.far, low = !!obj.userData.low;
+    const it = { id, obj, pos: new V3(), u: 0, v: 0, far, low, solid: SOLID[id] ?? 0, pop: animate ? 0.01 : 1, wob: animate ? 1 : 0, wobT: 0, held: false, lift: 0 };
+    this._setUV(it, u, v);
+    this.list.push(it);
     this.group.add(obj);
-    this.spot(id, it.pos);
+    this._place(it);
     obj.position.copy(it.pos);
-    obj.rotation.y = obj.userData.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z) * 0.5; // turn a little towards the middle
+    this._turn(it);
     return it;
   }
 
-  _remove(id) {
-    const it = this.items.get(id);
-    if (!it) return;
+  _drop(it) {
     this.group.remove(it.obj);
     it.obj.traverse((c) => c.geometry?.dispose());
-    this.items.delete(id);
+    this.list.splice(this.list.indexOf(it), 1);
   }
 
-  /** Tray button: put it in the park, or take it away again. Returns true if it is now placed. */
-  toggle(id) {
-    const G = this.game;
-    if (this.items.has(id)) {
-      const p = this.items.get(id).pos.clone().setY(0.6);
-      G.fx.puff(p, 8);
-      G.audio.sfx('poof');
-      this._remove(id);
-      return false;
+  /** Keep a wanted spot inside the area where decorations may stand. */
+  _setUV(it, u, v) {
+    if (it.far) { it.u = 0; it.v = -2; return; }
+    if (!Number.isFinite(u) || !Number.isFinite(v)) { u = 0; v = -1.2; }
+    const k = Math.hypot(u, v);
+    if (k > REACH) { u *= REACH / k; v *= REACH / k; }
+    it.u = u; it.v = Math.min(FRONT, v);
+  }
+
+  _place(it) {
+    const b = this.game.world.bounds;
+    if (it.far) it.pos.set(0, 0, -(b.rz + 3.2));
+    else it.pos.set(it.u * b.rx, 0, it.v * b.rz);
+  }
+
+  _turn(it) { it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; } // a little towards the middle
+
+  /** A free place on the rim at the back or the sides: where a decoration goes when nobody says where. */
+  _freeSpot() {
+    const b = this.game.world.bounds;
+    let best = [0, -1.2], bd = -1;
+    for (let i = 0; i < 13; i++) {
+      const th = ((12 + i * 13) * Math.PI) / 180;
+      const u = Math.cos(th) * (1 + 0.95 / b.rx), v = -Math.sin(th) * (1 + 0.95 / b.rz);
+      let d = 1e9;
+      for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
+      d -= Math.abs(i - 6) * 0.05; // all else equal: nearer the middle
+      if (d > bd) { bd = d; best = [u, v]; }
     }
-    const it = this._add(id, true);
+    return best;
+  }
+
+  /**
+   * Put one (more) of `id` in the park. ground = where on the ground (null: a free rim spot).
+   * When the park is full, the oldest copy of this kind moves there instead: never a "no".
+   */
+  add(id, ground = null) {
+    const G = this.game, b = G.world.bounds;
+    if (!BUILD[id]) return null;
+    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : this._freeSpot();
+    const far = id === 'rainbow';
+    let it = null;
+    if ((far && this.has(id)) || this.count(id) >= MAX_COPIES || this.list.length >= MAX_DECOR) {
+      it = this.list.find((o) => o.id === id) ?? null;
+      if (!it) { this._drop(this.list.find((o) => !o.far) ?? this.list[0]); }
+      else if (far) { this.poke(it); return it; }
+      else { // the oldest one hops over (and becomes the newest)
+        G.fx.puff(it.pos.clone().setY(0.6), 5);
+        this.list.splice(this.list.indexOf(it), 1); this.list.push(it);
+        this._setUV(it, u, v); this._place(it);
+        it.obj.position.copy(it.pos); it.pop = 0.01; it.wob = 1;
+      }
+    }
+    if (!it) it = this._make(id, u, v, true);
+    this._turn(it);
     const p = it.pos.clone().setY(0.8);
     G.fx.puff(p, 6); G.fx.stars(p, 6);
     G.audio.sfx('plop'); G.audio.sfx('star', { delay: 0.15 });
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = it.pos; a.lookTime = 3; }
+    return it;
+  }
+
+  /** Tidy one away. */
+  remove(it) {
+    const G = this.game;
+    if (!this.list.includes(it)) return;
+    G.fx.puff(it.obj.position.clone().setY(0.6), 8);
+    G.audio.sfx('poof');
+    this._drop(it);
+  }
+
+  // ------------------------------------------------------------ dragging
+  /** A finger picked this one up. */
+  grab(it) { if (it.far) return false; it.held = true; it.wob = 0.6; this.game.audio.sfx('pop', { gain: 0.5 }); return true; }
+
+  /** …and carries it over the ground. away = it hovers over the toy box (it will be tidied away). */
+  carry(it, ground, away = false) {
+    const b = this.game.world.bounds;
+    this._setUV(it, ground.x / b.rx, ground.z / b.rz);
+    this._place(it);
+    it.away = away;
+  }
+
+  /** The finger let go. */
+  release(it) {
+    const G = this.game;
+    it.held = false;
+    if (it.away) { this.remove(it); return false; }
+    this._turn(it);
+    it.wob = 0.8;
+    G.audio.sfx('plop');
+    G.fx.puff(it.pos.clone().setY(0.15), 5);
     return true;
   }
 
   /** Paddock changed size: decorations slide to their new spots. */
   layout(instant = false) {
-    for (const [id, it] of this.items) { this.spot(id, it.pos); if (instant) it.obj.position.copy(it.pos); }
+    for (const it of this.list) { this._place(it); if (instant) it.obj.position.copy(it.pos); }
   }
 
-  /** Ray pick for taps. Returns the id or null. */
+  /** Ray pick for touches. Returns the decoration or null. */
   pick(ray) {
     let best = null, bt = 1e9;
-    for (const [id, it] of this.items) {
-      if (it.obj.userData.far) continue;
-      const c = _v.copy(it.pos).setY(it.obj.userData.low ? 0.1 : 0.7);
-      const r = it.obj.userData.low ? 0.9 : 0.75;
+    for (const it of this.list) {
+      if (it.far) continue;
+      const c = _v.copy(it.pos).setY(it.low ? 0.1 : 0.7);
+      const r = it.low ? 0.9 : 0.75;
       _w.subVectors(c, ray.origin);
       const t = _w.dot(ray.direction);
       if (t < 0) continue;
-      if (_w.lengthSq() - t * t < r * r && t < bt) { bt = t; best = id; }
+      if (_w.lengthSq() - t * t < r * r && t < bt) { bt = t; best = it; }
     }
     return best;
   }
 
+  /** One to go and look at (for a curious dinosaur). */
+  random() {
+    const c = this.list.filter((it) => !it.far && !it.held);
+    return c.length ? c[Math.floor(Math.random() * c.length)] : null;
+  }
+
   /** A finger (or a curious nose) touched a decoration. */
-  poke(id) {
-    const it = this.items.get(id);
-    if (!it) return;
+  poke(it) {
+    if (!it || !this.list.includes(it)) return;
     const G = this.game, kind = it.obj.userData.poke;
     const top = it.pos.clone().setY(1.2);
     it.wob = 1;
@@ -291,13 +375,16 @@ export class Decor {
   }
 
   update(dt, time) {
-    for (const it of this.items.values()) {
+    for (const it of this.list) {
       const o = it.obj;
-      it.pop += (1 - it.pop) * Math.min(1, dt * 9);
+      it.pop += ((it.away ? 0.5 : 1) - it.pop) * Math.min(1, dt * 9);
       it.wob *= Math.exp(-dt * 3);
       it.wobT += dt;
-      o.position.lerp(it.pos, Math.min(1, dt * 3));
-      const sq = 1 + Math.sin(it.wobT * 16) * it.wob * 0.12;
+      it.lift += ((it.held ? 0.45 : 0) - it.lift) * Math.min(1, dt * 10);
+      const k = Math.min(1, dt * (it.held ? 18 : 3));
+      o.position.x += (it.pos.x - o.position.x) * k; o.position.z += (it.pos.z - o.position.z) * k;
+      o.position.y = it.lift;
+      const sq = 1 + Math.sin(it.wobT * 16) * (it.wob + (it.held ? 0.25 : 0)) * 0.12;
       o.scale.set(it.pop / Math.sqrt(sq), it.pop * sq, it.pop / Math.sqrt(sq));
       o.userData.tick?.(o, time, dt);
     }

@@ -299,6 +299,7 @@ export class Actor {
         d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z) - o.sepR - o.sepOff);
       }
       for (const o of G.obstacles ?? []) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius);
+      for (const o of G.decor?.list ?? []) if (o.solid) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.solid);
       const Z = G.zone;
       if (Z) { // not into the camera's view of a close-up
         const ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez || 1;
@@ -357,7 +358,7 @@ export class Actor {
     tramp.user = this;
     this.toy = tramp;
     this.lookTarget = tramp.pos; this.lookTime = 3;
-    this.goTo(tramp.pos, { run: true, arrive: 0.15, state: 'tobounce', then: () => {
+    this.goTo(tramp.pos, { run: true, arrive: 0.45, state: 'tobounce', then: () => {
       if (tramp.gone || tramp.user !== this) { this.setState('idle'); this.idleFor = 0.5; return; }
       this.setState('bounce'); this.bounces = 0; this.bounceT = 0;
       this.say('happy');
@@ -392,15 +393,19 @@ export class Actor {
   /** Wander over to one of the decorations, sniff it and set it off. Returns false if there is none. */
   _goDecor() {
     const D = this.game.decor;
-    const ids = D ? [...D.items.keys()].filter((id) => !D.items.get(id).obj.userData.far) : [];
-    if (!ids.length) return false;
-    const id = pick(ids), it = D.items.get(id);
+    const it = D?.random();
+    if (!it) return false;
     this.lookTarget = it.pos; this.lookTime = 6;
-    this.goTo(it.pos, { arrive: 0.35, then: () => {
+    // stop with the nose at it, not the tummy in it
+    const dir = new V3(this.pos.x - it.pos.x, 0, this.pos.z - it.pos.z);
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+    dir.normalize();
+    const p = it.pos.clone().addScaledVector(dir, it.solid + this.reach * 0.8 + 0.1);
+    this.goTo(p, { arrive: 0.3, then: () => {
       this.facePoint(it.pos);
       this.setState('idle'); this.idleFor = 2.8;
       this.play('sniff'); this.play(pick(['hop', 'giggle', 'cheer']));
-      if (D.has(id)) D.poke(id);
+      D.poke(it);
       this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.1);
     } });
     return true;
@@ -691,6 +696,12 @@ export class Actor {
     for (const o of G.obstacles ?? []) { // presents waiting in the park: walk around them
       const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
       const d = Math.hypot(dx, dz), min = this.radius * 0.7 + o.radius;
+      if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
+    }
+    for (const o of G.decor?.list ?? []) { // decorations stand where they were put: walk round them
+      if (!o.solid || o.held) continue;
+      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz), min = this.radius * 0.6 + o.solid;
       if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
     }
     for (const o of G.items.tramps) { // walk round the trampoline unless it is your turn

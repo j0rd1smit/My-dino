@@ -352,12 +352,33 @@ export class Items {
     this.sticks = [];
   }
 
+  /**
+   * Move a wanted spot out of things that stand in the park (a waiting present, decorations,
+   * the trampoline), so whatever lands there can be reached by a dinosaur.
+   */
+  clearSpot(p, r = 0.3, margin = 0.7) {
+    const G = this.game;
+    const solids = [...(G.obstacles ?? []), ...(G.decor?.list ?? []).filter((d) => d.solid).map((d) => ({ pos: d.pos, radius: d.solid })), ...this.tramps.filter((t) => !t.gone)];
+    for (let i = 0; i < 3; i++) {
+      for (const o of solids) {
+        let dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz);
+        const min = o.radius + r + 0.35;
+        if (d >= min) continue;
+        if (d < 1e-3) { dx = 0; dz = -1; d = 1; }
+        p.x = o.pos.x + (dx / d) * min; p.z = o.pos.z + (dz / d) * min;
+      }
+      G.world.clamp(p, margin);
+    }
+    return p;
+  }
+
   /** Put the trampoline down (there is only one: a second tap moves it). */
   spawnTrampoline(pos = null) {
     const w = this.game.world;
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.4, w.bounds.rx * 0.4), 0, rand(-w.bounds.rz * 0.3, w.bounds.rz * 0.3));
-    w.clamp(p, 1.1);
     for (const t of this.tramps) t.remove();
+    this.tramps = [];
+    this.clearSpot(p, 0.85, 1.1);
     this.tramps = [new Trampoline(this, p)];
     this._wake(0.4, 1.4);
     return this.tramps[0];
@@ -367,7 +388,7 @@ export class Items {
   spawnStick(pos = null) {
     const w = this.game.world;
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.6, w.bounds.rx * 0.6), 0, rand(-w.bounds.rz * 0.6, w.bounds.rz * 0.2));
-    w.clamp(p, 0.8);
+    this.clearSpot(p, 0.3, 0.8);
     if (this.sticks.length) this.sticks[0].throwTo(p); else this.sticks.push(new Stick(this, p));
     for (const a of this.game.actors) if (!a.busy) { a.lookTarget = this.sticks[0].pos; a.lookTime = 3; }
     this._wake(0.9, 1.5);
@@ -393,7 +414,7 @@ export class Items {
   spawnFood(type, pos = null) {
     const w = this.game.world;
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.5, w.bounds.rx * 0.5), 0, rand(-w.bounds.rz * 0.1, w.bounds.rz * 0.6));
-    w.clamp(p, 0.7);
+    this.clearSpot(p, 0.3, 0.7);
     if (this.foods.length >= 6) { const old = this.foods.find((f) => !f.claimedBy) ?? this.foods[0]; old.consume(); }
     const f = new Food(this, type, p);
     this.foods.push(f);

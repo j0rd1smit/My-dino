@@ -82,10 +82,10 @@ and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, 
 - One dinosaur per species (8 today). `save.dinos[].in` is reserved for a future
   "who is in the park" toggle.
 
-## Save format (version 1, localStorage key `my-dino-save-v1`)
+## Save format (version 3, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 2, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: ['balloons', …],
+{ v: 3, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
   tips: { food, toys, present }, theme, night,
   settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
   dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
@@ -125,16 +125,20 @@ file to its `CORE` list) to force a clean switch.
 
 ## Decorations (`src/world/decor.js`)
 
-- `BUILD[id]()` returns a small group built from primitives; `userData.low` (pond: lies flat,
-  sits further out), `userData.far` (rainbow: stands behind the park, not tappable),
-  `userData.poke` (which reaction a tap sets off: pop / splash / petals / spin / sparkle /
-  wobble) and `userData.tick(obj, time, dt)` (idle animation, called from `Decor.update()`).
-- `Decor` owns the placed set: `sync(ids)` at load, `toggle(id)` from the tray
-  (`Game.usePlace`), `layout()` after the paddock changed, `pick(ray)` / `poke(id)` for taps,
-  `spot(id)` for where it stands. `save.decor` is the list of placed ids; what is *owned* is
-  `STARTER_DECOR` plus whatever is in `save.unlocked`.
-- To add one: write a builder in `BUILD` (set `userData.poke`), and put its id in
-  `UNLOCK_ORDER` in `game.js`. The tray picture is generated.
+`BUILD[id]()` makes a Group standing on y = 0 (`userData.tick` animates it, `userData.poke`
+names its trick, `far` = stands behind the park, `low` = flat). `Decor.list` holds the placed
+ones: `{ id, obj, pos, u, v, solid, held, … }`. Positions are stored as fractions of the
+paddock (`u = x / rx`, `v = z / rz`, up to 1.3 out, not in front of the fence), so they keep
+their place when the paddock grows. Up to `MAX_COPIES` (3) of a kind, `MAX_DECOR` (16) in
+all; when full, the oldest copy moves instead (never a "no").
+
+- tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
+- finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`
+  (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),
+  where the toy box shows (`hud.setCarrying`), it is removed.
+- `solid` > 0: dinosaurs walk around it (`Actor._move`), dropped things avoid it
+  (`Items.clearSpot`), `_goDecor` stops with the nose at it.
+- every change → `Game._decorChanged()` → `save.decor = decor.toSave()`.
 
 ## Deployment
 

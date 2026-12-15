@@ -78,7 +78,7 @@ check('…and the visit ends', await state('game.mode === "play" && !game.actors
 
 // new toys: trampoline and fetching stick (they come out of gift boxes)
 await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
-await until('game.actors[0].state === "bounce"');
+await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
 check('the trampoline is bounced on', true);
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');
 await until('game.items.sticks[0]?.carrier === game.actors[0]');
@@ -98,16 +98,30 @@ await state('game.setNight(false)');
 await until('game.actors[0].state !== "sleep"');
 check('dinosaur wakes in the morning', true);
 
-// decorations: balloons are there from the start, the nest can be put in and taken out again
+// decorations: balloons are there from the start; more can be added, moved with a finger and tidied away
 check('park starts with balloons', await state('game.decor.has("balloons") && !game.decor.has("nest")'));
-await state('(game.hud._cat("place"), 1)'); await page.waitForTimeout(300);
-const thumbs = await state('document.querySelectorAll(".tray .item").length');
+const thumbs = await state('(game.hud._cat("place"), game.hud.tray.querySelectorAll(".item").length)');
 await state('game.usePlace("nest")');
-check('a decoration can be put in the park', await state('game.decor.has("nest") && game.save.decor.includes("nest")'), `(${thumbs} pictures in the tray)`);
-await state('(game.decor.poke("balloons"), game.decor.poke("nest"), game.hud.closeTray(), 1)'); await page.waitForTimeout(500);
-await state('game.usePlace("nest")');
-check('…and taken out again', await state('!game.decor.has("nest") && !game.save.decor.includes("nest")'));
-await state('game.usePlace("nest")');
+check('a decoration can be put in the park', await state('game.decor.count("nest") === 1 && game.save.decor.some((d) => d.id === "nest")'), `(${thumbs} pictures in the tray)`);
+await state('(game.usePlace("nest"), game.usePlace("nest"), game.usePlace("nest"))');
+check('…up to three of a kind', await state('game.decor.count("nest")') === 3);
+await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.world.resetZoom(), 1)'); await page.waitForTimeout(600);
+{ // drag one nest to the middle of the park, then another one onto the toy box
+  // (the nests furthest to the side: a touch behind a waiting present would open the present instead)
+  const at = (i) => state(`(() => { const it = game.decor.list.filter((d) => d.id === "nest").sort((p, q) => Math.abs(q.u) - Math.abs(p.u) || p.v - q.v)[${i}]; const p = it.pos.clone().setY(0.4).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight, it.u, it.v]; })()`);
+  const [x, y, u0, v0] = await at(0);
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300);
+  check('a decoration is picked up by dragging', await state('document.getElementById("hud").dataset.carry === "1"'));
+  await page.mouse.up(); await page.waitForTimeout(200);
+  const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
+  check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
+  const [x2, y2] = await at(0);
+  await page.mouse.move(x2, y2); await page.mouse.down();
+  await page.mouse.move(512, 740, { steps: 8 }); await page.waitForTimeout(300);
+  await page.mouse.up(); await page.waitForTimeout(200);
+  check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
+}
 
 // a full star meter turns into a present that flies into the park; opening it starts a reward scene
 // (the play so far may already have earned one: then that present is the one we follow)

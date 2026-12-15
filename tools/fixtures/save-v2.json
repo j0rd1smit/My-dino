@@ -1,0 +1,16 @@
+{
+  "v": 2, "nextId": 7, "stars": 6, "rewards": 7,
+  "unlocked": ["cowboy", "flowerbed", "beach", "shades", "pinwheel", "scarf", "crown", "mushrooms"],
+  "decor": ["balloons", "pinwheel", "mushrooms", "rainbow"],
+  "tips": { "food": 3, "toys": 2, "present": 2 },
+  "theme": "valley", "night": true,
+  "pending": { "kind": "egg", "sp": ["spinosaurus", "parasaurolophus", "ankylosaurus"] },
+  "settings": { "lang": "en", "sound": true, "music": true, "voice": false, "mic": false },
+  "t": 1797600000000,
+  "dinos": [
+    { "id": 1, "sp": "stegosaurus", "seed": 4242, "xp": 96, "in": true, "outfit": { "hat": "crown", "eyes": null, "neck": "scarf" }, "needs": { "food": 0.8, "fun": 0.6, "love": 0.9 } },
+    { "id": 2, "sp": "trex", "seed": 90210, "xp": 35.5, "in": true, "outfit": { "hat": null, "eyes": "shades", "neck": null }, "needs": { "food": 0.4, "fun": 0.9, "love": 0.7 } },
+    { "id": 4, "sp": "velociraptor", "seed": 1234567, "xp": 19, "in": true, "outfit": { "hat": "party", "eyes": null, "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 } },
+    { "id": 6, "sp": "brachiosaurus", "seed": 777, "xp": 0, "in": true, "outfit": { "hat": null, "eyes": null, "neck": null }, "needs": { "food": 0.3, "fun": 0.6, "love": 0.8 } }
+  ]
+}

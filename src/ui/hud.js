@@ -7,7 +7,7 @@ import { OUTFITS } from '../dino/outfits.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
-import { transferLink, sanitize, decodeSave, clearSave, storeSave } from '../engine/save.js';
+import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -81,8 +81,10 @@ export class Hud {
     // a tap on the dimmed park around a sheet closes it (small hands miss the X)
     this.overlay.addEventListener('pointerdown', (e) => { this.albumIdle = 0; if (e.target === this.overlay) this.closeOverlay(); });
     this.tip = el('div', 'tip hidden');
+    // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
+    this.box = el('div', 'toybox', svgIcon('box'));
     this.bar.append(this.tray); // an open tray unfolds inside the bar, next to its button
-    root.append(this.top, this.bar, this.layer, this.flashEl, this.overlay, this.tip);
+    root.append(this.top, this.bar, this.layer, this.flashEl, this.box, this.overlay, this.tip);
     this._labels();
   }
 
@@ -201,7 +203,7 @@ export class Hud {
     if (cat === 'toys') for (const id of G.toysOwned) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music' });
     if (cat === 'place') {
       for (const id of G.themesOwned) add(id, I.theme(id), { on: id === G.world.themeId });
-      for (const id of G.decorOwned) add(id, I.decor(id), { on: G.decor.has(id) });
+      for (const id of G.decorOwned) add(id, I.decor(id), { drag: true }); // tap: one more on the rim · drag: put it right there
     }
     if (cat === 'visit') { // hand-feeding: every food, straight to the mouth
       const many = G.actors.filter((a) => !a.asleep).length > 1;
@@ -264,11 +266,17 @@ export class Hud {
       s.ghost?.remove();
       if (cancelled) return;
       const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
-      if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
+      if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
+      else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };
     btn.addEventListener('pointerup', (e) => end(e, false));
     btn.addEventListener('pointercancel', (e) => end(e, true));
     btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._use(id); } });
+  }
+
+  /** A decoration is in the child's hand (over = it hovers over the toy box). */
+  setCarrying(on, over = false) {
+    if (on) this.root.dataset.carry = over ? 'over' : '1'; else delete this.root.dataset.carry;
   }
 
   nudge(cat) {
@@ -543,7 +551,7 @@ export class Hud {
       try {
         const txt = (await f.text()).trim();
         const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
-        const data = m ? await decodeSave(m[1]) : sanitize(JSON.parse(txt));
+        const data = m ? await decodeSave(m[1]) : sanitize(migrate(JSON.parse(txt)));
         if (!data.dinos.length) throw new Error('empty');
         G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out
         storeSave(data);

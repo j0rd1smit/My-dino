@@ -113,7 +113,7 @@ export class Game {
     this.decor = new Decor(this);
     this.beds = new Beds(this);
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
-    this.decor.sync(save.decor.filter((id) => this.decorOwned.includes(id)));
+    this.decor.load(save.decor.filter((d) => this.decorOwned.includes(d.id)));
     if (this.night) { // everybody is already tucked up in their own bed
       this.beds.show(true, true);
       for (const a of this.actors) {
@@ -160,7 +160,13 @@ export class Game {
   setMode(mode) {
     this.mode = mode;
     this.hud.setMode(mode);
-    if (mode !== 'play' && mode !== 'visit') this.pointers.clear();
+    if (mode !== 'play' && mode !== 'visit') this._dropPointers();
+  }
+
+  /** Forget all fingers (a scene takes over); a decoration that was being carried is put down. */
+  _dropPointers() {
+    for (const P of this.pointers.values()) if (P.kind === 'decor' && P.dragging) { P.decor.away = false; this.decor.release(P.decor); this.hud.setCarrying(false); this.save.decor = this.decor.toSave(); }
+    this.pointers.clear();
   }
 
   /** Called once from the first tap on the start screen (unlocks sound). */
@@ -485,7 +491,7 @@ export class Game {
       this.setTheme(id);
       for (const a of this.actors) if (!a.asleep) { a.faceCamera(); a.play('cheer'); }
     } else if (DECOR_IDS.includes(id)) {
-      if (!this.decor.has(id)) { this.decor.toggle(id); this.save.decor = [...this.decor.items.keys()]; }
+      if (!this.decor.has(id)) { this.decor.add(id); this.save.decor = this.decor.toSave(); }
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
     } else if (TOY_IDS.includes(id)) { // a new toy: straight into the park, so it is clear what it does
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
@@ -512,12 +518,20 @@ export class Game {
   get toysOwned() { return TOY_IDS.filter((id) => STARTER_TOYS.includes(id) || this.save.unlocked.includes(id)); }
   get decorOwned() { return DECOR_IDS.filter((id) => STARTER_DECOR.includes(id) || this.save.unlocked.includes(id)); }
 
-  /** Place tray: a picture of a place switches the scenery, a decoration is put in / taken out. */
-  usePlace(id) {
+  /**
+   * Place tray: a picture of a place switches the scenery; a decoration picture puts one more
+   * of it in the park (at the spot where it was dropped, or a free place on the rim).
+   */
+  usePlace(id, clientX = null, clientY = null) {
     if (THEMES[id]) { this.setTheme(id); return; }
     if (!DECOR_IDS.includes(id) || this.mode !== 'play') return;
-    this.decor.toggle(id);
-    this.save.decor = [...this.decor.items.keys()];
+    const pos = clientX == null ? null : this._ground(this._ray(clientX, clientY), false);
+    this.decor.add(id, pos);
+    this._decorChanged();
+  }
+
+  _decorChanged() {
+    this.save.decor = this.decor.toSave();
     this.hud.refreshTray();
     this.persistSoon();
   }
@@ -789,7 +803,12 @@ export class Game {
 
   _bindInput() {
     const el = this.canvas;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); this._down(e); });
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      // keep getting this finger's (or the mouse's) moves when it slides over the buttons
+      try { el.setPointerCapture(e.pointerId); } catch { /* not supported: fine */ }
+      this._down(e);
+    });
     el.addEventListener('pointermove', (e) => {
       const P = this.pointers.get(e.pointerId);
       if (!P) return;
@@ -799,7 +818,7 @@ export class Game {
     const up = (e) => this._up(e);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
+    el.addEventListener('lostpointercapture', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     // mouse wheel / trackpad pinch: zoom towards the pointer
     el.addEventListener('wheel', (e) => {
@@ -893,7 +912,7 @@ export class Game {
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
     if (this.mode !== 'play') return;
     const dc = this.decor.pick(ray);
-    if (dc) { P.kind = 'decor'; this.decor.poke(dc); return; }
+    if (dc) { P.kind = 'decor'; P.decor = dc; this.decor.poke(dc); return; }
     const g = this._ground(ray);
     if (g) {
       P.kind = 'ground'; P.point = g;
@@ -913,6 +932,12 @@ export class Game {
     const P = this.pointers.get(e.pointerId);
     if (!P) return;
     this.pointers.delete(e.pointerId);
+    if (P.kind === 'decor' && P.dragging) { // a decoration was carried: put it down (or tidy it away)
+      this.decor.release(P.decor);
+      this.hud.setCarrying(false);
+      this._decorChanged();
+      return;
+    }
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
     if (this.mode === 'dress') {
@@ -941,6 +966,15 @@ export class Game {
           const a = this._pickActor(this._ray(P.x, P.y));
           if (a && a !== P.actor) P.actor = a; // slid over to a friend
           if (a) { a.pet(dt); P.petted = true; }
+        }
+      } else if (P.kind === 'decor' && this.mode === 'play') {
+        // a finger that moves with a decoration under it carries it along; over the toy box it is put away
+        if (!P.dragging && P.moved > 20 && this.decor.list.includes(P.decor) && this.decor.grab(P.decor)) { P.dragging = true; this.hud.setCarrying(true); }
+        if (P.dragging) {
+          const g = this._ground(this._ray(P.x, P.y), false);
+          const away = P.y > window.innerHeight - this.hud.bottomInset;
+          if (g) this.decor.carry(P.decor, g, away); else P.decor.away = away;
+          this.hud.setCarrying(true, away);
         }
       } else if (P.kind === 'ground' && P.t > 0.25) {
         const g = this._ground(this._ray(P.x, P.y));

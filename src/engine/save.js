@@ -3,7 +3,7 @@
 //
 // Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, outfit:{hat,eyes,neck}, needs:{food,fun,love}}],
-//   nextId, stars, rewards, pending, unlocked:[ids], decor:[ids], tips:{}, theme, night,
+//   nextId, stars, rewards, pending, unlocked:[ids], decor:[{id, u, v}], tips:{}, theme, night,
 //   settings:{lang,sound,music,voice,mic}, t }
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
@@ -19,7 +19,7 @@ import { SPECIES } from '../dino/species.js';
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = 'my-dino-save-v1';
 const BACKUP = 'my-dino-save-backup';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** MIGRATIONS[n] turns a version-n save (plain parsed JSON, not yet sanitized) into version n + 1. */
 export const MIGRATIONS = {
@@ -30,6 +30,20 @@ export const MIGRATIONS = {
       const x = Math.max(0, Number(d?.xp) || 0);
       if (d) d.xp = x >= 50 ? 80 + (x - 50) : x >= 10 ? 20 + (x - 10) * 1.5 : x * 2;
     }
+    return s;
+  },
+  // v2 → v3 (December 2026): decorations can be moved and there can be several of each.
+  // Was a list of ids, each with a fixed spot on the rim; now { id, u, v } with the position
+  // as a fraction of the paddock. Everything stays (about) where it stood.
+  2(s) {
+    const order = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle'];
+    const slot = [3, 4, 2, 5, 1, 6, 0, 7];
+    s.decor = (Array.isArray(s.decor) ? s.decor : []).filter((x) => typeof x === 'string').map((id) => {
+      if (id === 'rainbow') return { id, u: 0, v: -2 };
+      const i = order.indexOf(id);
+      const th = ((18 + (slot[Math.max(0, i) % 8] / 7) * 144) * Math.PI) / 180;
+      return { id, u: +(Math.cos(th) * 1.19).toFixed(3), v: +(-Math.sin(th) * 1.26).toFixed(3) };
+    });
     return s;
   },
 };
@@ -53,7 +67,7 @@ export function freshSave() {
     stars: 0,
     rewards: 0,
     unlocked: [],
-    decor: ['balloons'], // decorations standing in the park (balloons from the start; a nest of eggs now means "present")
+    decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], // decorations in the park: what and where (u, v = fractions of the paddock)
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
@@ -70,7 +84,9 @@ export function sanitize(raw) {
   s.stars = Math.max(0, Number(raw.stars) || 0);
   s.rewards = Math.max(0, Number(raw.rewards) || 0);
   s.unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string').slice(0, 200) : [];
-  s.decor = Array.isArray(raw.decor) ? raw.decor.filter((x) => typeof x === 'string').slice(0, 40) : [];
+  const num = (x, lo, hi) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : 0);
+  s.decor = (Array.isArray(raw.decor) ? raw.decor : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
+    .map((d) => ({ id: d.id, u: num(d.u, -3, 3), v: num(d.v, -3, 3) }));
   if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 20)) s.tips[k] = Number(v) || 0;
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
@@ -140,7 +156,7 @@ async function pipe(bytes, stream) {
 /** Compact, URL-safe text for a save. "z…" = deflate-compressed JSON, "j…" = plain JSON. */
 export async function encodeSave(save) {
   const slim = {
-    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, th: save.theme, g: save.settings, tp: save.tips, dc: save.decor,
+    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, th: save.theme, g: save.settings, tp: save.tips, dc: save.decor.map((d) => [d.id, d.u, d.v]),
     d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
@@ -157,7 +173,8 @@ export async function decodeSave(code) {
   else if (kind !== 'j') throw new Error('unknown save code');
   const slim = JSON.parse(new TextDecoder().decode(bytes));
   return sanitize(migrate({
-    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, theme: slim.th, settings: slim.g, tips: slim.tp, decor: slim.dc,
+    v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, theme: slim.th, settings: slim.g, tips: slim.tp,
+    decor: (slim.dc ?? []).map((d) => (Array.isArray(d) ? { id: d[0], u: d[1], v: d[2] } : d)), // links made before v3 carry plain ids
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   }));
 }

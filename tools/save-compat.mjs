@@ -46,8 +46,11 @@ for (const file of files) {
     check(n.xp >= 0 && Number.isFinite(n.xp), at(`${d.sp} has a broken xp value`));
   }
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
-  const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id));
-  for (const id of decorIds(old.decor)) check(decorIds(now.decor).includes(id), at(`decoration "${id}" is no longer in the park`));
+  const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
+  check(same(decorIds(old.decor), decorIds(now.decor)), at(`decorations changed: had ${decorIds(old.decor)}, has ${decorIds(now.decor)}`));
+  check(now.decor.every((d) => Number.isFinite(d.u) && Number.isFinite(d.v) && Math.hypot(d.u, d.v) <= 3), at('a decoration has no proper place'));
+  if (old.pending) check(now.pending?.kind === old.pending.kind && same(now.pending.sp, old.pending.sp), at('the unopened present is gone'));
+  check(now.night === !!old.night, at('day / night changed'));
   check(now.theme === old.theme, at('the place changed'));
   check(now.stars === old.stars && now.rewards === old.rewards, at('stars or presents count changed'));
   for (const [k, val] of Object.entries(old.settings ?? {})) check(now.settings[k] === val, at(`setting "${k}" changed`));
@@ -56,6 +59,7 @@ for (const file of files) {
   // and it must survive the trip to another device
   const moved = await decodeSave(await encodeSave(now));
   check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && stageForXp(d.xp) === stageForXp(now.dinos[i].xp)), at('does not survive a transfer link'));
+  check(same(moved.decor, now.decor), at('decorations do not survive a transfer link'));
 }
 
 // nonsense in the save slot must never crash the game
