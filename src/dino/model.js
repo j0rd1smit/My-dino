@@ -111,8 +111,9 @@ export class DinoModel {
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       return g;
     };
-    const upperGeo = lidGeo(r0 * 1.13, new THREE.Color(this.palette.back).lerp(new THREE.Color(this.palette.base), 0.35).getHex());
-    const lowerGeo = lidGeo(r0 * 1.08, new THREE.Color(this.palette.base).multiplyScalar(0.92).getHex());
+    // lids take the colour of the face, so a shut eye is a lash line on the head and not a ball stuck on it
+    const upperGeo = lidGeo(r0 * 1.13, new THREE.Color(this.palette.base).lerp(new THREE.Color(this.palette.back), 0.25).getHex());
+    const lowerGeo = lidGeo(r0 * 1.08, this.palette.base);
     this.lidGeos = [upperGeo, lowerGeo];
     this.eyes = this.built.eyes.map((e) => {
       const socket = new THREE.Group();
@@ -148,11 +149,13 @@ export class DinoModel {
     const up = lerp(LID_OPEN, LID_SHUT, Math.max(upper, Math.abs(brow) * 0.42));
     const meet = sstep(upper, 0.35, 1);
     const low = Math.min(lerp(1.25, -0.2, lower), lerp(1.25, LID_SHUT - 0.1, meet));
+    const flat = 1 - 0.42 * meet; // a shut eye lies flatter in its socket
     for (const e of this.eyes) {
       e.upper.rotation.x = up;
       e.upper.rotation.z = brow * e.side * BROW_TILT;
       e.lower.rotation.x = low;
       e.hi.visible = upper < 0.6;
+      e.socket.scale.z = flat;
     }
   }
 
@@ -332,7 +335,7 @@ export class DinoModel {
       const len = Math.hypot(dy, dz), phi = Math.atan2(dz, dy);
       const target = R.tailR[k + 1] * 0.9 + 0.012;
       const A = -Math.acos(clamp((target - y) / len, -1, 1)) - phi;
-      const r = clamp(A - acc, -0.5, 0.5) * (k === 0 ? 1 : lerp(0.35, 1, this.tailFlex[k]));
+      const r = clamp(A - acc, -0.5, 0.5);
       acc += r;
       y += dy * Math.cos(acc) - dz * Math.sin(acc);
       tp.push(r);
@@ -470,7 +473,7 @@ export class DinoModel {
     this.B.chest.scale.set(cs, cs, 1);
 
     // ---- jaw ----
-    this.B.jaw.rotation.x = C.jaw * (this.spec.head.jawOpen ?? 0.62);
+    this.B.jaw.rotation.x = C.jaw * (this.spec.head.jawOpen ?? 0.56); // ~32° at most: a yawn, not a threat
 
     // ---- tail ----
     const nT = this.tail.length;
