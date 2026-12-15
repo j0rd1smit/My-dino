@@ -408,7 +408,7 @@ see). 19 dress-up pictures are two rows on a tablet and four on a phone held upr
      everything stays within 90 % of the width (a dinosaur at the edge stays whole), and deepens
      (`rz`) while the front stays above the buttons and the head room at the back below the
      top: up to 8.2 × 5.4 m, which the scenery leaves free (trees beyond 9.4 × 6.2 m).
-  Measured (`tools/_park`-style script, 1728×1000 / 1180×820 / 844×390 / 390×844, two
+  Measured (`node tools/park.mjs out save.js`, 1728×1000 / 1180×820 / 844×390 / 390×844, two
   dinosaurs): the park went from 23 / 24 / 11 / 18 % of the screen above the buttons to
   30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger. The bottom inset is the
   button row only (a tray does not change it), so opening a tray never resizes the park.
