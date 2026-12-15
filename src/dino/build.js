@@ -454,6 +454,7 @@ export function buildDino(spec) {
 
   // ----------------------------------------------------------------- limbs
   const legs = [];
+  const mudLegs = []; // the outside of each thigh: a spot for mud (anchors.mud)
   const torsoRings = spine.rings.filter((r) => r.s >= sHip * 0.5 && r.s <= sChest + (1 - sChest) * 0.3);
   const projRing = (z) => torsoRings.reduce((best, r) => (Math.abs(r.z - z) < Math.abs(best.z - z) ? r : best), torsoRings[0]);
   const addLimb = (kind, side, cfg) => {
@@ -494,6 +495,7 @@ export function buildDino(spec) {
     const rows = [];
     const subL = 4, Ml = 10;
     const flat = cfg.flat ?? 0.8;
+    if (kind === 'hind') { const rs = lerp(cfg.r[0], cfg.r[1], 0.5) * flat; mudLegs.push({ bone: B[names[0]], pos: pts[0].clone().lerp(pts[1], 0.5).addScaledVector(X, side * rs * 0.9), n: new V3(side, 0, 0.2).normalize(), size: rs * 1.05 }); }
     const dirs = L.map((_, i) => pts[i + 1].clone().sub(pts[i]).normalize());
     const total = L.reduce((a, b) => a + b, 0);
     const limbW = (i, u) => {
@@ -680,6 +682,17 @@ export function buildDino(spec) {
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
   };
   for (const k of ['neck', 'back']) anchors[k].pos.sub(bones[anchors[k].bone].pos);
+  // where a muddy dinosaur has its mud patches (dino/mud.js): flanks, thighs, back, tail and shoulder, both sides mixed
+  {
+    const at = (s, th) => { const S = surface(s, th); const bone = S.w[0][0]; return { bone, pos: S.p.sub(bones[bone].pos), n: S.n, size: Math.min(S.r.w, S.r.ht) * 0.88 }; };
+    const leg = (i) => { const l = mudLegs[i]; return l && { bone: l.bone, pos: l.pos.clone().sub(bones[l.bone].pos), n: l.n, size: l.size }; };
+    const body = (k) => lerp(sHip, sChest, k);
+    const cheek = (sd) => { // a splash on the cheek, below and in front of the eye: what the close-up shows best
+      const r = topAt(lerp(E.t, 1, 0.22));
+      return { bone: B.head, pos: hl(sd * r.w * 0.9, lerp(-r.bot, r.top, 0.35), r.t * H.len).sub(headJoint), n: X.clone().multiplyScalar(sd).addScaledVector(hu, 0.25).normalize(), size: Math.min(r.w, (r.top + r.bot) / 2) * 0.9 };
+    };
+    anchors.mud = [at(body(0.45), 1.35), cheek(1), leg(0), at(body(0.7), 0.3), at(body(0.3), -1.3), leg(1), cheek(-1), at(sHip * 0.72, 0.95), at(lerp(sChest, 1, 0.22), -1.15), at(sHip, -0.45)].filter(Boolean);
+  }
   // a sore spot (and later its plaster) sits on top of the snout, in front of the eyes
   {
     const st = H.soreT ?? lerp(E.t, 1, 0.42);

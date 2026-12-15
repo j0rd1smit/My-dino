@@ -74,8 +74,9 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - **The paddock grows with the family** (camera closer for one baby, wider for a herd).
 - **Trays unfold inside the bottom bar** (the open category's button stays as the way back)
   so the view never jumps and nothing covers the park.
-- **Night hides every button except the sun**: night is for cuddling sleepers, and there is
-  exactly one way forward.
+- **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
+  exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
+  binoculars have night sights. Corrected after the menu review, December 2026.)
 - **Microphone is opt-in** in the grown-ups panel (the permission prompt needs reading). It
   only measures loudness; the megaphone button always works without it.
 - **Speech uses the device voices.** Quality varies per device; there is a switch for it.

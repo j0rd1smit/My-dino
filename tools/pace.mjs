@@ -51,7 +51,7 @@ function installBot(P, minutes) {
     if (G.rewards.active) { if (actT < 0) { actT = 0.7; G.rewards.pointer({ distanceSqToPoint: () => Math.random() }); } return; }
     if (G.growShow) return;
     if (G.night) { nightT += dt; if (nightT > 10) { nightT = 0; G.setNight(false); } return; }
-    if (G.mode === 'visit') { visitT += dt; if (visitT > 7) { visitT = 0; G.closeVisit(); } return; }
+    if (G.mode === 'visit') { visitT += dt; if (G.visit.wash) G.visit.scrub(); if (G.visit.brush) G.visit.takeBrush(); if (visitT > (G.visit.wash || G.visit.brush ? 25 : 7)) { visitT = 0; G.closeVisit(); } return; } // (washing: rub, rub, rub)
     if (G.mode !== 'play') return;
     if (G.present?.prop?.landed) { presentT += dt; if (presentT > P.present) { presentT = 0; G.openPresent(); } return; }
     presentT = 0;
@@ -63,11 +63,15 @@ function installBot(P, minutes) {
       if (sore && G.opened('visit') && will(sore.data) && (sore.oT = (sore.oT ?? 0) + 1) > P.react + 4) { sore.oT = 0; G.select?.(sore, true); if (G.openVisit()) { G.visit.treat(G.visit.actor?.needsCare ?? 'plaster'); visitT = 0; } actT = 1; return; }
       const pile = G.items.poops.find((p) => p.phase === 'sit' && p.age > P.react);
       if (pile && will(pile)) { G.items.scoopPoop(pile); actT = 1.5; }
+      const dry = G.garden?.thirsty; // drooping flowers: the watering can, a touch on the bed
+      if (dry && dry.age > P.react && will(dry) && !G.garden.pour) { G.garden.water(true); actT = 1.5; }
       for (const w of [...G.wishes.list]) {
         if (w.age < P.react || !will(w) || w.given) continue;
         const a = w.actor;
         if (w.kind === 'food') { if (G.items.foods.some((f) => f.forActor === a)) continue; G.give(w.item, a); } else if (w.kind === 'cuddle') { for (let i = 0; i < 4; i++) a.pet(0.5); } else if (w.kind === 'play') G.useItem(w.item);
         else if (w.kind === 'sleepy') { nightT = 0; G.setNight(true); } else if (w.kind === 'outfit') { if (G.openDress()) { G.wear(w.item); G.closeDress(); G.hud.closeTray(); } } else if (w.kind === 'place') G.usePlace?.(w.item);
+        else if (w.kind === 'wash') { G.select?.(a, true); if (G.openVisit()) { visitT = 0; G.visit.sponge(); } }
+        else if (w.kind === 'teeth' || w.kind === 'trick') { G.select?.(a, true); if (G.openVisit() && G.visit.actor === a) { visitT = 0; if (w.kind === 'teeth') G.visit.takeBrush(); else G.visit.trick(w.item); } } // (the toothbrush: scrub, scrub; a trick: its picture)
         actT = 2; break;
       }
       if (actT < 0) actT = 1;

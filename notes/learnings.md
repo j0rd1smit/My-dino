@@ -285,8 +285,93 @@ side.
   point after 25 s. The walkers are `frozen` (the paddock clamp, needs and taps leave them
   alone), so nothing in the park can hold them back or send them somewhere else.
 - **Put the gate where every screen sees it.** At 190° (straight left) the gate was half off
-  the edge of a phone; 166° (left, a little towards the back) is in the picture at every
-  size. Check a new thing at the fence at 844×390, 1180×820 and 1728×1000.
+  the edge of a phone; 166° (left, a little towards the back) is in the picture at 844×390,
+  1180×820 and 1728×1000 – but **not on screens held upright** (the review found it at x 23 of
+  390 px, and x 55 of 768 px; see the issue tracker). Earlier wording claimed every
+  size. Check a new thing at the fence at 844×390, 1180×820, 1728×1000 **and 390×844, 768×1024**.
 - **A test that finds a meadow dinosaur** aims the glass at it (`fov` 9, `lookout.idle` low so
   the drift does not take over) and waits for `lookout.said` to have its `far:<id>`, never for
   a fixed time (they are built lazily and settle on the ridge first).
+
+## Rain, mud and thirsty flowers (#9, #10, December 2026)
+
+- **See-through sprites that overlap show every circle's edge.** The first rain cloud was five
+  sprites of one puff picture; where they overlapped it looked like a heap of soap bubbles.
+  One sprite with the whole cloud painted into one canvas (grey belly first, white tops over
+  it) is smooth and one draw call.
+- **Size and place sky things from the screen, not in metres.** The park camera on a phone
+  held sideways is only about 2 m up, on a tablet 3 m, upright 6 m: a cloud at a fixed height
+  (or a fixed share of the park's width) was above the picture on one and covered the trees
+  on another. Now its middle is put a quarter from the top of the screen with the overview
+  camera (`camBase`, `baseFov`), its size is a share of the visible height at that distance,
+  clamped so all of it stays on screen.
+- **Light colours on a light lawn disappear.** Rain drawn as thin white streaks was invisible
+  on the grass; wider streaks (a tenth of the picture instead of 7%) with 90% opacity read as
+  rain without adding drops. Mud the colour of wet earth vanished on the orange Triceratops
+  and the red T. rex: it has to be darker than any skin (chocolate brown), a bit bigger, and on
+  the **cheeks** too, because the close-up looks a dinosaur in the face and the flank patches
+  hide behind a frill.
+- **"Thirsty" reads from the shape, not the colour.** Tinting a material colour multiplies the
+  vertex colours: the heads go darker, not duller. What says "droopy" is the head hanging down
+  (1.6 rad, past horizontal), the stem leaning, and the head a quarter smaller; the colour is
+  only a help. The difference shows best next to the watered state (upright, bigger, bloom).
+- **A decoration with moving parts needs separate meshes, not one soup.** The flower bed was
+  63 meshes before; as 7 stem meshes + 7 head meshes (one shared head material per bed, so it
+  can fade) it is 14 draw calls and every head can hang on its own.
+- **Anchors on the body come cheap from `surface(s, θ)`** in build.js: it gives the skin
+  point, its normal, the ring size and the bone weights at any spot along the spine, so a new
+  thing that sits on the skin (mud patches) is a list of `(s, θ)` pairs and needs no per-species
+  tuning.
+- **A pid file can name the wrong process.** `node tools/serve.mjs & echo $! > pid` recorded
+  the shell's pid, the old server kept port 8132, the new one died with EADDRINUSE, and the
+  tests ran against the old snapshot (`game.weather` undefined). Check what is on a port with
+  `/proc/<pid>/cwd` before trusting a pid file, and look for EADDRINUSE in the server's log.
+- A test that needs a dinosaur to do something by itself "when it is next at a loose end"
+  (wallow in a puddle) can reset that one cool-down inside the `until` expression it polls:
+  no waiting for a random turn, and the real decision code still runs.
+- "…and gets up again when the close-up ends" failed once in three smoke runs: at `?fast=8`
+  the watcher was released to `idle` and, before the test's next look, sat down again by
+  itself (an ordinary idle sit). The check now reads the state in the same tick as
+  `hud.closeTray()` (it closes the close-up synchronously). A check of "not in state X" after
+  an `until` races any state the game can also pick by itself.
+
+## Four adversarial reviews at once, and a merge of two helpers (December 2026)
+
+The owner asked for parallel work and regular adversarial reviews. Two helpers built #5 and
+#9/#10 in worktrees while the main session built #43–#46 and #50; four fresh reviewers (one per
+feature set, plus one for the menus) got the code and the notes, not our conclusions.
+
+- **Every reviewer found real bugs the smoke test passed over.** 119/119 green on each branch,
+  yet: a dinosaur sent out 0.2 s after he answered its wish, tricks at double speed (a second
+  `_trickStep` call slipped in), circles of petting that spun the dinosaur, a stroke with the
+  catch ball in the hand that ended the close-up, a crash when a second puddle was made, a
+  dropped ball that bounced back into the park. Green tests check what we thought of; the
+  reviewers try what a child does. Keep doing it after every larger feature.
+- **A reviewer's "notes that are not true" list is as valuable as its bug list.** Each of the
+  four found two to six statements in notes/ that the code did not back (often a claim
+  tested at three screen sizes but written as "every size"). Write the condition into the note.
+- **Merges of parallel branches hide meaning conflicts.** Git merged most of it cleanly; the
+  real work was where two features meet: the sponge, the toothbrush, tricks and the catch ball
+  must put each other away; `_trickGesture` must ignore the sponge; the park cap's walkers must
+  not be picked to fetch. Read each side's new "who is busy" rules against the other's.
+- **A page error in the smoke test needs its stack and the step it followed** (now recorded:
+  `pageerror` keeps the first three stack lines and the last check's name). The first sign of the
+  puddle crash was one unexplained "reading 'x' of null" in a 136-check run.
+- **Check a moving thing after it has settled.** "Brought back to the front" was read in the
+  instant of the drop, the ball still at the mouth. Wait for it to land and roll, and say in the
+  failure message where everything was (state history, positions).
+- **Wall-clock gesture limits fail headlessly**: Playwright mouse moves take ~250 ms each in
+  software WebGL. Test gesture recognisers with synthetic paths fed straight in.
+- **The merged game is busier, and the test's "nothing else happens" assumptions broke one by
+  one** (a dozen runs to green). With more to do, a dinosaur grows sooner (the present waiting
+  was a nest of eggs, not a gift box), a trick wish can be the one that starts the grow-up show
+  (frozen, zoomed in: rightly no close-up then), a ball-wisher walks to the ball and kicks it
+  before a slow flick lands (helped itself: no star), a pile lies under the ball, a dinosaur
+  walks in front of the nest between "this spot is free" and the touch. Each looked like a game
+  bug at first; one was (a wish the child had answered with the ball could still run out before
+  the fetch paid it: a given wish no longer expires). Recipe: put in the failure message what
+  ended the thing (wrap the function, keep four stack lines), then hold still exactly what the
+  check is not about (`actT`, `idleFor`, an xp cap) instead of waiting longer.
+- **Check the rule once, directly, and the flow end-to-end loosely.** "The one in longest
+  leaves" is checked by calling `_leaver`; the album-tap swap then only checks that somebody
+  else walked out, because at the moment of leaving a busy one is rightly passed over.

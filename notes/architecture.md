@@ -23,7 +23,8 @@ src/
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
     care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
-    favourites.js     each species' favourite thing: who is owed one, the visits, the acts
+    favourites.js     each species' favourite thing: who is owed one, the visits, the acts; wallowing in rain puddles
+    mud.js            muddy dinosaurs: patches on the bones (anchors.mud), scrubbing, drying off (#9)
     wishes.js         the wish director: who asks for what, when, and what counts as fulfilling it
   world/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
@@ -31,11 +32,13 @@ src/
     fx.js             pooled sprite particles, ground ripples, thought bubbles
     items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
+    weather.js        rain showers: the cloud, the rain, puddles, the rainbow (#9, #10)
+    garden.js         thirsty flowers (a bed or the poop-flower row) and the watering can (#10)
     beds.js           a straw bed per dinosaur at night
     sights.js         things to find with the binoculars: the catalogue (SIGHTS), their models, where they stand
   scenes/
     reward.js         egg choosing + hatching, gift box opening
-    visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup
+    visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup, catch, the sponge
     lookout.js        binoculars: look around, find and name things
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
@@ -462,7 +465,7 @@ so nothing changes there). It also sets `game.zone` (a capsule from the actor to
 close-up through `Game._endCloseUp()`.
 
 **The audience (#43).** `Game.gatherAudience(star)` (after `_closeUp`, from `openVisit`,
-`visitNext` and `_dressTarget`) gives every other awake dinosaur `watching = star` and a
+`_visitTo` – the arrows and a tap on another dinosaur – and `_dressTarget`) gives every other awake dinosaur `watching = star` and a
 `watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
 close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
 the star (half its length: it faces the star) projects off the picture; otherwise the spot
@@ -515,8 +518,9 @@ spoken the first 9 times (tip `trick`). Gestures (`Game._trickGesture`, on point
 visit mode, from `P.path`): a tap on the chest (part 1) is a paw; a loop anywhere (path resampled
 every 2.5 % of the screen height, turning > 5 rad, path > 0.3 H, box > 0.1 H both ways, no time
 limit) is a spin; a stroke starting on the dinosaur, mostly straight down (> 0.18 H, within
-1.2 s of wall-clock time) is a sit. Back-and-forth rubbing turns both ways and sums to about
-zero, so petting does not spin it. Wish kind `trick` (item = the trick) starts with
+1.2 s of wall-clock time) is a sit. A loop that starts on the dinosaur is not a spin: the
+review found that stroking it in circles of 0.11 H already spun it, so stroking in circles is
+petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = the trick) starts with
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
 
@@ -539,19 +543,26 @@ the finger's last moves and `Game._flick` throws on release. Power = max(speed a
 the flick in screens/s, 3.5 × its length in screens): a small child drags slowly, and a long
 slow drag is a big throw too. A tap throws a short way into the park. `_screenToGround` maps
 the flick to the ground (right is right, up the screen is away). `_throwSpeed(share)` turns
-the throw into "fly and roll this share of the park's depth" (about 1.3 s of motion per metre
-budget), so a one-baby park (3 m deep) gets a gentle throw you can watch roll and a big park a
-long one; a fixed 9 m/s throw hit the back edge in 0.1 s and pinged straight back. A thrown
-ball (`Ball.thrown`) rolls with half the friction, and the park edge stops it instead of
+the throw into "fly and roll this share of the park's depth": distance ≈ (0.4 + 1 / 1.6) v + 0.031 v²
+(air time with up = 2.6 + 0.2 v, then the roll v / `THROWN_FRICTION`), solved for v, at least
+1 m/s. A one-baby park (3 m deep) gets a gentle throw you can watch roll and a big park a
+long one; a fixed 9 m/s throw hit the back edge in 0.1 s and pinged straight back, and the
+first version's 2.5 m/s minimum still sent even a tap to the back edge of a small park
+(review, December 2026). A thrown
+ball (`Ball.thrown`) rolls with a little more friction than a kicked one's 1.4 (`THROWN_FRICTION` 1.6), and the park edge stops it instead of
 bouncing it back. `Items.throwBall` picks the fetcher (given; else one that wishes for the
 ball; else the nearest that is not eating, sleeping, carrying, squabbling … – a little gesture
 does not count) and marks a ball wish as brought. `Actor._goFetchBall` → state `fetchball`
 (the target follows the rolling ball; not picked up in its first 0.8 s, and low enough for a
-baby to reach) → `_carryHome` (shared with the stick) → `Ball.drop` at the front, 15 s left
-alone by the dribblers (`waitT`). Nobody fetched it in 25 s: it is just a ball again. A fresh
+baby to reach) → `_carryHome` (shared with the stick) → `Ball.drop` at the front (pushed towards the camera, not
+where the dinosaur faces: one still turning round sent it back into the park), 15 s left alone
+by the dribblers (`waitT`; its `idle` clock only starts after that, or the dribblers never
+took it and it vanished 90 s later). Nobody fetched it in 25 s: it is just a ball again. A fresh
 ball from the tray lands near the front.
 In the close-up a big flick up the screen (longer than a quarter screen, or an eighth and
-fast) is not catch but `_throwFromCloseUp`: the close-up ends, the park ball starts in front of
+fast) is not catch but `_throwFromCloseUp` – only for a touch that starts beside the dinosaur:
+one on it strokes it (a tap on it throws the catch ball), or stroking upward threw the ball
+and ended the close-up: the close-up ends, the park ball starts in front of
 the dinosaur, and that dinosaur runs after it (owner's choice: "if it is feasible, yes").
 
 ## Squabbles and small ouches (`src/dino/care.js`)
@@ -593,7 +604,9 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 - A wish is `{ kind, item, actor, icon, age, ttl }`. Kinds: `food` (item = a food it likes),
   `cuddle`, `play` (item = a toy from the toy box), `sleepy`, `outfit` (item = a piece from the
   dress-up box it is not wearing; about one wish in six once dress-up is open; `Game.wear`
-  fulfils it, and `openDress` goes to the wisher first), `place` (item = its favourite thing,
+  fulfils it, and `openDress` goes to the wisher first), `wash` (a muddy dinosaur, `actor.mud`,
+  muddy for 12 s with more than two patches left; icon the sponge; a tap on it and the close-up
+  button go to it first (the one he touched wins over another that also needs the close-up – review); `Visit._washed` fulfils it, the mud drying off ends it quietly), `place` (item = its favourite thing,
   owned but not in the park, `Wishes._place`; about one wish in five while that is so and the
   place tray is open; icon `icons.decor(id)`; `Decor.add` → `Favourites.placed` fulfils it). A food wish for a species with
   `save.know[sp] >= KNOW_AFTER` (3) is `hidden`: its icon is the empty bowl until
@@ -603,7 +616,7 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   over that head (a "no, I eat this" bubble may cover it for three seconds) and removes while
   the dinosaur sleeps, squabbles, is sore, or a scene has the stage.
 - `wishes.max` is 1 with one dinosaur, else 2; `wishes.asked` counts wishes + a running
-  squabble + every ouch. A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
+  squabble + every ouch + sitting piles + thirsty flowers (`garden.asked`). A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
   after one started) has run out and `asked < max`. The youngest dinosaur is drawn most often.
   `?care=N` speeds the clock up; `wishes.off = true` stops new ones (tests ask by hand with
   `wishes.start(actor, kind, item)`).
@@ -634,6 +647,8 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   the bubbles paid 14 stars a minute, faster than any wish (adversarial review, December 2026).
 - A play wish pays only when the child **brought** the toy after the wish began (`w.given`);
   a dinosaur that finds the toy lying about is happy but earns no wish star (`wishes.did`).
+  A given wish is paid within 7 s (or when the toy is brought back) and never runs out in
+  between: a long fetch used to outlast the wish, and the child lost the star he had earned.
 - The snack of a squabble that ends without help is marked `f.squabbled`: eating it pays
   nothing, fulfils no food wish and teaches nothing (`save.know`).
 
@@ -646,6 +661,72 @@ sits and `items.spawnPoop` puts a pile behind it. `items.pick` returns kind `poo
 flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ignored pile
 turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
 pointing hand shows the first two piles after 5 s (`save.tips.poop`).
+
+## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10)
+
+Three small directors, stepped after `favourites.update` in `Game.step`. **Nothing of them is
+saved**: a reload is a dry, clean, watered park (no save field, no migration).
+
+- **`Weather`** (`game.weather`). `rainT` counts play time (×`careK`, capped at 6) only while a
+  shower may start (`_can`: play mode, day, no reward, no grow show) and once `save.wishes >= 4`
+  and the close-up is open: the first after 160–280 s, then every 5–8 min (`EVERY`). The
+  garden also calls `start('thirst')` when flowers have drooped 90 s. A shower: the cloud
+  (one sprite with one canvas picture: overlapping see-through sprites showed every circle's
+  edge) drifts in for 3 s, rains 15 s (`RAIN`), drifts off 3½ s. Its height and size come from
+  the overview camera (`camBase`, `baseFov`): its middle a quarter from the top of the screen
+  but above the tallest head – never higher than its middle at 3/4 up the screen, so a
+  Brachiosaurus may have its head in the cloud (review: it went off the top) – a third of the
+  screen high, at most 60% of its width. Any shower (a thirsty one too) resets `rainT`, and
+  `_puddle` keeps the best of its 12 spots even if all are poor (starting at −1 left none and
+  crashed: the review's "reading 'x' of null"). (On a phone held sideways the park camera is only 2 m up: a fixed height put
+  the cloud above the picture.) The rain is one `Points` of 240 streaks (`fxTexture('drop')`),
+  recycled at the ground, plus a ripple ring every 0.16 s; `world.gloomTarget = 1` dims the sun
+  by 45% (eased in `World.update`). After 3 s of rain `garden.rained()`, after 4 s `_puddle()`:
+  one puddle (two with three or more dinosaurs), a `makeDecor('mud')` scaled to the longest
+  dinosaur, at `items.clearSpot`. A puddle looks like a decoration to the favourites code
+  (`{ id: 'puddle', puddle: true, obj, pos, user, pop, …, rolled: Set }`) but lives in
+  `weather.puddles`, not in `decor.list` (not saved, not draggable). It dries after 170 s
+  (`PUDDLE_TIME`) or at night, never while somebody is in it. When the rain stops: sunshine, a
+  hop or two, and a rainbow far behind the park for 14 s (or the owned rainbow decoration
+  sparkles).
+- **Wallowing** (`Favourites._puddle`, tried first in `Favourites.go`): a dinosaur that is not
+  muddy and has no wish, ouch or script goes to the nearest grown puddle it has not rolled in
+  yet and does the Ankylosaurus' `ACTS.mud`; when that act ends, `G.mud.dirty(actor)` (also
+  after the Ankylosaurus' own mud puddle). `cool.puddle` (2–9 s) and a 30% "not now" keep them
+  from all going at once.
+- **`Mud`** (`game.mud`; `actor.mud = { on: [patch indices], n0, age, asked, dripT }`). The
+  builder marks ten spots (`anchors.mud` in build.js: flanks, outer thighs, back, tail root,
+  shoulder and both cheeks, each `{ bone, pos, n, size }`, body spots from `surface()`); the
+  first eight are used. `applyMud` hangs one shared splotch mesh (a flat blob with splashes,
+  dark brown so it reads on orange and red skins too) on the bone at each, like the plaster;
+  `Actor._buildModel` re-applies them when the model is rebuilt (growing). `scrub(actor, i)`
+  takes one off with foam; `nextPatch(actor)` is the one facing the camera best. Left alone,
+  the patches drop off one by one in the last quarter of `MUD_TIME` (180 s); a night's sleep
+  cleans everybody; the clock stops while the dinosaur is in the close-up. `clean` quietly ends
+  a `wash` wish.
+- **The sponge** (`Visit.sponge`, `Visit.scrub`, `_spongeStep`). The visit tray puts the
+  sponge first while `visit.actor.mud` (redrawn when the close-up switches dinosaur, `Game._visitTo`) (class `want` when it is the wish). `sponge()` puts it
+  in the hand (`visit.wash = { mesh, phase: hand | go | scrub | back, i, queued }`); after that
+  a tap or rub on the dinosaur (`Visit.tap` / `rubbing`) or a touch anywhere in the close-up
+  (`Game._down`) calls `scrub()`: the sponge flies to the next patch and rubs round for 0.55 s
+  with foam, the patch goes, and a touch meanwhile queues the next one. The last patch:
+  `_washed` (sparkle, shake, "All clean!", `wishes.did(a, 'wash')` or else
+  `a.reward('wash', 2, 60)`). Left 12 s, it goes back in the tray; food, treats and the ball
+  put it away.
+- **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
+  `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
+  picks a flower bed decoration or, with three or more flowers, the poop-flower row, if a care
+  task fits (`asked < max`, `save.wishes >= 4`, day, no shower). Drooping is drawn by the bed
+  itself (`userData.droop`: each of its 7 flowers is a stem mesh plus a head group that tilts,
+  shrinks and fades through the bed's own head material; 14 draw calls, was 63) and by the
+  row (`items.droop`, one shared head material). While thirsty the HUD shows the **water** cat
+  button (first in the bar, `want`) and a `can` item in front of an open food / toy / place
+  tray; both call `Game.holdCan()`: `held = { id: 'can' }` (10 s untouched, or three misses, before it is put back; a touch on a gift box or a pile puts it back and answers normally – review). The
+  next touch on the park goes to `garden.pourAt(ray)` (the held branch of `Game._down`): on the
+  bed or near it (1.6 m on the ground, 0.9 m from the ray), or near a row flower, the can flies
+  over and pours for 1.4 s, then `water(true)` (bloom, butterflies, `giveStar`); elsewhere it
+  sprinkles (a dinosaur giggles) and the can stays in the hand. `rained()` → `water(false)`: no
+  star, and a can still in the hand goes away. The night waters everything.
 
 ## The page for parents
 
@@ -780,8 +861,10 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     to the outside of the gate → through it (run) → `_freeSpot(true)` → unfrozen, pushed into
     `actors`, cheers. A leg that takes more than 25 s ends with a jump to its point (nothing
     can trap it).
-  - `G.walkers` counts in `_herdChanged`, so the paddock and the camera do not breathe during
-    a swap: the herd changes when one comes in and when one has finished walking out.
+  - `G.walkers` counts in `_herdChanged`, so the paddock and the camera breathe less during
+    a swap: the herd changes when one comes in and when one has finished walking out. (Not
+    still: while one walks in and the other walks out both count, so the paddock grows by one
+    for the length of the swap; the review measured rx 6.42 → 6.88 → 4.89.)
   - `G.comers` = data waiting to come in (the morning change-over sends several, one by one).
   - `_parkStep(dt)` (every frame, after the actors): walkers, gate, meadow; twice a second in
     `play` (no reward scene, no growing, no flying present): start the next comer; if more are

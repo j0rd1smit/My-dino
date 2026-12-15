@@ -115,14 +115,38 @@ const BUILDERS = {
     b.add(ico, M4([0.8, 0.28, 0], [0.07, 0.07, 0.07]), () => grip);
     cyl.dispose(); box.dispose();
   },
-  flower(b) { // what grows where the shovel put it
-    const stem = col(0x3f9a45), mid = col(0xffd23f), petal = col([0xff6f9c, 0xffffff, 0xff9d3c, 0xb57bff][Math.floor(Math.random() * 4)]);
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 6);
-    b.add(cyl, M4([0, 0.2, 0], [0.022, 0.4, 0.022]), () => stem);
+  // what grows where the shovel put it: a stem (flowerStem) and a head that can hang when it is thirsty (flowerHead0–3, one per colour)
+  flowerStem(b) {
+    const stem = col(0x3f9a45), cyl = new THREE.CylinderGeometry(1, 1, 1, 6);
+    b.add(cyl, M4([0, 0.1, 0], [0.022, 0.2, 0.022]), () => stem);
     b.add(ico, M4([0.07, 0.16, 0], [0.09, 0.02, 0.05], [0, 0, 0.5]), () => stem);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(ico, M4([Math.cos(a) * 0.1, 0.42, Math.sin(a) * 0.1], [0.075, 0.03, 0.075]), () => petal); }
-    b.add(ico, M4([0, 0.44, 0], [0.07, 0.045, 0.07]), () => mid);
     cyl.dispose();
+  },
+  ...Object.fromEntries([0xff6f9c, 0xffffff, 0xff9d3c, 0xb57bff].map((c, k) => ['flowerHead' + k, (b) => { // (the stem's top half, the petals and the heart; it starts 0.2 up the stem)
+    const stem = col(0x3f9a45), mid = col(0xffd23f), petal = col(c), cyl = new THREE.CylinderGeometry(1, 1, 1, 6);
+    b.add(cyl, M4([0, 0.1, 0], [0.022, 0.2, 0.022]), () => stem);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(ico, M4([Math.cos(a) * 0.1, 0.22, Math.sin(a) * 0.1], [0.075, 0.03, 0.075]), () => petal); }
+    b.add(ico, M4([0, 0.24, 0], [0.07, 0.045, 0.07]), () => mid);
+    cyl.dispose();
+  }])),
+  sponge(b) { // a yellow bath sponge with a green scrubbing side and a little foam on top (washing a muddy dinosaur: dino/mud.js)
+    const yel = col(0xffd43f), dark = col(0xe0a81f), green = col(0x3fae5a), foam = col(0xffffff);
+    const box = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
+    b.add(box, M4([0, 0.15, 0], [0.62, 0.3, 0.4]), () => yel);
+    b.add(box, M4([0, 0.33, 0], [0.62, 0.07, 0.4]), () => green);
+    for (const [x, y] of [[-0.18, 0.08], [0.05, 0.18], [0.2, 0.06], [-0.04, 0.05], [0.24, 0.2], [-0.22, 0.21]]) b.add(ico, M4([x, y, 0.2], [0.035, 0.035, 0.012]), () => dark); // its holes
+    for (const [x, z, r] of [[-0.12, 0, 0.1], [0.06, 0.06, 0.12], [0.2, -0.05, 0.08], [0.0, -0.1, 0.07]]) b.add(ico, M4([x, 0.4, z], [r, r * 0.8, r]), () => foam);
+    box.dispose();
+  },
+  can(b) { // a watering can; the spout points to +X (thirsty flowers: world/garden.js)
+    const body = col(0x2fa8e0), rim = col(0x1f7fb5), rose = col(0xffd23f), dark = col(0x1a5f8a);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14), tor = new THREE.TorusGeometry(1, 0.13, 6, 14, Math.PI);
+    b.add(cyl, M4([0, 0.22, 0], [0.26, 0.42, 0.22]), (v) => (v.y > 0.42 ? rim : body));
+    b.add(cyl, M4([0.36, 0.3, 0], [0.04, 0.5, 0.04], [0, 0, -1.0]), () => body); // the spout
+    b.add(cyl, M4([0.58, 0.46, 0], [0.09, 0.05, 0.09], [0, 0, -1.0]), () => rose); // its sprinkler head
+    b.add(ico, M4([0.6, 0.47, 0], [0.04, 0.03, 0.04], [0, 0, -1.0]), () => dark);
+    b.add(tor, M4([-0.04, 0.44, 0], [0.2, 0.2, 0.2], [0, 0, 0.15]), () => rim); // the handle over the top
+    cyl.dispose(); tor.dispose();
   },
   beetle(b) { // a dung beetle: it rolls away what nobody cleaned up
     const shell = col(0x2a3550), head = col(0x1b2236), shine = col(0x4f6aa8);
@@ -160,6 +184,7 @@ export const FOODS = {
   fish: { crumb: 0x8fd0f0, scale: 1 },
 };
 export const FOOD_IDS = Object.keys(FOODS);
+export const THROWN_FRICTION = 1.6; // (0.7 made the throws so slow that the dinosaur caught the ball after 0.7 m)
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
 export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick'];
 export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
@@ -234,7 +259,9 @@ class Ball {
   drop(a) {
     this.carrier = null; this.thrown = false; this.claimedBy = null;
     a.mouthPos(this.pos); this.pos.y = Math.max(this.pos.y, this.radius);
-    this.vel.set(Math.sin(a.heading) * 1.2, 1.5, Math.cos(a.heading) * 1.2); // a little push towards the child
+    // a little push towards the child: towards the camera, not where it happens to face (it may still be turning round)
+    const c = a.game.camera.position, dx = c.x - this.pos.x, dz = c.z - this.pos.z, l = Math.hypot(dx, dz) || 1;
+    this.vel.set(dx / l * 1.2, 1.5, dz / l * 1.2);
     this.mesh.scale.setScalar(this.radius);
     this.idle = 0; this.waitT = 15;
   }
@@ -267,7 +294,7 @@ class Ball {
       this.pos.y = this.radius;
       if (this.vel.y < -1.2) { this.vel.y *= -0.62; if (this.vel.y > 1.5) g.audio.sfx('bounce', { gain: Math.min(1, this.vel.y / 5) }); }
       else this.vel.y = 0;
-      const f = Math.exp(-dt * (this.thrown ? 0.7 : 1.4)); // a thrown ball rolls a long way
+      const f = Math.exp(-dt * (this.thrown ? THROWN_FRICTION : 1.4)); // a thrown ball rolls on a while (Game._throwSpeed counts on this)
       this.vel.x *= f; this.vel.z *= f;
     }
     // bounce off the edge of the play area
@@ -279,8 +306,9 @@ class Ball {
       this.pos.x *= s; this.pos.z *= s;
       const vn = this.vel.x * n.x + this.vel.z * n.z;
       // (a thrown ball rolls out against the edge and stays there to be fetched; a kicked one bounces back into play)
-      const e = this.thrown ? 1.2 : 1.7;
-      if (vn > 0) { this.vel.x -= e * vn * n.x; this.vel.z -= e * vn * n.z; if (this.thrown) { this.vel.x *= 0.6; this.vel.z *= 0.6; } }
+      // (a ball just brought back and waiting for the child stays at the front too, or it bounces back into the park)
+      const soft = this.thrown || this.waitT > 0, e = soft ? 1.2 : 1.7;
+      if (vn > 0) { this.vel.x -= e * vn * n.x; this.vel.z -= e * vn * n.z; if (soft) { this.vel.x *= 0.6; this.vel.z *= 0.6; } }
     }
     // roll
     const sp = Math.hypot(this.vel.x, this.vel.z);
@@ -288,7 +316,7 @@ class Ball {
       const axis = new V3(this.vel.z, 0, -this.vel.x).normalize();
       this.mesh.rotateOnWorldAxis(axis, (sp / this.radius) * dt);
     }
-    this.idle = sp < 0.15 && this.pos.y <= this.radius + 0.01 ? this.idle + dt : 0;
+    this.idle = sp < 0.15 && this.pos.y <= this.radius + 0.01 && this.waitT <= 0 ? this.idle + dt : 0; // (not while it waits for the child after a fetch: then the dribblers may have it)
     this.mesh.position.copy(this.pos);
   }
 
@@ -542,6 +570,7 @@ export class Items {
     this.sticks = [];
     this.poops = [];
     this.flowers = []; // the row at the back of the park: one flower for every pile he cleaned up (save.flowers)
+    this.droop = 0; this.droopCur = 0; // 0 fresh … 1 thirsty: the whole row hangs its heads (world/garden.js)
   }
 
   /** Where flower number i of the row stands (the paddock grows with the family, so this is asked every frame). */
@@ -556,10 +585,16 @@ export class Items {
     const S = this.game.save;
     if (!fromSave) S.flowers = Math.min(14, (S.flowers ?? 0) + 1);
     while (this.flowers.length < (S.flowers ?? 0)) {
-      const m = makeItemMesh('flower');
+      // a stem, and a head that hangs when the row is thirsty (world/garden.js); the heads share one material that fades with it
+      const m = new THREE.Group(), top = new THREE.Group(), k = this.flowers.length;
+      this.headMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
+      m.add(makeItemMesh('flowerStem'));
+      const head = new THREE.Mesh(build('flowerHead' + (k * 7 % 4), BUILDERS['flowerHead' + (k * 7 % 4)]), this.headMat);
+      head.castShadow = true;
+      top.position.y = 0.2; top.add(head); m.add(top);
       m.rotation.y = Math.random() * 6;
       this.game.scene.add(m);
-      this.flowers.push({ m, pop: fromSave ? 1 : 0 });
+      this.flowers.push({ m, top, pop: fromSave ? 1 : 0, bloom: 0 });
     }
     this.game.persistSoon?.();
   }
@@ -750,7 +785,17 @@ export class Items {
   }
 
   update(dt) {
-    this.flowers.forEach((f, i) => { f.pop += (1 - f.pop) * Math.min(1, dt * 5); this.flowerSpot(i, f.m.position); f.m.scale.setScalar(0.9 * f.pop * (1 + 0.04 * Math.sin(this.game.time * 2 + i))); });
+    // the flower row: it sways, it can hang its heads when it is thirsty, and it blooms when watered (world/garden.js)
+    this.droopCur += ((this.droop ?? 0) - this.droopCur) * Math.min(1, dt * 2.5);
+    const d = this.droopCur;
+    if (this.headMat) this.headMat.color.setRGB(1, 1, 1).lerp(DRY, d * 0.85);
+    this.flowers.forEach((f, i) => {
+      f.pop += (1 - f.pop) * Math.min(1, dt * 5); f.bloom = Math.max(0, f.bloom - dt * 0.8);
+      this.flowerSpot(i, f.m.position);
+      f.m.scale.setScalar(0.9 * f.pop * (1 + 0.04 * Math.sin(this.game.time * 2 + i) * (1 - d)));
+      f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
+      f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
+    });
     for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
@@ -771,3 +816,4 @@ export class Items {
 }
 
 const _v = new V3();
+const DRY = new THREE.Color(0xa08a66); // what a thirsty flower's colours fade towards

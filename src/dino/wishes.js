@@ -13,7 +13,7 @@
 //
 // Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
 //         place (item = its favourite decoration, which has been tidied away)   teeth (after a meal: a toothbrush)
-//         trick (item = 'paw' | 'sit' | 'spin')
+//         trick (item = 'paw' | 'sit' | 'spin')   wash (it is muddy: the sponge)
 // Who fulfils them:
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
@@ -23,6 +23,7 @@
 //   place   Decor.add → Favourites.placed (that decoration is put in the park)
 //   teeth   Visit (brushing in the close-up)
 //   trick   Visit.trick (the picture in the close-up's play row, or a gesture)
+//   wash    Visit (the sponge in the close-up scrubs the last patch of mud off: dino/mud.js)
 import { t, dinoText } from '../engine/i18n.js';
 import { favouriteOf } from './favourites.js';
 
@@ -75,7 +76,7 @@ export class Wishes {
   /** Things asked right now: wishes, and a squabble or an ouch each count as one. */
   get asked() {
     const G = this.game;
-    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length + G.items.poops.filter((p) => p.phase === 'sit').length;
+    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length + G.items.poops.filter((p) => p.phase === 'sit').length + (G.garden?.asked ?? 0); // (a thirsty flower bed too: world/garden.js)
   }
 
   /** May this kind of wish be asked yet? (The bar grows with the child: see Game.opened.) */
@@ -85,6 +86,7 @@ export class Wishes {
     if (kind === 'cuddle') return G.opened('visit');
     if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
     if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240 && this.sessT > 60;
+    if (kind === 'wash') return G.opened('visit');
     return false;
   }
 
@@ -117,7 +119,7 @@ export class Wishes {
         w.givenT = (w.givenT ?? 0) + dt;
         if (w.givenT > 7) { this._end(w, true); continue; }
       }
-      if (w.age > w.ttl && !a.busy && G.mode === 'play') { this._end(w, false); continue; }
+      if (w.age > w.ttl && !w.given && !a.busy && G.mode === 'play') { this._end(w, false); continue; } // (a given one is paid within 7 s: it never runs out under the child)
       // the bubble stays; another bubble (a "no, I eat this") may cover it for a moment
       if (!G.fx.bubbles.some((b) => b.actor === a && b.age < b.time - 0.25)) w.bubble = G.fx.bubble(a, w.icon, 1e6);
       w.actT -= dt;
@@ -145,7 +147,7 @@ export class Wishes {
     // the youngest asks most often
     const youngest = Math.max(...G.actors.map((a) => a.id));
     const bag = [];
-    for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest ? 2 : 0); i > 0; i--) bag.push(a);
+    for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest ? 2 : 0) + (this._muddy(a) ? 3 : 0); i > 0; i--) bag.push(a); // (a muddy one: "wash me!")
     const a = pick(bag), N = a.data.needs;
     // In a new game the first wishes bring the buttons, one at a time, each at the moment its
     // reason is on screen: hungry → food, cuddle → the close-up, play → the toy box, and after
@@ -166,6 +168,7 @@ export class Wishes {
     // mostly what it needs most, sometimes something else: no two days alike
     let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
     if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
+    else if (this._muddy(a) && this._can('wash') && Math.random() < 0.8) kind = 'wash'; // muddy for a while: the sponge (once per mud)
     else if (a.lastWish !== 'teeth' && G.opened('visit') && G.time - (a.ateAt ?? -1e9) < 90 && Math.random() < 0.4) kind = 'teeth'; // just ate: "brush my teeth!"
     else if (a.lastWish !== 'trick' && G.opened('visit') && (G.save.tips.trick ?? 0) > 0 && Math.random() < 0.1) kind = 'trick'; // "look what I can do!" (once tricks have been seen)
     else if (a.lastWish !== 'outfit' && this._outfits(a).length && Math.random() < 0.16) kind = 'outfit'; // "I want that hat" (now and then)
@@ -184,18 +187,24 @@ export class Wishes {
     if (kind === 'trick') item ??= pick(['paw', 'sit', 'spin']);
     // a species he has fed right a few times asks with an empty bowl: he knows what it eats (a wrong try shows the food again)
     const hidden = kind === 'food' && (G.save.know?.[actor.data.sp] ?? 0) >= KNOW_AFTER;
-    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : hidden ? G.icon('bowl') : G.icon(item);
+    if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
+    const icon = kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : hidden ? G.icon('bowl') : G.icon(item);
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
     const w = { kind, item, actor, icon, hidden, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
     if (kind === 'teeth' || kind === 'trick') G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
+    if (actor === G.visit?.actor && G.hud?.open === 'visit') G.hud.refreshTray(); // in the close-up: its picture beckons now
     actor.lastWish = kind;
     this.gap = rand(20, 40); // the second thing never comes right on top of the first
     G.persistSoon?.();
+    if (kind === 'wash') G.hud?.refreshVisit?.(); // (the close-up button shows the sponge)
     return w;
   }
+
+  /** Muddy for a little while and not yet asked to be washed (dino/mud.js). */
+  _muddy(a) { return !!a.mud && !a.mud.asked && a.mud.age > 12 && a.mud.on.length > 2; }
 
   /** Acting it out, now and then, so the bubble is not the only clue. */
   _act(w) {
@@ -207,8 +216,8 @@ export class Wishes {
       return;
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
-    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' || w.kind === 'trick' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
+    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' || w.kind === 'trick' || w.kind === 'wash' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
   }
 
   /**
@@ -258,6 +267,7 @@ export class Wishes {
     const i = this.list.indexOf(w);
     if (i >= 0) this.list.splice(i, 1);
     if (w.kind === 'teeth' || w.kind === 'trick') G.hud?.refreshVisit?.();
+    if (w.actor === G.visit?.actor && G.hud?.open === 'visit') G.hud.refreshTray(); // (and stops beckoning when it is done)
     G.fx.clearBubble(a);
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly
@@ -276,5 +286,6 @@ export class Wishes {
       a.play('peek'); // "oh well" – and off it goes to help itself
     }
     G.hud?.refreshWish?.();
+    if (w.kind === 'wash') G.hud?.refreshVisit?.();
   }
 }

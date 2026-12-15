@@ -46,20 +46,20 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
-| teeth (after a meal) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | it licks its teeth clean |
+| teeth (after a meal) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
-| muddy *(to build)* | sponge | washes it | the mud dries and falls off |
+| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star | the mud dries and drops off (about 3 min) |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
-| thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |
+| thirsty plant | droopy flowers (a bed, or the poop-flower row) and the watering can in the bar | takes the can, touches the flowers: they stand up, a star | after 1½ min a rain cloud passes and waters them (no star) |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
 | favourite place | its favourite thing (the pond, the tall tree …) | puts that decoration in the park | it forgets |
 
-The director (`src/dino/wishes.js`; built for hungry, cuddle, play, sleepy, outfit and favourite place — how it works in code: `architecture.md`, "Wishes and giving"):
+The director (`src/dino/wishes.js`; built for hungry, cuddle, play, sleepy, outfit, favourite place and wash — how it works in code: `architecture.md`, "Wishes and giving"):
 
-- at most **1 wish while there is one dinosaur, 2 from then on** (a squabble or an ouch
-  counts as one);
+- at most **1 wish while there is one dinosaur, 2 from then on** (a squabble, an ouch, a
+  pile of poop or drooping flowers counts as one);
 - the next wish comes 15–35 s after the last one ended; the first one of a session after
   about 8 s (2½ s in a brand-new game, and 6–10 s between the three first wishes);
 - a wish lasts about 90 s, then the dinosaur helps itself: no star, no sad face;
@@ -156,8 +156,9 @@ can reach it.
 - **The pond** was a gift-box decoration before. It no longer is (favourite things are
   their own currency: 24 things are left in the boxes; the dinosaurs' binoculars come with his own, #48). A park that already has the pond
   keeps it; a Spinosaurus that grows up there gets no second one, it simply uses it.
-- Nothing is ever dirty or broken by it: the mud is shaken off at once (washing is its own
-  issue), the leaves and ferns stay.
+- Nothing is ever broken by it, the leaves and ferns stay. The Ankylosaurus does come out of
+  its mud puddle muddy (as everybody does from a rain puddle, #9): happy, and washed with the
+  sponge or dry and clean again in three minutes.
 
 **Pace** (owner, December 2026: "10–15 minutes is long for a play session, I rather think
 0–5"; "maybe the 2nd you get slightly faster and 3rd slower and the 4th even slower …
@@ -172,17 +173,29 @@ might quit before seeing it"). So:
 - gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
   first session.
 
-**Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, after the free-play star clock;
-two runs per child; minutes of play, so "session 2" starts at minute 4 or 5):
+**Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, on the merged game: park cap (#5),
+rain, mud and watering (#9, #10), catch, teeth and tricks (#44–#46), fetch (#50). The bot now
+also answers toothbrush and trick wishes in the close-up, washes, waters, scoops and treats
+ouches, each with the same chance and delay as any wish; two runs per child; minutes of play,
+so "session 2" starts at minute 4 or 5):
 
 | | keen (answers every wish) | casual (half, slowly) | ignoring (never) |
 | --- | --- | --- | --- |
-| first gift box (binoculars) | 0.6 | 1.1–1.5 | 1.5–1.7 |
-| second dinosaur | 2.2–2.4 | 3.8–4.8 | 3.5–4.0 |
-| third dinosaur | 8.0–9.5 | 12.8–18.3 | 11.4–13.7 |
-| fourth dinosaur | 17.5–19.3 | 25.3 – later | 23.0–26.1 |
-| gift boxes in 30 min | 9 | 6–7 | 6 |
-| longest stretch with nothing new | 4.5–4.6 | 5.8 | 5.6–5.9 |
+| first gift box (binoculars) | 0.6–0.7 | 2.2 | 1.5–1.8 |
+| second dinosaur | 2.6–2.7 | 4.9–5.4 | 4.0–4.7 |
+| third dinosaur | 8.9–9.0 | 16.5–16.7 | 14.7–16.4 |
+| fourth dinosaur | 18.6–19.4 | 27.3 – later | 29.5 – later |
+| gift boxes in 30 min | 9 | 6–7 | 5–6 |
+| longest stretch with nothing new | 4.6–5.2 | 4.7–6.2 | 5.9–6.2 |
+
+The keen child is where it was. The casual child got slower than in the measurement before
+(same day, on the #9/#10 branch alone: first gift box 1.1–1.5, second dinosaur 2.7–2.8, third
+10.3–13.2). Not yet explained; the likely cause is that the merged game asks for more kinds
+of things (a toothbrush often right after a meal, a trick, a wash, flowers, piles) and a wish
+the casual child lets run out holds one of the two "asked" places for its whole life. Two
+runs per child, so partly noise. Still inside the targets (second dinosaur in the second
+session, something new within about six minutes), but the casual child's margin is gone.
+How often the toothbrush is asked for is one of the owner's questions in #57.
 
 So: the two dinosaurs meet in the first or second short session; each later baby takes
 longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
@@ -213,9 +226,9 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | second gift box | a hat → the **dress-up** button | | 7 min |
 | third gift box | a decoration → the **place** button | | 10 min |
 | the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two | |
-| after his fourth wish | poop | something new once the basics sit | |
+| after his fourth wish | poop; **thirsty flowers** (a bed or the flower row); with the close-up also **rain showers** (a puddle: mud → a wash) | something new once the basics sit; each comes now and then, never two care tasks over the limit | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
-| with its decoration | washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task | |
+| with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | more toys, hats, decorations, the other places | | |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
@@ -245,19 +258,27 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 How it plays (decisions the issue left open, each easy to turn back):
 
 - **Screen size**: shortest side under 560 px = phone (3); shortest side 860+ and longest
-  1400+ = big screen (5); everything else = tablet (4). `?room=N` overrides it.
+  1400+ = big screen (5); everything else = tablet (4). `?room=N` overrides it. Fixed for the
+  session once the game has started (review: resizing a window or Split View sent dinosaurs
+  out and never brought them back).
 - **On load** a park that is too full is trimmed without a walk (the newest baby, then the
   ones that came in last stay; ties: the first dinosaurs he had); one that has room brings in
   whoever has been out longest. Nobody walks at the start of a session.
-- **Leaving waits for calm**: the one going out does not leave in the middle of a wish, a
-  squabble, a meal or a close-up; after about 8 s of waiting it goes anyway (its wish is
-  quietly dropped, a bump is healed). It waves, the gate swings open, it walks out to the
+- **Who leaves** (fixed after the review, December 2026: the first version sent the T. rex
+  out 0.2 s after he gave it the meat it wished for): the longest-in that is *calm* – no wish,
+  no ouch, no food on its way to it, not the chosen one, not busy. Never one under his finger
+  or being stroked. After about 8 s with nobody calm, anybody without a wish or an ouch goes
+  (it may be eating or bouncing; a bump is healed). Ties go to the newer one, as on load.
+  Nobody leaves during a hatch, a gift or a growth, nor for 30 s after (not "It is a
+  Velociraptor!" and "Bye bye, Rex!" in one breath), nor in the 3 s after a call-in (so
+  "Rex, come home!" is heard). It waves, the gate swings open, it walks out to the
   side; the voice says "Bye bye, Rex! Off to the meadow." The first two times a hand points
   at the album button.
 - **Coming in**: through the same gate, it runs the last bit, cheers, hearts; "Rex is home!"
   A tap on an out card in the album: the card turns into an in card, "Rex, come home!", the
   album closes and it comes. Calling one in at night: it comes and goes to bed; nobody goes
-  out at night (the park holds one more until the morning).
+  out at night, so the park can hold more than its size until the morning (calling several
+  in at night fills it: a known gap, see the issue tracker).
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
   ones that are in) come in, oldest out first, so each morning brings different faces. Not
   more often than once in 90 s of play.
@@ -276,7 +297,8 @@ The close-up is where he is alone with one dinosaur, and the others sit at the s
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
 meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
-down over it, a circle drawn anywhere). Planned (milestone 2): **washing** with a sponge (#9). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
+down over it, a circle drawn anywhere), **washing** a muddy dinosaur with a sponge (#9).
+Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 
 ## What v2 scraps
