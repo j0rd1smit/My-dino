@@ -344,6 +344,11 @@ await until('!game.rewards.active && game.actors.length === 2', 90000);
 check('…and a second dinosaur hatches', await state('game.actors[1].stage === 0 && game._eggDue() === false'));
 await until('game.arrivals.length === 0');
 check('with two dinosaurs come the album and the megaphone', await state('!game.hud.albumBtn.hidden && !game.hud.cats.call.hidden'));
+// the close-up button always shows a face, also when it became visible while everybody slept (#42)
+await state('(game.setNight(true), 1)'); await page.waitForTimeout(300);
+await state('(game.hud.cats.visit.querySelector("canvas")?.remove(), delete game.hud.cats.visit.dataset.who, game.hud.refreshVisit(), game.setNight(false), 1)');
+await until('game.actors.every((a) => !a.asleep)');
+check('the close-up button shows a face after a night', await state('!game.hud.cats.visit.hidden && !!game.hud.cats.visit.querySelector("canvas")'));
 
 // its favourite thing: a dinosaur that grows up gets the decoration its species loves as a big present (no stars involved)
 {

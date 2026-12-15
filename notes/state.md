@@ -75,7 +75,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (97 steps), old
+Checked by machine on every push: the code loads, a full play-through works (98 steps), old
 saves still open, English and Dutch are complete, the tags for search engines and link
 previews are up to date. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.

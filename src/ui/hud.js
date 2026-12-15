@@ -123,6 +123,7 @@ export class Hud {
     this.root.dataset.night = on ? '1' : '0';
     this.cats.sleep.innerHTML = svgIcon(on ? 'sun' : 'moon');
     this._labels();
+    this.refreshVisit(); // (who the close-up goes to changes when everybody falls asleep or wakes up)
   }
 
   // ------------------------------------------------------------- pictures
@@ -170,7 +171,8 @@ export class Hud {
   /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
   refreshVisit() {
     const G = this.game, b = this.cats.visit;
-    const a = G.visit?.actor ?? G.visitCandidate?.();
+    // (everybody asleep: there is no one to visit, but the button still shows a face, never an empty circle: #42)
+    const a = G.visit?.actor ?? G.visitCandidate?.() ?? G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
     const need = a.needsCare; // somebody with an ouch: the button shows what helps, and beckons
