@@ -69,7 +69,7 @@ The director (`src/dino/wishes.js`; built for hungry, cuddle, play and sleepy �
 picture puts the thing "in his hand" (it hovers big above the tray, everybody who wants it
 looks up); a tap on a dinosaur gives it to that one. Dragging the picture onto a dinosaur
 does the same in one move. A tap on the ground puts it on the ground like before. Held for
-five seconds without a second tap, it drops in front: never stuck.
+six seconds without a second tap, it drops in front: never stuck.
 
 - Right thing, right dinosaur: it is delighted, the wish is done, **a star and growth for
   that dinosaur**.
@@ -128,25 +128,31 @@ might quit before seeing it"). So:
 - gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
   first session.
 
-**Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, two runs per child; minutes of
-play, so "session 2" starts at minute 4 or 5):
+**Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, after the free-play star clock;
+two runs per child; minutes of play, so "session 2" starts at minute 4 or 5):
 
 | | keen (answers every wish) | casual (half, slowly) | ignoring (never) |
 | --- | --- | --- | --- |
-| first gift box (binoculars) | 1.0 | 0.8–1.4 | 1.6–1.7 |
-| second dinosaur | 2.4–2.6 | 3.1–5.7 | 4.2–5.5 |
-| third dinosaur | 8.3–9.0 | 12.9–13.5 | 14.5–14.9 |
-| fourth dinosaur | 18.5–20.5 | 23.3–25.5 | 26.2–28.7 |
-| gift boxes in 30 min | 11–12 | 13–14 | 12 |
-| longest stretch with nothing new | 4.0–4.4 | 2.8–3.1 | 3.0–3.4 |
+| first gift box (binoculars) | 0.6 | 1.1–1.5 | 1.5–1.7 |
+| second dinosaur | 2.2–2.4 | 3.8–4.8 | 3.5–4.0 |
+| third dinosaur | 8.0–9.5 | 12.8–18.3 | 11.4–13.7 |
+| fourth dinosaur | 17.5–19.3 | 25.3 – later | 23.0–26.1 |
+| gift boxes in 30 min | 9 | 6–7 | 6 |
+| longest stretch with nothing new | 4.5–4.6 | 5.8 | 5.6–5.9 |
 
 So: the two dinosaurs meet in the first or second short session; each later baby takes
-longer (2½ → 6 → 11 minutes for a keen child), as the owner asked; every 4-minute stretch
-has something new. A child who ignores every bubble is never stuck, only about half as fast.
-Re-measure after changing `BABY_RATE`, `STAR_STEPS`, xp per act or the wish timing.
+longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
+gets something new in every 4-minute stretch; a child who ignores every bubble is never
+stuck, but has had one stretch of about six minutes with nothing new (mid-game, between the
+fourth and fifth gift box). Re-measure after changing `BABY_RATE`, `STAR_STEPS`, `FREE_STAR`,
+xp per act or the wish timing.
 
-Free play (tapping, petting, ball) keeps earning a star now and then, so a child who
-ignores every bubble still gets presents. Wishes are simply four times as fast.
+Free play (tapping, petting, the ball, bubbles) keeps earning a star now and then, so a child
+who ignores every bubble still gets presents, but **at most one star per 30 s for the whole
+park** (`FREE_STAR`). Before that clock (measured the same day) free play paid as much as
+wishes: 12 gift boxes in 30 minutes for a child who never answered a wish, against 11–12 for
+a keen one, and five dinosaurs with the bubbles made 14 stars a minute. Answering wishes is
+now clearly the quicker way (9 boxes against 6), which is what the loop is for.
 
 ## When things arrive (the release schedule)
 

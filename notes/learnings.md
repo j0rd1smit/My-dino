@@ -209,3 +209,20 @@ them at once, draw every `icons.dino(sp, 7, stage)` into one canvas in the page 
   for anything with pillar legs seen from afar, and one draw call instead of two bones.
 - A test that aims the binoculars in a loop must not reset `lookout.aim` each time: that
   restarts the recognise timer and nothing is ever found.
+
+## What the first scheduled adversarial review taught (15 December 2026)
+
+- **Rules that live in one place are not rules.** "Never more than two things asked at once"
+  was checked only where new wishes start; piles and squabbles came from other code that
+  never asked. When a note says "never", grep every place that can start the thing.
+- **Count where the stars come from, per source.** Each free-play kind had its own sensible
+  cool-down, but with six kinds and five dinosaurs they added up to more than the wishes.
+  The pace tool showed it (an ignoring child got as many gift boxes as a keen one) and nobody
+  read the table that way: compare the profiles against the design goal, not just the minutes.
+- **Anything paid before a scene must be finished in the save before the scene.** The gift
+  box was taken out of the save when it opened, but its contents were handed out at the end
+  of the animation: a reload in between lost it. Keep the saved state until the effect has
+  happened.
+- **"Who gave it" must not be inferred from a field that other code also sets.** The squabble
+  set `forActor` to hand the snack over, and the eat code read `forActor` as "the child gave
+  this". Mark the source explicitly.

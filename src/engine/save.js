@@ -183,7 +183,7 @@ async function pipe(bytes, stream) {
 export async function encodeSave(save) {
   const slim = {
     v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, f: save.found, dc: save.decor.map((d) => [d.id, d.u, d.v]),
-    x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], k: save.know ?? {},
+    x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], k: save.know ?? {}, p: save.pending ?? null,
     d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
@@ -201,7 +201,7 @@ export async function decodeSave(code) {
   const slim = JSON.parse(new TextDecoder().decode(bytes));
   return sanitize(migrate({
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,
-    ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), know: slim.k,
+    ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), know: slim.k, pending: slim.p ?? null,
     decor: (slim.dc ?? []).map((d) => (Array.isArray(d) ? { id: d[0], u: d[1], v: d[2] } : d)), // links made before v3 carry plain ids
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   }));

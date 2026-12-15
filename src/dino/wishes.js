@@ -127,7 +127,8 @@ export class Wishes {
   /** Pick who asks for what. Returns the wish, or null when nobody is free. */
   _next() {
     const G = this.game;
-    const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && G.time - (a.wishAt ?? -1e9) > 20 / this.K);
+    const intro = !!INTRO[G.save.intro ?? 0]; // (the first wishes follow each other closely, also with one dinosaur)
+    const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && (intro || G.time - (a.wishAt ?? -1e9) > 20 / this.K));
     if (!free.length) return null;
     // the youngest asks most often
     const youngest = Math.max(...G.actors.map((a) => a.id));
@@ -145,7 +146,7 @@ export class Wishes {
       if (w) { w.ttl = INTRO_TIME / Math.min(this.K, 6); w.intro = true; this.gap = 1e9; } // (the next one follows soon after this one ends: see _end)
       return w;
     }
-    if (!G.opened('night') && this.dayT > 100) { G.openUp('night'); return this.start(a, 'sleepy'); }
+    if (!G.opened('night') && this.dayT > 100 && this.sessT > 60) { G.openUp('night'); return this.start(a, 'sleepy'); }
     let kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k) && k !== a.lastWish);
     if (!kinds.length) kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k));
     if (!kinds.length) return null;
@@ -200,6 +201,8 @@ export class Wishes {
     const w = this.of(actor);
     if (!w || w.kind !== kind) return false;
     if ((kind === 'play' || kind === 'outfit') && item && w.item !== item) return false;
+    // a toy that was lying about already: it is happy, but the star is for bringing it (like food found on the ground)
+    if (kind === 'play' && !w.given) { this._end(w, false, true); return false; }
     this._end(w, true);
     return true;
   }

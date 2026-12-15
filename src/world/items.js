@@ -675,7 +675,7 @@ export class Items {
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone) test(b, b.radius * 1.5 + 0.1, 'ball');
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
-    for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy) test(f, 0.5, 'food');
+    for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
     return best;
   }

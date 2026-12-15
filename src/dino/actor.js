@@ -24,6 +24,9 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export { XP_KID, XP_ADULT, stageForXp };
 
+/** Seconds between two stars from free play, for the whole park (see reward). */
+export const FREE_STAR = 30;
+
 export class Actor {
   /**
    * @param {object} game
@@ -153,7 +156,13 @@ export class Actor {
   reward(kind, xp = 1, coolTime = 0) {
     if ((this.cool[kind] ?? 0) > 0) return false;
     this.cool[kind] = coolTime;
-    this.game.reward(this, kind, xp);
+    // Free play (everything with a cool-down) pays a star at most once per FREE_STAR seconds
+    // for the whole park; the dinosaur still grows from it. Wishes pay every time, so working
+    // out what a dinosaur wants stays the quick way to presents (notes/game-loop.md).
+    const G = this.game;
+    let stars = 1;
+    if (coolTime > 0) { if (G.freeStarT > 0) stars = 0; else G.freeStarT = FREE_STAR; }
+    G.reward(this, kind, xp, stars);
     return true;
   }
 
@@ -636,7 +645,7 @@ export class Actor {
           f.bite();
           if (this.bites >= 3) {
             const wasFull = D.needs.food > 0.9;
-            const given = f.forActor === this; // the child gave it to this very dinosaur
+            const given = f.forActor === this && !f.squabbled; // the child gave it to this very dinosaur
             if (!(this.poopT > 0)) { this.poopT = rand(22, 45); this.poopTries = 0; } // what goes in …
             D.needs.food = Math.min(1, D.needs.food + 0.45);
             f.consume();

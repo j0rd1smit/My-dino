@@ -38,7 +38,7 @@ const STAR_STEPS = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
  * How fast a BABY grows, by the order in which the dinosaurs hatched (owner, December 2026:
  * "the 2nd you get slightly faster, the 3rd slower, the 4th even slower – the interaction
  * between two is nice, and if he has to wait too long for it he might quit before seeing it";
- * a play session is three to five minutes). The first baby grows twice as fast, so the first
+ * a play session is three to five minutes). The first baby grows one and a half times as fast, so the first
  * nest of eggs arrives within the first session or two. After babyhood everybody grows alike.
  */
 const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
@@ -527,7 +527,9 @@ export class Game {
     this._tip('present');
     this.present = null;
     if (P.kind !== 'egg') this.obstacles = this.obstacles.filter((o) => !o.present); // the nest stays where it is: keep walking around it
-    this.save.pending = null;
+    // a gift box stays in the save until what is inside has been handed out (rewardDone):
+    // a reload in the middle of the scene brings the same box back instead of losing it
+    if (P.kind === 'egg') this.save.pending = null;
     this.persist();
     this._updateMeter();
     if (P.kind === 'egg') this.rewards.startEgg(P.prop);
@@ -535,6 +537,7 @@ export class Game {
   }
 
   rewardDone() {
+    if (this.save.pending && !this.present) this.save.pending = null; // (the gift is handed out: see openPresent)
     this.obstacles = this.obstacles.filter((o) => !o.present);
     this.setMode('play');
     this.hud.refresh();
@@ -659,6 +662,7 @@ export class Game {
     const S = this.save;
     return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow
       && this.items.poops.length < 2 && (S.wishes ?? 0) >= 4
+      && (this.wishes.off || this.wishes.asked < this.wishes.max) // a pile is one of the things asked: never more at once
       && !a.busy && !a.frozen && !a.script && !a.data.ouch && ['idle', 'sit'].includes(a.state);
   }
 
@@ -845,7 +849,8 @@ export class Game {
   // -------------------------------------------------------------- dress-up
   openDress() {
     const awake = this.actors.filter((a) => !a.asleep);
-    if (!awake.length) return false;
+    if (!awake.length || this.growShow || this.rewards.active) return false;
+    this._tip('dress');
     // whoever wishes for a hat goes first; else the one touched last; else whoever stands nearest the child
     const a = awake.find((x) => this.wishes.of(x)?.kind === 'outfit') ?? (this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b)));
     this.setMode('dress');
@@ -922,7 +927,7 @@ export class Game {
     if (this.dressing) { this.dressing.frozen = false; this.dressing.lookTime = 1; this.dressing = null; }
     this.ringT = 3;
     this._endCloseUp();
-    if (this.mode === 'dress') this.setMode('play');
+    if (this.mode === 'dress') { this.setMode('play'); this._checkMeter(); } // (a star earned in dress-up may have filled the meter)
   }
 
   // ------------------------------------------------------- close-up visit
@@ -939,6 +944,7 @@ export class Game {
     const a = this.visitCandidate();
     if (!a || this.growShow || this.rewards.active) return false;
     this.setMode('visit');
+    this._tip('visit');
     this.visit.open(a);
     return true;
   }
@@ -956,7 +962,7 @@ export class Game {
     this.visit.close();
     this.ringT = 3;
     this._endCloseUp();
-    if (this.mode === 'visit') this.setMode('play');
+    if (this.mode === 'visit') { this.setMode('play'); this._checkMeter(); }
   }
 
   // ------------------------------------------------------------ binoculars
@@ -1017,7 +1023,7 @@ export class Game {
     const free = this.actors.filter((a) => !a.busy && !a.removed && !a.growing && !a.data.ouch && ['idle', 'walk', 'sit'].includes(a.state));
     if (this.tiffT <= 0) {
       this.tiffT = 20 / this.careK; // nobody free just now: try again soon
-      if (!this.squabble && free.length >= 2) {
+      if (!this.squabble && free.length >= 2 && this.wishes.asked < this.wishes.max) {
         const a = pick(free);
         const b = free.filter((o) => o !== a).reduce((m, o) => (a.distTo(o.pos) < a.distTo(m.pos) ? o : m));
         // mostly about something: two that eat the same thing, and one snack drops between them
@@ -1029,7 +1035,7 @@ export class Game {
     if (this.coldT <= 0) {
       this.coldT = 30 / this.careK;
       // the sniffles: also for a park with one dinosaur (but not in a child's very first minutes)
-      if (!sore && !this.squabble && this.ouchCool <= 0 && this.save.rewards >= 1 && free.length && pick(free).hurt('cold')) this.coldT = rand(540, 840) / this.careK;
+      if (!sore && !this.squabble && this.ouchCool <= 0 && this.save.rewards >= 1 && free.length && this.wishes.asked < this.wishes.max && pick(free).hurt('cold')) this.coldT = rand(540, 840) / this.careK;
     }
   }
 
@@ -1296,6 +1302,7 @@ export class Game {
   /** Advance the simulation by dt seconds. */
   step(dt) {
     this.time += dt;
+    this.freeStarT = (this.freeStarT ?? 0) - dt * (this.careK ?? 1);
 
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i];

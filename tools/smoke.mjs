@@ -73,7 +73,7 @@ check('a new game starts with the food button, and the baby is hungry', await sh
 const nextWish = async () => { await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.wishes.gap = 0, game.actors[0].wishAt = -1e9, 1)'); await until('game.wishes.list.length === 1'); await until('game.arrivals.length === 0'); return state('game.wishes.list[0].kind'); };
 check('the next wish is play and brings the toy box', await nextWish() === 'play' && await shown() === 'food toys');
 check('then a cuddle – a stroking hand, not a heart – with the close-up button', await nextWish() === 'cuddle' && await shown() === 'food toys visit' && await state('game.wishes.list[0].icon === game.icon("pet")'));
-await state('(game.wishes.dayT = 200, 1)');
+await state('(game.wishes.dayT = 200, game.wishes.sessT = 100, 1)'); // (never sleepy in the first minute of a visit)
 check('and after a while it gets sleepy: the moon', await nextWish() === 'sleepy' && await shown() === 'food toys visit sleep');
 // nobody gets stuck on a step: the clock brings the buttons too
 await state('(game.save.playT = 250, 1)');
@@ -314,11 +314,20 @@ await until('window.game && window.game.started');
 await state('(game.wishes.off = true, 1)');
 await until('game.present && game.present.prop.landed');
 check('an unopened present survives a reload – and stars buy gift boxes, never eggs', await state('game.present.kind') === 'gift');
-await state('(window.__un = game.save.unlocked.length, game.openPresent())');
-check('opening it clears the saved present', await state('game.save.pending === null'));
+const unBefore = await state('game.save.unlocked.length');
+await state('game.openPresent()');
 check('present opens a reward scene', await state('game.rewards.active'));
+// a reload in the middle of the gift scene must not lose the box (its stars are already spent)
+await state('game.persist()');
+await page.reload({ waitUntil: 'load' });
+await until('window.game && window.game.started');
+await state('(game.wishes.off = true, 1)');
+await until('game.present && game.present.prop.landed');
+check('a reload while the gift box opens brings the same box back', await state(`game.present.kind === "gift" && game.save.unlocked.length === ${unBefore}`));
+await state('game.openPresent()');
 await until('!game.rewards.active', 90000);
-check('reward scene finishes by itself, with something new in the toy box', await state('game.save.unlocked.length === window.__un + 1'));
+check('reward scene finishes by itself, with something new in the toy box', await state(`game.save.unlocked.length === ${unBefore} + 1`));
+check('…and only then is the saved present cleared', await state('game.save.pending === null'));
 await state('(game.hud.closeTray(), 1)');
 await until('game.mode === "play" && game.arrivals.length === 0');
 check('the first gift box (the binoculars came by the clock in this run) is a hat: dress-up arrives', await state('game.save.unlocked.includes("cowboy") && !game.hud.cats.dress.hidden && game.hud.cats.place.hidden && game.hud.albumBtn.hidden'));
@@ -405,9 +414,9 @@ await state(`(game.give(${JSON.stringify(snack2)}, game.actors[1]), 1)`);
 check('…a second snack settles it at once', await state('!!game.squabble && game.squabble.clever === true && game.squabble.phase === "makeup"'));
 await until('!game.squabble', 20000);
 await state('(game.fast = window.__fast, 1)');
-check('…a star for the clever way, and each gets one', await state('game.save.stars === window.__st + 1'), `(foods: ${await state('JSON.stringify(game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor)]))')})`);
+check('…a star for the clever way, and each gets one', await state('game.save.stars === window.__st + 1'), `(stars +${await state('game.save.stars - window.__st')}; foods: ${await state('JSON.stringify(game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor)]))')})`);
 await until('game.items.foods.filter((f) => !f.gone).length === 0', 30000).catch(() => {});
-check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'));
+check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'), await state('JSON.stringify({mode: game.mode, night: game.night, fast: game.fast, foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor), !!f.claimedBy, f.waitT]), act: game.actors.map((a) => [a.data.sp, a.state, !!a.busy, a.asleep, a.frozen, !!a.script, a.data.needs.food.toFixed(2), !!a.food, a.data.ouch ?? null])})'));
 
 // album and grown-ups panel build without errors
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);

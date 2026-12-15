@@ -85,11 +85,13 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 
 - **Growth, per dinosaur.** `actor.reward(kind, xp, cooldown)` → `game.reward(actor, kind, xp,
   stars)` adds xp to that dinosaur: baby → kid at 20 xp → adult at 80 (`src/dino/growth.js`).
-  A wish fulfilled is 2 xp; everything else 1. While a dinosaur is a baby its xp is multiplied
+  A wish fulfilled is 2 xp; waking up, making peace, fetching a stick and healing 2–3; everything
+  else 1. While a dinosaur is a baby its xp is multiplied
   by `BABY_RATE[hatch order]` (1.5, 0.8, 0.6, 0.5 …): the first baby grows fast, later ones slower.
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
-  (run after every star, after the growing-up show, after a reward scene and at start) then
+  (run after every star, after the growing-up show, after a reward scene, at start, and when
+  the binoculars, dress-up or a close-up is closed: it only acts in the park) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
@@ -104,16 +106,21 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 3, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
-  tips: { food, toys, present }, theme, night,
+{ v: 4, nextId, stars, rewards, pending: {kind, sp} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
+  open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
+  intro, playT, dayT, wishes, flowers, know: { trex: 3, … },   // the start, the clocks, wishes done, flowers, meals learned
+  tips: { food, toys, present, dress, visit, … }, theme, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
-  settings: { lang, sound, music, voice, mic }, t /* ms timestamp */,
-  dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love } }] }
+  settings: { lang, sound, music, voice, mic, ouch, poop }, t /* ms timestamp */,
+  dinos: [{ id, sp, seed, xp, in, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster }] }
 ```
 
 - `sanitize()` in save.js accepts anything and returns a valid save (unknown species are
   dropped), so old or hand-edited saves cannot crash the game. Bump `v` and migrate there
   if the shape ever changes.
+- A **gift box** stays in `pending` until `rewardDone()`, after what was inside has been handed
+  out: a reload in the middle of the gift scene brings the same box back. (A nest is a state,
+  `_eggDue`, so it is cleared at once.) The transfer link carries `pending` too (`p`).
 - Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
   carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
@@ -448,9 +455,16 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   sniffs and refuses; a refused food gets `waitT = 9` s during which nobody takes it, so the
   child can **pick it up again** (a touch on food on the ground puts it back in the hand:
   `items.pick` kind `food`) and try the other dinosaur. After that whoever likes it eats it.
-- Stars: a wish = 1 star + 2 xp. Food given to the right dinosaur without a wish = 1 xp and a
-  star at most every 45 s. Food eaten off the ground = 1 xp, no star. Free play (tap, stroke,
-  ball) still pays a star, but only every 36–60 s per dinosaur.
+- Stars: a wish = 1 star + 2 xp. Food eaten off the ground = 1 xp, no star. Everything else
+  with a cool-down in `actor.reward` is **free play** (tap, stroke, ball, bubbles, food given
+  without a wish, dress-up, the music toy …): each kind has its own cool-down per dinosaur for
+  the xp, and on top **one clock for the whole park** (`FREE_STAR` = 30 s in actor.js,
+  `game.freeStarT`) decides whether it also pays a star. Without that clock five dinosaurs and
+  the bubbles paid 14 stars a minute, faster than any wish (adversarial review, December 2026).
+- A play wish pays only when the child **brought** the toy after the wish began (`w.given`);
+  a dinosaur that finds the toy lying about is happy but earns no wish star (`wishes.did`).
+- The snack of a squabble that ends without help is marked `f.squabbled`: eating it pays
+  nothing, fulfils no food wish and teaches nothing (`save.know`).
 
 ## Poop (`Poop` in `src/world/items.js`, `Actor._poop`, `Game.canPoop`)
 

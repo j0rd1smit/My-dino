@@ -142,6 +142,7 @@ export class Squabble {
   offered(f) {
     if (this.spawning || !this.food || this.done || this.shared || !['grumble', 'bonk', 'sulk'].includes(this.phase)) return false;
     const { a, b } = this;
+    if (f.forActor && f.forActor !== a && f.forActor !== b) return false; // given to someone else: theirs
     let to = f.forActor === a || f.forActor === b ? f.forActor : null;
     if (!to) {
       const fans = [a, b].filter((x) => f.likedBy(x)).sort((x, y) => x.distTo(f.pos) - y.distTo(f.pos));
@@ -282,6 +283,7 @@ export class Squabble {
     if (this.food && !this.food.gone) { // the snack is let go: the first one (or, shared, the one left over) eats it
       const f = this.food;
       f.contested = null; f.waitT = 0; f.age = 0;
+      f.squabbled = true; // nobody gave it: eating it fills the tummy, no star, no wish, nothing learned
       f.forActor = this.shared ? (this.shared.to === this.a ? this.b : this.a) : this.a;
       if (f.forActor.removed) f.forActor = null;
     }

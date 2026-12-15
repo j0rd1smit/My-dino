@@ -14,13 +14,13 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | 8 species, baby → kid → adult | yes | T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor, Spinosaurus |
 | Touch, stroke, lead them with a finger, call them | yes | megaphone button; shouting works if a grown-up switches the microphone on |
 | Food: meat, fish, fern, fruit | yes | tap a food: it is in his hand; touch the dinosaur that gets it (or drag it there). Wrong dinosaur: a "no", and the food can be picked up again |
-| Wishes: a dinosaur asks for one thing with a picture | yes | hungry (its food), stroke me (a hand on a happy head), a toy, sleepy (moon). Later also *a certain hat* from the dress-up box. One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves. The voice helps: "Who is it for?", "Rex likes that!", "Rex does not eat that." |
+| Wishes: a dinosaur asks for one thing with a picture | yes | hungry (its food), stroke me (a hand on a happy head), a toy, sleepy (moon). Later also *a certain hat* from the dress-up box. One at a time with one dinosaur, never more than two, and a squabble, a sore dinosaur or a pile counts as one of them. Ignored wishes go away by themselves. The voice helps: "Who is it for?", "Rex likes that!", "Rex does not eat that." |
 | Hungry without the answer | yes | after three right meals by hand a species asks with an **empty bowl**: he has to know what it eats. A wrong try shows the food again (and the dinosaur still hops when he picks up the right food) |
 | Poop to scoop | yes | now and then after a meal a dinosaur leaves a little pile. A tap: a shovel carries it to the back of the park, a flower grows there (up to 14, they stay) and it is a star. Left alone, a dung beetle rolls it away after a few minutes. Starts after his fourth wish; grown-ups can switch it off |
 | Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
 | Night: everybody walks to its own bed | yes | moon / sun button |
-| Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace; **giving a second snack** is the clever way (both eat, a star). Left alone they make up. Grown-ups can switch squabbles off |
+| Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace (a star for helping); **giving a second snack** is the clever way (a star, and both eat). Left alone they make up, and the snack is eaten without a star. Grown-ups can switch squabbles off |
 | Binoculars: 14 things to find | yes | **easy**: Pteranodon in the sky, giant dragonfly, volcano (valley, desert), the moon (night), a turtle plodding behind the park · **medium**: long-necks walking over the far hill, the Pteranodon nest with a chick on the tall rock, Archaeopteryx on a dead tree, a lizard on a stone, a plesiosaur coming up for air (beach only) · **hard**: a snail on a log, an ammonite in a boulder, a little mammal that looks out of its burrow now and then (more often at night), a shooting star (night). Something a tree, a decoration or a dinosaur hides is not found. What he has found is remembered in the save (no page shows it yet). The snow has no turtle, lizard or snail |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
@@ -32,7 +32,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 ## How progress works right now
 
 - A **wish fulfilled** is a star and growth for that dinosaur. Free play (tapping, stroking,
-  the ball) also earns a star now and then, about four times slower.
+  the ball) also earns a star now and then: at most one every 30 s for the whole park.
 - Food poured on the ground is still eaten, but earns no star.
 - A full star meter turns into a **gift box** (25 things in a fixed order: hats, toys,
   decorations, places). 3, 5, 7, 9 … 20 stars.
