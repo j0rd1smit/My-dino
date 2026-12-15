@@ -179,6 +179,16 @@ check('a visit opens', await state('(game.hud._cat("visit"), game.mode)') === 'v
 await state('(game.actors[0].data.needs.food = 0.2, window.__xp = game.actors[0].data.xp, game.visit.feed(game.actors[0].spec.likes[0]))');
 await until('!game.visit.food && game.actors[0].data.needs.food > 0.5');
 check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > window.__xp'));
+// catch (#45): the play row has the ball; it goes to the snout and comes back, counted; any touch throws it again
+check('the close-up has a play row with the ball', await state('game.visit.plays().includes("catch") && !!game.hud.tray.querySelector(".item.play[data-id=catch]")'));
+await state('(game.hud._use("catch"), 1)');
+await until('game.visit.ball?.n === 1 && game.visit.ball.phase === "hand"', 30000);
+await page.mouse.click(820, 260);
+await until('game.visit.ball?.n === 2 && game.visit.ball.phase === "hand"', 30000);
+check('catch: the snout bumps the ball back and a touch anywhere throws it again', true);
+await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); game.visit.ball.n = 4; window.__wd = game.wishes.done; return game.visit.toss(); })()');
+await until('game.visit.ball?.n === 5', 30000);
+check('…five in a row fulfils a wish for the ball', await state('game.wishes.done === window.__wd + 1 && !game.wishes.of(game.actors[0])'));
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
@@ -288,9 +298,11 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   // (aim only once the camera stands still: it glides back from a zoom or a close-up)
   await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && game.camera.position.distanceTo(c) < 0.002), 400); })`);
   const [x, y, u0, v0] = await freeNest();
+  const before = await state(`JSON.stringify({ mode: game.mode, rw: game.rewards.active, open: game.hud.open, held: !!game.held, pick: game.decor.pick(game._ray(${x}, ${y}))?.id ?? null, at: [${Math.round(x)}, ${Math.round(y)}] })`);
   await page.mouse.move(x, y); await page.mouse.down();
+  const down = await state('JSON.stringify([...game.pointers.values()].map((P) => P.kind ?? "-"))');
   await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300);
-  check('a decoration is picked up by dragging', await state('document.getElementById("hud").dataset.carry === "1"'));
+  check('a decoration is picked up by dragging', await state('document.getElementById("hud").dataset.carry === "1"'), `(${before} down: ${down} el: ${await state(`document.elementFromPoint(${x}, ${y})?.id || document.elementFromPoint(${x}, ${y})?.className`)})`);
   await page.mouse.up(); await page.waitForTimeout(200);
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
@@ -457,6 +469,8 @@ await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, 1)');
+// (close together: in a big park a slow machine can spend the whole meeting time walking over)
+await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()');
 // (at eight steps a frame on a slow machine a whole squabble can pass between two looks: real speed for this bit)
 check('two dinosaurs can squabble', await state('(window.__fast = game.fast, game.fast = 1, !!game.startSquabble(game.actors[0], game.actors[1])) && game.actors.every((a) => a.state === "tiff")'));
 const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = []; const i = setInterval(() => {

@@ -11,6 +11,8 @@ import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 
+/** The picture of each game in the close-up's play row. */
+const PLAY_ICON = { catch: 'ball' };
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 
@@ -289,7 +291,12 @@ export class Hud {
       if (many) add('<', svgIcon('left'), { cls: 'arrow' });
       // somebody with an ouch gets the doctor's things instead (the one that helps beckons)
       if (need) for (const c of CARE_ITEMS) add(c, I.item(c), { cls: c === need ? 'care want' : 'care' });
-      else for (const f of FOOD_IDS) add(f, I.item(f));
+      else {
+        // the play row first (#43): one picture per game this dinosaur can play here; a wish for it beckons
+        const w = G.wishes.of(G.visit.actor);
+        for (const id of G.visit.plays()) add(id, I.item(PLAY_ICON[id]), { cls: w?.kind === 'play' && w.item === PLAY_ICON[id] && !w.hidden ? 'play want' : 'play' });
+        for (const f of FOOD_IDS) add(f, I.item(f));
+      }
       if (many) add('>', svgIcon('right'), { cls: 'arrow' });
     }
     if (cat === 'dress') {
@@ -318,7 +325,7 @@ export class Hud {
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
     } else if (this.open === 'visit') {
-      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else G.visit.feed(id);
+      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else if (id === 'catch') G.visit.toss(); else G.visit.feed(id);
     } else if (this.open === 'place') G.usePlace(id);
     else if (this.open === 'food') G.hold(id); // food is taken in the hand first: who gets it?
     else G.useItem(id);

@@ -457,6 +457,32 @@ so nothing changes there). It also sets `game.zone` (a capsule from the actor to
 `Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
 close-up through `Game._endCloseUp()`.
 
+**The audience (#43).** `Game.gatherAudience(star)` (after `_closeUp`, from `openVisit`,
+`visitNext` and `_dressTarget`) gives every other awake dinosaur `watching = star` and a
+`watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
+close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
+the star (half its length: it faces the star) projects off the picture; otherwise the spot
+furthest behind the star. `Actor.think()` sends a watcher to its spot, then sits it facing the
+star for 5–10 s at a time (a busy one, eating, comes when done). `Game.reward` makes sitting
+watchers cheer or hop when the star earns a star. `Game.dismissAudience()` (in `_endCloseUp`,
+and before re-gathering) stands them up. With a big dinosaur the camera is far back and there
+may be no spot out of the picture inside the park: then they sit behind it (never in front).
+
+**The play row (#43).** The close-up tray shows, before the food, one picture per game this
+dinosaur can play (`Visit.plays()`: only what has arrived; a play wish for it beckons with
+`want`). Food or a remedy puts the ball away; a sore dinosaur gets only the doctor's things.
+
+**Catch (#45).** `Visit.toss()`: the ball flies from "the hand" (a spot just above the tray,
+to the right, at 0.6 × the camera–snout distance, so it is between the camera and the snout
+for any size of dinosaur) to just above the snout (`toss`, 0.85 s, low arc), is bumped
+(`_bump`: a nod up in `_pose`, a boing, the voice counts "one!" … "ten!" from the `n1`–`n10`
+keys) and comes back in a slow high arc (`back`, 1.6 s) to the hand, where it bobs (`hand`).
+While it is in the hand **any touch anywhere** throws it again (checked first in the pointer
+code); left alone 12 s it goes back in the box. Every fifth bounce: hearts, a cheer, and a
+play wish for the ball is done (catch counts as bringing it), else the free-play star clock.
+The ball's radius is a third of the head and shrinks a little near the camera, so it never
+fills the screen. A tap that lands while it flies does nothing (it is coming).
+
 ## Toys (`src/world/items.js`)
 
 `TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in game.js). Each toy that

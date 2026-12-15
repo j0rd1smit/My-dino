@@ -241,10 +241,12 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 
 ## One-on-one (Nintendogs)
 
-The close-up is where he is alone with one dinosaur. Built: stroking, tummy rub, tricks,
-feeding by hand, plaster and syrup. To build, each a rule from home: **washing** with a
-sponge, **brushing teeth** (a T. rex with a toothbrush), **catch** (throw the ball, it bumps
-it back), **peekaboo**, **copy me** (he taps a rhythm, it stamps it back).
+The close-up is where he is alone with one dinosaur, and the others sit at the side and watch
+(#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
+throws the ball, its snout bumps it back, the voice counts; #45). Planned (milestone 2):
+**brushing teeth** (#44), **tricks on a button** – paw, sit, spin (#46), **washing** with a
+sponge (#9). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
+stamps it back).
 
 ## What v2 scraps
 

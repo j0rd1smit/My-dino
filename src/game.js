@@ -928,7 +928,8 @@ export class Game {
       for (let i = 0; i < 24; i++) {
         const ang = (i / 24) * Math.PI * 2, R = star.sepR + o.sepR + 1.4 + (i % 3) * 0.9;
         const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6);
-        v.copy(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
+        // (the edge of its body nearest the star must be out of the picture, not just its middle)
+        v.set(star.pos.x - p.x, 0, star.pos.z - p.z).normalize().multiplyScalar(o.model.dims.length * o.model.scale * 0.55).add(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
         const off = Math.max(Math.abs(v.x) - 1, v.y - 1, -1 - v.y, v.z > 1 ? 1 : 0);
         const crowd = taken.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9);
         const score = (off > 0.08 ? 10 + Math.min(off, 1) : (star.pos.z - p.z) * 0.3) + Math.min(crowd, 2) - o.distTo(p) * 0.05;
@@ -1255,6 +1256,7 @@ export class Game {
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
+    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand') { this.visit.toss(); return; } // catch: any touch throws (#45)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"

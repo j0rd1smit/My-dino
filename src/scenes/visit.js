@@ -6,6 +6,7 @@
 import * as THREE from '../three.js';
 import { makeItemMesh, FOODS } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
+import { t } from '../engine/i18n.js';
 
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
@@ -21,6 +22,8 @@ export class Visit {
     this.rubT = 0; this.rubAcc = 0; this.rubPart = -1; this.heartT = 0;
     this.tapI = 0;
     this.lookT = 0;
+    this.ball = null; // catch (#45): { mesh, phase: 'toss' | 'back' | 'hand', t, n, idle, size, from }
+    this.bumpT = 0;
   }
 
   get active() { return !!this.actor; }
@@ -53,6 +56,7 @@ export class Visit {
     a.askT = Math.max(a.askT, 4);
     this._dropFood(false);
     this._dropCure(false);
+    this._dropBall(false);
   }
 
   close() {
@@ -65,7 +69,7 @@ export class Visit {
   /** A tap on the visited dinosaur. */
   tap(part) {
     const a = this.actor, G = this.game;
-    if (!a || this.food?.phase === 'bite' || this.cure) return;
+    if (!a || this.food?.phase === 'bite' || this.cure || this.ball) return;
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -83,7 +87,7 @@ export class Visit {
   /** A finger is rubbing the dinosaur (every frame while it does). */
   rubbing(part, dt) {
     const a = this.actor, G = this.game;
-    if (!a || this.food || this.cure) return;
+    if (!a || this.food || this.cure || this._ballBusy()) return;
     const belly = part !== 2 && !a.data.ouch; // a sore dinosaur is stroked, not tickled
     if (a.data.ouch) part = 2;
     if (this.rubT <= 0 || (this.rubPart !== 2) !== belly) {
@@ -107,7 +111,8 @@ export class Visit {
   /** Hand this food straight to the mouth. */
   feed(type) {
     const a = this.actor, G = this.game;
-    if (!a || !FOODS[type] || this.cure) return;
+    if (!a || !FOODS[type] || this.cure || this._ballBusy()) return;
+    this._dropBall(false);
     if (this.food) { if (this.food.phase !== 'fly') return; this._dropFood(false); }
     this.rubT = 0;
     const mesh = makeItemMesh(type);
@@ -124,7 +129,8 @@ export class Visit {
   /** A plaster for a bump, a spoon of syrup for the sniffles: straight from the child's hand. */
   treat(kind) {
     const a = this.actor, G = this.game;
-    if (!a || !CARE_ITEMS.includes(kind) || this.food) return;
+    if (!a || !CARE_ITEMS.includes(kind) || this.food || this._ballBusy()) return;
+    this._dropBall(false);
     if (this.cure) { if (this.cure.phase === 'sip') return; this._dropCure(false); } // changed its mind: the other thing, then
     this.rubT = 0;
     const mesh = makeItemMesh(kind === 'medicine' ? 'spoon' : 'plaster');
@@ -174,6 +180,118 @@ export class Visit {
     this.food = null;
   }
 
+  // ------------------------------------------------------------ play row
+  /** What this dinosaur can play here (the close-up's play row): only what has arrived. */
+  plays() {
+    const G = this.game, out = [];
+    if (G.opened('toys') && G.toysOwned.includes('ball')) out.push('catch');
+    return out;
+  }
+
+  /** Catch (#45): the ball goes from the hand to the snout, which bumps it back in a slow, high arc. */
+  toss() {
+    const a = this.actor, G = this.game;
+    if (!a || this.food || this.cure || a.data.ouch) return false;
+    let b = this.ball;
+    if (b && b.phase !== 'hand') return false; // still in the air: it is coming
+    if (!b) {
+      const mesh = makeItemMesh('ball');
+      mesh.castShadow = false;
+      G.scene.add(mesh);
+      b = this.ball = { mesh, phase: 'hand', t: 0, n: 0, idle: 0, size: Math.min(0.3, Math.max(0.1, a.model.dims.headLen * a.model.scale * 0.32)) }; // a radius
+      this._hand(mesh.position); mesh.scale.setScalar(0.01);
+    }
+    b.phase = 'toss'; b.t = 0; b.idle = 0; b.from = b.mesh.position.clone();
+    this.rubT = 0;
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+    a.lookTarget = b.mesh.position; a.lookTime = 1e9;
+    G.audio.sfx('whoosh');
+    return true;
+  }
+
+  /** The ball is flying (a tap waits for it). */
+  _ballBusy() { return !!this.ball && this.ball.phase !== 'hand'; }
+
+  _dropBall(puff = true) {
+    const b = this.ball;
+    if (!b) return;
+    if (puff) this.game.fx.puff(b.mesh.position, 4, 0xffffff, 0.5);
+    this.game.scene.remove(b.mesh);
+    this.ball = null;
+    if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; }
+  }
+
+  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout. */
+  _hand(out) {
+    const cam = this.game.camera;
+    const d = cam.position.distanceTo(this._snout(_v3));
+    const H = window.innerHeight || 1, y = Math.min(-0.2, -1 + (2 * ((this.game.hud.bottomInset ?? 0) + H * 0.14)) / H); // just above the tray
+    out.set(0.42, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
+    return out.multiplyScalar(d * 0.6).add(cam.position);
+  }
+
+  /** The snout bumped the ball: count it out loud, and every fifth is a little party. */
+  _bump() {
+    const a = this.actor, b = this.ball, G = this.game;
+    b.n++;
+    this.bumpT = 0.45;
+    G.audio.sfx('boing');
+    G.fx.stars(b.mesh.position, 2);
+    G.speech.say(t('n' + (((b.n - 1) % 10) + 1)), { rate: 1 });
+    const N = a.data.needs;
+    N.fun = Math.min(1, N.fun + 0.08);
+    if (b.n % 5) return;
+    G.fx.hearts(a.bubbleAnchor(), 3);
+    a.play('cheer');
+    // five in a row: a play wish for the ball is done (the child brought it), otherwise the free-play star clock
+    const w = G.wishes.of(a);
+    if (w?.kind === 'play' && w.item === 'ball') w.given = true;
+    if (!G.wishes.did(a, 'play', 'ball')) a.reward('catch', 1, 60);
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); });
+  }
+
+  _ballStep(dt) {
+    const b = this.ball, a = this.actor;
+    if (!b) return;
+    b.t += dt;
+    const m = b.mesh;
+    if (b.phase === 'toss' || b.phase === 'back') {
+      const T = b.phase === 'toss' ? 0.85 : 1.6;
+      const to = b.phase === 'toss' ? this._snout(_w) : this._hand(_w);
+      const k = Math.min(1, b.t / T), h = b.from.distanceTo(to) * (b.phase === 'toss' ? 0.25 : 0.6); // the way back: slow and high
+      m.position.lerpVectors(b.from, to, k);
+      m.position.y += 4 * h * k * (1 - k);
+      m.scale.setScalar(this._ballSize(m.position) * Math.min(1, 0.2 + b.t * 3));
+      m.rotation.x += dt * (b.phase === 'toss' ? 6 : -4); m.rotation.z += dt * 2;
+      if (k >= 1) {
+        b.from = m.position.clone(); b.t = 0;
+        if (b.phase === 'toss') { b.phase = 'back'; this._bump(); }
+        else { b.phase = 'hand'; a.lookTarget = m.position; a.lookTime = 1e9; }
+      }
+    } else { // in the hand: it bobs, waiting for the next tap; left alone, it goes back in the box
+      this._hand(m.position);
+      m.position.y += Math.sin(b.t * 3) * 0.03;
+      m.rotation.y += dt;
+      m.scale.setScalar(this._ballSize(m.position));
+      b.idle += dt;
+      if (b.idle > 12) this._dropBall(true);
+    }
+  }
+
+  /** Near the camera the ball is drawn a little smaller, so it never fills the screen. */
+  _ballSize(p) {
+    const cam = this.game.camera.position, d = cam.distanceTo(this._snout(_v3)) || 1;
+    return this.ball.size * Math.min(1, 0.35 + 0.65 * cam.distanceTo(p) / d);
+  }
+
+  /** Just above the end of the snout: where a nose bumps a ball. */
+  _snout(out) {
+    const a = this.actor;
+    a.mouthPos(out);
+    out.y += a.model.dims.headLen * a.model.scale * 0.35;
+    return out;
+  }
+
   // -------------------------------------------------------------- per frame
   /** Called from inside the actor's update: the pose of a dinosaur that is being visited. */
   _pose(P, dt) {
@@ -197,6 +315,10 @@ export class Visit {
     if (c) { // holding still for the doctor
       if (c.kind === 'medicine' && c.right) { P.jaw = c.phase === 'sip' ? 0.25 : 0.6; if (c.phase === 'sip') { P.lidU = 0.8; P.lookPitch = -0.12; } }
       else if (c.right) { P.lidU = 0.5; P.lookPitch = 0.14; }
+    }
+    if (this.ball) { // eyes on the ball, the tail going; a nod up when the snout bumps it
+      P.tailWag = 1;
+      if (this.bumpT > 0) { const k = this.bumpT / 0.45; P.lookPitch -= 0.35 * Math.sin(k * Math.PI); P.jaw = 0.25; }
     }
     void dt;
   }
@@ -234,7 +356,7 @@ export class Visit {
   update(dt) {
     const a = this.actor, G = this.game;
     if (!a) return;
-    if (a.removed) { this.actor = null; this._dropFood(false); this._dropCure(false); return; }
+    if (a.removed) { this._dropBall(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
       if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
@@ -243,9 +365,11 @@ export class Visit {
     this.lookT -= dt;
     if (this.lookT < 0) {
       this.lookT = 4 + Math.random() * 4;
-      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
+      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure && !this.ball) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
     }
     this._cure(dt);
+    if (this.bumpT > 0) this.bumpT -= dt;
+    this._ballStep(dt);
 
     const f = this.food;
     if (!f) return;
@@ -287,4 +411,4 @@ export class Visit {
   }
 }
 
-const _v = new V3(), _w = new V3(), _v2 = new V3(), _q = new THREE.Quaternion();
+const _v = new V3(), _w = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion();
