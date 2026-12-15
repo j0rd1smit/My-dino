@@ -514,6 +514,8 @@ export class Hud {
   }
 
   closeOverlay() {
+    const then = this.onOverlayClose; this.onOverlayClose = null;
+    then?.();
     this.albumOpen = false;
     this.overlay.className = 'overlay hidden';
     this.overlay.innerHTML = '';
@@ -541,17 +543,21 @@ export class Hud {
   }
 
   /** A page for parents: what the pictures mean and how to play it together (no words anywhere else in the game). */
-  openGuide() {
+  openGuide(onClose = null) {
     const G = this.game, I = G.icons;
+    this.onOverlayClose = onClose; // (from the start screen: go back there, not to the settings)
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents guide';
     const sheet = el('div', 'sheet text');
     const head = el('div', 'head');
     const back = el('button', 'round small close', svgIcon('close'));
-    onPress(back, () => this.openParents());
-    head.append(el('div', 'title', `<b>${t('guide')}</b>`), back);
+    onPress(back, () => { if (onClose) this.closeOverlay(); else this.openParents(); });
+    head.append(el('div', 'title', `<b>${t('about_title')}</b>`), back);
     const body = el('div', 'body');
-    body.append(el('p', 'note', t('guide_intro')));
+    // first: what kind of game is this? (what a parent wants to know before handing over the tablet)
+    const pts = el('ul', 'gask about');
+    for (const q of t('about_pts').split('|')) pts.append(el('li', '', q));
+    body.append(pts, el('h3', '', t('guide')), el('p', 'note', t('guide_intro')));
     const pic = (...srcs) => { const p = el('span', 'gpic'); for (const c of srcs) { if (typeof c === 'string') p.insertAdjacentHTML('beforeend', c); else p.append(copyCanvas(c)); } return p; };
     const pics = [
       pic(I.item('meat')), pic(I.item('fern'), svgIcon('hand')), pic(I.symbol('heart'), I.item('ball'), I.symbol('moon')), pic(I.symbol('star')),
@@ -582,6 +588,7 @@ export class Hud {
 
   openParents() {
     const G = this.game, S = G.save.settings;
+    this.onOverlayClose = null;
     this.closeTray();
     this.albumOpen = false;
     this.overlay.innerHTML = '';

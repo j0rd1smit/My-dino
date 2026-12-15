@@ -53,7 +53,7 @@ async function boot() {
 
   const start = $('start'), play = $('play');
   const go = () => {
-    if (start.classList.contains('gone')) return;
+    if (start.classList.contains('gone') || start.classList.contains('reading')) return;
     start.classList.add('gone');
     game.start();
     setTimeout(() => { start.hidden = true; }, 600);
@@ -67,6 +67,18 @@ async function boot() {
   for (const ev of ['pointerup', 'click']) start.addEventListener(ev, (e) => { if (!$('ask').hidden) return; e.preventDefault(); go(); });
   start.addEventListener('pointerdown', () => play.classList.add('pressed'));
   play.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
+  // for a parent who wants to know what this is before the child starts: one line, and a page behind a small button
+  $('tagline').textContent = t('tagline');
+  const about = $('about');
+  about.textContent = `${t('about_open')}  ›`;
+  about.hidden = false;
+  for (const ev of ['pointerdown', 'pointerup']) about.addEventListener(ev, (e) => e.stopPropagation()); // (not a tap on "play")
+  about.addEventListener('click', (e) => {
+    e.stopPropagation(); e.preventDefault();
+    start.classList.add('reading');
+    // (back a moment later: the tap that closes the page must not land on the start screen and begin the game)
+    game.hud.openGuide(() => setTimeout(() => start.classList.remove('reading'), 400));
+  });
   if (params.has('autostart')) go();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nosw')) {

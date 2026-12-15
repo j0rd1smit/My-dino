@@ -332,10 +332,14 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
 
 ## The guide for parents
 
-`hud.openGuide()` (a button at the top of the grown-ups panel) shows eight picture-and-text
-rows and a list of questions to ask the child. The words are the i18n keys `guide`,
-`guide_intro`, `g1` … `g8` ("Title|Text"), `guide_ask`, `guide_qs` (questions separated by
-`|`). `GUIDE.md` in the repository root carries the same text for reading on GitHub: **when
+`hud.openGuide(onClose)` shows one page with two parts: *Is this something for my child?*
+(`about_title`, `about_pts`: what kind of game it is, what can and cannot happen, no ads /
+purchases / data) and *How to play together* (eight picture-and-text rows `g1` … `g8` as
+"Title|Text", and questions to ask, `guide_qs`; lists are separated by `|`). It opens from the
+grown-ups panel and from the **start screen** (`#about` in `index.html`, wired in
+`src/main.js`; the start screen also shows the one-line `tagline`). From the start screen the
+page closes back to the start screen (`onClose`, 400 ms later, so the closing tap does not
+start the game). The words must stay neutral ("your child"): the page is public. `GUIDE.md` in the repository root carries the same text for reading on GitHub: **when
 the loop changes, change both** (and `notes/state.md`).
 
 ## Buttons that arrive one at a time (`save.open`)
