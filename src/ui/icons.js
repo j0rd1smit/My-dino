@@ -171,6 +171,25 @@ export class Icons {
       const cv = document.createElement('canvas'); cv.width = cv.height = s;
       const g = cv.getContext('2d');
       if (name === 'star') { starPath(g, s / 2, s / 2 + 4, s * 0.44, s * 0.2); g.fillStyle = '#ffd53d'; g.fill(); g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.stroke(); }
+      if (name === 'pet') { // "stroke me": an open hand on a happy head, with a little heart (a heart alone did not say "pet")
+        const ink = '#3a4a66';
+        g.lineJoin = g.lineCap = 'round'; g.strokeStyle = ink; g.lineWidth = s * 0.03;
+        // the head being stroked: eyes closed, smiling
+        g.fillStyle = '#86cf7e'; g.beginPath(); g.ellipse(s * 0.5, s * 0.86, s * 0.34, s * 0.24, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+        for (const x of [0.38, 0.62]) { g.beginPath(); g.arc(s * x, s * 0.78, s * 0.045, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+        // the hand: fingers together, thumb out, lying on the head
+        g.save(); g.translate(s * 0.47, s * 0.47); g.rotate(-0.2);
+        g.fillStyle = '#ffe2c2';
+        g.beginPath(); g.ellipse(-s * 0.2, s * 0.09, s * 0.07, s * 0.11, -0.9, 0, 7); g.fill(); g.stroke(); // thumb
+        g.beginPath(); g.roundRect(-s * 0.27, -s * 0.12, s * 0.54, s * 0.24, s * 0.12); g.fill(); g.stroke(); // palm and fingers
+        g.lineWidth = s * 0.02;
+        for (const y of [-0.06, 0, 0.06]) { g.beginPath(); g.moveTo(s * 0.02, s * y); g.lineTo(s * 0.24, s * y); g.stroke(); } // fingers
+        g.restore();
+        // it moves: back and forth
+        g.lineWidth = s * 0.028;
+        for (const [x, d] of [[0.1, 1], [0.88, -1]]) { g.beginPath(); g.arc(s * (x + d * 0.06), s * 0.46, s * 0.1, d > 0 ? Math.PI * 0.75 : -Math.PI * 0.25, d > 0 ? Math.PI * 1.25 : Math.PI * 0.25); g.stroke(); }
+        g.drawImage(fxTexture('heart').image, s * 0.64, s * 0.02, s * 0.3, s * 0.3);
+      }
       if (name === 'moon') { // "I am sleepy"
         g.fillStyle = '#ffd95e'; g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineJoin = 'round';
         g.beginPath(); g.arc(s * 0.5, s * 0.52, s * 0.36, 0.5, Math.PI * 2 - 1.3); g.arc(s * 0.68, s * 0.4, s * 0.3, Math.PI * 2 - 1.86, 1.02, true); g.closePath(); g.stroke(); g.fill();
@@ -194,7 +213,7 @@ export class Icons {
 
   /** Canvas for anything a thought bubble or button may ask for by name. */
   get(name) {
-    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine'].includes(name)) return this.item(name);
+    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine', 'poop'].includes(name)) return this.item(name);
     return this.symbol(name);
   }
 }

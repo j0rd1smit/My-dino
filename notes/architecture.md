@@ -83,13 +83,14 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 
 - **Growth, per dinosaur.** `actor.reward(kind, xp, cooldown)` → `game.reward(actor, kind, xp,
   stars)` adds xp to that dinosaur: baby → kid at 20 xp → adult at 80 (`src/dino/growth.js`).
-  A wish fulfilled is 2 xp; everything else 1.
+  A wish fulfilled is 2 xp; everything else 1. While a dinosaur is a baby its xp is multiplied
+  by `BABY_RATE[hatch order]` (2, 1, 0.75, 0.6 …): the first baby grows fast, later ones slower.
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
   (run after every star, after the growing-up show, after a reward scene and at start) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
-- **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 4, 7, 10 … 24 stars,
+- **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
   catalogues). When everything is unlocked the box throws a dance party instead.
@@ -330,6 +331,16 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   star at most every 45 s. Food eaten off the ground = 1 xp, no star. Free play (tap, stroke,
   ball) still pays a star, but only every 36–60 s per dinosaur.
 
+## Poop (`Poop` in `src/world/items.js`, `Actor._poop`, `Game.canPoop`)
+
+After a meal `actor.poopT` is set to 22–45 s; when it runs out and `Game.canPoop(actor)` says
+yes (switch on, play mode, day, fewer than two piles, `save.wishes >= 4`, the actor idle) it
+sits and `items.spawnPoop` puts a pile behind it. `items.pick` returns kind `poop`; a tap →
+`items.scoopPoop`: the shovel flies it to `flowerSpot(save.flowers)`, `growFlower()` adds a
+flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ignored pile
+turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
+pointing hand shows the first two piles after 5 s (`save.tips.poop`).
+
 ## The guide for parents
 
 `hud.openGuide(onClose)` shows one page with two parts: *Is this something for my child?*
@@ -344,7 +355,7 @@ the loop changes, change both** (and `notes/state.md`).
 
 ## Buttons that arrive one at a time (`save.open`)
 
-A new game shows the star meter and the gear, nothing else (why and when: `notes/game-loop.md`,
+A new game shows the star meter, the gear and the food button (why and when: `notes/game-loop.md`,
 "When things arrive"). `save.open` holds the buttons that have arrived (`OPEN_KEYS` in
 `src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call).
 
@@ -353,8 +364,13 @@ A new game shows the star meter and the gear, nothing else (why and when: `notes
   the park is on screen (not during a reward scene, the growing-up show or the night), so the
   pop is never missed. The button gets the classes `arrive` (pop) and `fresh` (it beckons
   until pressed once).
-- Who opens what: the wish director's intro order (`Wishes._next`: hungry → `food`, cuddle →
-  `visit`, play → `toys`, and after 150 s of day: sleepy → `night`); `Game.applyUnlock` (the
+- Who opens what: `Game.start` opens `food`; the wish director's intro order (`INTRO` in
+  wishes.js, counted in `save.intro`: hungry, then play → `toys`, then cuddle → `visit`; and
+  when the day is past 100 s: sleepy → `night`). An intro wish lasts 40 s (`INTRO_TIME`) and
+  the next follows 6–10 s later whether it was answered or not. **Clock fallbacks**: `LATEST`
+  in wishes.js opens each button once `save.playT` (seconds of play mode, saved) passes its
+  time, so no button depends on one wish being understood. Tests that check the order set
+  `save.playT = -1e9`; `Game.applyUnlock` (the
   first gift is `look`, his own binoculars; the first outfit opens `dress`, the first
   decoration or place opens `place`); `Game.addDino` (the second dinosaur opens `album` and
   `call`).

@@ -158,6 +158,8 @@ svg { width: 100%; height: 100%; display: block; }
 .ghost { position: absolute; left: 0; top: 0; width: calc(var(--btn) * 1.2); height: calc(var(--btn) * 1.2); filter: drop-shadow(0 6px 6px #0005); opacity: .92; }
 .hand { position: absolute; width: clamp(48px, calc(10 * var(--vmin)), 84px); height: clamp(48px, calc(10 * var(--vmin)), 84px); margin: 0; transform: translate(-50%, -100%) rotate(180deg); opacity: 0; filter: drop-shadow(0 4px 4px #0006); transition: opacity .25s; }
 .hand.show { opacity: 1; animation: handtap .8s ease-in-out infinite; }
+.hand.show.rub { animation: handrub 1.1s ease-in-out infinite; }
+@keyframes handrub { 0%, 100% { transform: translate(-95%, -100%) rotate(180deg); } 50% { transform: translate(-5%, -100%) rotate(180deg); } }
 @keyframes handtap { 0%, 100% { transform: translate(-50%, -128%) rotate(180deg); } 50% { transform: translate(-50%, -100%) rotate(180deg) scale(.92); } }
 #play.pressed { transform: scale(.94); animation: none; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }

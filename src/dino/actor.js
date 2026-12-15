@@ -11,6 +11,7 @@ import { DinoModel } from './model.js';
 import { SPECIES } from './species.js';
 import { EMOTES, TAP_REACTIONS } from './emotes.js';
 import { applyOutfit } from './outfits.js';
+import { t, dinoText } from '../engine/i18n.js';
 import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 
@@ -286,10 +287,30 @@ export class Actor {
     G.hint?.('care');
   }
 
+  /** Squat, "pfft", walk off looking pleased. */
+  _poop() {
+    const G = this.game;
+    this.stop(); this.setState('sit'); this.idleFor = 1.5;
+    const spot = new V3(this.pos.x - Math.sin(this.heading) * this.radius * 0.9, 0, this.pos.z - Math.cos(this.heading) * this.radius * 0.9);
+    G.after(0.8, () => {
+      if (this.removed || this.asleep || G.mode === 'reward') return;
+      if (!G.items.spawnPoop(spot)) return;
+      G.audio.sfx('pfft');
+      G.after(0.8, () => { if (!this.removed && !this.busy) { this.setState('idle'); this.idleFor = 2; this.faceCamera(); this.play('giggle'); } });
+    });
+  }
+
   // ------------------------------------------------------------ thinking
   think() {
     const G = this.game, D = this.data;
     if (G.night) { this.sleep(); return; }
+    const pile = G.items.poops.find((p) => p.phase === 'sit' && this.distTo(p.pos) < 2.4);
+    if (pile && Math.random() < 0.22) { // "pee-yew!"
+      this.facePoint(pile.pos); this.setState('idle'); this.idleFor = 2.4;
+      this.lookTarget = pile.pos; this.lookTime = 2;
+      this.play('sniff'); this.play('shakeNo');
+      return;
+    }
     // food on the ground?
     const food = G.items.findFood(this);
     if (food) {
@@ -555,6 +576,14 @@ export class Actor {
       }
       return; // one bubble at a time: the ouch comes first
     }
+    // … must come out: some time after a meal, a little pile for the child to clean up
+    if (this.poopT > 0 && !this.asleep) {
+      this.poopT -= dt * (G.careK ?? 1);
+      if (this.poopT <= 0) {
+        if (G.canPoop(this)) this._poop();
+        else if (++this.poopTries < 8) this.poopT = 5; // not now: later (and after a while, never mind)
+      }
+    }
     // (who asks for what, and when, is decided by the wish director: wishes.js)
   }
 
@@ -608,6 +637,7 @@ export class Actor {
           if (this.bites >= 3) {
             const wasFull = D.needs.food > 0.9;
             const given = f.forActor === this; // the child gave it to this very dinosaur
+            if (!(this.poopT > 0)) { this.poopT = rand(22, 45); this.poopTries = 0; } // what goes in …
             D.needs.food = Math.min(1, D.needs.food + 0.45);
             f.consume();
             this.food = null;
@@ -627,7 +657,7 @@ export class Actor {
         if (!this.emote) { // "no thank you – I eat this"
           const w = G.wishes.of(this);
           G.fx.bubble(this, w?.kind === 'food' ? w.icon : G.icon(this.spec.likes[0]), 3.2);
-          if (this.sniffed?.forActor === this) { this.sniffed.forActor = null; this.sniffed.waitT = 9; } // somebody else may have it – in a moment
+          if (this.sniffed?.forActor === this) { this.sniffed.forActor = null; this.sniffed.waitT = 9; G.speech.say(t('not_eat', { name: dinoText(this.data.sp).say })); } // somebody else may have it – in a moment
           this.sniffed = null;
           this.setState('idle'); this.idleFor = 2.4;
         }

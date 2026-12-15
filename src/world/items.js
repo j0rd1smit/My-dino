@@ -102,6 +102,33 @@ const BUILDERS = {
     b.add(ico, M4([0.42, 0.4, 0.05], [0.12, 0.05, 0.09], [0, 0, -0.5]), (v) => (v.y > 0.1 ? glass : steel));
     cyl.dispose();
   },
+  poop(b) { // a cartoon swirl, three tiers and a tip: funny, not nasty
+    const br = col(0x8a5a2b), hi = col(0xad7a40);
+    for (const [y, r, h] of [[0.09, 0.3, 0.1], [0.23, 0.215, 0.09], [0.355, 0.135, 0.08]]) b.add(ico, M4([0, y, 0], [r, h, r]), (v) => (v.y > 0.3 ? hi : br));
+    b.add(ico, M4([0.03, 0.46, 0], [0.055, 0.08, 0.055], [0, 0, -0.5]), () => hi);
+  },
+  shovel(b) { // a little garden shovel; the blade is at the origin, the handle points to +X and up
+    const wood = col(0xc98a4b), steel = col(0xb8c4d2), grip = col(0xff5d5d);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 8), box = new THREE.BoxGeometry(1, 1, 1);
+    b.add(box, M4([0, 0, 0], [0.5, 0.04, 0.42]), () => steel);
+    b.add(cyl, M4([0.5, 0.14, 0], [0.035, 0.6, 0.035], [0, 0, -Math.PI / 2 + 0.45]), () => wood);
+    b.add(ico, M4([0.8, 0.28, 0], [0.07, 0.07, 0.07]), () => grip);
+    cyl.dispose(); box.dispose();
+  },
+  flower(b) { // what grows where the shovel put it
+    const stem = col(0x3f9a45), mid = col(0xffd23f), petal = col([0xff6f9c, 0xffffff, 0xff9d3c, 0xb57bff][Math.floor(Math.random() * 4)]);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 6);
+    b.add(cyl, M4([0, 0.2, 0], [0.022, 0.4, 0.022]), () => stem);
+    b.add(ico, M4([0.07, 0.16, 0], [0.09, 0.02, 0.05], [0, 0, 0.5]), () => stem);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(ico, M4([Math.cos(a) * 0.1, 0.42, Math.sin(a) * 0.1], [0.075, 0.03, 0.075]), () => petal); }
+    b.add(ico, M4([0, 0.44, 0], [0.07, 0.045, 0.07]), () => mid);
+    cyl.dispose();
+  },
+  beetle(b) { // a dung beetle: it rolls away what nobody cleaned up
+    const shell = col(0x2a3550), head = col(0x1b2236), shine = col(0x4f6aa8);
+    b.add(ico, M4([0, 0.09, 0], [0.13, 0.09, 0.1]), (v) => (v.y > 0.55 ? shine : shell));
+    b.add(ico, M4([0.13, 0.07, 0], [0.06, 0.05, 0.06]), () => head);
+  },
   spoon(b) { // the spoon on its own, full of syrup (this is what goes to the mouth); bowl at +X
     const glass = col(0xff8fb1), steel = col(0xcfd8e3);
     const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
@@ -280,6 +307,93 @@ class Bubble {
   }
 }
 
+/**
+ * A little pile that a dinosaur left behind some time after a meal (owner, December 2026:
+ * "they can poop and they want him to clean it up – the family is fine with it").
+ * Tap it: a shovel carries it to the flower row at the back of the park and a flower grows
+ * there. Nobody taps it: after a while a dung beetle rolls it away. Nothing else happens.
+ */
+class Poop {
+  constructor(items, pos) {
+    this.items = items; this.type = 'poop';
+    this.pos = pos.clone(); this.pos.y = 0;
+    this.mesh = makeItemMesh('poop');
+    this.mesh.scale.setScalar(0.01);
+    this.mesh.rotation.y = Math.random() * 6;
+    this.age = 0; this.t = 0; this.gone = false; this.phase = 'sit'; this.size = 0.62; this.pop = 0; this.whiffT = 1;
+    items.game.scene.add(this.mesh);
+  }
+
+  /** The child tapped it: off it goes on the shovel. */
+  scoop(to, flowerIndex) {
+    if (this.phase === 'fly' || this.gone) return false;
+    const g = this.items.game;
+    this._dropBeetle();
+    this.phase = 'fly'; this.t = 0; this.from = this.pos.clone(); this.to = to.clone(); this.flowerIndex = flowerIndex;
+    this.shovel = makeItemMesh('shovel'); this.shovel.castShadow = false;
+    g.scene.add(this.shovel);
+    g.audio.sfx('whoosh');
+    return true;
+  }
+
+  _dropBeetle() { if (this.beetle) { this.items.game.scene.remove(this.beetle); this.beetle = null; } }
+
+  remove() {
+    this.gone = true;
+    const g = this.items.game;
+    g.scene.remove(this.mesh);
+    if (this.shovel) g.scene.remove(this.shovel);
+    this._dropBeetle();
+  }
+
+  update(dt) {
+    const g = this.items.game, K = g.careK ?? 1;
+    this.age += dt; this.t += dt;
+    this.pop += (1 - this.pop) * Math.min(1, dt * 9);
+    if (this.phase === 'sit') {
+      this.whiffT -= dt;
+      if (this.whiffT < 0) { this.whiffT = 2.6; g.fx.puff(this.pos.clone().setY(0.45), 2, 0xd8e08a, 0.22); } // a little whiff
+      if (this.age > 150 / Math.min(K, 6)) { // nobody cleaned it up: the dung beetle comes
+        this.phase = 'beetle'; this.t = 0;
+        const d = Math.hypot(this.pos.x, this.pos.z);
+        this.dir = d > 0.3 ? new V3(this.pos.x / d, 0, this.pos.z / d) : new V3(1, 0, 0);
+        if (this.dir.z > 0.3) { this.dir.z = -0.2; this.dir.normalize(); } // not out through the child's side
+        this.beetle = makeItemMesh('beetle');
+        g.scene.add(this.beetle);
+      }
+    } else if (this.phase === 'beetle') {
+      const sp = 0.55;
+      this.pos.addScaledVector(this.dir, sp * dt);
+      this.mesh.rotation.z -= dt * sp / 0.2 * (this.dir.x >= 0 ? 1 : -1);
+      this.beetle.position.set(this.pos.x - this.dir.x * 0.34, Math.abs(Math.sin(this.t * 14)) * 0.02, this.pos.z - this.dir.z * 0.34);
+      this.beetle.rotation.y = Math.atan2(-this.dir.z, this.dir.x);
+      const b = g.world.bounds;
+      if (Math.abs(this.pos.x) > b.rx * 1.3 || Math.abs(this.pos.z) > b.rz * 1.3 || this.t > 30) { g.fx.puff(this.pos.clone().setY(0.2), 4); this.remove(); return; }
+    } else if (this.phase === 'fly') {
+      const u = Math.min(1, this.t / 0.95), k = u * u * (3 - 2 * u);
+      this.to.copy(this.items.flowerSpot(this.flowerIndex));
+      this.pos.lerpVectors(this.from, this.to, k);
+      const y = Math.sin(Math.PI * u) * 1.5 + 0.12;
+      this.shovel.position.set(this.pos.x, y - 0.05, this.pos.z);
+      this.shovel.rotation.z = 0.25 - u * 0.9; // tips it out at the end
+      this.mesh.position.set(this.pos.x, y, this.pos.z);
+      this.mesh.scale.setScalar(this.size * (1 - 0.5 * Math.max(0, u - 0.7) / 0.3));
+      if (u >= 1) { // dug in: and look what grows
+        const p = this.to.clone();
+        g.fx.puff(p.clone().setY(0.15), 5, 0xb98a56, 0.5);
+        g.fx.sparkle(p.clone().setY(0.4), 8, 0.4);
+        g.audio.sfx('heal', { gain: 0.8 });
+        this.items.growFlower();
+        g.giveStar(p.clone().setY(0.5));
+        this.remove();
+      }
+      return;
+    }
+    this.mesh.position.set(this.pos.x, this.phase === 'beetle' ? 0.16 : 0, this.pos.z);
+    this.mesh.scale.setScalar(this.size * this.pop);
+  }
+}
+
 /** A little trampoline: dinosaurs take turns to bounce on it. */
 class Trampoline {
   constructor(items, pos) {
@@ -385,7 +499,42 @@ export class Items {
     this.bubbles = [];
     this.tramps = [];
     this.sticks = [];
+    this.poops = [];
+    this.flowers = []; // the row at the back of the park: one flower for every pile he cleaned up (save.flowers)
   }
+
+  /** Where flower number i of the row stands (the paddock grows with the family, so this is asked every frame). */
+  flowerSpot(i, out = new V3()) {
+    const b = this.game.world.bounds;
+    const u = ((i * 0.618034 + 0.31) % 1) * 2 - 1; // spread, never in a line-up order
+    return out.set(u * b.rx * 0.78, 0, -b.rz * (0.8 + (i % 3) * 0.06) * Math.sqrt(Math.max(0.2, 1 - u * u * 0.6)));
+  }
+
+  /** Put the saved flowers back (at start), or add the newest one with a pop. */
+  growFlower(fromSave = false) {
+    const S = this.game.save;
+    if (!fromSave) S.flowers = Math.min(14, (S.flowers ?? 0) + 1);
+    while (this.flowers.length < (S.flowers ?? 0)) {
+      const m = makeItemMesh('flower');
+      m.rotation.y = Math.random() * 6;
+      this.game.scene.add(m);
+      this.flowers.push({ m, pop: fromSave ? 1 : 0 });
+    }
+    this.game.persistSoon?.();
+  }
+
+  /** A dinosaur leaves a little pile here. */
+  spawnPoop(pos) {
+    if (this.poops.length >= 2) return null;
+    const p = new Poop(this, this.game.world.clamp(pos.clone(), 0.4));
+    this.poops.push(p);
+    return p;
+  }
+
+  /** The child tapped a pile: the shovel takes it to the flower row. */
+  scoopPoop(p) { return p.scoop(this.flowerSpot((this.game.save.flowers ?? 0) % 14), (this.game.save.flowers ?? 0) % 14); }
+
+  clearPoops() { for (const p of this.poops) p.remove(); this.poops = []; }
 
   /**
    * Move a wanted spot out of things that stand in the park (a waiting present, decorations,
@@ -525,12 +674,14 @@ export class Items {
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone) test(b, b.radius * 1.5 + 0.1, 'ball');
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
-    for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy) test(f, 0.5, 'food'); // food that lies about can be picked up again
+    for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy) test(f, 0.5, 'food');
+    for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
     return best;
   }
 
   update(dt) {
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks]) {
+    this.flowers.forEach((f, i) => { f.pop += (1 - f.pop) * Math.min(1, dt * 5); this.flowerSpot(i, f.m.position); f.m.scale.setScalar(0.9 * f.pop * (1 + 0.04 * Math.sin(this.game.time * 2 + i))); });
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     // a ball nobody has touched for a long while rolls away to keep the park tidy
@@ -544,6 +695,7 @@ export class Items {
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
     for (const t of [...this.tramps, ...this.sticks]) t.remove();
+    this.clearPoops();
     this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = [];
   }
 }

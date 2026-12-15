@@ -17,11 +17,23 @@
 //   cuddle  Actor.pet · Visit.rubbing
 //   play    the toys in world/items.js and Actor (kick, pop, fetch, bounce)
 //   sleepy  Game.setNight
+import { t, dinoText } from '../engine/i18n.js';
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 /** Seconds a wish waits for the child before the dinosaur helps itself. */
 export const WISH_TIME = 90;
+/**
+ * The first wishes of a new game, in this order; each brings its button if it is not there yet
+ * (`save.intro` counts how many have been asked). Play comes before the cuddle: feeding and
+ * stroking alone is thin (owner play-test). Nothing here can block: a wish that is ignored
+ * ends after INTRO_TIME, and every button also arrives by the clock (LATEST).
+ */
+const INTRO = [['food', 'food'], ['toys', 'play'], ['visit', 'cuddle']];
+const INTRO_TIME = 40;
+/** Seconds of play after which a button is there whatever happened (never stuck on a step). */
+const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420, place: 600 };
 /** Toys a dinosaur can wish for (if they are in the toy box). */
 const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline'];
 
@@ -29,7 +41,7 @@ export class Wishes {
   constructor(game) {
     this.game = game;
     this.list = [];
-    this.gap = 10; // seconds until the next wish may come
+    this.gap = game.save.intro < INTRO.length ? 2.5 : 8; // seconds until the next wish may come (a new game: at once)
     this.dayT = 0; // how long this day has lasted (nobody gets sleepy in the morning)
     this.slept = false; // one sleepy wish a day
     this.done = 0; // fulfilled by the child this session
@@ -44,7 +56,7 @@ export class Wishes {
   /** Things asked right now: wishes, and a squabble or an ouch each count as one. */
   get asked() {
     const G = this.game;
-    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length;
+    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length + G.items.poops.filter((p) => p.phase === 'sit').length;
   }
 
   /** May this kind of wish be asked yet? (The bar grows with the child: see Game.opened.) */
@@ -83,6 +95,10 @@ export class Wishes {
     if (G.mode !== 'play') return; // new wishes only come up in the park
     this.dayT += dt * this.K;
     this.gap -= dt * this.K;
+    // the clock brings every button sooner or later, whether or not the wishes were understood
+    const S = G.save;
+    S.playT = (S.playT ?? 0) + dt * this.K;
+    for (const key in LATEST) if (S.playT >= LATEST[key] && !G.opened(key)) { if (key === 'look' && !S.unlocked.includes('look')) S.unlocked.push('look'); G.openUp(key); }
     if (this.off || this.gap > 0 || this.asked >= this.max) return; // (off: a test asks for wishes by hand)
     if (!this._next()) this.gap = 4;
   }
@@ -100,9 +116,15 @@ export class Wishes {
     // In a new game the first wishes bring the buttons, one at a time, each at the moment its
     // reason is on screen: hungry → food, cuddle → the close-up, play → the toy box, and after
     // a good while of play: sleepy → the moon (notes/game-loop.md, "When things arrive").
-    const intro = [['food', 'food'], ['visit', 'cuddle'], ['toys', 'play']].find(([key]) => !G.opened(key));
-    if (intro) { G.openUp(intro[0]); return this.start(a, intro[1], intro[1] === 'play' ? 'ball' : null); }
-    if (!G.opened('night') && this.dayT > 150) { G.openUp('night'); return this.start(a, 'sleepy'); }
+    const step = INTRO[G.save.intro ?? 0];
+    if (step) {
+      G.save.intro = (G.save.intro ?? 0) + 1;
+      G.openUp(step[0]);
+      const w = this.start(a, step[1], step[1] === 'play' ? 'ball' : null);
+      if (w) { w.ttl = INTRO_TIME / Math.min(this.K, 6); w.intro = true; this.gap = 1e9; } // (the next one follows soon after this one ends: see _end)
+      return w;
+    }
+    if (!G.opened('night') && this.dayT > 100) { G.openUp('night'); return this.start(a, 'sleepy'); }
     let kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k) && k !== a.lastWish);
     if (!kinds.length) kinds = [['food', N.food], ['cuddle', N.love], ['play', N.fun]].filter(([k]) => this._can(k));
     if (!kinds.length) return null;
@@ -119,7 +141,7 @@ export class Wishes {
     if (this.of(actor)) return null;
     if (kind === 'food') item ??= Math.random() < 0.7 ? actor.spec.likes[0] : pick(actor.spec.likes); // mostly its favourite: "a T. rex eats meat"
     if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
-    const icon = kind === 'cuddle' ? G.icon('heart') : kind === 'sleepy' ? G.icon('moon') : G.icon(item);
+    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : G.icon(item);
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
@@ -183,7 +205,7 @@ export class Wishes {
     if (i >= 0) this.list.splice(i, 1);
     G.fx.clearBubble(a);
     a.wishAt = G.time;
-    this.gap = Math.max(this.gap, rand(15, 35));
+    this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly
     if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play') N.fun = 1;
     if (byChild) {
       this.done++;
@@ -193,6 +215,7 @@ export class Wishes {
       G.audio.sfx('heart');
       if (!a.asleep && !a.frozen) a.play('cheer');
       G.reward(a, 'wish', 2, 1);
+      if (w.kind === 'food') G.speech.say(t('likes', { name: dinoText(a.data.sp).say })); // "oh, it likes that": the two taps were right
     } else if (!silent && !a.busy && !a.frozen) {
       a.play('peek'); // "oh well" – and off it goes to help itself
     }

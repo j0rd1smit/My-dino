@@ -163,7 +163,8 @@ export class Hud {
     const calm = () => b.classList.remove('fresh');
     b.addEventListener('pointerdown', calm, { once: true });
     setTimeout(calm, 30000);
-    if (b.parentNode === this.bar && !this.open) { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
+    // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
+    if (b.parentNode === this.bar && !this.open && key !== 'visit') { const r = b.getBoundingClientRect(); this.pointAt(r.left + r.width / 2, r.top, 2.6); }
   }
 
   /** The visit button shows the face of the dinosaur it goes to (the one touched last). */
@@ -365,11 +366,11 @@ export class Hud {
   }
 
   /** A little hand that taps at a screen point: "press here". */
-  pointAt(x, y, seconds = 2.4) {
+  pointAt(x, y, seconds = 2.4, rub = false) {
     if (!this.hand) { this.hand = el('div', 'hand', svgIcon('hand')); this.layer.append(this.hand); }
     const h = this.hand;
     h.style.left = `${x}px`; h.style.top = `${y}px`;
-    h.classList.remove('show'); void h.offsetWidth; h.classList.add('show');
+    h.classList.remove('show', 'rub'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); // rub: "stroke here" instead of "tap here"
     clearTimeout(this._handT);
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
   }
@@ -636,6 +637,7 @@ export class Hud {
     body.append(micNote);
     row(t('ouch'), toggle('ouch', () => { G.applySettings(); if (S.ouch === false) G.calmDown(); }));
     body.append(el('p', 'note', t('ouch_hint')));
+    row(t('poop'), toggle('poop', () => { G.applySettings(); if (S.poop === false) G.items.clearPoops(); }));
     if (document.documentElement.requestFullscreen) {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }

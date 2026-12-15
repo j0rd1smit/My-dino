@@ -43,13 +43,13 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | Wish | The picture | What he does | If he does nothing |
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
-| cuddle | a hand | strokes it (park or close-up) | it nuzzles a friend |
+| cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm cloud | touches one of them | they make up alone |
 | muddy *(to build)* | sponge | washes it | the mud dries and falls off |
-| poop *(to build)* | — (it lies there) | taps it: shovel → flower bed, a flower grows | a dung beetle rolls it away |
+| poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant *(to build)* | droopy flowers | watering can | a rain cloud passes |
 | outfit *(to build)* | a hat | dresses it in that hat | it forgets |
 | favourite place *(to build)* | a decoration | puts that decoration in the park | it forgets |
@@ -59,7 +59,7 @@ The director (`src/dino/wishes.js`; built for hungry, cuddle, play and sleepy �
 - at most **1 wish while there is one dinosaur, 2 from then on** (a squabble or an ouch
   counts as one);
 - the next wish comes 15–35 s after the last one ended; the first one of a session after
-  about 10 s;
+  about 8 s (2½ s in a brand-new game, and 6–10 s between the three first wishes);
 - a wish lasts about 90 s, then the dinosaur helps itself: no star, no sad face;
 - the youngest dinosaur asks most often (babies need more care; it is also how the next egg
   is earned);
@@ -83,6 +83,19 @@ five seconds without a second tap, it drops in front: never stuck.
 - Toys are not held: a toy lands in the park at once (with the dinosaur that asked for it, if
   one did). What he works out there is *which* toy.
 
+**Said out loud.** The owner: two taps are fine "as long as you introduce it correctly with
+the right visual feedback, or maybe spoken text". So the voice says *"Who is it for?"* the
+first three times he takes a food, *"<name> likes that!"* when a hungry wish is answered and
+*"<name> does not eat that."* at a refusal. The pictures still carry everything with the
+sound off.
+
+**Poop** (owner: "yes I like it please add. The family is fine with it"). 22–45 s after a
+meal a dinosaur may sit down and leave a pile (never at night, never more than two, never
+before his fourth wish). It counts as one of the things being asked. A tap is the whole
+job: the shovel flies it to the flower row, a flower pops up (the row is his record, 14
+at most, saved) and a star. The others sniff it and shake their heads. Nobody is ever dirty
+or sad about it; after 2½ minutes a dung beetle rolls it away. A switch for grown-ups.
+
 Later (not built): once he has fed a species right a few times, its hungry bubble shows an
 empty bowl instead of the food. Now he has to *know* that a T. rex eats meat. A wrong try
 shows the food again.
@@ -99,9 +112,22 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
-dinosaur → pick an egg → a new baby to care for. One baby at a time. The eighth dinosaur
-takes roughly eight "raise a baby" stretches; the owner's first estimate to tune against is
-**one new dinosaur per two or three play sessions**.
+dinosaur → pick an egg → a new baby to care for. One baby at a time.
+
+**Pace** (owner, December 2026: "10–15 minutes is long for a play session, I rather think
+0–5"; "maybe the 2nd you get slightly faster and 3rd slower and the 4th even slower …
+because the interaction between two is nice and if you have to wait too long for it he
+might quit before seeing it"). So:
+
+- a session is **three to five minutes** and must hold at least one event (a gift box, a
+  button, a growth, an egg);
+- growth points count ×2 for the first baby, ×1 for the second, ×0.75 for the third and
+  ×0.6 from the fourth on (`BABY_RATE`, only while it is a baby): the second dinosaur should
+  hatch in the **second or third short session**, later ones take a few sessions each;
+- gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
+  first session.
+
+These are estimates; issue #7 measures them.
 
 Free play (tapping, petting, ball) keeps earning a star now and then, so a child who
 ignores every bubble still gets presents. Wishes are simply four times as fast.
@@ -111,20 +137,27 @@ ignores every bubble still gets presents. Wishes are simply four times as fast.
 The first minute used to show eleven buttons. Now the bar grows with him. A button appears
 with a pop and the pointing hand exactly when its reason is on screen.
 
-| Moment | Arrives | Why then |
-| --- | --- | --- |
-| start | the egg scene, then a park with his baby and **no buttons**: touch, stroke, lead it with a finger | he meets his dinosaur first |
-| ~10 s | first wish: hungry → the **food** button | a need, then its tool |
-| after the first meal | wish: cuddle → the **close-up** button | |
-| after the cuddle | wish: play → the **toy** button (ball, bubbles) | |
-| after a few minutes of play | wish: sleepy → the **moon** | the first day ends, the first morning starts |
-| first gift box (4 stars) | **binoculars** (his favourite): the looking button | early, because he loves them |
-| second gift box | a hat → the **dress-up** button | |
-| third gift box | a decoration → the **place** button | |
-| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two |
-| after the first night | poop *(to build)* | day two has something new |
-| with its decoration | mud + washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task |
-| later gift boxes | more toys, hats, decorations, the other places | |
+| Moment | Arrives | Why then | At the latest |
+| --- | --- | --- | --- |
+| start | the egg scene, then a park with his baby and the **food** button; after 2½ s the first wish: hungry | one button, one bubble: the picture in the bubble is the picture on the button | at once |
+| after the first meal | wish: play → the **toy** button (ball, bubbles) | food and stroking alone get boring fast | 40 s of play |
+| after that | wish: stroke me → the **close-up** button; the hand shows the stroking | | 80 s |
+| late in the day | wish: sleepy → the **moon** | the first day ends, the first morning starts | 2½ min |
+| first gift box (3 stars) | **binoculars** (his favourite): the looking button | early, because he loves them | 4 min |
+| second gift box | a hat → the **dress-up** button | | 7 min |
+| third gift box | a decoration → the **place** button | | 10 min |
+| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album**, the **megaphone**, squabbles | things that need two | |
+| after his fourth wish | poop | something new once the basics sit | |
+| with its decoration | mud + washing (mud puddle), watering (flower bed) *(to build)* | the thing brings its task | |
+| later gift boxes | more toys, hats, decorations, the other places | | |
+
+**Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
+case he does not get a step he will be stuck … there should always be multiple points to
+guard against this"). Three guards: an intro wish gives up after 40 s and the next one
+comes anyway; every button has a latest time on the play clock (`save.playT`, the column on
+the right) after which it simply arrives; and stars from free play fill the meter without
+any wish. The very first version started with no buttons at all, which was "confusing and
+hard to get you need to pet": hence the food button from the first second.
 
 A save that already has progress simply has everything open.
 

@@ -14,7 +14,8 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | 8 species, baby → kid → adult | yes | T. rex, Triceratops, Stegosaurus, Brachiosaurus, Ankylosaurus, Parasaurolophus, Velociraptor, Spinosaurus |
 | Touch, stroke, lead them with a finger, call them | yes | megaphone button; shouting works if a grown-up switches the microphone on |
 | Food: meat, fish, fern, fruit | yes | tap a food: it is in his hand; touch the dinosaur that gets it (or drag it there). Wrong dinosaur: a "no", and the food can be picked up again |
-| Wishes: a dinosaur asks for one thing with a picture | yes | hungry, cuddle, a toy, sleepy. One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves |
+| Wishes: a dinosaur asks for one thing with a picture | yes | hungry (its food), stroke me (a hand on a happy head), a toy, sleepy (moon). One at a time with one dinosaur, never more than two. Ignored wishes go away by themselves. The voice helps: "Who is it for?", "Rex likes that!", "Rex does not eat that." |
+| Poop to scoop | yes | now and then after a meal a dinosaur leaves a little pile. A tap: a shovel carries it to the back of the park, a flower grows there (up to 14, they stay) and it is a star. Left alone, a dung beetle rolls it away after a few minutes. Starts after his fourth wish; grown-ups can switch it off |
 | Toys: ball, bubbles, dance music, trampoline, stick to fetch | yes | trampoline and stick come out of gift boxes |
 | Close-up with one dinosaur | yes | stroke, tummy rub, tricks, feed by hand, plaster / syrup |
 | Night: everybody walks to its own bed | yes | moon / sun button |
@@ -23,7 +24,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes |
 | 4 places, 9 decorations to put anywhere | yes | most come out of gift boxes |
 | Album with spoken names and facts | yes | English / Dutch, follows the device |
-| Washing, poop, watering plants | **no** | milestone 2 |
+| Washing, watering plants | **no** | milestone 2 |
 | A page for parents | yes | *Is this something for my child?* (what kind of game, safety, no ads / data) + *How to play together*. On the start screen behind *For parents: what is this?*, in the grown-ups panel, and as `GUIDE.md`. English / Dutch. The start screen also has a one-line description |
 
 ## How progress works right now
@@ -32,22 +33,29 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
   the ball) also earns a star now and then, about four times slower.
 - Food poured on the ground is still eaten, but earns no star.
 - A full star meter turns into a **gift box** (25 things in a fixed order: hats, toys,
-  decorations, places). 4, 7, 10 … 24 stars.
+  decorations, places). 3, 5, 7, 9 … 20 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
+  The **first baby grows twice as fast** (so the second dinosaur, and the two of them
+  together, come within a few short sessions); the second at the normal speed, the third and
+  later ones slower.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
   more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
-- **The buttons arrive one at a time.** A new game shows only the star and the gear. The
-  first wish (hungry) brings the food button, the next (cuddle) the close-up, then play brings
-  the toy box, and after a few minutes a sleepy dinosaur brings the moon. The first gift box
-  holds his own binoculars, the second a hat (dress-up), the third a decoration (the place
-  tray). The album and the megaphone come with the second dinosaur. A park from before this
-  change keeps every button.
+- **The buttons arrive one at a time, but nothing can get stuck.** A new game starts with
+  the baby, the **food button** and, after two seconds, its first wish: hungry. Then it wants
+  to play (the toy box arrives), then to be stroked (the close-up arrives), and when the day
+  gets late it is sleepy (the moon). Every button **also arrives by the clock** if its wish
+  was not understood (toys after 40 s of play, close-up 80 s, moon 2½ min, binoculars 4 min,
+  dress-up 7 min, places 10 min). The first gift box holds his own binoculars, the second a
+  hat (dress-up), the third a decoration (the place tray). The album and the megaphone come
+  with the second dinosaur. A park from before this change keeps every button.
+- Sessions are meant to be **short: up to five minutes**. The numbers are estimates until
+  the pace has been measured (issue #7).
 
 Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, moving
+Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, moving
 the save to another device (link, QR code or file), starting over, version.
 
 ## Saves
@@ -58,7 +66,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (45 steps), old
+Checked by machine on every push: the code loads, a full play-through works (66 steps), old
 saves still open, English and Dutch are complete. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.
 

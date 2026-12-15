@@ -60,20 +60,23 @@ await until('game.actors.length === 1 && game.mode === "play"');
 const sp = await state('game.actors[0].data.sp');
 check('a baby hatched', !!sp, `(${sp})`);
 
-// a new game has no buttons: he meets his dinosaur first
+// a new game has one button, the food, and the baby asks for something at once: it is hungry
+// (buttons also arrive by the clock; that is switched off here so that the order can be checked, and checked by itself below)
+await state('(game.save.playT = -1e9, 1)');
 const shown = () => state('[...Object.entries(game.hud.cats).filter(([, b]) => !b.hidden).map(([k]) => k), ...(game.hud.lookBtn.hidden ? [] : ["look"]), ...(game.hud.albumBtn.hidden ? [] : ["album"])].join(" ")');
-check('a new game starts without buttons', await shown() === '');
-// the first wish comes by itself – hungry – and brings the food button; with one dinosaur there is only ever one thing asked
-await until('game.wishes.list.length === 1');
-check('the baby asks for something by itself: it is hungry', await state('game.wishes.max === 1 && game.wishes.asked === 1 && game.wishes.list[0].kind === "food"'));
-await until('!game.hud.cats.food.hidden');
-check('…and the food button arrives with it', await shown() === 'food');
-// then, one at a time: a cuddle (the close-up button), play (the toy box) – and much later the moon
+await until('game.wishes.list.length === 1 && game.arrivals.length === 0');
+check('a new game starts with the food button, and the baby is hungry', await shown() === 'food' && await state('game.wishes.max === 1 && game.wishes.asked === 1 && game.wishes.list[0].kind === "food"'));
+// then, one at a time: play (the toy box), a cuddle (the close-up button) – and later the moon
 const nextWish = async () => { await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.wishes.gap = 0, game.actors[0].wishAt = -1e9, 1)'); await until('game.wishes.list.length === 1'); await until('game.arrivals.length === 0'); return state('game.wishes.list[0].kind'); };
-check('the next wish is a cuddle and brings the close-up button', await nextWish() === 'cuddle' && await shown() === 'food visit');
-check('then play, with the toy box', await nextWish() === 'play' && await shown() === 'food toys visit');
+check('the next wish is play and brings the toy box', await nextWish() === 'play' && await shown() === 'food toys');
+check('then a cuddle – a stroking hand, not a heart – with the close-up button', await nextWish() === 'cuddle' && await shown() === 'food toys visit' && await state('game.wishes.list[0].icon === game.icon("pet")'));
 await state('(game.wishes.dayT = 200, 1)');
-check('and after a good while it gets sleepy: the moon', await nextWish() === 'sleepy' && await shown() === 'food toys visit sleep');
+check('and after a while it gets sleepy: the moon', await nextWish() === 'sleepy' && await shown() === 'food toys visit sleep');
+// nobody gets stuck on a step: the clock brings the buttons too
+await state('(game.save.playT = 250, 1)');
+await until('game.opened("look") && game.arrivals.length === 0');
+check('the clock brings a button that was not earned (the binoculars after four minutes)', await shown() === 'food toys visit sleep look' && await state('game.save.unlocked.includes("look")'));
+await state('(game.save.playT = -1e9, 1)');
 // (from here on the test asks for wishes by hand)
 const wish = (kind, item = null) => state(`(() => { const W = game.wishes, a = game.actors[0]; W.off = true; for (const w of [...W.list]) W._end(w, false, true);
   a.stop(); a.pos.set(0, 0, -0.2); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0;
@@ -149,6 +152,22 @@ check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > wind
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
+// a little pile: one tap, the shovel takes it to the flower row, a flower grows there and a star flies off
+check('no piles in the first minutes of a new game', await state('(game.save.wishes = 0, game.canPoop(game.actors[0]))') === false && await state('(game.save.wishes = 9, game.actors[0].setState("idle"), game.canPoop(game.actors[0]))') === true);
+{
+  const [px, py] = await state('(() => { window.__st = game.save.stars; const p = game.items.spawnPoop(game.actors[0].pos.clone().set(0.9, 0, 0.5)); const q = p.pos.clone().setY(0.2).project(game.camera); return [(q.x * 0.5 + 0.5) * innerWidth, (-q.y * 0.5 + 0.5) * innerHeight]; })()');
+  check('…a pile counts as one of the things asked', await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
+  await page.mouse.click(px, py);
+  await until('game.save.flowers === 1 && game.items.poops.length === 0');
+  check('a tap on a pile: the shovel takes it away and a flower grows', await state('game.save.stars === window.__st + 1 && game.items.flowers.length === 1'));
+  await state('(game.items.spawnPoop(game.actors[0].pos.clone().set(0.9, 0, 0.5)).age = 1e4, 1)');
+  await until('game.items.poops[0]?.phase === "beetle"');
+  await state('(game.items.poops[0].t = 40, 1)');
+  await until('game.items.poops.length === 0');
+  check('a pile nobody cleans up is rolled away by a dung beetle', await state('game.save.flowers === 1 && game.save.stars === window.__st + 1'));
+  await state('(game.save.stars = 0, game._updateMeter(), 1)');
+}
+await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)'); // (the first baby grows fast: keep it a baby until the test asks it to grow)
 // a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
 check('a bump asks for a plaster', await state('(game.actors[0].hurt("bump"), game.actors[0].needsCare)') === 'plaster' && await state('game.visitCandidate() === game.actors[0] && game.hud.cats.visit.classList.contains("want")'));
 await state('(game.hud._cat("visit"), 1)');
@@ -161,6 +180,7 @@ await until('!game.actors[0].data.ouch');
 check('…a plaster makes it better', await state('game.actors[0].data.plaster > 0 && game.actors[0].data.xp > window.__xp && !!game.actors[0].model.careObj && game.hud.tray.querySelectorAll(".item.care").length === 0'));
 await state('game.hud.closeTray()');
 
+await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
 // new toys: trampoline and fetching stick (they come out of gift boxes)
 await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
 await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
@@ -228,6 +248,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
 }
 
+await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
 // a full star meter turns into a gift box that flies into the park; opening it starts a reward scene
 // (the play so far may already have earned one: then that present is the one we follow)
 const paid = await state('(() => { if (game.present || game.presentFlying || game.save.pending) return { already: true, pending: !!game.save.pending }; const need = game.starsNeeded; game.save.stars = need + 1; game._checkMeter(); return { left: game.save.stars, need, pending: !!game.save.pending }; })()');
@@ -247,7 +268,7 @@ await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself, with something new in the toy box', await state('game.save.unlocked.length === window.__un + 1'));
 await state('(game.hud.closeTray(), 1)');
 await until('game.mode === "play" && game.arrivals.length === 0');
-check('the first gift is his own binoculars: the button arrives', await state('game.save.unlocked[0] === "look" && !game.hud.lookBtn.hidden && game.hud.cats.dress.hidden && game.hud.albumBtn.hidden'));
+check('the first gift box (the binoculars came by the clock in this run) is a hat: dress-up arrives', await state('game.save.unlocked.includes("cowboy") && !game.hud.cats.dress.hidden && game.hud.cats.place.hidden && game.hud.albumBtn.hidden'));
 
 // a new dinosaur is earned by raising the baby: when it has grown, a nest of eggs arrives (no stars involved)
 check('no nest while the baby is still a baby', await state('game._eggDue() === false && game.actors[0].stage === 0'));

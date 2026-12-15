@@ -33,7 +33,15 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * takes a little longer: a three-year-old should have time to get to know what he has
  * before the next new thing arrives (owner feedback, December 2026: "it goes too fast").
  */
-const STAR_STEPS = [4, 7, 10, 12, 14, 16, 18, 20, 22, 24];
+const STAR_STEPS = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
+/**
+ * How fast a BABY grows, by the order in which the dinosaurs hatched (owner, December 2026:
+ * "the 2nd you get slightly faster, the 3rd slower, the 4th even slower – the interaction
+ * between two is nice, and if he has to wait too long for it he might quit before seeing it";
+ * a play session is three to five minutes). The first baby grows twice as fast, so the first
+ * nest of eggs arrives within the first session or two. After babyhood everybody grows alike.
+ */
+const BABY_RATE = [2, 1, 0.75, 0.6];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -202,6 +210,8 @@ export class Game {
     // ask the browser not to throw the save away when storage gets tight (the origin is shared with a whole website)
     try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
     this.setMode('play');
+    this.items.growFlower(true); // the flower row he has grown so far
+    this.openUp('food'); // the one button a new game starts with (the others arrive one at a time)
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
     if (!this.save.dinos.length) { this.save.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
     else {
@@ -320,6 +330,7 @@ export class Game {
   /** Called by actors when the child did something kind for them: growth for that dinosaur, and (stars) a star. */
   reward(actor, kind, xp = 1, stars = 1) {
     const D = actor.data;
+    if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
     D.xp = (D.xp ?? 0) + xp;
     const st = stageForXp(D.xp);
     if (st > actor.stage && !actor.growing) {
@@ -643,6 +654,14 @@ export class Game {
     if (!FOOD_IDS.includes(id)) this._tip('toys');
   }
 
+  /** May this dinosaur leave a little pile now? (Never early in a new game, never more than two, grown-ups can switch it off.) */
+  canPoop(a) {
+    const S = this.save;
+    return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow
+      && this.items.poops.length < 2 && (S.wishes ?? 0) >= 4
+      && !a.busy && !a.frozen && !a.script && !a.data.ouch && ['idle', 'sit'].includes(a.state);
+  }
+
   /** The nearest dinosaur that is awake and close enough for "I put it right under your nose". */
   _nearActor(pos) {
     let best = null, bd = 1e9;
@@ -682,13 +701,14 @@ export class Game {
       }
     }
     if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(asker ?? this.actors.find((a) => !a.asleep && !a.frozen));
+    if ((this.save.tips.give ?? 0) < 3) this.speech.say(t('who_gets')); // the second tap, said out loud the first times
   }
 
   /** The pointing hand taps on a dinosaur: "this one". */
-  _pointAtActor(a) {
+  _pointAtActor(a, rub = false) {
     if (!a || a.removed) return;
     const p = a.centre(_v).project(this.camera);
-    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.6);
+    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, rub ? 3.4 : 2.6, rub);
   }
 
   _clearHeld() { if (!this.held) return; this.held = null; this.hud.setHeld(null); }
@@ -812,7 +832,7 @@ export class Game {
   /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
   hint(need, actor = null) {
     if (this.mode !== 'play') return;
-    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor); return; } // "stroke me": the hand shows where
+    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true); return; } // "stroke me": the hand shows where
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' ? 'visit' : need === 'sleep' ? 'sleep' : null;
     if (!cat) return;
     this.hud.nudge(cat);
@@ -1138,6 +1158,7 @@ export class Game {
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
+        else if (it.kind === 'poop') { if (this.items.scoopPoop(it.item)) this._tip('poop'); } // cleaned up: the shovel takes it to the flower row
         else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
           const id = it.item.type;
           this.fx.puff(it.item.pos.clone().setY(0.2), 3, 0xffffff, 0.4);
@@ -1288,6 +1309,15 @@ export class Game {
     this.lookout.update(dt);
     this._careStep(dt);
     this.wishes.update(dt);
+    { // a pile that has been lying there for a moment: the hand shows it (the first times)
+      const pile = this.items.poops.find((p) => p.phase === 'sit' && p.age > 5);
+      this.pileT = (this.pileT ?? 0) - dt;
+      if (pile && this.pileT < 0 && this.mode === 'play' && (this.save.tips.poop ?? 0) < 2) {
+        this.pileT = 7;
+        const p = _v.copy(pile.pos).setY(0.5).project(this.camera);
+        this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
+      }
+    }
     if (this.arrivals.length && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) { // one new button at a time
       this.arriveT -= dt;
       if (this.arriveT <= 0) { this.arriveT = 1.6; this.hud.arrive(this.arrivals.shift()); this.audio.sfx('heal', { gain: 0.6 }); }
