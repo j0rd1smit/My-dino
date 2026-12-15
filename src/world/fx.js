@@ -246,6 +246,14 @@ export class Fx {
       const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 6);
       const pop = k * (1 + 0.12 * Math.sin(b.age * 5));
       const top = b.actor.bubbleAnchor(_v);
+      if (b.actor.frozen) { // in a close-up the head fills the screen: the bubble sits in the upper corner on the other side
+        const cam = this.camera, hx = _w.copy(top).project(cam).x, side = hx > 0 ? -1 : 1;
+        const d = cam.position.distanceTo(top) * 0.6;
+        _w.set(side * 0.66, 0.42 + Math.sin(b.age * 2) * 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
+        b.s.position.copy(cam.position).addScaledVector(_w, d);
+        b.s.scale.setScalar(2 * d * Math.tan((cam.fov * Math.PI) / 360) * 0.3 * pop); // about a third of the screen's height
+        continue;
+      }
       const size = 1.05;
       b.s.position.set(top.x + 0.35, top.y + 0.6 + Math.sin(b.age * 2) * 0.05, top.z);
       b.s.scale.setScalar(size * pop);

@@ -999,6 +999,8 @@ export class Game {
     if (!awake.length) return null;
     const sore = awake.find((a) => a.data.ouch);
     if (sore) return sore;
+    const teeth = awake.find((a) => this.wishes.of(a)?.kind === 'teeth'); // a toothbrush wish is done in the close-up
+    if (teeth) return teeth;
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
 

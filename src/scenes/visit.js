@@ -24,6 +24,9 @@ export class Visit {
     this.lookT = 0;
     this.ball = null; // catch (#45): { mesh, phase: 'toss' | 'back' | 'hand', t, n, idle, size, from }
     this.bumpT = 0;
+    this.brush = null; // brushing teeth (#44): { mesh, foam, rubT, burst, idle, said, t }
+    this.foam = null; // the foam round the mouth (a few white blobs)
+    this.grinT = 0; // the sparkling grin after brushing
   }
 
   get active() { return !!this.actor; }
@@ -57,6 +60,8 @@ export class Visit {
     this._dropFood(false);
     this._dropCure(false);
     this._dropBall(false);
+    this._dropBrush(false);
+    this.grinT = 0;
   }
 
   close() {
@@ -70,6 +75,7 @@ export class Visit {
   tap(part) {
     const a = this.actor, G = this.game;
     if (!a || this.food?.phase === 'bite' || this.cure || this.ball) return;
+    if (this.brush) { this.brush.burst = 0.7; return; } // a tap with the brush: a quick scrub
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -88,6 +94,7 @@ export class Visit {
   rubbing(part, dt) {
     const a = this.actor, G = this.game;
     if (!a || this.food || this.cure || this._ballBusy()) return;
+    if (this.brush) { this.brush.rubT = 0.25; return; } // rubbing anywhere with the brush: brushing (the head is the place, but anywhere counts)
     const belly = part !== 2 && !a.data.ouch; // a sore dinosaur is stroked, not tickled
     if (a.data.ouch) part = 2;
     if (this.rubT <= 0 || (this.rubPart !== 2) !== belly) {
@@ -112,7 +119,7 @@ export class Visit {
   feed(type) {
     const a = this.actor, G = this.game;
     if (!a || !FOODS[type] || this.cure || this._ballBusy()) return;
-    this._dropBall(false);
+    this._dropBall(false); this._dropBrush(false);
     if (this.food) { if (this.food.phase !== 'fly') return; this._dropFood(false); }
     this.rubT = 0;
     const mesh = makeItemMesh(type);
@@ -130,7 +137,7 @@ export class Visit {
   treat(kind) {
     const a = this.actor, G = this.game;
     if (!a || !CARE_ITEMS.includes(kind) || this.food || this._ballBusy()) return;
-    this._dropBall(false);
+    this._dropBall(false); this._dropBrush(false);
     if (this.cure) { if (this.cure.phase === 'sip') return; this._dropCure(false); } // changed its mind: the other thing, then
     this.rubT = 0;
     const mesh = makeItemMesh(kind === 'medicine' ? 'spoon' : 'plaster');
@@ -185,6 +192,7 @@ export class Visit {
   plays() {
     const G = this.game, out = [];
     if (G.opened('toys') && G.toysOwned.includes('ball')) out.push('catch');
+    out.push('brush'); // (came with the close-up)
     return out;
   }
 
@@ -192,6 +200,7 @@ export class Visit {
   toss() {
     const a = this.actor, G = this.game;
     if (!a || this.food || this.cure || a.data.ouch) return false;
+    this._dropBrush(false);
     let b = this.ball;
     if (b && b.phase !== 'hand') return false; // still in the air: it is coming
     if (!b) {
@@ -207,6 +216,118 @@ export class Visit {
     a.lookTarget = b.mesh.position; a.lookTime = 1e9;
     G.audio.sfx('whoosh');
     return true;
+  }
+
+  // ------------------------------------------------------------ brushing teeth (#44)
+  /** The toothbrush from the play row: it is in the child's hand; rubbing the dinosaur brushes. */
+  takeBrush() {
+    const a = this.actor, G = this.game;
+    if (!a || this.food || this.cure || a.data.ouch || this._ballBusy()) return false;
+    this._dropBall(false);
+    if (this.brush) { this.brush.burst = 0.9; return true; } // tapped again: a quick scrub
+    const mesh = makeItemMesh('toothbrush');
+    mesh.castShadow = false;
+    G.scene.add(mesh);
+    const size = Math.min(0.75, Math.max(0.3, a.model.dims.headLen * a.model.scale * 1.1));
+    this.brush = { mesh, size, foam: 0, rubT: 0, burst: 0, idle: 0, said: false, t: 0, pointed: false };
+    this._hand(mesh.position); mesh.scale.setScalar(0.01);
+    G.audio.sfx('pop', { gain: 0.6 });
+    this.rubT = 0;
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+    return true;
+  }
+
+  _dropBrush(puff = true) {
+    const b = this.brush;
+    if (!b) return;
+    if (puff) this.game.fx.puff(b.mesh.position, 4, 0xffffff, 0.4);
+    this.game.scene.remove(b.mesh);
+    this.brush = null;
+    this._foam(0);
+  }
+
+  /** The foam round the mouth: a few white blobs that grow with the brushing (0 = none). */
+  _foam(k) {
+    const a = this.actor, G = this.game;
+    if (k <= 0 || !a) { if (this.foam) { G.scene.remove(this.foam); this.foam = null; } return; }
+    if (!this.foam) {
+      this.foam = new THREE.Group();
+      const geo = new THREE.IcosahedronGeometry(1, 1), mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fb8c8 });
+      for (let i = 0; i < 9; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        const ang = (i / 9) * Math.PI * 2;
+        m.userData.o = new V3(Math.cos(ang) * 0.9, Math.sin(ang) * 0.5 - 0.2, Math.sin(ang * 2) * 0.4);
+        m.userData.s = 0.45 + (i % 3) * 0.18;
+        this.foam.add(m);
+      }
+      G.scene.add(this.foam);
+    }
+    const r = a.model.dims.headLen * a.model.scale * 0.22, t = G.time;
+    a.mouthPos(this.foam.position);
+    this.foam.quaternion.copy(G.camera.quaternion);
+    this.foam.children.forEach((m, i) => {
+      m.position.copy(m.userData.o).multiplyScalar(r);
+      m.scale.setScalar(r * m.userData.s * Math.min(1, k * 1.4) * (1 + 0.12 * Math.sin(t * 9 + i)));
+    });
+  }
+
+  _brushStep(dt) {
+    const b = this.brush, a = this.actor, G = this.game;
+    if (!b) { if (this.grinT > 0) this._grin(dt); return; }
+    b.t += dt;
+    b.rubT -= dt; b.burst -= dt;
+    const active = b.rubT > 0 || b.burst > 0;
+    const m = b.mesh, mouth = a.mouthPos(_w);
+    // held from the right, across the picture: the head points left and a little into the scene, bristles up
+    const cq = G.camera.quaternion, right = _v3.set(1, 0, 0).applyQuaternion(cq), up = _v4.set(0, 1, 0).applyQuaternion(cq);
+    _v2.set(0, 0, -1).applyQuaternion(cq).multiplyScalar(0.45).addScaledVector(right, -0.9).normalize();
+    _m4.makeBasis(_v2, up, _v5.crossVectors(_v2, up).normalize());
+    _m4.makeBasis(_v2, _v6.crossVectors(_v5, _v2), _v5);
+    m.quaternion.setFromRotationMatrix(_m4);
+    m.scale.setScalar(b.size * Math.min(1, 0.2 + b.t * 4) * Math.min(1, 0.35 + 0.65 * G.camera.position.distanceTo(m.position) / (G.camera.position.distanceTo(mouth) || 1))); // (smaller near the camera)
+    if (active) {
+      b.idle = 0;
+      if (!b.said) { b.said = true; G.speech.say(t('brush')); }
+      // at the teeth, scrubbing to and fro
+      const to = _v.copy(mouth).addScaledVector(_v2, -b.size * 0.25).addScaledVector(right, Math.sin(b.t * 22) * b.size * 0.12);
+      m.position.lerp(to, Math.min(1, dt * 14));
+      b.foam = Math.min(1, b.foam + dt / 2.6);
+      if (Math.random() < dt * 6) G.fx.puff(mouth, 1, 0xffffff, 0.18 * a.model.scale + 0.08);
+      if (Math.random() < dt * 4) G.audio.sfx('tap', { gain: 0.25 });
+      if (b.foam >= 1) { this._brushed(); return; }
+    } else {
+      m.position.lerp(this._hand(_v), Math.min(1, dt * 8));
+      b.idle += dt;
+      // a little foam that is left: it licks it off itself (nothing went wrong)
+      if (b.foam > 0 && b.idle > 3) { b.foam = Math.max(0, b.foam - dt * 0.5); if (!a.emote && Math.random() < dt) a.play('giggle'); }
+      // brush in the hand, nothing happens: a finger shows where to rub (the first times)
+      if (!b.pointed && b.idle > 2.5 && (G.save.tips.brush ?? 0) < 3) {
+        b.pointed = true; G._tip('brush');
+        const p = a.bubbleAnchor().project(G.camera);
+        G.hud.pointAt((p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight + 40, 2.4, true); // (the rubbing hand)
+      }
+      if (b.idle > 14) { this._dropBrush(true); return; }
+    }
+    this._foam(b.foam);
+  }
+
+  /** All clean: the foam pops into sparkles and it shows a sparkling grin. */
+  _brushed() {
+    const a = this.actor, G = this.game;
+    const mouth = a.mouthPos(_v).clone();
+    this._dropBrush(false);
+    G.fx.sparkle(mouth, 12, 0.35 * a.model.scale + 0.15);
+    G.audio.sfx('heal');
+    this.grinT = 3;
+    G.hud.refreshTray(); // (the brush stops beckoning)
+    a.data.needs.love = Math.min(1, a.data.needs.love + 0.15);
+    if (!G.wishes.did(a, 'teeth')) a.reward('teeth', 1, 60); // a wish: its star; otherwise the free-play star clock
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); });
+  }
+
+  _grin(dt) {
+    this.grinT -= dt;
+    if (Math.random() < dt * 5) this.game.fx.sparkle(this.actor.mouthPos(_v), 1, 0.12 + 0.12 * this.actor.model.scale);
   }
 
   /** The ball is flying (a tap waits for it). */
@@ -316,6 +437,9 @@ export class Visit {
       if (c.kind === 'medicine' && c.right) { P.jaw = c.phase === 'sip' ? 0.25 : 0.6; if (c.phase === 'sip') { P.lidU = 0.8; P.lookPitch = -0.12; } }
       else if (c.right) { P.lidU = 0.5; P.lookPitch = 0.14; }
     }
+    const br = this.brush;
+    if (br && (br.rubT > 0 || br.burst > 0)) { P.jaw = 0.8; P.lidU = 0.45; P.lookPitch -= 0.08; P.tailWag = 0.8; } // "aaah"
+    else if (this.grinT > 0) { P.jaw = 0.28; P.lidL = 0.6; P.tailWag = 1; } // the sparkling grin
     if (this.ball) { // eyes on the ball, the tail going; a nod up when the snout bumps it
       P.tailWag = 1;
       if (this.bumpT > 0) { const k = this.bumpT / 0.45; P.lookPitch -= 0.35 * Math.sin(k * Math.PI); P.jaw = 0.25; }
@@ -356,7 +480,7 @@ export class Visit {
   update(dt) {
     const a = this.actor, G = this.game;
     if (!a) return;
-    if (a.removed) { this._dropBall(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
+    if (a.removed) { this._dropBall(false); this._dropBrush(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
       if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
@@ -365,11 +489,12 @@ export class Visit {
     this.lookT -= dt;
     if (this.lookT < 0) {
       this.lookT = 4 + Math.random() * 4;
-      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure && !this.ball) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
+      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure && !this.ball && !this.brush && this.grinT <= 0) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
     }
     this._cure(dt);
     if (this.bumpT > 0) this.bumpT -= dt;
     this._ballStep(dt);
+    this._brushStep(dt);
 
     const f = this.food;
     if (!f) return;
@@ -396,6 +521,7 @@ export class Visit {
         if (f.bites >= 3) {
           const N = a.data.needs, wasFull = N.food > 0.9;
           N.food = Math.min(1, N.food + 0.45);
+          a.ateAt = G.time; // (a toothbrush wish may follow)
           this._dropFood(false);
           G.fx.hearts(a.bubbleAnchor(), 3);
           a.play(wasFull || Math.random() < 0.3 ? 'burp' : 'giggle', true);
@@ -411,4 +537,4 @@ export class Visit {
   }
 }
 
-const _v = new V3(), _w = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion();
+const _v = new V3(), _w = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion(), _v4 = new V3(), _v5 = new V3(), _v6 = new V3(), _m4 = new THREE.Matrix4();

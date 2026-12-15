@@ -81,6 +81,7 @@ const STR = {
     sightfact_shootingstar: 'A little stone from space that glows in the sky.',
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
+    brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
     // counting the bounces of a game of catch (#45)
     n1: 'one!',
     n2: 'two!',
@@ -175,6 +176,7 @@ const STR = {
     sightfact_shootingstar: 'Een steentje uit de ruimte dat gloeit in de lucht.',
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
+    brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
     // de stuiters van een potje overgooien tellen (#45)
     n1: 'een!',
     n2: 'twee!',

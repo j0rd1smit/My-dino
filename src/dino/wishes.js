@@ -12,7 +12,7 @@
 //    the baby is how the next egg is earned.
 //
 // Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
-//         place (item = its favourite decoration, which has been tidied away)
+//         place (item = its favourite decoration, which has been tidied away)   teeth (after a meal: a toothbrush)
 // Who fulfils them:
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
@@ -20,6 +20,7 @@
 //   sleepy  Game.setNight
 //   outfit  Game.wear
 //   place   Decor.add → Favourites.placed (that decoration is put in the park)
+//   teeth   Visit (brushing in the close-up)
 import { t, dinoText } from '../engine/i18n.js';
 import { favouriteOf } from './favourites.js';
 
@@ -163,6 +164,7 @@ export class Wishes {
     // mostly what it needs most, sometimes something else: no two days alike
     let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
     if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
+    else if (a.lastWish !== 'teeth' && G.opened('visit') && G.time - (a.ateAt ?? -1e9) < 90 && Math.random() < 0.4) kind = 'teeth'; // just ate: "brush my teeth!"
     else if (a.lastWish !== 'outfit' && this._outfits(a).length && Math.random() < 0.16) kind = 'outfit'; // "I want that hat" (now and then)
     else if (a.lastWish !== 'place' && this._place(a) && Math.random() < 0.2) kind = 'place'; // "where is my pond?" (now and then, while it is tidied away)
     return this.start(a, kind);
@@ -178,12 +180,13 @@ export class Wishes {
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
     // a species he has fed right a few times asks with an empty bowl: he knows what it eats (a wrong try shows the food again)
     const hidden = kind === 'food' && (G.save.know?.[actor.data.sp] ?? 0) >= KNOW_AFTER;
-    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : hidden ? G.icon('bowl') : G.icon(item);
+    const icon = kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : hidden ? G.icon('bowl') : G.icon(item);
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
     const w = { kind, item, actor, icon, hidden, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
+    if (kind === 'teeth') G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
     actor.lastWish = kind;
     this.gap = rand(20, 40); // the second thing never comes right on top of the first
     G.persistSoon?.();
@@ -200,8 +203,8 @@ export class Wishes {
       return;
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else a.play('yawn');
-    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else a.play('yawn');
+    G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
   }
 
   /**
@@ -250,6 +253,7 @@ export class Wishes {
     const G = this.game, a = w.actor, N = a.data.needs;
     const i = this.list.indexOf(w);
     if (i >= 0) this.list.splice(i, 1);
+    if (w.kind === 'teeth') G.hud?.refreshVisit?.();
     G.fx.clearBubble(a);
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly

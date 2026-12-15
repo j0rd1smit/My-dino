@@ -129,6 +129,14 @@ const BUILDERS = {
     b.add(ico, M4([0, 0.09, 0], [0.13, 0.09, 0.1]), (v) => (v.y > 0.55 ? shine : shell));
     b.add(ico, M4([0.13, 0.07, 0], [0.06, 0.05, 0.06]), () => head);
   },
+  toothbrush(b) { // a child's toothbrush with a blob of paste; the head (bristles up) at +X
+    const handle = col(0x3f8fff), grip = col(0x8fd0ff), head = col(0xffffff), bristle = col(0xe8f6ff), paste = col(0x9ff0d0);
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    b.add(box, M4([-0.12, 0, 0], [0.62, 0.09, 0.12]), (v) => (v.x < -0.2 ? grip : handle));
+    b.add(box, M4([0.3, 0.01, 0], [0.26, 0.06, 0.13]), () => head);
+    for (let i = 0; i < 4; i++) b.add(box, M4([0.2 + i * 0.065, 0.075, 0], [0.04, 0.08, 0.11]), () => bristle);
+    b.add(ico, M4([0.3, 0.14, 0], [0.13, 0.05, 0.06]), () => paste);
+  },
   spoon(b) { // the spoon on its own, full of syrup (this is what goes to the mouth); bowl at +X
     const glass = col(0xff8fb1), steel = col(0xcfd8e3);
     const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);

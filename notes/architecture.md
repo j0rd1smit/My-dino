@@ -483,6 +483,27 @@ play wish for the ball is done (catch counts as bringing it), else the free-play
 The ball's radius is a third of the head and shrinks a little near the camera, so it never
 fills the screen. A tap that lands while it flies does nothing (it is coming).
 
+**Brushing teeth (#44).** Wish kind `teeth` (bubble: the toothbrush): `Wishes._next` picks it
+4 times in 10 when the chosen dinosaur ate in the last 90 s (`actor.ateAt`, set by `Actor` and
+by hand-feeding) and the close-up has arrived. Its `_act` nudges the close-up button, the
+button shows a toothbrush and beckons (`refreshVisit`, refreshed when such a wish starts or
+ends), and `visitCandidate()` goes to that dinosaur (after a sore one). In the close-up the
+play row's `brush` (always there: it came with the close-up; beckons for the wish) →
+`Visit.takeBrush()`: the brush is in "the hand", lying across the picture, bristles up. Any
+rubbing on the dinosaur (`rubbing` → `brush.rubT`) or a tap (`brush.burst`, a quick scrub)
+brushes: the brush goes to the mouth and scrubs to and fro, the jaw opens wide ("aaah", in
+`_pose`), foam blobs grow round the mouth (`_foam`) and puffs fly, the voice says "Brush,
+brush!" / "Poets, poets!" once. 2.6 s of brushing: the foam pops into sparkles, a 3 s
+sparkling grin, the wish is done (else the free-play star clock), the audience cheers. Foam
+that is left when the child stops: it licks it off. The brush unused for 14 s goes back;
+2.5 s in the hand without brushing: the rubbing hand points at the dinosaur (3 times, tip
+`brush`). Food, a remedy or the ball put the brush away.
+
+**Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
+to the upper corner of the screen on the side away from its head, about a third of the screen
+high (`Fx.update`): with the camera that close, sliding it a metre beside the head still put
+it right over the dinosaur.
+
 ## Toys (`src/world/items.js`)
 
 `TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in game.js). Each toy that

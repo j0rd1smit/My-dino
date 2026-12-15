@@ -211,6 +211,15 @@ check('…and brings it back to the front', await state('game.items.balls[0].pos
   check('…it flies away into the park, comes back, and the wish is done', await state('window.__far > game.world.bounds.rz * 0.8 && game.wishes.done === window.__wd + 1'), `(${await state('window.__far.toFixed(1) + " m away in a park " + (2 * game.world.bounds.rz).toFixed(1) + " m deep; wish done: " + (game.wishes.done === window.__wd + 1)')})`);
   await state('(game.items.clear(), 1)');
 }
+// brushing teeth (#44): a toothbrush wish beckons the close-up; rubbing with the brush foams, then a sparkling grin
+await state('(() => { const a = game.actors[0]; a.stop(); a.setState("idle"); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "teeth"); window.__wd = game.wishes.done; return 1; })()');
+check('teeth: a toothbrush wish makes the close-up button beckon, for that dinosaur', await state('game.hud.cats.visit.classList.contains("want") && game.visitCandidate() === game.actors[0]'));
+await state('(game.hud._cat("visit"), 1)');
+check('…in the close-up the toothbrush in the play row beckons', await state('game.mode === "visit" && !!game.hud.tray.querySelector(".item.play.want[data-id=brush]")'));
+await state('(game.hud._use("brush"), 1)');
+await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubbing(2, 0.05); if (!game.visit.brush) { clearInterval(i); ok(1); } }, 50); setTimeout(() => { clearInterval(i); ok(0); }, 30000); })');
+check('…rubbing with the brush: foam, a sparkling grin, and the wish is done', await state('!game.visit.brush && game.visit.grinT > 0 && game.wishes.done === window.__wd + 1'));
+await state('game.hud.closeTray()');
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
