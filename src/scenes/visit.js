@@ -11,6 +11,8 @@ import { t } from '../engine/i18n.js';
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
 const HEAD = ['nuzzle', 'giggle', 'achoo', 'roar', 'wave'];
+/** Tricks on a picture in the play row (#46). */
+export const TRICKS = ['paw', 'sit', 'spin'];
 const BODY = ['giggle', 'hop', 'spin', 'cheer'];
 
 export class Visit {
@@ -27,6 +29,7 @@ export class Visit {
     this.brush = null; // brushing teeth (#44): { mesh, foam, rubT, burst, idle, said, t }
     this.foam = null; // the foam round the mouth (a few white blobs)
     this.grinT = 0; // the sparkling grin after brushing
+    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin', t, dur, five }
   }
 
   get active() { return !!this.actor; }
@@ -62,6 +65,7 @@ export class Visit {
     this._dropBall(false);
     this._dropBrush(false);
     this.grinT = 0;
+    this.trickNow = null;
   }
 
   close() {
@@ -76,6 +80,12 @@ export class Visit {
     const a = this.actor, G = this.game;
     if (!a || this.food?.phase === 'bite' || this.cure || this.ball) return;
     if (this.brush) { this.brush.burst = 0.7; return; } // a tap with the brush: a quick scrub
+    const tr = this.trickNow;
+    if (tr) { // a tap during a paw is the high five; during another trick it waits
+      if (tr.kind === 'paw' && !tr.five && tr.t > 0.5) { tr.five = true; G.audio.sfx('pop'); G.fx.stars(a.centre(), 5); tr.t = Math.max(tr.t, tr.dur - 0.9); }
+      return;
+    }
+    if (part === 1 && !a.data.ouch) { this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -94,6 +104,7 @@ export class Visit {
   rubbing(part, dt) {
     const a = this.actor, G = this.game;
     if (!a || this.food || this.cure || this._ballBusy()) return;
+    if (this.trickNow) return; // (a trick is going on: the stroking waits)
     if (this.brush) { this.brush.rubT = 0.25; return; } // rubbing anywhere with the brush: brushing (the head is the place, but anywhere counts)
     const belly = part !== 2 && !a.data.ouch; // a sore dinosaur is stroked, not tickled
     if (a.data.ouch) part = 2;
@@ -193,7 +204,40 @@ export class Visit {
     const G = this.game, out = [];
     if (G.opened('toys') && G.toysOwned.includes('ball')) out.push('catch');
     out.push('brush'); // (came with the close-up)
+    out.push(...TRICKS); // tricks on a picture: they always work (#46)
     return out;
+  }
+
+  // ------------------------------------------------------------ tricks (#46)
+  /** Give a paw, sit, spin: the picture in the play row (or a gesture) asks, and it always works. */
+  trick(kind) {
+    const a = this.actor, G = this.game;
+    if (!a || !TRICKS.includes(kind) || a.data.ouch || this.food || this.cure || this._ballBusy()) return false;
+    if (this.trickNow?.kind === kind) return false; // (already doing it)
+    this.trickNow = null; // another picture: that one now (a picture always works)
+    this._dropBall(false); this._dropBrush(false);
+    this.rubT = 0;
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+    this.trickNow = { kind, t: 0, dur: kind === 'paw' ? 3.2 : kind === 'sit' ? 2.6 : 2.4, five: false };
+    // the word goes with it, the first times ("Sit!" / "Zit!")
+    if ((G.save.tips.trick ?? 0) < 9) { G._tip('trick'); G.speech.say(t('trick_' + kind)); }
+    if (kind === 'spin') a.play('spin', true);
+    else a.say(kind === 'sit' ? 'purr' : 'chirp');
+    return true;
+  }
+
+  _trickStep(dt) {
+    const tr = this.trickNow, a = this.actor, G = this.game;
+    if (!tr) return;
+    tr.t += dt;
+    if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
+    if (tr.t < tr.dur) return;
+    this.trickNow = null;
+    G.fx.stars(a.centre(), 3);
+    a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
+    a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.1);
+    if (!G.wishes.did(a, 'trick', tr.kind)) a.reward('trick', 1, 60); // a wish for this trick: its star; else the free-play star clock
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote && Math.random() < 0.6) G.after(0.2 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); });
   }
 
   /** Catch (#45): the ball goes from the hand to the snout, which bumps it back in a slow, high arc. */
@@ -437,6 +481,13 @@ export class Visit {
       if (c.kind === 'medicine' && c.right) { P.jaw = c.phase === 'sip' ? 0.25 : 0.6; if (c.phase === 'sip') { P.lidU = 0.8; P.lookPitch = -0.12; } }
       else if (c.right) { P.lidU = 0.5; P.lookPitch = 0.14; }
     }
+    const tr = this.trickNow;
+    if (tr) {
+      const on = Math.min(1, tr.t * 3, (tr.dur - tr.t) * 2.5);
+      if (tr.kind === 'paw') { P.paw = tr.five ? on * 0.8 : on; P.lookPitch -= 0.08 * on; P.jaw = 0.25; P.tailWag = 1; P.lidL = 0.4; } // "high five?"
+      else if (tr.kind === 'sit') { P.sit = on; P.lookPitch -= 0.2 * on; P.lidL = 0.5 * on; P.tailWag = 1; } // sits up, proud
+      else if (tr.t > 1) { const d = on * Math.min(1, (tr.t - 1) * 3); P.headTilt = 0.32 * d * Math.sin(tr.t * 7); P.bodyRoll = 0.12 * d * Math.sin(tr.t * 7 + 1); P.lidU = 0.45 * d; } // dizzy
+    }
     const br = this.brush;
     if (br && (br.rubT > 0 || br.burst > 0)) { P.jaw = 0.8; P.lidU = 0.45; P.lookPitch -= 0.08; P.tailWag = 0.8; } // "aaah"
     else if (this.grinT > 0) { P.jaw = 0.28; P.lidL = 0.6; P.tailWag = 1; } // the sparkling grin
@@ -489,12 +540,14 @@ export class Visit {
     this.lookT -= dt;
     if (this.lookT < 0) {
       this.lookT = 4 + Math.random() * 4;
-      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure && !this.ball && !this.brush && this.grinT <= 0) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
+      if (!a.emote && this.rubT <= 0 && !this.food && !this.cure && !this.ball && !this.brush && this.grinT <= 0 && !this.trickNow) { if (a.data.ouch) a._ask(); else a.play(Math.random() < 0.5 ? 'peek' : 'sniff'); }
     }
     this._cure(dt);
     if (this.bumpT > 0) this.bumpT -= dt;
     this._ballStep(dt);
     this._brushStep(dt);
+    this._trickStep(dt);
+    this._trickStep(dt);
 
     const f = this.food;
     if (!f) return;

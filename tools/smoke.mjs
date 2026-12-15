@@ -219,6 +219,21 @@ check('…in the close-up the toothbrush in the play row beckons', await state('
 await state('(game.hud._use("brush"), 1)');
 await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubbing(2, 0.05); if (!game.visit.brush) { clearInterval(i); ok(1); } }, 50); setTimeout(() => { clearInterval(i); ok(0); }, 30000); })');
 check('…rubbing with the brush: foam, a sparkling grin, and the wish is done', await state('!game.visit.brush && game.visit.grinT > 0 && game.wishes.done === window.__wd + 1'));
+// tricks (#46): the pictures always work; a trick wish is done by its picture; a loop or a stroke down does them too
+await state('(() => { const a = game.actors[0]; game.wishes.start(a, "trick", "sit"); window.__wd = game.wishes.done; game.hud.refreshTray?.(); return 1; })()');
+check('tricks: the play row has paw, sit and spin, and the wished one beckons', await state('["paw", "sit", "spin"].every((k) => game.hud.tray.querySelector(`.item.play[data-id=${k}]`)) && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
+await state('(game.hud._use("paw"), 1)');
+await state('(game.hud._use("sit"), 1)');
+check('…another picture during a trick switches to it', await state('game.visit.trickNow?.kind === "sit"'));
+await until('!game.visit.trickNow', 30000);
+check('…the sit is done and so is the wish', await state('game.wishes.done === window.__wd + 1'));
+{
+  const g = (pts, onDino) => state(`(() => { const H = innerHeight, P = { kind: ${onDino} ? "dino" : null, actor: ${onDino} ? game.visit.actor : null, t0: performance.now() - 500, path: ${JSON.stringify(pts)}.map(([x, y]) => ({ x: x * H, y: y * H })) }; const r = game._trickGesture(P); const k = game.visit.trickNow?.kind ?? null; game.visit.trickNow = null; return r ? k : null; })()`);
+  const loop = Array.from({ length: 30 }, (_, i) => [0.5 + 0.15 * Math.cos(i / 29 * 7), 0.5 + 0.15 * Math.sin(i / 29 * 7)]);
+  const down = Array.from({ length: 8 }, (_, i) => [0.5, 0.3 + i * 0.04]);
+  const rub = Array.from({ length: 30 }, (_, i) => [0.5 + (i % 2 ? 0.05 : -0.05), 0.5 + 0.005 * i]);
+  check('…a circle drawn anywhere is a spin, a stroke down over it a sit, and a rub neither', await g(loop, false) === 'spin' && await g(down, true) === 'sit' && await g(rub, true) === null && await g(down, false) === null);
+}
 await state('game.hud.closeTray()');
 await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));

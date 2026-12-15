@@ -82,6 +82,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', // tricks (#46)
     // counting the bounces of a game of catch (#45)
     n1: 'one!',
     n2: 'two!',
@@ -177,6 +178,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', // kunstjes (#46)
     // de stuiters van een potje overgooien tellen (#45)
     n1: 'een!',
     n2: 'twee!',

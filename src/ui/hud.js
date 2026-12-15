@@ -5,6 +5,7 @@ import { svgIcon } from './icons.js';
 import { FOOD_IDS } from '../world/items.js';
 import { OUTFITS } from '../dino/outfits.js';
 import { CARE_ITEMS } from '../dino/care.js';
+import { TRICKS } from '../scenes/visit.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
@@ -12,7 +13,7 @@ import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN
 import { qrcode } from '../../vendor/qrcode.mjs';
 
 /** The picture of each game in the close-up's play row. */
-const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' };
+const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 
@@ -177,7 +178,7 @@ export class Hud {
     const a = G.visit?.actor ?? G.visitCandidate?.() ?? G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
     if (!a) return;
-    const need = a.needsCare ?? (G.wishes?.of(a)?.kind === 'teeth' ? 'toothbrush' : null); // an ouch or a toothbrush wish: it beckons
+    const wv = G.wishes?.of(a), need = a.needsCare ?? (wv?.kind === 'teeth' ? 'toothbrush' : wv?.kind === 'trick' ? wv.item : null); // an ouch, a toothbrush or a trick wish: it beckons
     b.classList.toggle('want', !!need && !G.visit?.actor);
     if (this.open === 'visit' && (this.tray.dataset.need ?? '') !== (G.visit?.actor?.needsCare ?? '')) this.refreshTray(); // food ⇄ the doctor's things
     const key = `${a.id}:${a.stage}:${need ?? ''}`;
@@ -187,7 +188,7 @@ export class Hud {
     const cv = el('canvas'); cv.width = cv.height = 192;
     const g = cv.getContext('2d');
     g.drawImage(src, -10, -4, 212, 212);
-    if (need) g.drawImage(G.icons.item(need), 96, 88, 100, 100); else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
+    if (need) g.drawImage(G.icons.get(need), 96, 88, 100, 100); else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
     this._setPic(b, cv);
   }
 
@@ -294,8 +295,8 @@ export class Hud {
       else {
         // the play row first (#43): one picture per game this dinosaur can play here; a wish for it beckons
         const w = G.wishes.of(G.visit.actor);
-        const wants = (id) => (w?.kind === 'play' && w.item === PLAY_ICON[id]) || (w?.kind === 'teeth' && id === 'brush');
-        for (const id of G.visit.plays()) add(id, I.item(PLAY_ICON[id]), { cls: wants(id) ? 'play want' : 'play' });
+        const wants = (id) => (w?.kind === 'play' && w.item === PLAY_ICON[id]) || (w?.kind === 'teeth' && id === 'brush') || (w?.kind === 'trick' && w.item === id);
+        for (const id of G.visit.plays()) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { cls: wants(id) ? 'play want' : 'play' });
         for (const f of FOOD_IDS) add(f, I.item(f));
       }
       if (many) add('>', svgIcon('right'), { cls: 'arrow' });
@@ -326,7 +327,7 @@ export class Hud {
     if (this.open === 'dress') {
       if (id === '<') G.dressNext(-1); else if (id === '>') G.dressNext(1); else G.wear(id);
     } else if (this.open === 'visit') {
-      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else if (id === 'catch') G.visit.toss(); else if (id === 'brush') G.visit.takeBrush(); else G.visit.feed(id);
+      if (id === '<') G.visitNext(-1); else if (id === '>') G.visitNext(1); else if (CARE_ITEMS.includes(id)) G.visit.treat(id); else if (id === 'catch') G.visit.toss(); else if (id === 'brush') G.visit.takeBrush(); else if (TRICKS.includes(id)) G.visit.trick(id); else G.visit.feed(id);
     } else if (this.open === 'place') G.usePlace(id);
     else if (this.open === 'food') G.hold(id); // food is taken in the hand first: who gets it?
     else G.useItem(id);

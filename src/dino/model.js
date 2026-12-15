@@ -30,6 +30,7 @@ const RATE = {
   speed: 8, turn: 6, crouch: 3.2, lookYaw: 7, lookPitch: 7, headTilt: 6, headDown: 4.5, jaw: 16,
   tailWag: 5, tailLift: 4, bodyPitch: 7, bodyRoll: 6, squash: 14, lidU: 14, lidL: 10, shake: 10,
   nod: 10, wiggle: 6, armWave: 6, sideLie: 2.5, sit: 3.5, brow: 9,
+  paw: 6, // give a paw (#46): one front foot (or arm) up and forward
 };
 
 export class DinoModel {
@@ -514,8 +515,9 @@ export class DinoModel {
         // free limbs (little theropod arms): gentle idle sway + wave
         const wave = C.armWave * (0.5 + 0.5 * Math.sin(t * 10 + L.side)) * 0.9;
         // lying down they fold against the chest (upper arm back, forearm forward) instead of hanging
-        L.bones[0].rotation.x = -wave * 0.8 + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * L.fold[0];
-        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - C.jaw * 0.15 * stand + lie * L.fold[1];
+        const paw = C.paw * (L.side > 0 ? 1 : 0.2); // a tiny arm held out for a high five
+        L.bones[0].rotation.x = -wave * 0.8 - paw * 1.1 + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * L.fold[0];
+        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - paw * 0.5 - C.jaw * 0.15 * stand + lie * L.fold[1];
         continue;
       }
       // foot target in root space
@@ -535,6 +537,12 @@ export class DinoModel {
         fy = lerp(fy, jy - len * 0.6, up);
         fz = lerp(fz, jz + len * (0.42 + 0.1 * Math.sin(TAU * lp)), up);
         footPitch = lerp(footPitch, 0.5, up);
+      }
+      if (C.paw > 0.001 && L.kind === 'fore' && L.side > 0) { // give a paw: this front foot up and forward
+        const len = L.L[0] + L.L[1];
+        fy = lerp(fy, jy - len * 0.45, C.paw);
+        fz = lerp(fz, jz + len * 0.7, C.paw);
+        footPitch = lerp(footPitch, -0.7, C.paw);
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;

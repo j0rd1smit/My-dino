@@ -47,6 +47,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
 | teeth (after a meal) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | it licks its teeth clean |
+| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy *(to build)* | sponge | washes it | the mud dries and falls off |
@@ -245,8 +246,8 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 The close-up is where he is alone with one dinosaur, and the others sit at the side and watch
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
-meal (#44). Planned (milestone 2): **tricks on a button** – paw, sit, spin (#46), **washing** with a
-sponge (#9). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
+meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
+down over it, a circle drawn anywhere). Planned (milestone 2): **washing** with a sponge (#9). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 
 ## What v2 scraps

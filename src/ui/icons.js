@@ -238,6 +238,36 @@ export class Icons {
         note(0.3, 0.72, 1); note(0.66, 0.62, 1);
         g.beginPath(); g.moveTo(s * 0.375, s * 0.3); g.lineTo(s * 0.775, s * 0.2); g.lineTo(s * 0.775, s * 0.3); g.lineTo(s * 0.375, s * 0.4); g.closePath(); g.stroke(); g.fill();
       }
+      // tricks (#46): a footprint (give a paw), a dino sitting down (sit), a turning arrow (spin)
+      if (name === 'paw') {
+        g.fillStyle = '#c98a4b'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = 'round';
+        g.beginPath(); g.ellipse(s * 0.5, s * 0.66, s * 0.2, s * 0.17, 0, 0, 7); g.stroke(); g.fill(); // the pad
+        for (const [x, y, r] of [[0.27, 0.38, -0.5], [0.5, 0.26, 0], [0.73, 0.38, 0.5]]) { // three toes with claws
+          g.save(); g.translate(s * x, s * y); g.rotate(r);
+          g.beginPath(); g.ellipse(0, 0, s * 0.075, s * 0.13, 0, 0, 7); g.stroke(); g.fill();
+          g.beginPath(); g.moveTo(-s * 0.04, -s * 0.11); g.lineTo(0, -s * 0.2); g.lineTo(s * 0.04, -s * 0.11); g.closePath(); g.stroke(); g.fill();
+          g.restore();
+        }
+      }
+      if (name === 'sit') {
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = g.lineCap = 'round';
+        g.beginPath(); // tail on the ground, body upright, neck up to the head
+        g.moveTo(s * 0.06, s * 0.84); g.quadraticCurveTo(s * 0.3, s * 0.8, s * 0.42, s * 0.72);
+        g.quadraticCurveTo(s * 0.4, s * 0.42, s * 0.58, s * 0.36); g.lineTo(s * 0.6, s * 0.22);
+        g.quadraticCurveTo(s * 0.64, s * 0.1, s * 0.82, s * 0.14); g.quadraticCurveTo(s * 0.92, s * 0.2, s * 0.84, s * 0.28);
+        g.lineTo(s * 0.72, s * 0.3); g.quadraticCurveTo(s * 0.74, s * 0.5, s * 0.72, s * 0.62);
+        g.quadraticCurveTo(s * 0.78, s * 0.8, s * 0.7, s * 0.86); g.lineTo(s * 0.3, s * 0.88); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.74, s * 0.19, s * 0.028, 0, 7); g.fill(); // eye
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.04, s * 0.92); g.lineTo(s * 0.96, s * 0.92); g.stroke(); // the ground
+      }
+      if (name === 'spin') {
+        g.lineCap = 'round';
+        const arc = (w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(s * 0.5, s * 0.52, s * 0.3, -Math.PI * 0.35, Math.PI * 1.35); g.stroke(); };
+        arc(s * 0.16, '#fff'); arc(s * 0.1, '#ff8a3d');
+        const tx = s * 0.5 + Math.cos(-Math.PI * 0.35) * s * 0.3, ty = s * 0.52 + Math.sin(-Math.PI * 0.35) * s * 0.3; // the arrow head at the end
+        g.fillStyle = '#ff8a3d'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(tx - s * 0.17, ty - s * 0.06); g.lineTo(tx + s * 0.13, ty - s * 0.08); g.lineTo(tx + s * 0.02, ty + s * 0.2); g.closePath(); g.stroke(); g.fill();
+      }
       return cv;
     });
   }

@@ -499,6 +499,23 @@ that is left when the child stops: it licks it off. The brush unused for 14 s go
 2.5 s in the hand without brushing: the rubbing hand points at the dinosaur (3 times, tip
 `brush`). Food, a remedy or the ball put the brush away.
 
+**Tricks (#46).** `TRICKS = ['paw', 'sit', 'spin']` (visit.js) are pictures in the play row
+(drawn symbols in `icons.symbol`) → `Visit.trick(kind)`: `trickNow` {kind, t, dur}. Another
+picture during a trick switches to it at once (a picture always works); the same one is
+ignored. Paw: pose control `paw` (model.js, `RATE.paw`) lifts the right fore foot up and
+towards the camera on four-legged ones, raises the right arm on two-legged ones; a tap during
+it is the high five (pop, stars). Sit: the `sit` pose plus a proud look. Spin: the `spin`
+emote, then dizzy sparkles. At the end: stars, a cheer, `wishes.did(a, 'trick', kind)` or the
+free-play clock (`reward('trick', 1, 60)`), watchers cheer. The word ("Sit!" / "Zit!") is
+spoken the first 9 times (tip `trick`). Gestures (`Game._trickGesture`, on pointer up in
+visit mode, from `P.path`): a tap on the chest (part 1) is a paw; a loop anywhere (path resampled
+every 2.5 % of the screen height, turning > 5 rad, path > 0.3 H, box > 0.1 H both ways, no time
+limit) is a spin; a stroke starting on the dinosaur, mostly straight down (> 0.18 H, within
+1.2 s of wall-clock time) is a sit. Back-and-forth rubbing turns both ways and sums to about
+zero, so petting does not spin it. Wish kind `trick` (item = the trick) starts with
+chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
+picture and `visitCandidate` goes to that dinosaur.
+
 **Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
 to the upper corner of the screen on the side away from its head, about a third of the screen
 high (`Fx.update`): with the camera that close, sliding it a metre beside the head still put

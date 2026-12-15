@@ -999,7 +999,7 @@ export class Game {
     if (!awake.length) return null;
     const sore = awake.find((a) => a.data.ouch);
     if (sore) return sore;
-    const teeth = awake.find((a) => this.wishes.of(a)?.kind === 'teeth'); // a toothbrush wish is done in the close-up
+    const teeth = awake.find((a) => ['teeth', 'trick'].includes(this.wishes.of(a)?.kind)); // a toothbrush or trick wish is done in the close-up
     if (teeth) return teeth;
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
@@ -1152,6 +1152,7 @@ export class Game {
       P.moved += Math.hypot(e.clientX - P.x, e.clientY - P.y);
       P.x = e.clientX; P.y = e.clientY;
       if (P.hist) { P.hist.push({ x: P.x, y: P.y, t: performance.now() }); if (P.hist.length > 12) P.hist.shift(); } // a flick (#50)
+      if (P.path && P.path.length < 120) P.path.push({ x: P.x, y: P.y });
     });
     const up = (e) => this._up(e);
     el.addEventListener('pointerup', up);
@@ -1229,6 +1230,7 @@ export class Game {
     if (this.mode === 'intro') return;
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0 };
     this.pointers.set(e.pointerId, P);
+    if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
     if (this.mode === 'play' && this.held) { // something is in the child's hand: this touch says who (or where) it is for
@@ -1288,6 +1290,7 @@ export class Game {
       return;
     }
     if (P.kind === 'ball' || P.kind === 'vball') { this._flick(P); return; }
+    if (this.mode === 'visit' && this._trickGesture(P)) return;
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
     if (this.mode === 'dress') {
@@ -1306,6 +1309,30 @@ export class Game {
     }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
+  }
+
+  /** Tricks by gesture, for a child who discovers them (#46): a circle drawn anywhere is a spin,
+   *  a quick stroke down over the dinosaur is a sit. The pictures in the play row always work. */
+  _trickGesture(P) {
+    const v = this.visit, path = P.path;
+    if (!v.actor || !path || path.length < 4 || v.ball || v.brush || v.food || v.cure || v.trickNow) return false;
+    const secs = (performance.now() - P.t0) / 1000; // (wall-clock: a slow frame rate must not stretch the gesture)
+    const H = window.innerHeight || 1, step = 0.025 * H;
+    const pts = [path[0]]; // evenly spaced points: a shaky finger does not add turning
+    for (const p of path) { const q = pts[pts.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) > step) pts.push(p); }
+    let turn = 0, len = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, prev = null;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y, ang = Math.atan2(dy, dx);
+      len += Math.hypot(dx, dy);
+      if (prev !== null) { let d = ang - prev; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; turn += d; }
+      prev = ang;
+    }
+    for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    // a loop: turned most of the way round, big enough not to be a small rub in circles
+    if (Math.abs(turn) > 5 && len > 0.3 * H && x1 - x0 > 0.1 * H && y1 - y0 > 0.1 * H) return v.trick('spin');
+    const a = path[0], b = path[path.length - 1], dy = b.y - a.y;
+    if (P.kind === 'dino' && P.actor === v.actor && dy > 0.18 * H && Math.abs(b.x - a.x) < 0.6 * dy && len < 1.4 * dy && secs < 1.2) return v.trick('sit');
+    return false;
   }
 
   // ------------------------------------------------------------ throwing the ball (#50)
