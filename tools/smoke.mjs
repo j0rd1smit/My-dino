@@ -174,11 +174,23 @@ await state('game.hud.closeTray()');
 check('…and the visit ends', await state('game.mode === "play" && !game.actors[0].frozen && !game.zone'));
 
 // a little pile: one tap, the shovel takes it to the flower row, a flower grows there and a star flies off
-check('no piles in the first minutes of a new game', await state('(game.save.wishes = 0, game.canPoop(game.actors[0]))') === false && await state('(game.save.wishes = 9, game.actors[0].setState("idle"), game.canPoop(game.actors[0]))') === true);
+// (a quiet stage first: no pile it made by itself, nothing in the hand, no gesture running – a gesture makes it "busy")
+const calm = '(() => { const a = game.actors[0]; game._clearHeld?.(); game.hud.closeTray(); game.items.clearPoops(); a.poopT = 0; a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.setState("idle"); a.idleFor = 30; return 1; })()';
+await state(calm);
+check('no piles in the first minutes of a new game', await state('(game.save.wishes = 0, game.canPoop(game.actors[0]))') === false && await state('(game.save.wishes = 9, game.canPoop(game.actors[0]))') === true, `(${await state('JSON.stringify({ mode: game.mode, night: game.night, state: game.actors[0].state, busy: !!game.actors[0].busy, piles: game.items.poops.length })')})`);
 {
-  const [px, py] = await state('(() => { window.__st = game.save.stars; const p = game.items.spawnPoop(game.actors[0].pos.clone().set(0.9, 0, 0.5)); const q = p.pos.clone().setY(0.2).project(game.camera); return [(q.x * 0.5 + 0.5) * innerWidth, (-q.y * 0.5 + 0.5) * innerHeight]; })()');
-  check('…a pile counts as one of the things asked', await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
-  await page.mouse.click(px, py);
+  await state(calm);
+  // put the pile where a touch reaches it and nothing else (a dinosaur, a present) is in front of it
+  const spot = await state(`(() => { window.__st = game.save.stars;
+    for (const [x, z] of [[0.9, 0.5], [-0.9, 0.6], [0.2, 0.8], [1.3, 0.1], [-1.3, 0.1], [0, 0.3]]) {
+      const p = game.items.spawnPoop(game.actors[0].pos.clone().set(x, 0, z));
+      const q = p.pos.clone().setY(0.2).project(game.camera), sx = (q.x * 0.5 + 0.5) * innerWidth, sy = (-q.y * 0.5 + 0.5) * innerHeight;
+      const ray = game._ray(sx, sy);
+      if (game.items.pick(ray)?.item === p && !game._pickActor(ray) && !(game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81)) return [sx, sy];
+      game.items.clearPoops();
+    } return null; })()`);
+  check('…a pile counts as one of the things asked', !!spot && await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
+  await page.mouse.click(...spot);
   await until('game.save.flowers === 1 && game.items.poops.length === 0');
   check('a tap on a pile: the shovel takes it away and a flower grows', await state('game.save.stars === window.__st + 1 && game.items.flowers.length === 1'));
   await state('(game.items.spawnPoop(game.actors[0].pos.clone().set(0.9, 0, 0.5)).age = 1e4, 1)');
@@ -262,8 +274,15 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   await page.mouse.up(); await page.waitForTimeout(200);
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
-  const [x2, y2] = await freeNest();
-  await page.mouse.move(x2, y2); await page.mouse.down();
+  // (a dinosaur may walk in front between finding the nest and touching it: then try again)
+  let x2, y2;
+  for (let tries = 0; tries < 4; tries++) {
+    [x2, y2] = await freeNest();
+    await page.mouse.move(x2, y2); await page.mouse.down();
+    await page.mouse.move(x2 + 40, y2 + 60, { steps: 4 });
+    if (await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false)) break;
+    await page.mouse.up(); await page.waitForTimeout(400);
+  }
   await page.mouse.move(512, 740, { steps: 8 });
   // (on a slow machine the frame that notices "over the toy box" can be a while: wait for it, do not guess)
   const over = await page.waitForFunction('document.getElementById("hud").dataset.carry === "over"', null, { timeout: 8000, polling: 100 }).then(() => true, () => false);

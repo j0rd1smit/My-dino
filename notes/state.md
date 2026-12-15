@@ -37,9 +37,9 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - A full star meter turns into a **gift box** (25 things in a fixed order: hats, toys,
   decorations, places). 3, 5, 7, 9 … 20 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
-  The **first baby grows twice as fast** (so the second dinosaur, and the two of them
-  together, come within a few short sessions); the second at the normal speed, the third and
-  later ones slower.
+  The **first baby grows one and a half times as fast** (so the second dinosaur, and the two
+  of them together, come in the first or second short session); later babies grow slower
+  each time.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
   more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
 - **The buttons arrive one at a time, but nothing can get stuck.** A new game starts with
@@ -50,8 +50,9 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
   dress-up 7 min, places 10 min). The first gift box holds his own binoculars, the second a
   hat (dress-up), the third a decoration (the place tray). The album and the megaphone come
   with the second dinosaur. A park from before this change keeps every button.
-- Sessions are meant to be **short: up to five minutes**. The numbers are estimates until
-  the pace has been measured (issue #7).
+- Sessions are meant to be **short: up to five minutes**. The day goes on across visits
+  (it is saved), so even short sessions reach the evening and the moon; nobody is sleepy in
+  the first minute of a visit. Measured pace: see `notes/game-loop.md`, "Pace".
 
 Why it works this way: [game-loop.md](game-loop.md).
 

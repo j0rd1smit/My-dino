@@ -41,7 +41,7 @@ const STAR_STEPS = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
  * a play session is three to five minutes). The first baby grows twice as fast, so the first
  * nest of eggs arrives within the first session or two. After babyhood everybody grows alike.
  */
-const BABY_RATE = [2, 1, 0.75, 0.6];
+const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).

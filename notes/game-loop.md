@@ -122,8 +122,8 @@ might quit before seeing it"). So:
 
 - a session is **three to five minutes** and must hold at least one event (a gift box, a
   button, a growth, an egg);
-- growth points count ×2 for the first baby, ×1 for the second, ×0.75 for the third and
-  ×0.6 from the fourth on (`BABY_RATE`, only while it is a baby): the second dinosaur should
+- growth points count ×1.5 for the first baby, ×0.8 for the second, ×0.6 for the third and
+  ×0.5 from the fourth on (`BABY_RATE`, only while it is a baby): the second dinosaur should
   hatch in the **second or third short session**, later ones take a few sessions each;
 - gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
   first session.

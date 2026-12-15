@@ -161,3 +161,14 @@ overview camera is far away. Set positions and headings by hand (three-quarter v
 them `lookTarget = camera.position`, zoom in (`world.zoom`), render at twice the size and
 scale down. Emotes (`cheer`, `giggle`) close the eyes or open the mouth mid-frame; a calm idle
 frame looked friendlier. The recipe is in architecture.md ("Being found").
+
+## A test step that waits for the game, not for the clock (December 2026)
+
+Two more CI-only failures had the same root: the test set something up and then looked in
+the same breath, while on the slower CI machine the game had moved on. A dinosaur that had
+just started a little gesture (`emote`) counts as busy, so `canPoop` said no; a dinosaur
+walked in front of a nest between "this nest is free to touch" and the touch. Fixes that
+held: make the stage quiet first (stop gestures, clear the hand, clear old piles), verify
+with the game's own picking (`game._ray` + `items.pick` / `_pickActor`) that a touch at that
+spot reaches the thing, and when a touch can still lose a race, wait for its effect and try
+again a few times instead of failing on the first miss.

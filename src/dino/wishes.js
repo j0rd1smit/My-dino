@@ -48,12 +48,19 @@ export class Wishes {
     this.game = game;
     this.list = [];
     this.gap = game.save.intro < INTRO.length ? 2.5 : 8; // seconds until the next wish may come (a new game: at once)
-    this.dayT = 0; // how long this day has lasted (nobody gets sleepy in the morning)
+    this.sessT = 0; // seconds of play since the game was opened (nobody is sleepy in the first minute)
     this.slept = false; // one sleepy wish a day
     this.done = 0; // fulfilled by the child this session
   }
 
   get K() { return this.game.careK ?? 1; }
+  /**
+   * How long this day has lasted (nobody gets sleepy in the morning). Kept in the save: play
+   * sessions are three to five minutes, and a day that started again with every visit would
+   * never reach its evening.
+   */
+  get dayT() { return this.game.save.dayT ?? 0; }
+  set dayT(v) { this.game.save.dayT = v; }
   of(actor) { return this.list.find((w) => w.actor === actor) ?? null; }
 
   /** How many things may be asked at once. */
@@ -71,7 +78,7 @@ export class Wishes {
     if (kind === 'food') return G.opened('food');
     if (kind === 'cuddle') return G.opened('visit');
     if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
-    if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240;
+    if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240 && this.sessT > 60;
     return false;
   }
 
@@ -107,6 +114,7 @@ export class Wishes {
     if (!live) return;
     if (G.mode !== 'play') return; // new wishes only come up in the park
     this.dayT += dt * this.K;
+    this.sessT += dt * this.K;
     this.gap -= dt * this.K;
     // the clock brings every button sooner or later, whether or not the wishes were understood
     const S = G.save;

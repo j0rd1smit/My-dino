@@ -86,7 +86,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Growth, per dinosaur.** `actor.reward(kind, xp, cooldown)` → `game.reward(actor, kind, xp,
   stars)` adds xp to that dinosaur: baby → kid at 20 xp → adult at 80 (`src/dino/growth.js`).
   A wish fulfilled is 2 xp; everything else 1. While a dinosaur is a baby its xp is multiplied
-  by `BABY_RATE[hatch order]` (2, 1, 0.75, 0.6 …): the first baby grows fast, later ones slower.
+  by `BABY_RATE[hatch order]` (1.5, 0.8, 0.6, 0.5 …): the first baby grows fast, later ones slower.
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
   (run after every star, after the growing-up show, after a reward scene and at start) then
@@ -141,6 +141,12 @@ file to its `CORE` list) to force a clean switch.
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
   `nosw` (no service worker). `window.game` is exposed for poking from the console.
+
+`node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
+(`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and
+at twenty steps a frame, and prints the minutes of play to every milestone plus the longest
+stretch without anything new. About 100 s per 30 played minutes. Run it after changing
+anything in the reward or growth numbers, and put the table in `notes/game-loop.md`.
 
 ## Decorations (`src/world/decor.js`)
 

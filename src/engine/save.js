@@ -79,7 +79,7 @@ export function freshSave() {
     rewards: 0,
     unlocked: [],
     open: {}, // which buttons have arrived (OPEN_KEYS); a new game starts with none
-    intro: 0, playT: 0, wishes: 0, flowers: 0,
+    intro: 0, playT: 0, dayT: 0, wishes: 0, flowers: 0,
     know: {}, // per species: right meals given by hand for a wish (from 3 on its hungry bubble is an empty bowl)
     decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], // decorations in the park: what and where (u, v = fractions of the paddock)
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
@@ -109,6 +109,7 @@ export function sanitize(raw) {
   s.playT = Math.max(0, Number(raw.playT) || 0); // seconds played (buttons also arrive by the clock)
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);
+  s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
   s.wishes = Math.max(0, Number(raw.wishes) || 0);
   s.flowers = Math.max(0, Math.min(14, Math.floor(Number(raw.flowers) || 0))); // the flower row: one for every pile he cleaned up
   if (raw.know && typeof raw.know === 'object') for (const sp of Object.keys(SPECIES)) { const n = Math.floor(Number(raw.know[sp]) || 0); if (n > 0) s.know[sp] = Math.min(99, n); }

@@ -1,0 +1,115 @@
+// How long does it take? A scripted child plays the real game (no drawing, twenty steps a
+// frame) and the minutes of play to every milestone are printed. Needs the dev server.
+//   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring]
+// The children:
+//   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
+//   casual    answers half of the wishes, after about 12 s; taps and plays in between
+//   ignoring  never answers a wish: taps dinosaurs, pours food on the ground, throws the ball
+// Targets (notes/game-loop.md, "Pace"): a session is 3–5 minutes and holds at least one
+// event; the first gift box in the first session; the second dinosaur in the second or third.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring'] = process.argv;
+const MINUTES = +minutesArg, RUNS = +runsArg;
+const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
+const PROFILES = {
+  keen: { answer: 1, react: 5, present: 3, tapEvery: 25, pour: 0 },
+  casual: { answer: 0.5, react: 12, present: 6, tapEvery: 12, pour: 60 },
+  ignoring: { answer: 0, react: 0, present: 15, tapEvery: 6, pour: 35 },
+};
+
+/** Runs inside the page: wraps game.step with a child that plays. */
+function installBot(P, minutes) {
+  const G = window.game;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const B = (window.__bot = { t: 0, marks: {}, log: [], done: false, events: [] });
+  const mark = (name) => { if (B.marks[name] === undefined) { B.marks[name] = +(B.t / 60).toFixed(2); B.events.push(B.t); } };
+  let tapT = 5, pourT = P.pour, actT = 0, presentT = 0, nightT = 0, visitT = 0, hatched = 0;
+  const decided = new WeakMap(); // wish → will this child answer it?
+  G.renderer.render = () => {}; // nobody is watching
+  G.save.settings.sound = false; G.applySettings?.();
+  const step = G.step.bind(G);
+  G.step = (dt) => {
+    step(dt);
+    if (B.done) return;
+    B.t += dt;
+    const S = G.save;
+    // ---- what has happened so far
+    for (const k of Object.keys(S.open)) mark('button: ' + k);
+    if (S.stars > 0 || S.rewards > 0) mark('first star');
+    for (let i = 1; i <= S.rewards; i++) mark('gift box ' + i);
+    if (G.actors.length > hatched) { hatched = G.actors.length; mark('dinosaur ' + hatched + ' hatched'); }
+    G.actors.forEach((a, i) => { if (a.stage >= 1) mark('dinosaur ' + (i + 1) + ' is a kid'); if (a.stage >= 2) mark('dinosaur ' + (i + 1) + ' is adult'); });
+    if (S.flowers > 0) mark('first pile scooped');
+    for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: G.actors.map((a) => a.data.sp + ':' + a.stage + ':' + Math.round(a.data.xp)).join(' ') }); }
+    if (B.t >= minutes * 60) { B.done = true; return; }
+    // ---- the child
+    actT -= dt;
+    if (G.rewards.active) { if (actT < 0) { actT = 0.7; G.rewards.pointer({ distanceSqToPoint: () => Math.random() }); } return; }
+    if (G.growShow) return;
+    if (G.night) { nightT += dt; if (nightT > 10) { nightT = 0; G.setNight(false); } return; }
+    if (G.mode === 'visit') { visitT += dt; if (visitT > 7) { visitT = 0; G.closeVisit(); } return; }
+    if (G.mode !== 'play') return;
+    if (G.present?.prop?.landed) { presentT += dt; if (presentT > P.present) { presentT = 0; G.openPresent(); } return; }
+    presentT = 0;
+    const will = (w) => { if (!decided.has(w)) decided.set(w, Math.random() < P.answer); return decided.get(w); };
+    if (actT < 0 && P.answer > 0) {
+      // a squabble, an ouch, a pile: each is one touch (or one plaster)
+      if (G.squabble) { G.sqT = (G.sqT ?? 0) + 1; if (G.sqT > P.react && will(G.squabble)) { G.sqT = 0; G.squabble.a?.tap?.(); actT = 1; } } else G.sqT = 0;
+      const sore = G.actors.find((a) => a.data.ouch && !a.asleep);
+      if (sore && G.opened('visit') && will(sore.data) && (sore.oT = (sore.oT ?? 0) + 1) > P.react + 4) { sore.oT = 0; G.select?.(sore, true); if (G.openVisit()) { G.visit.treat(G.visit.actor?.needsCare ?? 'plaster'); visitT = 0; } actT = 1; return; }
+      const pile = G.items.poops.find((p) => p.phase === 'sit' && p.age > P.react);
+      if (pile && will(pile)) { G.items.scoopPoop(pile); actT = 1.5; }
+      for (const w of [...G.wishes.list]) {
+        if (w.age < P.react || !will(w) || w.given) continue;
+        const a = w.actor;
+        if (w.kind === 'food') { if (G.items.foods.some((f) => f.forActor === a)) continue; G.give(w.item, a); } else if (w.kind === 'cuddle') { for (let i = 0; i < 4; i++) a.pet(0.5); } else if (w.kind === 'play') G.useItem(w.item);
+        else if (w.kind === 'sleepy') { nightT = 0; G.setNight(true); } else if (w.kind === 'outfit') { if (G.openDress()) { G.wear(w.item); G.closeDress(); G.hud.closeTray(); } } else if (w.kind === 'place') G.usePlace?.(w.item);
+        actT = 2; break;
+      }
+      if (actT < 0) actT = 1;
+    }
+    // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
+    tapT -= dt;
+    if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
+    if (P.pour) { pourT -= dt; if (pourT < 0) { pourT = rnd(P.pour * 0.6, P.pour * 1.4); if (G.opened('toys') && Math.random() < 0.5) G.useItem('ball'); else if (G.opened('food')) G.useItem(pick(['meat', 'fish', 'fern', 'fruit'])); } }
+  };
+}
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const results = [];
+for (const name of profilesArg.split(',')) {
+  for (let r = 0; r < RUNS; r++) {
+    const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20`, { waitUntil: 'load' });
+    await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
+    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES})`);
+    await page.waitForFunction('window.__bot.done', null, { timeout: 20 * 60000, polling: 1000 });
+    const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events })');
+    // the longest stretch without any event, and how many 4-minute sessions had none
+    const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
+    let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
+    let empty = 0; for (let s = 0; s + 240 <= MINUTES * 60; s += 240) if (!out.events.some((e) => e >= s && e < s + 240)) empty++;
+    results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
+    await page.close();
+    console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
+  }
+}
+await browser.close();
+
+const keys = [...new Set(results.flatMap((r) => Object.keys(r.marks).filter((k) => !k.startsWith('@'))))];
+const first = (k) => Math.min(...results.map((r) => r.marks[k] ?? 1e9));
+keys.sort((a, b) => first(a) - first(b));
+console.log(`Minutes of play to each milestone (${MINUTES} minutes played, – = not reached)\n`);
+console.log(`| milestone | ${results.map((r) => r.name).join(' | ')} |`);
+console.log(`| --- | ${results.map(() => '---:').join(' | ')} |`);
+for (const k of keys) console.log(`| ${k} | ${results.map((r) => r.marks[k] ?? '–').join(' | ')} |`);
+console.log(`| longest stretch without an event (min) | ${results.map((r) => r.gap).join(' | ')} |`);
+console.log(`| 4-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
+console.log('');
+for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
+if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }
