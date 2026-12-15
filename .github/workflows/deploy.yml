@@ -1,4 +1,7 @@
-# Checks, tests and publishes the game to GitHub Pages on every push to main.
+#
+# Checks, plays a SHORT smoke test (boot and play, about one minute) and publishes the game to
+# GitHub Pages on every push to main that changes the game. The FULL smoke test (tools/smoke.mjs,
+# ~6 minutes) runs locally before a push, and here only nightly (when main changed) or on demand.
 #
 # One-time switch (repository owner): Settings → Pages → Build and deployment →
 # Source: "GitHub Actions". Until then this workflow only checks and tests, and
@@ -8,21 +11,36 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # nothing a player could see: no test, no deploy (the live page already has this game)
+    paths-ignore:
+      - 'notes/**'
+      - '.claude/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'LICENSE'
+      - '.gitignore'
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Also play the full smoke test (slow, does not hold up the deploy)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 2 * * *' # the full smoke test once a night, only if main changed that day
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# one deployment at a time; a newer push waits for the running one and then replaces it
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  check:
+  # the gate: a broken game is not published. Fast, deterministic, fails on the first problem.
+  test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 6
+    # a newer push to main makes this one's test pointless: only the newest commit goes live
+    concurrency:
+      group: test-${{ github.ref }}
+      cancel-in-progress: true
     outputs:
       pages: ${{ steps.pages.outputs.type }}
     steps:
@@ -51,28 +69,31 @@ jobs:
               msg="GitHub Pages publishes straight from a branch (build type: $type), so this workflow has nothing to deploy. Set Settings → Pages → Source to GitHub Actions to let it deploy the checked build."
               echo "::notice::$msg"; echo "### Not deployed by this workflow"$'\n\n'"$msg" >> "$GITHUB_STEP_SUMMARY" ;;
           esac
-
-  # plays the first minutes of the game in a headless browser; a broken game is not published
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-      - name: Install the test browser
+      - name: Install the test library (the browser is the runner's own Google Chrome)
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
-      - name: Play the game (smoke test)
+          npm ci --no-audit --no-fund
+          # the runner image ships Google Chrome; only if it ever does not, download Playwright's
+          if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else npx playwright install --with-deps chromium; fi
+      - name: Play the game (short smoke test; no second chance – a flaky step is a bug in the test)
         run: |
           node tools/serve.mjs > serve.log 2>&1 &
-          sleep 2
-          # software rendering on a shared machine can be slow: one second chance before failing
-          npm test || { echo "::warning::The smoke test failed once; trying again."; npm test; }
+          for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
+          node tools/quick-smoke.mjs
 
   deploy:
-    needs: [check, test]
-    if: needs.check.outputs.pages == 'workflow'
+    needs: test
+    if: needs.test.outputs.pages == 'workflow'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # one deployment at a time; a newer one waits for the running one and then replaces it
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
@@ -118,3 +139,34 @@ jobs:
           artifact_name: ${{ env.ARTIFACT }}
       - name: Summary
         run: echo "### Deployed ${GITHUB_SHA::7}"$'\n\n'"${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # the whole story (tools/smoke.mjs) on a slow shared machine: finds races the short test cannot.
+  # Never holds up a deploy. Nightly only when main changed in the last day, or by hand.
+  full:
+    if: github.event_name == 'schedule' || inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: full-smoke
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+      - name: Did main change since yesterday?
+        id: fresh
+        run: |
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "${{ github.event_name }}" = schedule ] && [ $age -gt 90000 ]; then
+            echo "run=no" >> "$GITHUB_OUTPUT"; echo "Nothing new on main since the last nightly run." >> "$GITHUB_STEP_SUMMARY"
+          else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Install the test library
+        if: steps.fresh.outputs.run == 'yes'
+        run: |
+          npm ci --no-audit --no-fund
+          if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else npx playwright install --with-deps chromium; fi
+      - name: Play the whole smoke test (once, no retry)
+        if: steps.fresh.outputs.run == 'yes'
+        run: |
+          node tools/serve.mjs > serve.log 2>&1 &
+          for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
+          npm test

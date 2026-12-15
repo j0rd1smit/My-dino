@@ -156,8 +156,16 @@ file to its `CORE` list) to force a clean switch.
 
 ## Testing
 
-- `npm start`, then `npm test` — `tools/smoke.mjs` plays hatch → feed → refuse → dress →
-  night → present → reload → transfer link, and fails on any page error.
+- `npm start`, then `npm test` — `tools/smoke.mjs` (the full suite, about 6 minutes) plays
+  hatch → feed → refuse → dress → night → present → reload → transfer link, and fails on any
+  page error. Run it before every push; CI only runs it nightly or by hand.
+- `npm run test:quick` — `tools/quick-smoke.mjs` (about 40 s), the CI deploy gate: boot, hatch,
+  feed, an old save, every button and page opens and closes, reload, start screen. No retry.
+  `PW_CHANNEL=chrome` (both scripts) uses an installed Chrome instead of Playwright's browser.
+- CI (`.github/workflows/deploy.yml`, December 2026 review): `test` (check + quick smoke,
+  a newer push cancels it) → `deploy` (one at a time, never cancelled); notes-only pushes do
+  not run; `full` = the whole `npm test`, nightly when main changed, or `workflow_dispatch`
+  with `full`. The repository is public, so standard runners cost no Actions minutes.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,

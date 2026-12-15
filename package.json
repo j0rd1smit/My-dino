@@ -8,6 +8,7 @@
     "start": "node tools/serve.mjs",
     "check": "node tools/check-site.mjs && node tools/make-meta.mjs --check && node tools/save-compat.mjs && node tools/make-guide.mjs --check",
     "test": "node tools/smoke.mjs",
+    "test:quick": "node tools/quick-smoke.mjs",
     "shot": "node tools/shot.mjs"
   },
   "devDependencies": {

@@ -20,6 +20,7 @@ const check = (name, ok, extra = '') => { lastCheck = name; console.log(`${ok ? 
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
   ...(proxy ? { proxy: { server: proxy } } : {}),
+  ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), // (CI: the runner's own Chrome, no browser download)
 });
 const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 // no shower of its own accord (the first comes a few minutes in: at test speed in the middle of the

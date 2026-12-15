@@ -24,6 +24,17 @@ run blocks the deploy, so the live page silently stays on an old version. Check 
 fix it before starting the next feature. A step that fails only on CI is usually a test that
 races the game: reproduce it with `CPU=4 npm test` (see `notes/learnings.md`).
 
+**CI is a short gate, not the test suite** (owner, December 2026: CI got "painfully slow and
+flaky … we need better design rules to get a good signal vs minute ratio"). Every push to
+`main` that changes the game runs `npm run check` and the one-minute `npm run test:quick`
+(`tools/quick-smoke.mjs`: boot, hatch, feed, every button opens, an old save opens, reload,
+start screen). It fails fast and has no retry. Notes-only pushes skip CI. The full `npm test`
+runs **locally before you push**, and in CI only nightly (when main changed) or by hand
+(`workflow_dispatch` with `full: true`); it never holds up a deploy. At the start of a session,
+look at the last nightly run. A flaky step is a bug: file it, do not re-run until green. A new
+feature gets a step in the full suite, not in the quick smoke. Rules for smoke steps:
+`notes/learnings.md` ("Writing smoke steps").
+
 **Adversarial reviews, regularly** (asked by the owner, December 2026): after every larger
 feature, and at the start of a session that follows several feature sessions, have a fresh
 reviewer (a sub-agent that gets the code and the design notes, not your conclusions) try to
@@ -40,7 +51,7 @@ Quick start:
 - `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
 - `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
 - `npm run check` is the fast browser-free check (syntax, imports, offline file list, EN/NL keys); the deploy runs it too.
-- `npm test` runs the Playwright smoke test (server must be running).
+- `npm test` runs the full Playwright smoke test (server must be running; about 6 minutes); `npm run test:quick` the one-minute CI gate.
 - `node tools/pace.mjs 30 2` plays 30 minutes as a keen, a casual and an ignoring child and prints the minutes to every milestone (fast, no drawing).
 - `node tools/monkey.mjs 200` mashes the screen like a toddler (taps, smears, whole hands) and checks the game survives; slow (~2 s per action in software WebGL).
 - The audience cannot read: never add UI that needs reading, failing, or precise touches.

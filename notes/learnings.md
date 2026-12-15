@@ -379,3 +379,32 @@ feature set, plus one for the menus) got the code and the notes, not our conclus
   touch in its first frames hits nothing. Locally the test was always late enough; on CI it
   tapped the watering can at once, twice in a row, and the merged game's deploy was blocked.
   Wait for the `arrive` animation to finish (`getAnimations()`) before touching a new button.
+
+## Writing smoke steps: fast and deterministic (CI review, December 2026)
+
+In 25 hours CI ran 52 times (45 pushes on one day). The smoke test grew from 68 s to 6
+minutes, and the test job failed its first attempt 20 times. About one of those was a real
+game bug; about 15 were the test racing the game on a slower CPU; the rest flaked on code that
+had passed before. The automatic retry rescued 4 runs and doubled 16 (57 of 233 test minutes).
+A real bug caught in run 41 went live in run 42 with the same code, because that run was lucky.
+The root cause: game time follows the frame rate (`dt = min(0.05, frame)` × `fast`), while the
+test waits in wall time, and 116 `Math.random` calls are unseeded. A software-WebGL runner at
+5 fps runs the game at about 2× real time where a laptop runs 8×.
+
+- Wait in game time: `game.advanceUntil(cond, maxGameSeconds)` steps the simulation inside
+  the page. Timeouts in game seconds are the same on every CPU. Polling is for the DOM only.
+- `?seed=N` for repeatable randomness, `?calm=1` for a quiet park. Switch on only what the step
+  tests.
+- Sections start from a fixture save and run alone (`node tools/smoke.mjs <section>`). A
+  failure ends its section, not the run.
+- Budgets: a step ≤ 5 s, a section ≤ 30 s, the CI smoke ≤ 90 s. Wait timeouts are 3–5 times
+  the normal time, never a flat minute.
+- Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a
+  touch reaches the thing (`game._ray`). Feed gestures as synthetic paths. No `waitForTimeout`
+  without a comment.
+- A new feature gets a full-suite section, not a CI step. CI's short smoke only grows by
+  "a new screen opens and closes".
+- No retries. A flake is filed as a `bug` and fixed in the test (or the game).
+- Billing fact: standard GitHub-hosted runners are free for public repositories (0 billable
+  ms over all 52 runs, per `…/actions/runs/<id>/timing`). The reasons to stay lean are latency,
+  false alarms and session time, not the bill.
