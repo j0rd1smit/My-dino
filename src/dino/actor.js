@@ -690,7 +690,7 @@ export class Actor {
             const given = f.forActor === this && !f.squabbled; // the child gave it to this very dinosaur
             if (!(this.poopT > 0)) { this.poopT = rand(22, 45); this.poopTries = 0; } // what goes in …
             D.needs.food = Math.min(1, D.needs.food + 0.45);
-            this.ateAt = G.time; // (a toothbrush wish may follow: wishes.js)
+            if (given) this.ateAt = G.time; // (a toothbrush wish may follow, only after a meal he gave: wishes.js)
             f.consume();
             this.food = null;
             this.setState('idle'); this.idleFor = 2.8;

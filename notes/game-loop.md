@@ -46,7 +46,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
-| teeth (after a meal) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
+| teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |

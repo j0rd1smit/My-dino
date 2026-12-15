@@ -491,8 +491,9 @@ The ball's radius is a third of the head and shrinks a little near the camera, s
 fills the screen. A tap that lands while it flies does nothing (it is coming).
 
 **Brushing teeth (#44).** Wish kind `teeth` (bubble: the toothbrush): `Wishes._next` picks it
-4 times in 10 when the chosen dinosaur ate in the last 90 s (`actor.ateAt`, set by `Actor` and
-by hand-feeding) and the close-up has arrived. Its `_act` nudges the close-up button, the
+1 time in 5 when the chosen dinosaur ate a meal he gave it in the last 90 s (`actor.ateAt`, set
+by `Actor` for given food and by hand-feeding; owner, #57: "4 in 10 is a bit much") and the
+close-up has arrived. Its `_act` nudges the close-up button, the
 button shows a toothbrush and beckons (`refreshVisit`, refreshed when such a wish starts or
 ends), and `visitCandidate()` goes to that dinosaur (after a sore one). In the close-up the
 play row's `brush` (always there: it came with the close-up; beckons for the wish) →

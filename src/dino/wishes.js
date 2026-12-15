@@ -169,7 +169,7 @@ export class Wishes {
     let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
     if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
     else if (this._muddy(a) && this._can('wash') && Math.random() < 0.8) kind = 'wash'; // muddy for a while: the sponge (once per mud)
-    else if (a.lastWish !== 'teeth' && G.opened('visit') && G.time - (a.ateAt ?? -1e9) < 90 && Math.random() < 0.4) kind = 'teeth'; // just ate: "brush my teeth!"
+    else if (a.lastWish !== 'teeth' && G.opened('visit') && G.time - (a.ateAt ?? -1e9) < 90 && Math.random() < 0.2) kind = 'teeth'; // just ate what he gave it: "brush my teeth!" (owner, #57: 4 in 10 was a bit much)
     else if (a.lastWish !== 'trick' && G.opened('visit') && (G.save.tips.trick ?? 0) > 0 && Math.random() < 0.1) kind = 'trick'; // "look what I can do!" (once tricks have been seen)
     else if (a.lastWish !== 'outfit' && this._outfits(a).length && Math.random() < 0.16) kind = 'outfit'; // "I want that hat" (now and then)
     else if (a.lastWish !== 'place' && this._place(a) && Math.random() < 0.2) kind = 'place'; // "where is my pond?" (now and then, while it is tidied away)
