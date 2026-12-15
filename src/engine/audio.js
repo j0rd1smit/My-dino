@@ -199,6 +199,26 @@ export class AudioSys {
     }
   }
 
+  /**
+   * A voice heard through something: duller, quieter and (with a delay) later. The echo that
+   * answers a roar from the hills, the honk that comes out of the far end of a hollow log.
+   * o: { delay (s), seed, gain, pitch (×), dur (×), lowpass (Hz) }
+   */
+  voiceVia(type, stage, o = {}) {
+    if (!this.ready) return;
+    const v = VOICES[type] ?? VOICES.grunt, c = this.ctx;
+    const delay = o.delay ?? 0, t = c.currentTime + delay + 0.01;
+    this.loudUntil = Math.max(this.loudUntil ?? 0, performance.now() + 1700 + delay * 1000);
+    const own = 1 + ((((o.seed ?? 0) % 17) / 17) - 0.5) * 0.16;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lowpass ?? 900; lp.Q.value = 0.7;
+    const g = c.createGain(); g.gain.value = o.gain ?? 0.35;
+    lp.connect(g); g.connect(this.master);
+    this._vocal({
+      ...v, f: v.f * STAGE_PITCH[stage] * own * (o.pitch ?? 1), formants: v.formants.map(([f, q, k]) => [f * Math.pow(STAGE_PITCH[stage], 0.55), q, k]),
+      dur: (v.dur * STAGE_DUR[stage] + 0.15) * (o.dur ?? 1), gain: 0.5,
+    }, t, lp);
+  }
+
   // ---------------------------------------------------------------- sfx
   _tone(t, f0, f1, dur, gain = 0.3, type = 'sine', out = this.master) {
     const c = this.ctx;

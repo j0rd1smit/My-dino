@@ -3,6 +3,7 @@
 //   npm test
 //   BASE=https://example.github.io/my-dino SW=1 npm test    ← the published site, with its service worker
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -307,6 +308,37 @@ check('…and a second dinosaur hatches', await state('game.actors[1].stage === 
 await until('game.arrivals.length === 0');
 check('with two dinosaurs come the album and the megaphone', await state('!game.hud.albumBtn.hidden && !game.hud.cats.call.hidden'));
 
+// its favourite thing: a dinosaur that grows up gets the decoration its species loves as a big present (no stars involved)
+{
+  const fav = await state('import("./src/dino/species.js").then((m) => m.SPECIES[game.actors[0].data.sp].favourite)');
+  const F = JSON.stringify(fav);
+  await state('(game.items.clear(), game.save.stars = 0, game._updateMeter(), 1)');
+  check('every species has a favourite thing, and a kid is not owed it yet', await state('Promise.all([import("./src/dino/species.js"), import("./src/dino/favourites.js")]).then(([s, f]) => s.SPECIES_IDS.every((sp) => !!f.favouriteOf(sp)) && new Set(s.SPECIES_IDS.map(f.favouriteOf)).size === s.SPECIES_IDS.length)') && await state(`game.favourites.owed().length === 0 && !game.decorOwned.includes(${F})`), `(${fav})`);
+  await state('(() => { const a = game.actors[0]; window.__rw = game.save.rewards; a.data.xp = 79; game.reward(a, "test", 1, 0); })()');
+  await until('game.actors[0].stage === 2 && !game.growShow', 90000);
+  await until('game.present && game.present.prop.landed');
+  check('the kid has grown up: a big present with its favourite thing in it', await state(`game.present.kind === "gift" && game.present.id === ${F} && game.present.prop.big === true && game.save.pending.id === ${F} && game.save.stars === 0 && game.save.rewards === window.__rw`));
+  await state('game.openPresent()');
+  await until('!game.rewards.active', 90000);
+  check('…opening it puts the thing in the park and in the toy box', await state(`game.save.pending === null && game.save.unlocked.includes(${F}) && game.decorOwned.includes(${F}) && game.decor.has(${F}) && game.save.decor.some((d) => d.id === ${F}) && game.favourites.owed().length === 0`));
+  await until('game.mode === "play"');
+  // … and the dinosaur walks over by itself and does its act there (the others do not)
+  await until('game.favourites.visits === 1', 90000);
+  await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
+  check('the dinosaur goes to its favourite thing by itself and uses it', await state(`game.actors[0].cool.fav > 20 && game.decor.list.every((d) => !d.user) && game.favourites.thing(game.actors[1]) === null && Number.isFinite(game.actors[0].pos.x)`));
+  // tidied away, it sometimes wishes for it: the picture of the thing, and putting it back is the wish done
+  await state(`(() => { for (const it of game.decor.list.filter((d) => d.id === ${F})) game.decor.remove(it); game._decorChanged(); const a = game.actors[0]; a.stop(); a.setState('idle'); a.idleFor = 30; })()`);
+  check('tidied away, it can wish for it (and only once the place tray is open)', await state(`(() => { const W = game.wishes, a = game.actors[0]; for (const w of [...W.list]) W._end(w, false, true);
+    const was = game.save.open.place; game.save.open.place = false; const closed = W._place(a); game.save.open.place = was || true;
+    window.__st = game.save.stars; window.__xp = a.data.xp; const w = W.start(a, 'place'); if (w) w.actT = 1e9;
+    return closed === null && !!w && w.item === ${F} && w.icon === game.icons.decor(${F}) && W._place(game.actors[1]) === null; })()`));
+  await state('(game.usePlace("nest"), 1)');
+  check('…another decoration is not it', await state('game.wishes.list.length === 1 && game.save.stars === window.__st'));
+  await state(`(game.usePlace(${F}), 1)`);
+  check('…putting it back in the park is the wish done: a star and growth', await state(`game.wishes.list.length === 0 && game.save.stars === window.__st + 1 && game.actors[0].data.xp === window.__xp + 2 && game.decor.has(${F})`));
+  await state('(game.actors.forEach((a) => { a.favNow = false; a.cool.fav = 1e9; }), game.save.stars = 0, game._updateMeter(), 1)'); // (the next steps want the park to themselves)
+}
+
 // binoculars: the view narrows, a finger looks around, and what rests in the middle is named
 check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));
 await until('game.camera.fov < 20');
@@ -363,6 +395,24 @@ await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+
+// an old park (format 3) with a grown-up from before favourite things existed, and an unopened gift box:
+// the box is still there, and once it has been opened the grown-up gets the thing it never had
+{
+  const old = readFileSync(new URL('./fixtures/save-v3.json', import.meta.url), 'utf8');
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(old)}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' }); // (leave the page: the address differs only in its #… part otherwise)
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, game.save.settings.ouch = false, game.calmDown(), 1)');
+  await until('game.present && game.present.prop.landed');
+  check('an old park keeps its unopened gift box', await state('game.actors.length === 3 && game.present.kind === "gift" && !game.present.id && !game.present.prop.big'));
+  await state('game.openPresent()');
+  await until('!game.rewards.active', 90000);
+  await until('game.present && game.present.prop.landed && !!game.present.id', 90000);
+  check('…and then its grown-up gets the favourite thing it never had', await state('game.present.id === "ferns" && game.save.pending.id === "ferns" && game.present.prop.big === true'), `(${await state('game.present.id')})`);
+  await state('game.persist()');
+}
 
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game
 await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });

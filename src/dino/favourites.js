@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -29,7 +29,7 @@ const bump = (t, a, b) => (t < a || t > b ? 0 : Math.sin(((t - a) / (b - a)) * M
 
 /** Seconds between two visits of a dinosaur to its thing: something to watch, not a clockwork. */
 const EVERY = [55, 85];
-const WATER = 0x9fdcff;
+const WATER = 0x9fdcff, LEAVES = [0x58a646, 0x9be05a, 0x2f8a3c], MUD = [0x8a6238, 0x6b4a2c, 0xa87c4a];
 
 /** The decoration this species loves (null while its model has not been built). */
 export function favouriteOf(sp) {
@@ -76,6 +76,24 @@ function standBeside(G, a, it, F, dist) {
   }
   F.face = Math.atan2(c.x - best.x, c.z - best.z);
   return best;
+}
+
+/** The long side of a thing (its local x) on the ground: decorations stand turned a little towards the middle. */
+const axisOf = (it) => new V3(Math.cos(it.obj.rotation.y), 0, -Math.sin(it.obj.rotation.y));
+
+/** Like standOn, but lying along the thing's long side (a slab, a log). */
+function standAlong(a, it, F) {
+  const ax = axisOf(it), sx = a.pos.x <= it.pos.x ? 1 : -1;
+  if (ax.x * sx + ax.z * 0.42 < 0) ax.negate();
+  F.face = Math.atan2(ax.x, ax.z);
+  return it.pos.clone();
+}
+
+/** A leap from one spot to another: `k` 0 → 1, feet from height y0 to y1, `h` extra at the top of the arc. */
+function leap(a, from, to, k, y0, y1, h) {
+  const e = k * k * (3 - 2 * k);
+  a.pos.x = from.x + (to.x - from.x) * e; a.pos.z = from.z + (to.z - from.z) * e;
+  a.hopY = y0 + (y1 - y0) * e + Math.sin(k * Math.PI) * h;
 }
 
 /**
@@ -140,6 +158,245 @@ const ACTS = {
     },
     end(M, F) { M.drop(F, 'fish'); },
   },
+
+  /** Brachiosaurus: stretches up and eats from the tree – from the top, once it is big enough to reach it. */
+  tree: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, a.reach * 1.02 + 0.42),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      if (!F.leaf) { // the whorl of leaves nearest its mouth: the lowest for a baby, the top one for a grown-up
+        const my = a.mouthPos(M._v).y + 0.12;
+        const y = TREE_TIERS.reduce((b, c) => (Math.abs(c - my) < Math.abs(b - my) ? c : b));
+        const dx = a.pos.x - it.pos.x, dz = a.pos.z - it.pos.z, d = Math.hypot(dx, dz) || 1;
+        F.leaf = new V3(it.pos.x + (dx / d) * 0.4, y + 0.05, it.pos.z + (dz / d) * 0.4);
+      }
+      a.lookTarget = F.leaf; a.lookTime = 0.3;
+      P.tailWag = 0.5;
+      const mouth = a.mouthPos(M._v);
+      if (t < 3.3) {
+        const u = (t - 0.5) / 0.9, n = Math.floor(u); // a bite every 0.9 s: three of them
+        const ph = u - n;
+        if (u >= 0 && n > (F.bites ?? -1) && n < 3) { // snap – and the leaves come off
+          F.bites = n; it.wob = Math.max(it.wob, 0.32);
+          G.audio.sfx('munch');
+          G.fx.burst('crumb', mouth.clone(), 7, { speed: 0.9, up: 0.9, gravity: -4, life: 1.1, size: 0.15, spread: 0.4, colors: LEAVES });
+        }
+        P.jaw = u < 0 ? 0.7 * ramp(t, 0.1, 0.45) : ph < 0.12 ? 0.05 : ph < 0.75 ? 0.15 + 0.3 * Math.abs(Math.sin(ph * 14)) : 0.75;
+        P.lookPitch += u >= 0 && ph < 0.3 ? 0.14 * Math.sin((ph / 0.3) * Math.PI) : 0; // a tug
+        return false;
+      }
+      if (once(F, 'yum', 3.3)) {
+        a.data.needs.food = Math.min(1, a.data.needs.food + 0.15);
+        G.fx.hearts(a.bubbleAnchor(), 2);
+        a.play(Math.random() < 0.5 ? 'burp' : 'giggle', true);
+      }
+      P.jaw = 0.2; P.lidL = 0.6; P.tailWag = 1;
+      return t > 3.6;
+    },
+  },
+
+  /** Triceratops: pushes its nose into the ferns, rummages and munches. */
+  ferns: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.42 + a.reach * 0.92),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const mouth = a.mouthPos(M._v);
+      const leaves = (n) => G.fx.burst('crumb', mouth.clone().setY(Math.max(0.3, mouth.y)), n, { speed: 1.1, up: 1.5, gravity: -5, life: 0.9, size: 0.14, spread: 0.3, colors: LEAVES });
+      P.tailWag = 0.6;
+      if (t < 1.5) { // nose in, and a good rummage
+        P.headDown = 0.85 * ramp(t, 0, 0.45); P.shake = t > 0.5 ? 0.4 : 0;
+        if (once(F, 'in', 0.45) || once(F, 'rum', 1.0)) { it.wob = Math.max(it.wob, 0.45); leaves(5); G.audio.sfx('pop', { gain: 0.35 }); }
+        return false;
+      }
+      if (t < 4.2) { // … and munch: head up with a mouthful, down for the next
+        const u = (t - 1.5) / 0.9, n = Math.floor(u), ph = u - n;
+        if (n > (F.bites ?? -1) && n < 3) { F.bites = n; it.wob = Math.max(it.wob, 0.35); G.audio.sfx('munch'); leaves(6); }
+        P.headDown = ph < 0.3 ? 0.85 : 0.3; P.jaw = ph < 0.2 ? 0.5 : 0.12 + 0.3 * Math.abs(Math.sin(ph * 15)); P.lidL = 0.5;
+        if (ph > 0.3 && ph < 0.4 && !F.done['m' + n]) { F.done['m' + n] = true; G.audio.sfx('munch'); }
+        return false;
+      }
+      if (once(F, 'yum', 4.2)) {
+        a.data.needs.food = Math.min(1, a.data.needs.food + 0.15);
+        G.fx.hearts(a.bubbleAnchor(), 2);
+        a.play(Math.random() < 0.5 ? 'burp' : 'giggle', true);
+      }
+      return t > 4.5;
+    },
+  },
+
+  /** Stegosaurus: climbs onto the warm stone, lies down and lets the sun warm its plates. */
+  sunrock: {
+    spot: (M, a, it, F) => standAlong(a, it, F),
+    /** How high the stone is under its feet (it steps up as it walks on). */
+    height(a, it) {
+      const ax = axisOf(it), dx = a.pos.x - it.pos.x, dz = a.pos.z - it.pos.z;
+      const d = Math.hypot(dx * ax.x + dz * ax.z, (dz * ax.x - dx * ax.z) / 0.74);
+      return SUNROCK_TOP * it.pop * (1 - ramp(d, 0.7, 1.0));
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, t = F.t;
+      if (t < 5.4) { // down … and bask
+        P.crouch = 1; P.lidU = 0.85 * ramp(t, 0.6, 1.4); P.lidL = 0.6; P.tailWag = 0.3; P.bodyRoll = 0.035 * Math.sin(t * 1.6);
+        if (once(F, 'purr1', 1.1) || once(F, 'purr2', 3.3)) a.say('purr');
+        if (once(F, 'love', 2.4)) G.fx.hearts(a.bubbleAnchor(), 1);
+        F.warmT = (F.warmT ?? 0.8) - dt;
+        if (F.warmT < 0) { // the warmth shimmers off its plates
+          F.warmT = 0.4;
+          const c = a.centre(M._v); c.y += a.model.dims.height * a.model.scale * 0.45;
+          G.fx.burst('spark', c, 2, { speed: 0.25, up: 0.6, life: 0.9, size: 0.22, additive: true, spread: a.model.dims.length * a.model.scale * 0.35, color: 0xffe27a });
+        }
+        return false;
+      }
+      if (once(F, 'up', 5.4)) a.play('wake', true); // a good stretch
+      if (t < 7.7) return false;
+      if (once(F, 'off', 7.7)) { // … and a little hop down
+        F.from = a.pos.clone();
+        F.to = G.world.clamp(a.pos.clone().add(M._v.set(Math.sin(a.heading), 0, Math.cos(a.heading)).multiplyScalar(1.1 + a.radius + a.sepOff)), a.radius * 0.6);
+        a.say('happy');
+      }
+      const k = ramp(t, 7.7, 8.25);
+      leap(a, F.from, F.to, k, SUNROCK_TOP, 0, a.hopHeight * 0.6);
+      F.spot.copy(a.pos);
+      P.tailWag = 1; P.jaw = 0.3;
+      return k >= 1;
+    },
+  },
+
+  /** Ankylosaurus: flops into the mud and wallows from side to side, then shakes itself. */
+  mud: {
+    leave: true,
+    spot: (M, a, it, F) => standOn(a, it, F, 0),
+    act(M, a, F, dt, P) {
+      const G = M.game, t = F.t;
+      const splat = (n) => { G.fx.burst('crumb', M._v.set(a.pos.x, 0.15, a.pos.z), n, { speed: 1.6, up: 2.6, gravity: -8, life: 0.7, size: 0.14, spread: a.radius, colors: MUD }); G.audio.sfx('plop', { gain: 0.8 }); };
+      if (once(F, 'flop', 0.15)) { splat(10); G.fx.ripple(F.it.pos, 0xc79a62, 2.2); F.it.wob = 0.4; }
+      if (t < 4.0) {
+        P.crouch = 1; P.wiggle = t > 0.6 ? 1 : 0; P.tailWag = 1; P.jaw = 0.3; P.lidL = 0.75;
+        const w = Math.sin((t - 0.6) * 5.2) * ramp(t, 0.6, 1.0);
+        P.bodyRoll = 0.5 * w; P.headTilt = 0.3 * w;
+        const n = Math.floor(((t - 0.6) * 5.2) / Math.PI);
+        if (t > 0.6 && n > (F.rolls ?? -1)) { F.rolls = n; splat(4); }
+        if (once(F, 'g1', 1.1) || once(F, 'g2', 2.7)) a.say('giggle');
+        return false;
+      }
+      if (once(F, 'shake', 4.5)) { a.play('shiver', true); splat(8); } // up, and shake it all off
+      if (once(F, 'drops', 4.9)) splat(6);
+      if (once(F, 'yay', 5.7)) a.play('giggle', true);
+      return t > 5.9;
+    },
+  },
+
+  /** T. rex: jumps onto its rock and roars over the valley – and the valley roars back. */
+  roarrock: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.95 + a.radius * 0.7),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t, top = ROARROCK_TOP * it.pop;
+      if (once(F, 'jump', 0)) { F.from = a.pos.clone(); a.say('chirp'); }
+      if (t < 0.6) { leap(a, F.from, it.pos, ramp(t, 0.05, 0.6), 0, top, 0.3 + a.hopHeight * 0.5); F.spot.copy(a.pos); P.tailLift = 0.8; P.armWave = 0.6; return false; }
+      a.hopY = top; F.spot.set(it.pos.x, 0, it.pos.z);
+      if (once(F, 'land', 0.6)) {
+        G.audio.sfx('plop'); G.fx.puff(M._v.set(it.pos.x, top, it.pos.z), 4, 0xffffff, 0.5);
+        if (a.stage === 2) G.world.shake = Math.max(G.world.shake, 0.25);
+        const sx = F.from.x <= it.pos.x ? 1 : -1; // turn to look out over the park, three quarters towards the child
+        F.out = Math.atan2(sx * 0.8, 0.6); a.faceTo = F.out; a.lookTarget = null;
+      }
+      if (once(F, 'roar', 1.5)) { a.faceTo = null; a.play('roar', true); }
+      if (once(F, 'ring1', 1.85) || once(F, 'ring2', 2.25)) G.fx.ripple(it.pos, 0xffffff, 5);
+      if (t > 3.3 && t < 5.0) { P.headTilt = 0.3; P.lookPitch = -0.12; P.jaw = 0.12; } // … listening
+      if (once(F, 'echo1', 3.5)) { G.audio.voiceVia(a.spec.voice, a.stage, { seed: a.data.seed, gain: 0.34, lowpass: 950 }); G.fx.ripple(it.pos, 0xcfe9ff, 3.2); }
+      if (once(F, 'echo2', 4.3)) { G.audio.voiceVia(a.spec.voice, a.stage, { seed: a.data.seed, gain: 0.15, lowpass: 650 }); G.fx.ripple(it.pos, 0xcfe9ff, 2); }
+      if (t > 5.0 && t < 5.8) { // "that was me!"
+        if (once(F, 'yay', 5.0)) { a.say('happy'); G.fx.stars(a.bubbleAnchor(), 3); }
+        a.hopY = top + Math.abs(Math.sin((t - 5.0) * 7.85)) * a.hopHeight * 0.45;
+        P.jaw = 0.45; P.tailWag = 1; P.armWave = 1; P.lidL = 0.7; P.tailLift = 0.7;
+      }
+      if (t < 5.8) return false;
+      if (once(F, 'off', 5.8)) { // and down again, on the side with the most room
+        const h = F.out ?? a.heading;
+        F.to = G.world.clamp(it.pos.clone().add(M._v.set(Math.sin(h), 0, Math.cos(h)).multiplyScalar(1.05 + a.radius)), a.radius * 0.6);
+        if (F.to.distanceTo(it.pos) < 0.95 + a.radius * 0.5) F.to.copy(F.from);
+      }
+      const k = ramp(t, 5.8, 6.35);
+      leap(a, it.pos, F.to, k, top, 0, a.hopHeight * 0.5);
+      F.spot.copy(a.pos);
+      P.tailLift = 0.8;
+      return k >= 1;
+    },
+  },
+
+  /** Velociraptor: slips into the tall grass, ducks, waits … and pounces out. Peekaboo! */
+  grass: {
+    spot: (M, a, it, F) => standOn(a, it, F, 0),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const rustle = (k, n) => { it.wob = Math.max(it.wob, k); G.fx.burst('crumb', M._v.set(it.pos.x, 0.7, it.pos.z), n, { speed: 0.9, up: 1.2, gravity: -4, life: 0.9, size: 0.12, spread: 0.7, colors: LEAVES }); G.audio.sfx('pop', { gain: 0.3 }); };
+      if (once(F, 'in', 0)) rustle(0.5, 4);
+      if (t < 2.7) { // hiding: down on its haunches with the head tucked in – then the eyes come up for a look, and down again
+        const peek = bump(t, 1.2, 2.1);
+        P.sit = 1; P.headDown = 0.55 * (1 - peek); P.lookPitch = 0.3 - 0.5 * peek; P.headTilt = 0.22 * Math.sin(t * 6) * peek; P.tailLift = -0.4;
+        if (once(F, 'r1', 1.0) || once(F, 'r2', 2.2)) rustle(0.35, 3);
+        if (once(F, 'psst', 1.5)) a.say('sniff');
+        return false;
+      }
+      if (once(F, 'boo', 2.7)) { // out it comes: towards a friend if one is near, else towards the child
+        F.from = a.pos.clone();
+        let friend = null, bd = 5;
+        for (const o of G.actors) { if (o === a || o.removed || o.busy || o.asleep || o.frozen) continue; const d = a.distTo(o.pos); if (d < bd) { bd = d; friend = o; } }
+        const dir = friend ? M._v.set(friend.pos.x - a.pos.x, 0, friend.pos.z - a.pos.z).normalize() : M._v.set(Math.sin(F.face), 0, Math.cos(F.face));
+        const far = friend ? Math.max(0.9, bd - (a.sepR + a.sepOff + friend.sepR + friend.sepOff + 0.3)) : 1.5 + a.radius;
+        F.to = G.world.clamp(a.pos.clone().addScaledVector(dir, Math.min(far, 2.6)), a.radius * 0.6);
+        F.friend = friend;
+        a.heading = Math.atan2(dir.x, dir.z); a.faceTo = null;
+        rustle(1, 10); G.audio.sfx('whoosh'); a.say('happy');
+      }
+      const k = ramp(t, 2.7, 3.3);
+      leap(a, F.from, F.to, k, 0, 0, a.hopHeight * 1.7);
+      F.spot.copy(a.pos);
+      P.jaw = 0.8 * (1 - k); P.armWave = 1; P.tailLift = 1; P.lookPitch = -0.3 * (1 - k); P.squash = k > 0.9 ? -0.1 : 0.05;
+      if (k < 1) return false;
+      G.fx.puff(M._v.set(a.pos.x, 0.1, a.pos.z), 4, 0xffffff, 0.5);
+      const f = F.friend;
+      if (f && !f.removed && !f.busy && !f.asleep) { f.stop(); f.setState('idle'); f.idleFor = 2.4; f.facePoint(a.pos); f.play('hop', true); f.play('giggle'); } // "oh! It is you"
+      a.play('giggle', true);
+      return true;
+    },
+  },
+
+  /** Parasaurolophus: puts its nose to one end of the hollow log and toots: the sound comes out of the other end. */
+  log: {
+    spot(M, a, it, F) {
+      const G = M.game, ax = axisOf(it), d = LOG_LEN / 2 + a.reach * 0.98;
+      // the end nearer the child (a small one would be hidden behind the log at the other); a log lying
+      // straight across: the end on its own side. And never an end that is outside the paddock
+      let s = Math.abs(ax.z) > 0.25 ? Math.sign(ax.z) : (a.pos.x - it.pos.x) * ax.x + (a.pos.z - it.pos.z) * ax.z >= 0 ? 1 : -1;
+      let p = it.pos.clone().addScaledVector(ax, s * d);
+      if (G.world.clamp(p.clone(), a.radius * 0.6).distanceTo(p) > 0.05) { s = -s; p = it.pos.clone().addScaledVector(ax, s * d); }
+      F.side = s;
+      F.face = Math.atan2(-ax.x * s, -ax.z * s);
+      return G.world.clamp(p, a.radius * 0.6);
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const far = (F.far ??= it.pos.clone().addScaledVector(axisOf(it), -F.side * (LOG_LEN / 2 + 0.1)).setY(LOG_R * it.pop));
+      // head down until the mouth is at the hole (every size of dinosaur finds it)
+      F.hd = clamp01((F.hd ?? 0) + (a.mouthPos(M._v).y - (LOG_R + 0.08)) * dt * 3);
+      P.headDown = t < 3.9 ? F.hd : 0; P.tailWag = 0.5;
+      const toot = (pitch, dur) => {
+        G.audio.voiceVia(a.spec.voice, a.stage, { seed: a.data.seed, gain: 0.85, pitch, dur, lowpass: 1500 });
+        it.wob = Math.max(it.wob, 0.3);
+        G.fx.notes(far.clone(), 2); G.fx.puff(far.clone(), 2, 0xffffff, 0.4);
+      };
+      if (once(F, 't1', 1.0)) toot(0.75, 0.45);
+      if (once(F, 't2', 1.6)) toot(0.75, 0.45);
+      if (once(F, 't3', 2.2)) { toot(1.0, 1.1); F.long = true; }
+      if (F.long && once(F, 'more', 2.7)) G.fx.notes(far.clone(), 2);
+      const blowing = (t > 1.0 && t < 1.4) || (t > 1.6 && t < 2.0) || (t > 2.2 && t < 3.2);
+      P.jaw = blowing ? 0.45 : 0.05; P.squash = blowing ? 0.04 : 0; P.lidU = blowing ? 0.5 : 0;
+      if (t > 3.9) { a.lookTarget = far; a.lookTime = 0.3; P.tailWag = 1; } // "did you hear that?"
+      if (once(F, 'yay', 4.2)) a.play(Math.random() < 0.5 ? 'giggle' : 'hop', true);
+      return t > 4.4;
+    },
+  },
 };
 
 /** The decorations that are somebody's favourite thing (they are earned by growing up, not found in gift boxes). */
@@ -149,6 +406,7 @@ export class Favourites {
   constructor(game) {
     this.game = game;
     this.acts = []; // the visits going on: { actor, it, def, t, done, face, … }
+    this.visits = 0; // acts played to the end (tests wait for this)
     this.nextAt = 0; // game time before which no forgotten favourite is handed out (one at a time, with a pause)
     this._v = new V3();
   }
@@ -179,7 +437,7 @@ export class Favourites {
     actor.favNow = false;
     actor.cool.fav = rand(...EVERY);
     const def = ACTS[it.id];
-    const F = { actor, it, def, t: 0, done: {}, face: actor.heading, ready: false };
+    const F = { actor, it, def, t: 0, done: {}, face: actor.heading, ready: false, at: it.pos.clone() };
     const p = def.spot(this, actor, it, F);
     F.spot = p;
     it.user = actor; actor.fav = F;
@@ -198,6 +456,7 @@ export class Favourites {
   behave(a, dt, P) {
     const G = this.game, F = a.fav;
     if (!F || G.night || a.stateT > (a.state === 'fav' ? 30 : 16)) { a.stop(); a.setState('idle'); a.idleFor = 0.4; return; }
+    if (F.def.height) a.hopY = F.def.height(a, F.it); // (a thing one stands on)
     if (a.state === 'tofav') { P.tailWag = 0.8; return; }
     // stay put (friends may nudge) and wait until it has turned the right way
     a.pos.x += (F.spot.x - a.pos.x) * Math.min(1, dt * 5); a.pos.z += (F.spot.z - a.pos.z) * Math.min(1, dt * 5);
@@ -205,6 +464,7 @@ export class Favourites {
     const over = F.def.act(this, a, F, dt, P);
     F.t += dt;
     if (!over) return;
+    this.visits++;
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.25);
     const leave = F.def.leave;
     this._end(F);
@@ -215,6 +475,7 @@ export class Favourites {
   /** A decoration was put into the park (Decor.add). Somebody's favourite: the wish for it is done, and it comes to use it soon. */
   placed(it) {
     const G = this.game;
+    if (!FAVOURITE_IDS.includes(it.id)) return;
     for (const a of G.actors) {
       if (a.removed || favouriteOf(a.data.sp) !== it.id) continue;
       if (G.wishes.did(a, 'place', it.id)) G._tip('place');
@@ -230,8 +491,9 @@ export class Favourites {
     for (let i = this.acts.length - 1; i >= 0; i--) {
       const F = this.acts[i], a = F.actor;
       const at = a.state === 'tofav' || a.state === 'fav';
-      const gone = !G.decor.list.includes(F.it) || F.it.held; // the child picked the thing up, or tidied it away
-      if (!a.removed && a.fav === F && at && !gone) continue;
+      // the child picked the thing up, tidied it away or put it somewhere else (or the paddock changed size)
+      const gone = !G.decor.list.includes(F.it) || F.it.held || F.it.pos.distanceTo(F.at) > 0.3;
+      if (!a.removed && !a.frozen && a.fav === F && at && !gone) continue; // (frozen: a close-up has taken it away)
       this._end(F);
       if (gone && at && !a.removed) { a.stop(); a.setState('idle'); a.idleFor = 1.6; a.play('peek'); }
     }

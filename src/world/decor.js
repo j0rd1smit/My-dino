@@ -5,6 +5,7 @@
 // bottom of the screen it is tidied away. A tap on a decoration in the park
 // makes it do its little trick.
 import * as THREE from '../three.js';
+import { GeoBuf, frond, fern, trunk, col, makeRng } from './props.js';
 
 const V3 = THREE.Vector3;
 const mats = new Map();
@@ -21,6 +22,32 @@ const add = (g, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) => 
   return m;
 };
 const sphere = (r, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
+
+// The dinosaurs' favourite things are "triangle soup" like the scenery (props.js): one mesh
+// with vertex colours each, so a thing costs a single draw call.
+const soupMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+const wetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0, side: THREE.DoubleSide });
+const soup = (g, fn, mat = soupMat) => {
+  const b = new GeoBuf();
+  fn(b);
+  const m = new THREE.Mesh(b.build(), mat);
+  m.castShadow = true; m.receiveShadow = mat === wetMat;
+  g.add(m);
+  return m;
+};
+const ICO = new THREE.IcosahedronGeometry(1, 1);
+const M4 = (pos, scl, rot = [0, 0, 0]) => new THREE.Matrix4().compose(new V3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new V3(...scl));
+const mixc = (a, b, t) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
+/**
+ * A faceted mound / slab / boulder: rings [radius, y] from the ground up, closed with a flat
+ * top. wob(angle, ring) pushes the outline in and out; sz squashes it front to back.
+ */
+function mound(b, rings, seg, colAt, wob = () => 0, sz = 1, at = [0, 0, 0]) {
+  const pt = (i, j) => { const a = (j / seg) * Math.PI * 2, r = rings[i][0] * (1 + wob(a, i)); return new V3(at[0] + Math.cos(a) * r, at[1] + rings[i][1], at[2] + Math.sin(a) * r * sz); };
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) b.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), colAt(i, j), colAt(i + 1, j), colAt(i + 1, j + 1), colAt(i, j + 1));
+  const top = rings.length - 1, c = new V3(at[0], at[1] + rings[top][1], at[2]);
+  for (let j = 0; j < seg; j++) b.tri(c, pt(top, j + 1), pt(top, j), colAt(top + 1, j), colAt(top, j + 1), colAt(top, j));
+}
 
 /**
  * Builders return a Group standing on y = 0, roughly 1–2 m big.
@@ -177,7 +204,141 @@ const BUILD = {
     g.userData.far = true; // stands well behind the park instead of on a rim spot
     return g;
   },
+
+  // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
+
+  /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
+  tree() {
+    const g = new THREE.Group();
+    const dark = col(0x2f8a3c), light = col(0x9be05a), bark = col(0x7a5636), barkL = col(0xa98560), fruit = col(0xff8a3c);
+    soup(g, (b) => {
+      const top = trunk(b, new V3(0, 0, 0), TREE_TOP, 0.21, 0.07, new V3(0.06, 0, 0), bark, barkL, 6, 7);
+      TREE_TIERS.forEach((y, k) => { // a whorl of fronds at each height
+        const n = 7, len = 0.92 - k * 0.06;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + k * 0.5;
+          frond(b, new V3(0.06 * (y / TREE_TOP) ** 2 * TREE_TOP, y, 0), new V3(Math.cos(a), 0.42, Math.sin(a)).normalize(), new V3(0, 1, 0), len, 0.2, 0.95, dark, light, 5);
+        }
+        for (let i = 0; i < 3; i++) { const a = i * 2.1 + k; b.add(ICO, M4([Math.cos(a) * 0.2, y + 0.02, Math.sin(a) * 0.2], [0.085, 0.085, 0.085]), () => fruit); }
+      });
+      for (let i = 0; i < 8; i++) { // the crown
+        const a = (i / 8) * Math.PI * 2;
+        frond(b, top, new V3(Math.cos(a), 0.9 + (i % 2) * 0.5, Math.sin(a)).normalize(), new V3(0, 1, 0), 0.95, 0.2, 0.9, dark, light, 5);
+      }
+    });
+    g.userData.tick = (o, t) => { o.rotation.z = Math.sin(t * 0.9) * 0.012; };
+    g.userData.poke = 'leaves';
+    return g;
+  },
+
+  /** Triceratops: a patch of juicy ferns to rummage in and munch. */
+  ferns() {
+    const g = new THREE.Group();
+    const pal = { leafDark: col(0x2c8a3a), leaf: col(0xa6e85c) }, earth = col(0x5d6b34), earthL = col(0x7a5a3a);
+    soup(g, (b) => {
+      const rnd = makeRng(11);
+      mound(b, [[0.84, 0], [0.74, 0.035]], 11, (i) => (i > 1 ? earthL : earth), (a) => 0.07 * Math.sin(a * 3), 0.8);
+      fern(b, new V3(0, 0.03, 0), 0.82, rnd, pal);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.4; fern(b, new V3(Math.cos(a) * 0.48, 0.03, Math.sin(a) * 0.38), 0.56, rnd, pal); }
+    });
+    g.userData.poke = 'leaves';
+    return g;
+  },
+
+  /** Stegosaurus: a flat, sun-warmed stone to lie on. */
+  sunrock() {
+    const g = new THREE.Group();
+    const lo = col(0xc98f4e), hi = col(0xedbf73), top = col(0xffdf94), peb = col(0xb7b2a6), stem = col(0x3f9a45), sun = col(0xffd23f);
+    soup(g, (b) => {
+      mound(b, [[1.08, 0], [1.02, SUNROCK_TOP * 0.6], [0.9, SUNROCK_TOP]], 10, (i, j) => (i > 2 ? top : mixc(lo, hi, i / 2 + (j % 2) * 0.12)), (a, i) => 0.06 * Math.sin(a * 3 + 1) + (i ? 0 : 0.03 * Math.sin(a * 7)), 0.74);
+      b.add(ICO, M4([1.0, 0.07, 0.5], [0.17, 0.1, 0.14], [0, 0.6, 0]), () => peb);
+      b.add(ICO, M4([-1.06, 0.06, 0.34], [0.12, 0.08, 0.1], [0, 1.3, 0]), () => peb);
+      for (const [x, z] of [[-0.86, 0.62], [-0.68, 0.72], [0.74, 0.7]]) { // dandelions: it is sunny here
+        b.add(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 4), M4([x, 0.12, z], [1, 1, 1]), () => stem);
+        b.add(ICO, M4([x, 0.26, z], [0.075, 0.045, 0.075]), () => sun);
+      }
+    });
+    g.userData.poke = 'warm';
+    g.userData.flat = true; // (its picture is taken from above, like the pond's)
+    return g;
+  },
+
+  /** Ankylosaurus: a mud puddle to roll in. */
+  mud() {
+    const g = new THREE.Group();
+    const rim = col(0x6b4a2c), mud = col(0x8a6238), wet = col(0xa87c4a), shine = col(0xc79a62);
+    soup(g, (b) => {
+      const w = (a) => 0.1 * Math.sin(a * 3 + 0.5) + 0.06 * Math.sin(a * 5 + 2);
+      mound(b, [[1.25, 0], [1.16, 0.035], [0.72, 0.05], [0.34, 0.055]], 24, (i) => [rim, mud, wet, shine, shine][i], w, 0.72);
+      for (const [x, z, r] of [[1.3, 0.56, 0.13], [-1.38, 0.3, 0.1], [-1.0, -0.74, 0.09], [0.98, -0.72, 0.08]]) b.add(ICO, M4([x, 0.012, z], [r, 0.025, r * 0.8]), () => mud); // splashes round it
+      for (const [x, z, r] of [[0.3, 0.2, 0.09], [-0.36, -0.12, 0.07], [0.02, -0.3, 0.055]]) b.add(ICO, M4([x, 0.05, z], [r, r * 0.7, r]), (v) => (v.y > 0.4 ? shine : wet)); // bubbles
+    }, wetMat).castShadow = false;
+    g.userData.poke = 'mud';
+    g.userData.low = true;
+    return g;
+  },
+
+  /** T. rex: a rock to climb on and roar from. */
+  roarrock() {
+    const g = new THREE.Group();
+    const lo = col(0x6f7078), hi = col(0xa3a6ad), top = col(0xc3c6cc), moss = col(0x6fae4f);
+    soup(g, (b) => {
+      const w = (a, i) => 0.07 * Math.sin(a * 3 + i) + 0.05 * Math.sin(a * 5 + 2 * i);
+      mound(b, [[1.0, 0], [0.96, ROARROCK_TOP * 0.45], [0.8, ROARROCK_TOP * 0.85], [0.7, ROARROCK_TOP]], 9, (i, j) => (i > 3 ? top : mixc(lo, hi, i / 3 + ((j * 7) % 3) * 0.08)), w, 0.9);
+      mound(b, [[0.46, 0], [0.42, 0.2], [0.3, 0.26]], 7, (i, j) => (i > 2 ? hi : mixc(lo, hi, i / 2 + (j % 2) * 0.1)), (a) => 0.08 * Math.sin(a * 3), 0.9, [0.95, 0, 0.5]); // a step up
+      b.add(ICO, M4([-0.3, ROARROCK_TOP + 0.005, 0.34], [0.3, 0.035, 0.2], [0, 0.4, 0]), () => moss);
+      b.add(ICO, M4([-0.96, 0.08, -0.2], [0.2, 0.12, 0.17], [0, 0.5, 0]), () => lo);
+    });
+    g.userData.poke = 'knock';
+    return g;
+  },
+
+  /** Velociraptor: tall grass to hide in – and pounce out of. */
+  grass() {
+    const g = new THREE.Group();
+    const dark = col(0x3f8f3a), light = col(0xd2ea7c), seed = col(0xe9cf8a);
+    soup(g, (b) => {
+      const rnd = makeRng(5);
+      for (let i = 0; i < 70; i++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.82, len = 1.1 + rnd() * 0.55 - r * 0.35;
+        const at = new V3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
+        const dir = new V3(Math.cos(a) * (0.1 + r * 0.28), 1, Math.sin(a) * (0.1 + r * 0.28)).normalize();
+        frond(b, at, dir, new V3(Math.cos(a + 1.3), 0, Math.sin(a + 1.3)), len, 0.09, 0.28, dark, light, 4);
+        if (i % 6 === 0) b.add(ICO, M4([at.x + dir.x * len * 0.93, len * 0.9, at.z + dir.z * len * 0.93], [0.05, 0.12, 0.05]), () => seed); // seed heads
+      }
+    });
+    g.userData.tick = (o, t) => { o.rotation.z = Math.sin(t * 1.4) * 0.025; };
+    g.userData.poke = 'leaves';
+    return g;
+  },
+
+  /** Parasaurolophus: a hollow log to toot through. It lies along x; both ends are open. */
+  log() {
+    const g = new THREE.Group();
+    const bark = col(0x7a5636), barkD = col(0x5e4028), wood = col(0xe2c391), ring = col(0xc49a62), inside = col(0x2e2016), moss = col(0x6fae4f), cap = col(0xe8423f), stalk = col(0xfff3dc);
+    soup(g, (b) => {
+      const R = LOG_R, L = LOG_LEN / 2, seg = 10;
+      const pt = (x, r, j) => { const a = (j / seg) * Math.PI * 2; return new V3(x, R + Math.cos(a) * r, Math.sin(a) * r); };
+      for (let j = 0; j < seg; j++) {
+        const c = j % 3 ? bark : barkD;
+        b.quad(pt(-L, R, j), pt(-L, R, j + 1), pt(L, R, j + 1), pt(L, R, j), c); // bark
+        b.quad(pt(-L, R * 0.74, j), pt(L, R * 0.74, j), pt(L, R * 0.74, j + 1), pt(-L, R * 0.74, j + 1), inside); // the dark inside
+        for (const x of [-L, L]) b.quad(pt(x, R, j), pt(x, R, j + 1), pt(x, R * 0.74, j + 1), pt(x, R * 0.74, j), wood, wood, ring, ring); // the cut ends
+      }
+      b.add(new THREE.CylinderGeometry(0.07, 0.09, 0.26, 6), M4([0.34, R * 1.9, -0.12], [1, 1, 1], [-0.5, 0, 0.2]), () => bark); // a branch stub
+      b.add(ICO, M4([-0.3, R * 1.96, 0.05], [0.34, 0.05, 0.2]), () => moss);
+      b.add(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 6), M4([-0.62, R * 2 + 0.05, 0.02], [1, 1, 1]), () => stalk); // and a little toadstool
+      b.add(ICO, M4([-0.62, R * 2 + 0.13, 0.02], [0.1, 0.055, 0.1]), () => cap);
+    });
+    g.userData.poke = 'knock';
+    return g;
+  },
 };
+
+/** Sizes of the favourite things that the acts in dino/favourites.js need to know. */
+export const TREE_TOP = 4.25, TREE_TIERS = [1.55, 2.55, 3.72]; // heights of the leaf whorls: baby, kid, grown-up Brachiosaurus
+export const SUNROCK_TOP = 0.18, ROARROCK_TOP = 0.52; // how high one stands on them
+export const LOG_R = 0.36, LOG_LEN = 1.7;
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
@@ -185,7 +346,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -382,6 +543,10 @@ export class Decor {
     else if (kind === 'petals') { G.audio.sfx('pop', { gain: 0.6 }); G.fx.burst('crumb', top.setY(0.6), 10, { speed: 1, up: 1.8, gravity: -3, life: 1.2, size: 0.12, colors: [0xff6f91, 0xffd23f, 0xffffff, 0xc58bff] }); }
     else if (kind === 'spin') { it.obj.userData.spin = 16; G.audio.sfx('whoosh'); }
     else if (kind === 'sparkle') { G.audio.sfx('star'); G.fx.sparkle(top.setY(2.5), 12, 0.7); }
+    else if (kind === 'leaves') { G.audio.sfx('pop', { gain: 0.5 }); G.fx.burst('crumb', top.setY(it.id === 'tree' ? 2.4 : 0.6), 10, { speed: 1, up: 1.4, gravity: -3, life: 1.2, size: 0.13, spread: 0.6, colors: [0x58a646, 0x9be05a, 0x2f8a3c] }); }
+    else if (kind === 'mud') { G.audio.sfx('plop'); G.fx.burst('crumb', it.pos.clone().setY(0.15), 10, { speed: 1.4, up: 2.4, gravity: -8, life: 0.7, size: 0.13, colors: [0x8a6238, 0x6b4a2c] }); }
+    else if (kind === 'warm') { G.audio.sfx('heart'); G.fx.burst('spark', top.setY(0.4), 9, { speed: 0.5, up: 1.1, life: 1, size: 0.3, additive: true, spread: 1, color: 0xffe27a }); }
+    else if (kind === 'knock') { G.audio.sfx('tap'); G.audio.sfx('bounce', { delay: 0.12 }); G.fx.stars(top.setY(0.9), 3); }
     else { G.audio.sfx(kind === 'wobble' ? 'wobble' : 'boing'); G.fx.stars(top, 3); }
   }
 
