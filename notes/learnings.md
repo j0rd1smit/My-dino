@@ -115,3 +115,33 @@ Add to this list whenever something surprising costs time.
   `innerWidth` / `innerHeight` instead (see "Screen size" in architecture.md).
 - A test that forces a state ("fill the meter now") must first look whether normal play
   already got there; after re-pacing, the smoke run had earned its first present by itself.
+
+## Tests that only fail in CI (December 2026)
+
+The deploy machine renders several times slower than a developer machine, and the smoke test
+runs the game at eight times speed. Three failures that never showed locally:
+
+- **Same-frame reads.** `item.consume()` sets `gone`; the item leaves `items.foods` on the
+  next `Items.update`. A test that reads the list right after the click sees the old list on
+  a slow machine. Filter on `!gone`, or wait for a frame.
+- **Things that settle.** A sleeper is *drawn* to its bed over a moment; "state is sleep" is
+  true before "is on the bed". Wait for the end state, do not sample it.
+- **A scripted aim against a helper.** Setting the binoculars' yaw by hand while the glass
+  still holds on to a dinosaur: the glass pulls back before the camera has turned. Give the
+  script what a finger has (`lookout.idle < 0`).
+
+When a step fails in CI only: make `check()` print what it saw (its third argument), push,
+read the job log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`). Guessing costs a
+ten-minute round trip each time.
+
+## The tap that closes a page lands on what is behind it
+
+`onPress` fires on `pointerdown`. If that closes an overlay, the same touch's `pointerup` and
+`click` go to whatever is underneath: on the start screen that started the game. Keep the
+thing underneath deaf for ~400 ms after closing (`#start.reading` in `src/main.js`).
+
+## The idle clock is only reset by real touches
+
+`game.idle` (close-ups shut after 40–45 s of nothing) is reset by `pointerdown` and, since
+December 2026, by `setMode`. Code or a test that opens a close-up without a touch used to
+inherit a stale clock and the close-up shut at once.
