@@ -2,15 +2,24 @@
 // shows from where the child stands; a finger slides the view about, two
 // fingers (or the wheel) zoom. Whatever rests in the middle of the glass for a
 // moment is "found": its name is spoken, it sparkles, a star flies off – a
-// dinosaur that is being watched waves back. Hands off for a few seconds and
-// the view wanders by itself to the next thing worth seeing, so there is
-// always something in the glass and never a dead end (mode `look`).
+// dinosaur that is being watched waves back. The finding is the child's: the
+// glass only helps by holding on to something once it HAS been found (it may
+// walk or fly on). Hands off for a good while and the view drifts, very
+// slowly, towards the next thing – a nudge, not a tour (mode `look`).
 import * as THREE from '../three.js';
 import { t } from '../engine/i18n.js';
 
 const V3 = THREE.Vector3;
 const clamp = THREE.MathUtils.clamp;
 const FOV_MIN = 5, FOV_MAX = 24, FOV_START = 13;
+/**
+ * Owner play-test, December 2026: "the auto find finds everything within 10 s … it should
+ * move very, very slowly to the next item, otherwise he won't feel in control."
+ */
+const FIND_TIME = 0.6;   // seconds in the middle of the glass before something counts as found
+const DRIFT_AFTER = 10;  // seconds with no finger before the view starts to drift
+const DRIFT_SPEED = 0.014; // radians per second (under one degree): crossing the park takes well over a minute
+const DRIFT_STAY = 7;    // seconds the drifting view rests on what it has reached
 
 export class Lookout {
   constructor(game) {
@@ -82,23 +91,23 @@ export class Lookout {
       if (s.ang < tol && s.ang / tol < bk) { best = s; bk = s.ang / tol; }
     }
     if (best && this.aim === best.id) this.aimT += dt; else { this.aim = best?.id ?? null; this.aimT = 0; }
-    if (best && this.aimT > 0.4) this._found(best);
+    if (best && this.aimT > FIND_TIME) this._found(best);
 
-    const aimAt = (s, k) => {
+    // turn towards s: by the share k of what is left, or (speed given) at most that many radians this frame
+    const aimAt = (s, k, speed = Infinity) => {
       _v.copy(s.pos).sub(cam.position);
-      B.yaw = clamp(B.yaw + clamp(Math.atan2(_v.x, -_v.z) - B.yaw, -0.5, 0.5) * k, -1.3, 1.3);
-      B.pitch = clamp(B.pitch + clamp(Math.atan2(_v.y, Math.hypot(_v.x, _v.z)) - B.pitch, -0.5, 0.5) * k, -0.7, 0.8);
+      const dy = clamp(Math.atan2(_v.x, -_v.z) - B.yaw, -0.5, 0.5) * k, dp = clamp(Math.atan2(_v.y, Math.hypot(_v.x, _v.z)) - B.pitch, -0.5, 0.5) * k;
+      const f = Math.min(1, speed / (Math.hypot(dy, dp) || 1));
+      B.yaw = clamp(B.yaw + dy * f, -1.3, 1.3);
+      B.pitch = clamp(B.pitch + dp * f, -0.7, 0.8);
     };
-    if (this.idle > 2.6 && !(best && this.aimT < 2.4)) {
-      // nobody is steering: wander to the nearest thing this look has not shown yet
+    if (this.idle > DRIFT_AFTER && !(best && this.aimT < DRIFT_STAY)) {
+      // nobody has steered for a good while: drift, very slowly, towards the nearest thing not seen yet
       let next = null;
       for (const s of targets) if (!this.toured.has(s.id) && (!next || s.ang < next.ang)) next = s;
       if (!next) { this.toured.clear(); return; }
-      aimAt(next, Math.min(1, dt * 1.2));
-      // come close enough to see what it is
-      const want = clamp((((Math.atan2(next.r, next.dist) * 2) / 0.4) * (180 / Math.PI)) / Math.min(1, cam.aspect), FOV_MIN + 1, cam.aspect < 1 ? FOV_MAX : 16);
-      B.fov += (want - B.fov) * Math.min(1, dt * 0.8);
-    } else if (best && this.idle > 0.35) aimAt(best, Math.min(1, dt * 4)); // hold on to what is being watched: it may walk or fly on
+      aimAt(next, 1, DRIFT_SPEED * dt);
+    } else if (best && this.aimT > FIND_TIME && this.idle > 0.35) aimAt(best, Math.min(1, dt * 3)); // hold on to what HAS been found: it may walk or fly on
   }
 
   /** Something has been in the middle of the glass long enough. */
@@ -108,7 +117,7 @@ export class Lookout {
     if (now - (this.said.get(s.id) ?? -1e9) < 12) return;
     this.said.set(s.id, now);
     // a star only for looking yourself (not for what the wandering view happens to pass), and not too often
-    const pay = this.idle < 2.6 && now - (this.paid.get(s.id) ?? -1e9) > 180;
+    const pay = this.idle < DRIFT_AFTER && now - (this.paid.get(s.id) ?? -1e9) > 180;
     if (pay) this.paid.set(s.id, now);
     G.hud.pingGlass();
     G.audio.sfx('star', { gain: 0.7 });

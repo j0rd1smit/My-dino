@@ -218,9 +218,12 @@ over. Decisions that came out of it:
   and shown, it sparkles, the little ring in the middle pings; a dinosaur that is being
   watched turns and waves. Things only binoculars show: a **Pteranodon** circling high over
   the trees, a **giant dragonfly** by the bushes, the **volcano** and its smoke (valley and
-  desert). The glass holds on to what is being watched (it walks or flies on), and with
-  hands off the view wanders by itself from one thing to the next: never an empty picture,
-  never a dead end (the big binoculars button, or 40 s of nothing, puts them down). Stars
-  only for what the child found by steering, and each thing only once every three minutes –
-  looking must not become a star tap.
+  desert). **The finding is his** (owner play-test: "the auto find finds everything within
+  10 s … he won't feel in control"): the glass does not pull towards anything until it has
+  been found; after that it holds on (the thing walks or flies on). With hands off for ten
+  seconds the view starts to *drift*, under one degree a second, towards the nearest thing
+  not seen yet – a nudge for a child who is stuck, far too slow to do the looking for him –
+  and rests there for a while. Never a dead end: the big binoculars button, or 40 s of
+  nothing, puts them down. Stars only for what the child found by steering, and each thing
+  only once every three minutes – looking must not become a star tap.
 - A pair of **binoculars on a strap** is the second gift outfit (neck slot).
