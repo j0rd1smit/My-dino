@@ -215,7 +215,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   check('…or tidied away into the toy box', await state('game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry'));
 }
 
-// a full star meter turns into a present that flies into the park; opening it starts a reward scene
+// a full star meter turns into a gift box that flies into the park; opening it starts a reward scene
 // (the play so far may already have earned one: then that present is the one we follow)
 const paid = await state('(() => { if (game.present || game.presentFlying || game.save.pending) return { already: true, pending: !!game.save.pending }; const need = game.starsNeeded; game.save.stars = need + 1; game._checkMeter(); return { left: game.save.stars, need, pending: !!game.save.pending }; })()');
 check('the stars are paid when the present leaves the meter', paid.pending && (paid.already || paid.left === 1), paid.already ? '(earned by playing)' : `(${paid.need} stars)`);
@@ -224,13 +224,26 @@ await until('game.present && game.present.prop.landed');
 await state('game.persist()');
 await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
+await state('(game.wishes.off = true, 1)');
 await until('game.present && game.present.prop.landed');
-check('an unopened present survives a reload', await state('game.present.kind') === 'egg');
-await state('game.openPresent()');
+check('an unopened present survives a reload – and stars buy gift boxes, never eggs', await state('game.present.kind') === 'gift');
+await state('(window.__un = game.save.unlocked.length, game.openPresent())');
 check('opening it clears the saved present', await state('game.save.pending === null'));
 check('present opens a reward scene', await state('game.rewards.active'));
 await until('!game.rewards.active', 90000);
-check('reward scene finishes by itself', true);
+check('reward scene finishes by itself, with something new in the toy box', await state('game.save.unlocked.length === window.__un + 1'));
+await state('(game.hud.closeTray(), 1)');
+await until('game.mode === "play"');
+
+// a new dinosaur is earned by raising the baby: when it has grown, a nest of eggs arrives (no stars involved)
+check('no nest while the baby is still a baby', await state('game._eggDue() === false && game.actors[0].stage === 0'));
+await state('(() => { const a = game.actors[0]; window.__st = game.save.stars; a.data.xp = 19; game.reward(a, "test", 1, 0); })()');
+await until('game.actors[0].stage === 1 && !game.growShow', 90000);
+await until('game.present && game.present.kind === "egg" && game.present.prop.landed');
+check('the baby has grown: a nest of eggs arrives', await state('game.save.stars === window.__st && game.save.pending.kind === "egg"'));
+await state('game.openPresent()');
+await until('!game.rewards.active && game.actors.length === 2', 90000);
+check('…and a second dinosaur hatches', await state('game.actors[1].stage === 0 && game._eggDue() === false'));
 
 // binoculars: the view narrows, a finger looks around, and what rests in the middle is named
 check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));

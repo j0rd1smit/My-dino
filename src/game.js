@@ -405,6 +405,8 @@ export class Game {
       a.frozen = false; a.growing = false;
       a.setState('idle'); a.idleFor = 1.5;
       this.growShow = null;
+      this.growProud = a;
+      this.after(1.6, () => this._checkMeter()); // (if that was the baby, a nest of eggs is due now)
       if (this.mode === 'play' && !this.rewards.active) this._endCloseUp();
       // more than one step at once (a long cuddle while it waited)? then the next show follows
       if (stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(2, () => this._grow(a)); }
@@ -415,13 +417,20 @@ export class Game {
     this.hud.setMeter(Math.min(1, this.save.stars / this.starsNeeded), !!this.present);
   }
 
+  /** What a full star meter turns into: always a gift box (a new dinosaur is not bought with stars: see _eggDue). */
   _nextRewardKind() {
-    const eggs = SPECIES_IDS.filter((s) => !this.save.dinos.some((d) => d.sp === s));
-    const gifts = UNLOCK_ORDER.filter((u) => !this.save.unlocked.includes(u));
-    const wantEgg = this.save.rewards % 2 === 0;
-    if (eggs.length && (wantEgg || !gifts.length)) return 'egg';
-    if (gifts.length) return 'gift';
-    return 'party';
+    return UNLOCK_ORDER.some((u) => !this.save.unlocked.includes(u)) ? 'gift' : 'party';
+  }
+
+  /**
+   * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any
+   * more (and there are species left), a nest with eggs is due. One baby at a time.
+   * (Written as a state, not as an event, so old saves and odd cases sort themselves out.)
+   */
+  _eggDue() {
+    if (!this.save.dinos.length || this.save.pending?.kind === 'egg') return false;
+    if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) === 0)) return false;
+    return SPECIES_IDS.some((s) => !this.save.dinos.some((d) => d.sp === s));
   }
 
   _presentSpot() {
@@ -436,6 +445,18 @@ export class Game {
   _checkMeter() {
     if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play') return;
     if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
+    if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
+      const proud = this.growProud && !this.growProud.removed ? this.growProud : null;
+      this.growProud = null;
+      const pending = this.save.pending = { kind: 'egg', sp: this._eggChoices() };
+      this.persist();
+      this.world.resetZoom();
+      const pos = proud ? this.items.clearSpot(this._inFrontOf(proud, 1.3), 0.9, 0.9) : this._presentSpot();
+      this.audio.sfx('egg');
+      for (const a of this.actors) if (!a.busy && !a.asleep) { a.lookTarget = pos; a.lookTime = 5; if (a === proud) a.facePoint(pos); }
+      this._landPresent(pending, false, pos);
+      return;
+    }
     if (this.save.stars < this.starsNeeded) return;
     const kind = this._nextRewardKind();
     const pending = { kind, sp: kind === 'egg' ? this._eggChoices() : [] };

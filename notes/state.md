@@ -31,12 +31,14 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - A **wish fulfilled** is a star and growth for that dinosaur. Free play (tapping, stroking,
   the ball) also earns a star now and then, about four times slower.
 - Food poured on the ground is still eaten, but earns no star.
-- A full star meter turns into a **present**: alternately a nest with eggs (a new dinosaur)
-  and a gift box (25 things in a fixed order). 4, 7, 10 … 24 stars.
+- A full star meter turns into a **gift box** (25 things in a fixed order: hats, toys,
+  decorations, places). 4, 7, 10 … 24 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
-- Everything is on screen from the first second (eleven buttons).
+- **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
+  more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
+- Everything is on screen from the first second (eleven buttons) — to change, issue #4.
 
-Version 2 changes all four: see [game-loop.md](game-loop.md).
+Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 

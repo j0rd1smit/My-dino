@@ -79,15 +79,24 @@ and `play` ⇄ `reward` (egg / gift scene on the stage in front of the paddock, 
 
 ## Rewards and progression
 
-- Every kind act calls `actor.reward(kind, xp, cooldown)` → `game.reward()`: xp for that
-  dinosaur (baby → kid at 10 xp → adult at 50, see `actor.js`), one star for the meter.
-- Meter full (`STAR_STEPS` in game.js: 3, 5, 6, 8, 9, 10 stars) → a present drops into the
-  park. Presents alternate egg / gift box (`_nextRewardKind`). Eggs offer up to three species
-  not yet owned; gift boxes hand out `UNLOCK_ORDER` (outfits, places and decorations – ids
-  are unique across the three catalogues). When everything is
-  unlocked the box throws a dance party instead.
-- One dinosaur per species (8 today). `save.dinos[].in` is reserved for a future
-  "who is in the park" toggle.
+Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
+
+- **Growth, per dinosaur.** `actor.reward(kind, xp, cooldown)` → `game.reward(actor, kind, xp,
+  stars)` adds xp to that dinosaur: baby → kid at 20 xp → adult at 80 (`src/dino/growth.js`).
+  A wish fulfilled is 2 xp; everything else 1.
+- **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
+  dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
+  (run after every star, after the growing-up show, after a reward scene and at start) then
+  puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
+  baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
+- **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 4, 7, 10 … 24 stars,
+  indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
+  hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
+  catalogues). When everything is unlocked the box throws a dance party instead.
+- At most one present stands in the park (`game.present`, `save.pending`); a nest that is
+  due waits until the gift box has been opened, and the other way round.
+- One dinosaur per species (8 today). `save.dinos[].in` is reserved for "who is in the
+  park" (issue #5).
 
 ## Save format (version 3, localStorage key `my-dino-save-v1`)
 
