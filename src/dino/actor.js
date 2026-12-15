@@ -313,6 +313,21 @@ export class Actor {
   think() {
     const G = this.game, D = this.data;
     if (G.night) { this.sleep(); return; }
+    const star = this.watching; // somebody else has a close-up: sit and watch (Game.gatherAudience)
+    if (star) {
+      if (!star.removed && (G.visit.actor === star || G.dressing === star)) {
+        const spot = this.watchSpot;
+        if (spot && this.distTo(spot) > 0.7) {
+          this.lookTarget = star.pos; this.lookTime = 3;
+          this.goTo(spot, { then: () => { this.facePoint(star.pos); this.setState('sit'); this.idleFor = rand(6, 10); } });
+          return;
+        }
+        this.facePoint(star.pos); this.setState('sit'); this.idleFor = rand(5, 9);
+        this.lookTarget = Math.random() < 0.8 ? star.pos : G.camera.position; this.lookTime = rand(2, 4);
+        return;
+      }
+      this.watching = this.watchSpot = null;
+    }
     const pile = G.items.poops.find((p) => p.phase === 'sit' && this.distTo(p.pos) < 2.4);
     if (pile && Math.random() < 0.22) { // "pee-yew!"
       this.facePoint(pile.pos); this.setState('idle'); this.idleFor = 2.4;

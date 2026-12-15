@@ -348,6 +348,8 @@ export class Game {
       const p = actor.bubbleAnchor().project(this.camera);
       this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); this._checkMeter(); });
     }
+    // the audience of a close-up is happy for its friend (gatherAudience)
+    for (const o of this.actors) if (o.watching === actor && o.state === 'sit' && !o.emote && Math.random() < 0.7) this.after(rand(0.2, 0.8), () => { if (o.watching === actor) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); });
     this.persistSoon();
     void kind;
   }
@@ -880,6 +882,7 @@ export class Game {
     this.ringT = 1e9;
     this._dressCamera();
     a.lookTarget = this.camera.position; a.lookTime = 1e9;
+    this.dismissAudience(); this.gatherAudience(a);
     this.hud.refreshDress();
   }
 
@@ -904,7 +907,47 @@ export class Game {
   }
 
   /** Back from a close-up to the park view. */
-  _endCloseUp() { this.zone = null; this.world.focus(null); }
+  _endCloseUp() { this.zone = null; this.world.focus(null); this.dismissAudience(); }
+
+  /**
+   * One-on-one time (#43): the others walk out of the close-up's picture, sit down and watch
+   * (a look, a cheer when the star of the show gets one). Nobody walks through the scene, and
+   * they are still part of the family. Call after _closeUp (it uses where the camera goes).
+   */
+  gatherAudience(star) {
+    const F = this.world.camFocus;
+    if (!F) return;
+    const cam = this.camera.clone();
+    cam.position.copy(F.pos); cam.lookAt(F.look); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const v = new V3();
+    const taken = [];
+    for (const o of this.actors) {
+      if (o === star || o.removed || o.asleep || o.script) continue;
+      // spots round the star: off the picture is best, else as far back in it as possible
+      let best = null, bs = -Infinity;
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2, R = star.sepR + o.sepR + 1.4 + (i % 3) * 0.9;
+        const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6);
+        v.copy(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
+        const off = Math.max(Math.abs(v.x) - 1, v.y - 1, -1 - v.y, v.z > 1 ? 1 : 0);
+        const crowd = taken.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9);
+        const score = (off > 0.08 ? 10 + Math.min(off, 1) : (star.pos.z - p.z) * 0.3) + Math.min(crowd, 2) - o.distTo(p) * 0.05;
+        if (score > bs) { bs = score; best = p; }
+      }
+      taken.push(best);
+      o.watching = star; o.watchSpot = best; // a busy one (eating, a hug) comes over when done: Actor.think
+      if (!o.busy) { o.stop(); o.setState('idle'); o.idleFor = rand(0.1, 0.6); }
+    }
+  }
+
+  /** The close-up is over: everybody gets up and goes about their day. */
+  dismissAudience() {
+    for (const o of this.actors) {
+      if (!o.watching) continue;
+      o.watching = o.watchSpot = null;
+      if (o.state === 'sit') { o.setState('idle'); o.idleFor = rand(0.3, 1.2); }
+    }
+  }
 
   dressNext(dir) {
     const awake = this.actors.filter((a) => !a.asleep);
@@ -963,6 +1006,7 @@ export class Game {
     this.setMode('visit');
     this._tip('visit');
     this.visit.open(a);
+    this.gatherAudience(a);
     return true;
   }
 
@@ -970,7 +1014,9 @@ export class Game {
     const awake = this.actors.filter((a) => !a.asleep);
     if (awake.length < 2) return;
     const i = awake.indexOf(this.visit.actor);
+    this.dismissAudience();
     this.visit.open(awake[(i + dir + awake.length) % awake.length]);
+    this.gatherAudience(this.visit.actor);
     this.audio.sfx('whoosh');
     this.hud.refreshVisit();
   }

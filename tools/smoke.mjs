@@ -361,6 +361,22 @@ await state('(game.hud.cats.visit.querySelector("canvas")?.remove(), delete game
 await until('game.actors.every((a) => !a.asleep)');
 check('the close-up button shows a face after a night', await state('!game.hud.cats.visit.hidden && !!game.hud.cats.visit.querySelector("canvas")'));
 
+// one-on-one: in a close-up the others walk out of the picture and sit down to watch (#43)
+await state('(game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
+await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000);
+{
+  const where = await state(`(() => {
+    const s = game.actors[0], o = game.actors[1], v = o.pos.clone().setY(o.model.dims.height * o.model.scale * 0.5).project(game.camera);
+    const off = Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
+    const behind = o.pos.distanceTo(game.camera.position) > s.pos.distanceTo(game.camera.position) + s.sepR;
+    return (off || behind) + " " + v.x.toFixed(2) + "," + v.y.toFixed(2);
+  })()`);
+  check('in a close-up the other one walks out of the picture and sits to watch', where.startsWith('true'), `(${where})`);
+}
+await state('game.hud.closeTray()');
+await until('game.mode === "play"');
+check('…and gets up again when the close-up ends', await state('!game.actors[1].watching && game.actors[1].state !== "sit"'));
+
 // its favourite thing: a dinosaur that grows up gets the decoration its species loves as a big present (no stars involved)
 {
   const fav = await state('import("./src/dino/species.js").then((m) => m.SPECIES[game.actors[0].data.sp].favourite)');

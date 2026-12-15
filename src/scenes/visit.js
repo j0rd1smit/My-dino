@@ -40,7 +40,6 @@ export class Visit {
     G.ringT = 0;
     this.frame();
     actor.lookTarget = G.camera.position; actor.lookTime = 1e9;
-    G.makeRoom(actor, 6);
     if (actor.data.ouch) { actor._ask(); this.lookT = 5; } // "look, it hurts here"
     else actor.play('wave', true); // hello!
   }
