@@ -2,8 +2,23 @@
 
 There are no model files. A species is ~60 lines of numbers in `src/dino/species.js`;
 `build.js` turns them into a skinned mesh, `skin.js` paints it, `model.js` rigs and animates it.
-Look at results with the lab: `/dev/lab.html?s=trex&stage=2` or `?all=1&stage=0`
-(`&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn&t=2`).
+
+## Looking at them: the lab (`dev/lab.html`)
+
+- `?s=trex&stage=2&seed=7` one species; `&views=90,45,0,-140` = turn angles (90 = side view).
+- `?all=1&stage=0` every species in a row at true relative size; `&rot=90` turns them.
+- `?grid=1&pose=sleep` every species in a grid, all drawn the same length (orthographic):
+  the quickest way to judge one pose or one change on all eight. `&cols=4 &rot=60 &ids=a,b`.
+- `&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy &t=1.3`
+  freezes a canned pose at time t (no blinking).
+- `&game=1` looks from the game's camera (front, ~20° above, game grass colour);
+  `&pitch=18` sets the camera elevation; `&face=1&views=50` is a close-up of the head;
+  `&outfit=party,glasses,scarf` dresses them (hat, eyes, neck).
+- `window.labReady` is set when the first frame is on screen (screenshot scripts wait for it).
+
+Always judge three ways: close up (side, three-quarter, front), at game size
+(`?all=1&game=1`, a head is ~60 px) and from the game camera. Most problems only show in
+the last two. `dev/review.html` draws the full sheets for a review (see `model-review.md`).
 
 ## Conventions
 
@@ -12,8 +27,10 @@ Look at results with the lab: `/dev/lab.html?s=trex&stage=2` or `?all=1&stage=0`
 - All bones are axis-aligned in the rest pose, rotation order `YXZ`. Pitch = rotation about X:
   **positive rot.x tips the forward part down**. A forward leg swing is negative rot.x; a
   tail lift is positive rot.x on tail bones.
-- Mesh groups: `0` skin (painted texture + scale bump), `1` hard parts (horns, claws, teeth,
-  plates; vertex colours only).
+- Mesh groups: `0` skin (painted texture + scale bump; vertex colours multiply the texture),
+  `1` hard parts (horns, claws, teeth, plates, feathers, scutes; vertex colours only).
+- Two `sstep` helpers with different argument order: build.js `sstep(a, b, x)`, model.js
+  `sstep(x, a, b)` (three's smoothstep). Mixing them up gives silent nonsense.
 
 ## Spec → mesh (`build.js`)
 
@@ -21,52 +38,114 @@ Look at results with the lab: `/dev/lab.html?s=trex&stage=2` or `?all=1&stage=0`
    from tail tip to neck end. A Catmull-Rom spline through them is lofted with superellipse
    rings (`spec.sq` = squareness). `spec.hip` / `spec.chest` are station indices; bones are
    spread over tail / spine / neck (`spec.bones`). Skin weights blend between the two nearest
-   bones by position along the spline.
+   bones by position along the spline. Torsos are deliberately wide (half-width ≈ 0.75–1 ×
+   half-height): seen from the front-above game camera a thin body is just a striped stick.
 2. **Head**: `spec.head.st` stations from skull back to snout tip, split into skull and lower
-   jaw at the mouth line (`head.mouth`), with palate, tongue-coloured mouth floor, optional
-   teeth, beak, nostrils. Skull and jaw share one smoothing part; the last two neck rings
-   tuck inside the skull.
+   jaw at the mouth line (`head.mouth`). The mouth is closed all round so nothing shows
+   through an open mouth: palate, floor with a rounded pink tongue, a **throat** wall at the
+   back and **cheek** webs between the jaws (`mouth.cheek` = how far forward they reach).
+   `mouth.hook` + `mouth.jawEnd` give a hooked beak (Triceratops). Teeth (`head.teeth`) are
+   few, blunt pegs set inside the lip; plant-eaters have none. `head.jawOpen` caps the gape
+   (default 0.56 rad ≈ 32°).
 3. **Limbs**: `spec.hind` / `spec.fore` = joint position, segment lengths and rest angles,
    radii, foot type (`toes` or `stump`). Each limb is a tube with its own bones; theropod
-   hind legs have three segments (thigh, shin, metatarsus).
-4. **Extras** (`spec.extras`): horns, frill, plates, tailSpikes, club, armor, sail, crest,
-   fins, quills. They address the spine by station index (`f0`, `f1`).
-5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, …),
-   `legs`, `eyes`, `chains`, and `anchors` for outfits (`hat`, `glasses`, `neck`, `back`).
+   hind legs have three segments (thigh, shin, metatarsus). `foot.sickle` raises the inner
+   toe with a big curved claw; `fore.wing` puts a row of feathers along a free forearm;
+   `fore.fold` = how a free arm folds when lying down.
+4. **Extras** (`spec.extras`, each documented above its function in build.js): `horns`,
+   `lumps` (skin-coloured brow ridges), `frill` (solid shield sweeping back over the neck,
+   coloured rim and spots), `plates` (thin flat kites), `tailSpikes`, `club`, `armor`
+   (keeled scutes in rows, or `spiky` cones), `sail` (optional colour `bands`), `crest`
+   (tube; `color` makes it bright, `taper` lets it grow out of the forehead), `fins`,
+   `quills`, `feathers` (rows of flat feathers), `fan` (tail fan), `plume` (head tuft).
+   They address the spine by station index (`f0`, `f1`). Feathers and plates are flat and
+   double-sided: one smoothing part per face, or the normals cancel out.
+5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
+   `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
+   outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
+   (Triceratops: under the frill).
 
-`node tools/check-geometry.mjs [species]` prints the signed volume per part (negative =
-inside-out winding).
+`node tools/check-geometry.mjs [species]` prints triangle counts and the signed volume per
+part. Negative = inside-out winding for closed parts; open sheets (palate, cheeks, teeth,
+feathers) can be negative or ~0 and mean nothing. Budget: 4–6 thousand triangles a dinosaur.
 
-## Skin (`skin.js`)
+## Colours and skin (`skin.js`)
 
-A 512×256 canvas per individual: back → flank → belly gradient from one of the species'
-palettes (chosen and slightly shifted by the individual's `seed`), then a pattern
-(`stripes`, `spots`, `blotches`, `bands`, `none`), speckles, beak / nostril / eye shadow.
-`uv` maps around and along the body; `uv1` carries a tiling Voronoi scale bump.
+**One signature colour per species**, saturated, spread round the hue wheel, away from the
+grass green and the sand of the themes, always with a pale belly. At game size colour is
+what tells them apart, so do not add a second palette that drifts towards a neighbour:
+
+| species | colour | extra |
+|---|---|---|
+| T. rex | terracotta red | dark stripes |
+| Triceratops | sandy orange | frill with red rim and spots |
+| Stegosaurus | teal | yellow → orange plates |
+| Brachiosaurus | slate blue | |
+| Ankylosaurus | warm brown | cream scutes |
+| Parasaurolophus | golden yellow | magenta crest |
+| Velociraptor | ginger over white | blue-tipped wing and tail feathers |
+| Spinosaurus | blue-violet | orange / red banded sail |
+
+A 512×256 canvas per individual: back → flank → belly gradient from the palette (shifted
+only a little by the individual's `seed`, so every individual keeps the species colour),
+then a pattern (`stripes`, `spots`, `blotches`, `bands`, `none`), speckles, beak / nostril /
+eye shadow. `skin.bellyStart` / `bellyEnd` place the pale belly. `uv` maps around and along
+the body; `uv1` carries a tiling Voronoi scale bump. Limbs sample the flank colour only
+(a limb that reached into the belly colour looked like a plaster on the shoulder).
 
 ## Babies (`applyAge`)
 
 `applyAge(spec, age)` morphs the adult spec (age 1) towards a hatchling (age 0): bigger head
-and eyes, shorter snout, neck and tail, chubbier body and legs, stubby horns / plates / sail,
-and scale ×0.5. Stages: 0 baby (age 0), 1 kid (0.5), 2 adult (1). Growing = rebuild the
-model at the next stage (`Actor.growTo`).
+and eyes, shorter snout, neck and tail, chubbier body and legs, and scale ×0.5. Stages:
+0 baby (age 0), 1 kid (0.5), 2 adult (1). Growing = rebuild the model at the next stage
+(`Actor.growTo`).
+
+The signature feature must still tell the species on a baby: frill, plates, sail, armour
+and feathers stay large. Only what really grew late is small: horns are stubs, the
+Parasaurolophus crest is a low bump, the Ankylosaurus club a tiny knob.
 
 ## Rig and animation (`model.js`)
 
-`update(dt)` each frame:
+`update(dt)` each frame (no allocations: buffers are made in `_prepareRig`):
 
 1. Smooth every pose channel towards its target (`RATE` table = responsiveness).
 2. **Gait** from `speed` and `turn`: stride frequency and length, duty factor, foot paths
    with lift; hips bob and sway. Feet are planted with 2-bone IK (theropods solve a third,
-   controlled metatarsus segment). Quadrupeds trot (diagonal pairs).
+   controlled metatarsus segment). Quadrupeds trot (diagonal pairs). `gait.runUp: [v0, v1]`
+   makes a quadruped rear up and run on its hind legs above that speed (Parasaurolophus).
 3. **Spine**: a small sagittal FK chain hips → spine → chest → neck → head adds `bodyPitch`,
-   breathing, `headDown` (reach to the ground: the needed angle is found by bisection when
-   the model is built so the chin lands on the floor), `sit`, `crouch` (lying down).
+   breathing, `sit`, and the two **solved poses** below.
 4. **Look-at**: `lookYaw` / `lookPitch` are shared out over neck and head bones; `eyeLook`
-   shifts the pupils (eye texture offset).
-5. **Tail**: travelling wave plus `tailWag` and `tailLift`.
-6. **Face**: blink timer, `lidU` / `lidL` eyelids (hemispheres), `jaw`.
+   turns the eyeballs.
+5. **Tail**: travelling wave plus `tailWag` and `tailLift`. `spec.tailStiff` stiffens the
+   rear part (raptor, Ankylosaurus), `spec.tailLiftK` scales `tailLift` (the Ankylosaurus
+   club stays low when it roars).
+6. **Face**: blink timer, eyelids, `jaw`. The lids are half-spheres in the face colour with
+   a **dark rim**: a shut eye is a dark curved lash line, not a skin-coloured bulge.
+   `brow` slants the upper lid (cross / sad). Eyes are big on purpose (bigger still on
+   babies); the lower lid rises to meet the upper one when the eye shuts.
 7. Squash and stretch (`squash`), `wiggle`, `shake`, `nod`, `armWave`.
+
+### Solved poses: lying and eating
+
+Both are solved **once when the model is built** (`_solveLie`, `_solveEat`), because one
+formula never fitted eight body plans; `update` only blends towards the stored angles.
+
+- **Lying** (`pose.crouch = 1`; sleeping adds `lidU = 1`): the body pitches until belly
+  touches the ground under hips and shoulders, the neck is laid down joint by joint like a
+  rope and curled to one side until the chin rests on the ground (checked through the real
+  bone matrices), the tail lies down and curls round the same side (the side depends on the
+  seed), legs fold under, free arms fold against the chest, breathing gets slow and deep.
+  Tune per species with `spec.lie = { yaw, head, tail, level, sink, flat, chest, joint, ground }`.
+- **Eating** (`pose.headDown = 1`): the mouth must reach the ground where actor.js puts the
+  food **without the head tucking under the chest**. The snout never points further down
+  than `nose` degrees; a grid search over body pitch, lean-back and how the bend is shared
+  along the neck finds the pose, so short-necked animals dip their shoulders (front legs
+  bend) and Brachiosaurus lowers its neck in one even arc. Tune with
+  `spec.eat = { nose, body, crouch, lean, joint }`.
+
+If a species' proportions change, look at `?grid=1&pose=sleep` and `?grid=1&pose=eat`
+(adult and `&stage=0`) before anything else.
 
 Emotes (`emotes.js`) and actor states only ever write targets, e.g. happy =
 `tailWag 1, lidL 0.6, jaw 0.35`. Emotion must read from far away: tail, eyelids, mouth,
@@ -75,8 +154,9 @@ hops and thought bubbles carry it.
 ## Adding a species
 
 1. Copy the closest species in `species.js`, change the spine stations, head, limbs, extras
-   and palettes; add `diet`, `likes` (food ids it eats), `voice` (a preset in audio.js).
-2. Check adult and baby in the lab, all poses; run `check-geometry.mjs`.
+   and palette; add `diet`, `likes` (food ids it eats), `voice` (a preset in audio.js).
+   Give it its own colour (table above) and one exaggerated signature feature.
+2. Check adult and baby in the lab, all poses (grid and game camera); run `check-geometry.mjs`.
 3. Add its name and three true, friendly facts to `i18n.js` (EN and NL).
 4. Nothing else is needed: eggs, album, thumbnails and outfits pick it up automatically.
    Hats fit through `head.hatT` (where on the skull the hat sits) if the default looks off.
@@ -87,3 +167,4 @@ Built procedurally at "unit head" size and fitted with the anchors from build.js
 piece fits every species. Three slots: `hat`, `eyes`, `neck`. `applyOutfit(model, outfit)`
 re-attaches after a rebuild (growth). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
+After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.
