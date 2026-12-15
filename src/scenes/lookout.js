@@ -8,6 +8,7 @@
 // slowly, towards the next thing – a nudge, not a tour (mode `look`).
 import * as THREE from '../three.js';
 import { t } from '../engine/i18n.js';
+import { clearLine } from '../world/sights.js';
 
 const V3 = THREE.Vector3;
 const clamp = THREE.MathUtils.clamp;
@@ -31,6 +32,8 @@ export class Lookout {
     this.paid = new Map(); // id → game time it last earned a star
     this.toured = new Set(); // what the wandering view has already shown this time
     this.told = new Set(); // sights whose little fact was already told this session
+    this.seen = new Map(); // id → { t, ok }: can it be seen from here? (asked a few times a second at most)
+    this.clock = 0;
   }
 
   open() {
@@ -40,6 +43,7 @@ export class Lookout {
     W.binoc = { yaw: 0, pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), fov: clamp(FOV_START / Math.min(1, this.game.camera.aspect), FOV_MIN, FOV_MAX) };
     this.on = true; this.idle = 0; this.aim = null; this.aimT = 0;
     this.toured.clear();
+    this.seen.clear();
   }
 
   close() {
@@ -73,10 +77,34 @@ export class Lookout {
     return out;
   }
 
+  /**
+   * Is it really in sight? A tree, a rock, a hill, a decoration or another dinosaur may stand in
+   * front of it: then it is not "found", however long the glass rests on the spot (issue #25).
+   * Seven lines of sight (the middle and six points around it): two that are free are enough,
+   * the way a child sees a turtle that is half behind a fern. Cheap, and asked at most five
+   * times a second for one thing.
+   */
+  _visible(s) {
+    if (s.sky) return true;
+    const hit = this.seen.get(s.id);
+    if (hit && this.clock - hit.t < 0.2) return hit.ok;
+    const G = this.game, from = G.camera.position, k = s.r * 0.55;
+    _r.setFromMatrixColumn(G.camera.matrixWorld, 0);
+    let free = 0;
+    for (const [dx, dy] of AROUND) {
+      _p.copy(s.pos).addScaledVector(_r, dx * k); _p.y += dy * k;
+      if (_p.y > 0.02 && clearLine(G, from, _p, true, s.actor ?? null) && ++free === 2) break;
+    }
+    const ok = free >= 2;
+    if (hit) { hit.t = this.clock; hit.ok = ok; } else this.seen.set(s.id, { t: this.clock, ok });
+    return ok;
+  }
+
   update(dt) {
     const G = this.game, W = G.world, B = W.binoc;
     if (!this.on || !B) return;
     this.idle += dt;
+    this.clock += dt;
     const cam = G.camera;
     cam.getWorldDirection(_d);
     const fov = (B.fov * Math.PI) / 180;
@@ -88,7 +116,8 @@ export class Lookout {
       s.ang = _v.angleTo(_d);
       s.dist = dist;
       const tol = Math.max(fov * 0.2, Math.atan2(s.r, dist) * 0.9);
-      if (s.ang < tol && s.ang / tol < bk) { best = s; bk = s.ang / tol; }
+      // the nearest to the middle that can actually be seen
+      if (s.ang < tol && s.ang / tol < bk && this._visible(s)) { best = s; bk = s.ang / tol; }
     }
     if (best && this.aim === best.id) this.aimT += dt; else { this.aim = best?.id ?? null; this.aimT = 0; }
     if (best && this.aimT > FIND_TIME) this._found(best);
@@ -102,9 +131,14 @@ export class Lookout {
       B.pitch = clamp(B.pitch + dp * f, -0.7, 0.8);
     };
     if (this.idle > DRIFT_AFTER && !(best && this.aimT < DRIFT_STAY)) {
-      // nobody has steered for a good while: drift, very slowly, towards the nearest thing not seen yet
+      // nobody has steered for a good while: drift, very slowly, towards the nearest thing not seen yet.
+      // Easy things first, then the medium ones; the hard ones are never shown: those are his to find.
       let next = null;
-      for (const s of targets) if (!this.toured.has(s.id) && (!next || s.ang < next.ang)) next = s;
+      const lv = (s) => s.level ?? 1;
+      for (const s of targets) {
+        if (this.toured.has(s.id) || lv(s) > 2 || (next && (lv(s) > lv(next) || (lv(s) === lv(next) && s.ang >= next.ang)))) continue;
+        if (this._visible(s)) next = s;
+      }
       if (!next) { this.toured.clear(); return; }
       aimAt(next, 1, DRIFT_SPEED * dt);
     } else if (best && this.idle > 0.35) {
@@ -134,6 +168,9 @@ export class Lookout {
       if (pay) a.reward('spot', 1, 0);
       return;
     }
+    // remembered for good (a page of things found can be made from this one day)
+    const F = G.save.found;
+    if (F && !F.includes(s.id)) { F.push(s.id); G.persistSoon(); G.fx.sparkle(s.pos, 10, s.dist * ((G.world.binoc.fov * Math.PI) / 180) * 0.11); }
     const name = t('sight_' + s.id), full = `${name}. ${t('sightfact_' + s.id)}`;
     G.hud.showSight(name, full);
     if (this.told.has(s.id)) G.speech.say(name); else { this.told.add(s.id); G.speech.say(full); }
@@ -141,4 +178,5 @@ export class Lookout {
   }
 }
 
-const _v = new V3(), _d = new V3();
+const _v = new V3(), _d = new V3(), _r = new V3(), _p = new V3();
+const AROUND = [[0, 0], [0, 1], [1, 0], [-1, 0], [0.75, 0.75], [-0.75, 0.75], [0, -1]]; // (more of them high up: what hides things stands on the ground)
