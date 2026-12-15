@@ -161,3 +161,23 @@ overview camera is far away. Set positions and headings by hand (three-quarter v
 them `lookTarget = camera.position`, zoom in (`world.zoom`), render at twice the size and
 scale down. Emotes (`cheer`, `giggle`) close the eyes or open the mouth mid-frame; a calm idle
 frame looked friendlier. The recipe is in architecture.md ("Being found").
+
+## Things a dinosaur uses (favourite things, December 2026)
+
+- **A dinosaur cannot leave the paddock ellipse, and decorations stood outside it** (on the
+  rim). Anything a dinosaur must reach has to be kept inside (`INSIDE_IDS` in decor.js).
+- **One size never fits.** An adult Spinosaurus is 4.7 m long and its head is 2 m in front of
+  its feet; the pond is 1.7 m. "Head over the water" was impossible, so the fish jumps to the
+  mouth instead. A tall tree for the Brachiosaurus needed leaves at three heights (mouth at
+  1.5 / 2.4 / 3.7 m). Measure `reach`, `mouthPos()` and `radius` of baby, kid and adult first.
+- **The lying pose lays the neck out flat**: an adult raptor "hiding" in the grass had its head
+  on the lawn a metre outside it. Sitting with the head tucked (`sit` + `headDown`) is compact.
+- **Decorations are turned towards the middle of the park** (`Decor._turn`, up to 90° at the
+  front): a log's ends are wherever `axisOf(it)` says, not along x.
+- **A small animal behind a thing is invisible** from the game camera: the Parasaurolophus
+  baby tooted at the far end of the log, hidden by it. Put the actor on the child's side.
+- **Emotes write `hopY` after the state did** (hop, cheer, giggle): played on a rock they drop
+  the dinosaur to the ground for their length.
+- A reward scene's screenshots are easiest with the others parked and `world.focus()` on the
+  thing; a nest or present that is due lands in the middle of the picture otherwise (give the
+  save a baby so no egg is due).
