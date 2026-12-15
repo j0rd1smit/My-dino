@@ -54,14 +54,22 @@ export class Hud {
     this.bannerFact = el('i');
     this.bannerText.append(this.bannerName, this.bannerFact);
     this.banner.append(this.bannerPic, this.bannerText, el('span', 'spk', svgIcon('speaker')));
-    onPress(this.banner, () => { const a = this.bannerActor; if (a && !a.removed) { game.speakFact(a); } });
+    onPress(this.banner, () => { const a = this.bannerActor; if (a && !a.removed) { game.speakFact(a); } else if (!a && this.bannerSay) game.speech.say(this.bannerSay); });
 
     this.albumBtn = el('button', 'round small album', svgIcon('paw'));
     onPress(this.albumBtn, () => this.openAlbum());
+    // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
+    this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
+    onPress(this.lookBtn, () => game.toggleLook());
+    this.lookExit = el('button', 'round cat lookx', svgIcon('binoculars'));
+    onPress(this.lookExit, () => game.closeLook());
+    this.glass = el('div', 'glass');
+    this.glass.innerHTML = '<svg width="100%" height="100%"><defs><mask id="glassmask"><rect width="100%" height="100%" fill="#fff"/><circle class="h1" fill="#000"/><circle class="h2" fill="#000"/></mask></defs>'
+      + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
     this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
     this._bindGear();
     const right = el('div', 'right');
-    right.append(this.albumBtn, this.gearBtn);
+    right.append(this.lookBtn, this.albumBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- bottom
@@ -85,7 +93,7 @@ export class Hud {
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
     this.bar.append(this.tray); // an open tray unfolds inside the bar, next to its button
-    root.append(this.top, this.bar, this.layer, this.flashEl, this.box, this.overlay, this.tip);
+    root.append(this.glass, this.top, this.bar, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
     this._labels();
   }
 
@@ -94,6 +102,8 @@ export class Hud {
     for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
+    this.lookBtn.setAttribute('aria-label', t('a_look'));
+    this.lookExit.setAttribute('aria-label', t('a_look'));
     this.gearBtn.setAttribute('aria-label', t('parents'));
     this.meter.setAttribute('aria-label', t('a_stars'));
   }
@@ -103,6 +113,7 @@ export class Hud {
 
   setMode(mode) {
     this.root.dataset.mode = mode;
+    if (mode === 'look') this.layoutGlass();
     if (mode !== 'dress' && this.open === 'dress') this._closeTrayDom();
     if (mode !== 'visit' && this.open === 'visit') this._closeTrayDom();
     if (mode === 'reward') this.closeTray();
@@ -151,6 +162,34 @@ export class Hud {
     g.drawImage(src, -10, -4, 212, 212);
     if (need) g.drawImage(G.icons.item(need), 96, 88, 100, 100); else g.drawImage(G.icons.symbol('heart'), 112, 104, 84, 84);
     this._setPic(b, cv);
+  }
+
+  /** The two round windows of the binoculars (one big one on an upright phone), sized to the screen. */
+  layoutGlass() {
+    const w = this.root.clientWidth || window.innerWidth, h = this.root.clientHeight || window.innerHeight;
+    const svg = this.glass.firstChild;
+    const two = w / h > 1.15;
+    const r = two ? Math.min(h * 0.44, w * 0.29) : Math.min(w * 0.47, h * 0.36);
+    const cy = h * (two ? 0.46 : 0.44), off = two ? r * 0.66 : 0;
+    const set = (sel, cx, rr) => { const c = svg.querySelector(sel); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', rr); };
+    set('.h1', w / 2 - off, r); set('.h2', w / 2 + off, r);
+    set('.aim', w / 2, Math.max(16, r * 0.16));
+  }
+
+  /** Something was found in the middle of the glass. */
+  pingGlass() { const g = this.glass; g.classList.remove('ping'); void g.offsetWidth; g.classList.add('ping'); }
+
+  /** Name banner for a far sight (no dinosaur picture: the binoculars themselves). */
+  showSight(name, say = name) {
+    this.bannerActor = null;
+    this.bannerSay = say; // what the speaker button says again
+    this.bannerName.textContent = name;
+    this.bannerFact.textContent = '';
+    this.banner.classList.remove('long');
+    this.bannerPic.innerHTML = svgIcon('binoculars');
+    this.banner.classList.add('sight');
+    this.banner.classList.remove('hidden');
+    this.bannerT = 6;
   }
 
   _setPic(btn, canvas) {
@@ -372,6 +411,7 @@ export class Hud {
     this.bannerName.textContent = name;
     this.bannerFact.textContent = fact;
     this.banner.classList.toggle('long', !!fact);
+    this.banner.classList.remove('sight');
     this.bannerPic.innerHTML = '';
     this.bannerPic.append(copyCanvas(this.game.icons.dino(actor.data.sp, actor.data.seed, actor.stage)));
     this.banner.classList.remove('hidden');

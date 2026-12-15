@@ -92,7 +92,7 @@ const health = await page.evaluate(() => {
     else if ((p.x / (b.rx + 4)) ** 2 + (p.z / (b.rz + 4)) ** 2 > 1) bad.push(`${a.data.sp}: far outside the park (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     for (const [k, v] of Object.entries(a.data.needs)) if (!(v >= 0 && v <= 1)) bad.push(`${a.data.sp}: need ${k} = ${v}`);
   }
-  if (!['intro', 'play', 'dress', 'visit', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
+  if (!['intro', 'play', 'dress', 'visit', 'look', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
   try { JSON.parse(JSON.stringify(g.save)); } catch (e) { bad.push('save does not serialise'); }
   return { bad, mode: g.mode, dinos: g.actors.length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.save.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
 });

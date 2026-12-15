@@ -183,6 +183,24 @@ check('present opens a reward scene', await state('game.rewards.active'));
 await until('!game.rewards.active', 90000);
 check('reward scene finishes by itself', true);
 
+// binoculars: the view narrows, a finger looks around, and what rests in the middle is named
+check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));
+await until('game.camera.fov < 20');
+const yaw0 = await state('game.world.binoc.yaw');
+await page.mouse.move(600, 380); await page.mouse.down(); await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
+check('…a finger slides the view', await state('game.world.binoc.yaw') > yaw0 + 0.02); // (while it is down: let go, and the glass may hold on to a dinosaur)
+await page.mouse.up();
+await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
+  B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = 1; game.idle = 0; })()`);
+await until('game.lookout.said.has("pteranodon")');
+check('…the Pteranodon in the sky is found and named', await state('document.querySelector(".banner b").textContent') === 'Pteranodon');
+{ // the big button puts them down (it breathes, so aim at its middle rather than wait for it to hold still)
+  const [bx, by] = await state('(() => { game.idle = 0; const r = game.hud.lookExit.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(bx, by);
+}
+check('…and they are put down again', await state('game.mode === "play" && !game.world.binoc'));
+await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
+
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), window.__st = game.save.stars, 1)');

@@ -120,6 +120,8 @@ export class World {
     this.pan = new V3(); // while zoomed in: where on the ground the camera looks, relative to the overview
     this.zoomLookY = null; // height to look at while zoomed in (the game sets it when following somebody)
     this.snappy = 0; // seconds during which the camera answers quickly (fingers are steering it)
+    this.binoc = null; // binoculars: { yaw, pitch, fov } looked through from the usual standpoint (scenes/lookout.js)
+    this.baseFov = 42;
 
     // --- sky dome
     this.skyMat = new THREE.ShaderMaterial({
@@ -374,6 +376,7 @@ export class World {
     this.bounds.rz = maxRz * k;
     cam.aspect = aspect;
     cam.fov = lerp(46, 40, t);
+    this.baseFov = cam.fov;
     cam.updateProjectionMatrix();
     const { rx, rz } = this.bounds;
     const pitch = lerp(0.36, 0.32, t);
@@ -511,6 +514,18 @@ export class World {
     }
     if (this.water) this.water.position.y = 0.03 + Math.sin(this.time * 0.8) * 0.015;
 
+    // binoculars narrow the view (and take it back when they are put down)
+    const B = this.binoc, fovT = B ? B.fov : this.baseFov;
+    if (Math.abs(this.camera.fov - fovT) > 0.02) { this.camera.fov += (fovT - this.camera.fov) * (1 - Math.exp(-dt * 7)); this.camera.updateProjectionMatrix(); }
+    if (B) { // from where the child stands, look where the binoculars point (no idle drift: they magnify every wobble)
+      this.camPos.lerp(this.camBase, 1 - Math.exp(-dt * 4));
+      const cp = Math.cos(B.pitch);
+      _zl.set(this.camPos.x + Math.sin(B.yaw) * cp * 20, this.camPos.y + Math.sin(B.pitch) * 20, this.camPos.z - Math.cos(B.yaw) * cp * 20);
+      this.camLookCur.lerp(_zl, 1 - Math.exp(-dt * 16));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLookCur);
+      return;
+    }
     // camera easing + gentle idle drift so the diorama feels alive
     let target = this.camFocus;
     if (!target) { this._overview(_zp, _zl); target = _zt; }

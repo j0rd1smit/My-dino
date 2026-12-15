@@ -20,6 +20,8 @@ import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
 import { Visit } from './scenes/visit.js';
+import { Lookout } from './scenes/lookout.js';
+import { Sights } from './world/sights.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -34,7 +36,7 @@ const STAR_STEPS = [4, 7, 10, 12, 14, 16, 18, 20, 22, 24];
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /** Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed). */
 export const UNLOCK_ORDER = [
-  'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
+  'cowboy', 'binocs', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower', 'pond',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
@@ -93,6 +95,8 @@ export class Game {
     this.icons = new Icons();
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
+    this.sights = new Sights(this); // far things to find with the binoculars
+    this.lookout = new Lookout(this);
     // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
     this.squabble = null;
     this.careK = Math.max(1, Math.min(60, Number(this.params.get('care')) || 1)); // ?care=N: N times as often (for tests)
@@ -205,6 +209,7 @@ export class Game {
     if (this.beds?.on) this.beds.layout();
     if (this.dressing) this._dressCamera();
     this.visit?.frame();
+    this.hud?.layoutGlass();
   }
 
   // ------------------------------------------------------------ dinosaurs
@@ -596,6 +601,7 @@ export class Game {
     this.hud.setNight(on);
     this.hud.closeTray();
     if (this.mode === 'visit') this.closeVisit();
+    if (this.mode === 'look') this.closeLook();
     this.world.resetZoom();
     this.beds.show(on);
     if (on) {
@@ -656,6 +662,14 @@ export class Game {
     this.audio.setEnabled(S.sound !== false);
     this.audio.setMusic(S.music !== false);
     this.persist();
+  }
+
+  /** A star for something that is not a dinosaur (a far sight found with the binoculars). */
+  giveStar(worldPos) {
+    this.save.stars++;
+    const p = _v.copy(worldPos).project(this.camera);
+    this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); this._checkMeter(); });
+    this.persistSoon();
   }
 
   /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
@@ -779,6 +793,40 @@ export class Game {
     if (this.mode === 'visit') this.setMode('play');
   }
 
+  // ------------------------------------------------------------ binoculars
+  /** Pick up the binoculars: the view narrows, a finger looks around (scenes/lookout.js). */
+  openLook() {
+    if (!this.started || this.mode !== 'play' || this.rewards.active || this.growShow) return false;
+    this.hud.closeTray();
+    this.world.resetZoom();
+    this.select(null);
+    this.setMode('look');
+    this.lookout.open();
+    this.audio.sfx('whoosh');
+    return true;
+  }
+
+  closeLook() {
+    this.lookout.close();
+    if (this.mode === 'look') { this.setMode('play'); this.audio.sfx('pop', { gain: 0.5 }); this._checkMeter(); }
+  }
+
+  toggleLook() { if (this.mode === 'look') this.closeLook(); else this.openLook(); }
+
+  /** Fingers while the binoculars are up: one slides the view, two zoom. */
+  _lookPointers() {
+    const ps = [...this.pointers.values()].filter((P) => P.kind === 'look');
+    if (ps.length) this.lookout.idle = 0; // a finger that rests on the glass holds the view still
+    if (ps.length === 1) this.lookout.drag(ps[0].x - ps[0].lx, ps[0].y - ps[0].ly);
+    else if (ps.length >= 2) {
+      const [a, b] = ps;
+      const d = Math.hypot(a.x - b.x, a.y - b.y), d0 = Math.hypot(a.lx - b.lx, a.ly - b.ly);
+      if (d0 > 12 && d > 12) this.lookout.zoom(d / d0);
+      this.lookout.drag((a.x + b.x - a.lx - b.lx) / 2, (a.y + b.y - a.ly - b.ly) / 2);
+    }
+    for (const P of ps) { P.lx = P.x; P.ly = P.y; }
+  }
+
   // ------------------------------------------- squabbles and small ouches
   /** Two dinosaurs have a little tiff (it always ends with friends). ouch: the bump leaves a sore spot. */
   startSquabble(a, b, { ouch = false } = {}) {
@@ -870,6 +918,7 @@ export class Game {
     // mouse wheel / trackpad pinch: zoom towards the pointer
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.mode === 'look') { this.lookout.zoom(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0025))); return; }
       if (!this._canZoom()) return;
       const f = Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0022));
       this.world.zoomBy(f, this._ground(this._ray(e.clientX, e.clientY)));
@@ -937,6 +986,7 @@ export class Game {
     if (this.mode === 'intro') return;
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0 };
     this.pointers.set(e.pointerId, P);
+    if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
     if (this.mode === 'play') {
       const it = this.items.pick(ray);
@@ -1006,6 +1056,7 @@ export class Game {
   }
 
   _pointers(dt) {
+    if (this.mode === 'look') { this._lookPointers(); return; }
     this._pinch();
     for (const P of this.pointers.values()) {
       P.t += dt;
@@ -1081,6 +1132,8 @@ export class Game {
     this._zoomFollowStep(dt);
     this.rewards.update(dt);
     this.visit.update(dt);
+    this.sights.update(dt);
+    this.lookout.update(dt);
     this._careStep(dt);
     if (this.present) {
       const P = this.present;
@@ -1110,6 +1163,7 @@ export class Game {
     // a forgotten dress-up close-up goes back to the park by itself (no dead ends)
     this.idle = (this.idle ?? 0) + dt;
     if (this.mode === 'dress' && this.idle > 45) { if (this.hud.open === 'dress') this.hud.closeTray(); else this.closeDress(); }
+    if (this.mode === 'look' && this.idle > 40) this.closeLook();
     if (this.mode === 'visit' && this.idle > 45) { if (this.hud.open === 'visit') this.hud.closeTray(); else this.closeVisit(); }
 
     // autosave

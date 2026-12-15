@@ -207,3 +207,16 @@ over. Decisions that came out of it:
   for a toy box: let go over it and the decoration is tidied away. Three of a kind at most;
   a fourth tap moves the oldest. (Save format 3; old parks keep their decorations in place.)
 
+- **Binoculars** (the nephew loves them). A blue button top right, next to the album. The
+  picture narrows to two round windows (one big one on an upright phone) and shows the park
+  as field glasses would from where the child stands: a finger slides the view, two fingers
+  or the wheel zoom. Whatever rests in the middle for a moment is *found*: its name is spoken
+  and shown, it sparkles, the little ring in the middle pings; a dinosaur that is being
+  watched turns and waves. Things only binoculars show: a **Pteranodon** circling high over
+  the trees, a **giant dragonfly** by the bushes, the **volcano** and its smoke (valley and
+  desert). The glass holds on to what is being watched (it walks or flies on), and with
+  hands off the view wanders by itself from one thing to the next: never an empty picture,
+  never a dead end (the big binoculars button, or 40 s of nothing, puts them down). Stars
+  only for what the child found by steering, and each thing only once every three minutes –
+  looking must not become a star tap.
+- A pair of **binoculars on a strap** is the second gift outfit (neck slot).

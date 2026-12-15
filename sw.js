@@ -11,8 +11,8 @@ const CORE = [
   'src/dino/actor.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/growth.js', 'src/dino/meshbuilder.js', 'src/dino/model.js',
   'src/dino/outfits.js', 'src/dino/skin.js', 'src/dino/species.js',
   'src/engine/audio.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/speech.js',
-  'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/hud.js', 'src/ui/icons.js',
-  'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/items.js', 'src/world/props.js', 'src/world/world.js',
+  'src/scenes/lookout.js', 'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/hud.js', 'src/ui/icons.js',
+  'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/items.js', 'src/world/props.js', 'src/world/sights.js', 'src/world/world.js',
 ];
 
 self.addEventListener('install', (e) => {

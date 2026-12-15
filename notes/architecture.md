@@ -20,13 +20,19 @@ src/
     emotes.js         short scripted performances (hop, roar, dance, …)
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
+    care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
   world/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
     world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
     fx.js             pooled sprite particles, ground ripples, thought bubbles
-    items.js          food, ball, soap bubbles
-    decor.js          decorations with fixed spots on the paddock rim (place tray toggles them)
-  scenes/reward.js    egg choosing + hatching, gift box opening
+    items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
+    decor.js          decorations: put anywhere, dragged about, tidied into the toy box
+    beds.js           a straw bed per dinosaur at night
+    sights.js         far things for the binoculars (Pteranodon, dragonfly, volcano)
+  scenes/
+    reward.js         egg choosing + hatching, gift box opening
+    visit.js          close-up with one dinosaur: stroke, feed by hand, plaster / syrup
+    lookout.js        binoculars: look around, find and name things
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
     save.js           localStorage save + transfer link / file encoding
@@ -275,3 +281,24 @@ the actor's `toy` or state no longer matches, so a tap or a call never leaves a 
 - `settings.ouch === false` stops new squabbles and ouches (`game.calmDown()` heals at once).
 - Fixed on the way: an arrival callback that said `faceCamera()` / `facePoint()` lost the
   order on the same step (`_move` cleared `faceTo` whenever it had been moving).
+
+## Binoculars (`src/scenes/lookout.js`, `src/world/sights.js`), mode `look`
+
+- `World.binoc = { yaw, pitch, fov }` (or null). While set, `World.update` keeps the camera
+  at the overview standpoint (`camBase`), points it along yaw / pitch and eases
+  `camera.fov` to `binoc.fov`; without it the fov eases back to `World.baseFov` (set in
+  `_layout`). Yaw 0 = straight into the park (−Z), pitch = elevation.
+- `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`. `update` finds the target nearest the
+  middle (`_targets()` = `Sights.all()` + every actor), counts how long it stays there
+  (`aim`, `aimT`), calls `_found` after 0.4 s, holds on to it (`aimAt`) when no finger steers,
+  and after 2.6 s of no steering wanders to the next thing not yet `toured`. The field of
+  view is the vertical one, so upright screens start wider.
+- `Sights` owns the far things: `flyer` (Pteranodon, unlit material because it is always
+  seen from below against the sky; path high enough to clear the tree tops), `bug`
+  (dragonfly just outside the paddock on the right), and the volcano (`world.volcanoTop`,
+  only where the theme has one). Add a sight = an object with `{ id, pos, r }` in `all()`
+  plus `sight_<id>` and `sightfact_<id>` texts in both languages.
+- Game: `openLook() / closeLook() / toggleLook()`, pointers of kind `look` are handled in
+  `_lookPointers()`, `giveStar(worldPos)` pays a star that does not belong to a dinosaur.
+- HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),
+  `.lookx` (the big button that puts them down), `showSight(name, say)`, `pingGlass()`.

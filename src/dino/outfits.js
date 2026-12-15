@@ -141,6 +141,19 @@ const NECK = {
     g.add(mesh(new THREE.CylinderGeometry(s * 0.42, s * 0.42, s * 0.1, 20), M(0xffcf3f, { metalness: 0.6, roughness: 0.3 }), [0, -a.hb - s * 0.5, s * 0.15], [Math.PI / 2, 0, 0]));
     return g;
   },
+  binocs(a) { // a pair of binoculars on a strap, for a dinosaur that likes to look far
+    const s = Math.max(a.w, 0.06);
+    const g = ringAroundNeck(a, s * 0.07, 0x6b4a2e);
+    const y = -a.hb - s * 0.55, z = s * 0.2;
+    const body = M(0x2f3a4d, { roughness: 0.5 }), lens = M(0x7fd0ff, { roughness: 0.1, metalness: 0.2 }), rim = M(0xffcf3f, { metalness: 0.5, roughness: 0.35 });
+    for (const sd of [1, -1]) {
+      g.add(mesh(new THREE.CylinderGeometry(s * 0.27, s * 0.21, s * 0.72, 14), body, [sd * s * 0.3, y, z], [Math.PI / 2, 0, 0]));
+      g.add(mesh(new THREE.CylinderGeometry(s * 0.29, s * 0.29, s * 0.09, 14), rim, [sd * s * 0.3, y, z + s * 0.36], [Math.PI / 2, 0, 0]));
+      g.add(mesh(new THREE.CircleGeometry(s * 0.23, 14), lens, [sd * s * 0.3, y, z + s * 0.41]));
+    }
+    g.add(mesh(new THREE.BoxGeometry(s * 0.3, s * 0.2, s * 0.3), body, [0, y, z]));
+    return g;
+  },
   flowers(a) {
     const s = Math.max(a.w, 0.06);
     const g = ringAroundNeck(a, s * 0.08, 0x4fa64a);
@@ -184,7 +197,7 @@ export const OUTFITS = {
   party: { slot: 'hat' }, cowboy: { slot: 'hat' }, crown: { slot: 'hat' }, tophat: { slot: 'hat' },
   cap: { slot: 'hat' }, flower: { slot: 'hat' }, propeller: { slot: 'hat' }, pirate: { slot: 'hat' },
   glasses: { slot: 'eyes' }, shades: { slot: 'eyes' }, stars: { slot: 'eyes' },
-  bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, flowers: { slot: 'neck' },
+  bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const STARTER_OUTFITS = ['party', 'glasses', 'bow'];
