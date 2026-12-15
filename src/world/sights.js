@@ -15,7 +15,7 @@ const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const smooth = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); };
 const M4 = (pos, scl, rot = [0, 0, 0]) => new THREE.Matrix4().compose(new V3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new V3(...scl));
-const ico = new THREE.IcosahedronGeometry(1, 2), ico1 = new THREE.IcosahedronGeometry(1, 1);
+const ico = new THREE.IcosahedronGeometry(1, 2), ico1 = new THREE.IcosahedronGeometry(1, 1), ico0 = new THREE.IcosahedronGeometry(1, 0); // 320, 80, 20 triangles
 const P = (x, y, z) => new V3(x, y, z);
 const Y = new V3(0, 1, 0), X = new V3(1, 0, 0);
 
@@ -171,7 +171,7 @@ function makeDragonfly() {
 
 // ------------------------------------------------------------------ the animals
 // All of them are vertex-coloured and share the scenery's material (no new shader, no textures).
-const dot = (b, x, y, z, r, c) => { for (const s of [1, -1]) blob(b, [x * s, y, z], [r, r, r], c); };
+const dot = (b, x, y, z, r, c) => { for (const s of [1, -1]) blob(b, [x * s, y, z], [r, r, r], c, [0, 0, 0], ico0); }; // a pair of eyes
 
 /** A long-neck (a sauropod), 8 m to the top of its head, nose at +Z. Three meshes: the body and two pairs of legs that swing. */
 function makeLongneck(mat) {
@@ -305,7 +305,7 @@ function makeSnail(mat) {
   blob(b, [0, 0.07, 0.15], [0.04, 0.045, 0.05], body);
   for (const s of [1, -1]) { // the eyes on their stalks
     tube(b, [P(0.02 * s, 0.09, 0.17), P(0.035 * s, 0.17, 0.21)], [0.009, 0.007], () => body, 4);
-    blob(b, [0.035 * s, 0.18, 0.212], [0.015, 0.015, 0.015], eye);
+    blob(b, [0.035 * s, 0.18, 0.212], [0.015, 0.015, 0.015], eye, [0, 0, 0], ico0);
   }
   blob(b, [0, 0.135, -0.04], [0.062, 0.105, 0.11], (v) => (Math.sin(Math.atan2(v.y, v.z) * 2 + Math.hypot(v.y, v.z) * 9) > 0 ? shellA : shellB), [0, 0, 0], ico);
   return new THREE.Mesh(b.build(), mat);
@@ -318,14 +318,14 @@ function makeMammal(mat) {
   blob(b, [0, -0.13, -0.01], [0.085, 0.17, 0.08], fur);
   blob(b, [0, 0.07, 0.03], [0.078, 0.07, 0.086], (v) => (v.z > 0.45 && v.y < 0.25 ? pale : fur), [0, 0, 0], ico);
   blob(b, [0, 0.05, 0.115], [0.03, 0.027, 0.042], pale);
-  blob(b, [0, 0.056, 0.158], [0.014, 0.012, 0.012], pink);
+  blob(b, [0, 0.056, 0.158], [0.014, 0.012, 0.012], pink, [0, 0, 0], ico0);
   for (const s of [1, -1]) {
     blob(b, [0.066 * s, 0.135, 0.0], [0.042, 0.046, 0.012], fur);
-    blob(b, [0.066 * s, 0.135, 0.009], [0.027, 0.03, 0.008], pink);
-    blob(b, [0.036 * s, 0.092, 0.093], [0.015, 0.016, 0.012], eye);
+    blob(b, [0.066 * s, 0.135, 0.009], [0.027, 0.03, 0.008], pink, [0, 0, 0], ico0);
+    blob(b, [0.036 * s, 0.092, 0.093], [0.015, 0.016, 0.012], eye, [0, 0, 0], ico0);
     b.tri(P(0.025 * s, 0.05, 0.13), P(0.14 * s, 0.075, 0.1), P(0.14 * s, 0.065, 0.1), white);
     b.tri(P(0.025 * s, 0.045, 0.13), P(0.14 * s, 0.03, 0.1), P(0.14 * s, 0.02, 0.1), white);
-    blob(b, [0.05 * s, -0.03, 0.075], [0.02, 0.016, 0.026], pink); // paws on the edge
+    blob(b, [0.05 * s, -0.03, 0.075], [0.02, 0.016, 0.026], pink, [0, 0, 0], ico0); // paws on the edge
   }
   return new THREE.Mesh(b.build(), mat);
 }
@@ -402,13 +402,13 @@ const PERCH = {
 
 /** Where the things on the ground stand: deg 0 = right of the park, 90 = straight behind it, 180 = left; out = metres behind the fence. */
 const RIM = [
-  { id: 'lizard', deg: 36, out: 2.0 },
-  { id: 'mammal', deg: 62, out: 2.3 },
-  { id: 'snail', deg: 97, out: 2.1 },
-  { id: 'archaeopteryx', deg: 127, out: 2.5 },
-  { id: 'ammonite', deg: 152, out: 2.0 },
+  { id: 'lizard', deg: 36, out: 2.6 },
+  { id: 'mammal', deg: 62, out: 2.9 },
+  { id: 'snail', deg: 97, out: 2.8 },
+  { id: 'archaeopteryx', deg: 127, out: 3.1 },
+  { id: 'ammonite', deg: 147, out: 2.5 },
 ];
-const TURTLE_OUT = 3.1;
+const TURTLE_OUT = 1.75; // the turtle walks in front of them (and behind the decorations, which reach about a metre out)
 
 // the far hill of the long-necks: a long ridge behind the trees, high enough to show above them
 const RIDGE = { x0: -58, x1: 8, z: -55, w: 13, h: 14 };
@@ -418,7 +418,8 @@ const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along its ba
 const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1, 1) * Math.PI / 2); return ridgeY(x) * k * k - 0.6; };
 const HERD = [{ k: 1, back: 0 }, { k: 0.52, back: 8.5 }, { k: 0.88, back: 17 }]; // size, metres behind the leader
 // the rock of the Pteranodon nest: it stands among the trees and is taller than any of them
-const TOWER = { x: 15, z: -26, h: 15.2 };
+// (to the right, clear of the volcano and the moon; the Pteranodon's loop passes right over it)
+const TOWER = { x: 23, z: -20, h: 15.2 };
 
 export class Sights {
   constructor(game) {
@@ -443,13 +444,13 @@ export class Sights {
     this.bird = add(makeArchaeopteryx(mat), 1.3);
     this.chick = add(makeChick(mat), 1.45);
     this.turtle = add(makeTurtle(mat), 0.95);
-    this.turtleYaw = 0;
+    this.turtleYaw = 0; this.turtleT = 20;
     this.lizard = add(makeLizard(mat), 1.35);
     this.snail = add(makeSnail(mat), 1.25);
     this.mammal = add(makeMammal(mat), 1.5);
     this.mam = { up: 0, t: 5, out: false };
     this.star = add(makeStreak(glow));
-    this.starT = 6; this.starLife = -1; this.starPos = new V3();
+    this.starT = 6; this.starLife = -1; this.starYaw = 0; this.starPitch = 0;
     this.glint = add(makeGlint(glow), 0.3);
     this.rim = RIM.map((r) => ({ ...r, pos: new V3(), seat: new V3(), yaw: 0, on: false, h: 1 }));
     this.spot = Object.fromEntries(this.rim.map((r) => [r.id, r]));
@@ -702,12 +703,12 @@ export class Sights {
       }
     }
 
-    // the turtle plods to and fro behind everything else (at night it stays where it is)
+    // the turtle plods to and fro behind the fence (at night it stays where it is)
     {
       const Tu = this.turtle, on = !(W.theme.snowfall);
       Tu.visible = on;
       if (on) {
-        this.turtleT = (this.turtleT ?? 20) + dt * (1 - smooth((night - 0.3) * 3));
+        this.turtleT += dt * (1 - smooth((night - 0.3) * 3));
         const w = 0.04, tt = this.turtleT, deg = 90 + 42 * Math.sin(tt * w), moving = Math.abs(Math.cos(tt * w));
         this._rimPoint(deg, TURTLE_OUT, Tu.position);
         this._rimPoint(deg + (Math.cos(tt * w) > 0 ? 1 : -1), TURTLE_OUT, this._v);
@@ -793,7 +794,6 @@ export class Sights {
         St.lookAt(cam);
         St.rotateZ(-0.4);
         St.scale.setScalar(1.5 * Math.sin(Math.PI * Math.min(1, u * 1.1)) ** 0.5);
-        this.starPos.copy(St.position);
         this.pos.shootingstar.copy(St.position);
       }
     }
