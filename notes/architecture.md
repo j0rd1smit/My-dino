@@ -543,6 +543,14 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
 
 ## Camera: overview, zoom, close-ups (`src/world/world.js`)
 
+- **How it moves** (#83, December 2026): `update()` follows its target (`camFocus` in a close-up,
+  else the overview) with a critically damped spring (`spring()`, `CAM_W` = 3.6, exact for any
+  `dt`; velocities `_camV` / `_lookV`, zeroed while the binoculars are up). It sets off gently,
+  peaks at about 0.37·w·distance and settles in about 1.3 s without overshooting. The exponential
+  ease before it (`lerp` by `1 - e^(-3.2·dt)`) was at full speed in its first frame: a trick's step
+  back went 6–8 m/s at once, the owner asked for "no shake, not too fast"; measured after: 1.1–3.5
+  m/s. Fingers steering the overview (`snappy`) still get the quick lerp (16/s). Smoke step: "…the
+  camera steps back for it calmly".
 - `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
   It measures with a camera of its own (`world._cam`): the real one may be easing, or looking
   through the binoculars with a narrow lens; the real one only gets the new aspect, and its fov
@@ -836,8 +844,10 @@ bubble and badge in screen pixels first (`_onScreen`: where the head is and how 
 there) and only then puts the sprite into the world at the head's depth (`_put`). A bubble is 1.05 m
 at the head's distance, but at least 56 px and at most 22 % of the screen's short side (a badge:
 0.72 m, 40 px … 13 %); up and to the right of the head, to the left when the head is near the right
-edge (the bubble's canvas is drawn again with its tail on the other side, so it still points at the
-head; it used to be mirrored with `tex.repeat.x = -1`, which mirrored the picture in it too, #82);
+edge (the bubble then shows the picture with its tail on the other side, so it still points at the
+head; it used to be mirrored with `tex.repeat.x = -1`, which mirrored the picture in it too, #82;
+the pictures are drawn once per icon and side and kept, `Fx._bubbleTex`, #79: every bubble used to
+draw and upload a canvas of its own);
 when there is no room above the head (a Brachiosaurus, a close-up) it slides down beside the head. So
 does a badge (#82: a heart sat on a T. rex's eyes in a close-up on a phone held sideways): it slides
 sideways by up to half its size plus 0.4 × the head's length (4.2 px aside per pixel it comes down, so

@@ -235,24 +235,33 @@ export class Fx {
    */
   bubble(actor, icon, time = 3.5) {
     for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2);
-    // side 1: the little tail circles go down to the left (the bubble is right of the head); -1: to the right.
-    // Only the tail moves: mirroring the whole texture mirrored the picture in it too (#82)
-    const paint = (g, s, side) => {
+    const tex = this._bubbleTex(icon, 1);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+    s.renderOrder = 30;
+    this.scene.add(s);
+    const b = { s, actor, age: 0, time, tex, icon, drawn: 1 };
+    this.bubbles.push(b);
+    return b;
+  }
+
+  /**
+   * The picture of a thought bubble with this icon in it, its tail on that side (1: the bubble right of the head,
+   * the tail down to the left; -1: the other way). Drawn once per icon and side and kept (#79: every bubble used
+   * to draw a canvas of its own); the icons are cached canvases too, so there are only so many. Only the tail
+   * moves: mirroring the whole texture mirrored the picture in it too (#82).
+   */
+  _bubbleTex(icon, side) {
+    const key = icon ?? 'none', m = (this._bubbleTexs ??= new Map());
+    let e = m.get(key);
+    if (!e) m.set(key, (e = {}));
+    return (e[side] ??= draw(160, (g, s) => {
       const x = (u) => (side < 0 ? 1 - u : u) * s;
-      g.clearRect(0, 0, s, s);
       g.fillStyle = '#fff'; g.strokeStyle = 'rgba(40,60,90,0.35)'; g.lineWidth = 4;
       g.beginPath(); g.arc(s * 0.5, s * 0.42, s * 0.38, 0, 7); g.fill(); g.stroke();
       g.beginPath(); g.arc(x(0.3), s * 0.86, s * 0.075, 0, 7); g.fill(); g.stroke();
       g.beginPath(); g.arc(x(0.2), s * 0.96, s * 0.035, 0, 7); g.fill(); g.stroke();
       if (icon) g.drawImage(icon, s * 0.22, s * 0.14, s * 0.56, s * 0.56);
-    };
-    const tex = draw(160, (g, s) => paint(g, s, 1));
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
-    s.renderOrder = 30;
-    this.scene.add(s);
-    const b = { s, actor, age: 0, time, tex, paint, drawn: 1 };
-    this.bubbles.push(b);
-    return b;
+    }));
   }
 
   clearBubble(actor) { for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2); }
@@ -319,7 +328,7 @@ export class Fx {
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
       b.age += dt;
-      if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.tex.dispose(); b.s.material.dispose(); this.bubbles.splice(i, 1); continue; }
+      if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.s.material.dispose(); this.bubbles.splice(i, 1); continue; } // (its picture is kept: _bubbleTex)
       const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 6);
       const pop = k * (1 + 0.12 * Math.sin(b.age * 5));
       const at = this._onScreen(b.actor, W, H);
@@ -341,7 +350,7 @@ export class Fx {
       this._put(b.s, x, y, at, W, H);
       b.s.scale.setScalar((S / at.perM) * pop);
       const side = b.side < 0 ? -1 : 1;
-      if (b.drawn !== side) { b.drawn = side; const cv = b.tex.image; b.paint(cv.getContext('2d'), cv.width, side); b.tex.needsUpdate = true; } // (the tail to the other side; the picture stays the right way round)
+      if (b.drawn !== side) { b.drawn = side; b.tex = b.s.material.map = this._bubbleTex(b.icon, side); } // (the tail to the other side; the picture stays the right way round)
     }
   }
 

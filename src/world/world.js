@@ -160,7 +160,7 @@ export class World {
     this.camBase = new V3(0, 5, 14);
     this.camLook = new V3(0, 0.9, 0);
     this.camFocus = null; // {pos, look} temporary close-up
-    this.camPos = new V3(0, 5, 14);
+    this.camPos = new V3(0, 5, 14); this._camV = new V3(); this._lookV = new V3(); // (and how fast they are moving: update())
     this.camLookCur = new V3(0, 0.9, 0);
     this.shake = 0;
     this.zoom = 1; // chosen by the player (pinch / wheel); the overview is 1
@@ -754,6 +754,7 @@ export class World {
     const B = this.binoc, fovT = B ? B.fov : this.baseFov;
     if (Math.abs(this.camera.fov - fovT) > 0.02) { this.camera.fov += (fovT - this.camera.fov) * (1 - Math.exp(-dt * 7)); this.camera.updateProjectionMatrix(); }
     if (B) { // from where the child stands, look where the binoculars point (no idle drift: they magnify every wobble)
+      this._camV.set(0, 0, 0); this._lookV.set(0, 0, 0);
       this.camPos.lerp(this.camBase, 1 - Math.exp(-dt * 4));
       const cp = Math.cos(B.pitch);
       _zl.set(this.camPos.x + Math.sin(B.yaw) * cp * 20, this.camPos.y + Math.sin(B.pitch) * 20, this.camPos.z - Math.cos(B.yaw) * cp * 20);
@@ -766,9 +767,14 @@ export class World {
     let target = this.camFocus;
     if (!target) { this._overview(_zp, _zl); target = _zt; }
     this.snappy = Math.max(0, this.snappy - dt);
-    const k = 1 - Math.exp(-dt * (this.snappy > 0 && !this.camFocus ? 16 : 3.2));
-    this.camPos.lerp(target.pos, k);
-    this.camLookCur.lerp(target.look, k);
+    if (this.snappy > 0 && !this.camFocus) { // fingers steering the overview: it answers at once
+      const k = 1 - Math.exp(-dt * 16);
+      this.camPos.lerp(target.pos, k); this.camLookCur.lerp(target.look, k);
+      this._camV.set(0, 0, 0); this._lookV.set(0, 0, 0);
+    } else { // anything else: a critically damped spring (#83: the old ease set off at full speed, ~6 m/s for a trick's step back)
+      spring(this.camPos, this._camV, target.pos, CAM_W, dt);
+      spring(this.camLookCur, this._lookV, target.look, CAM_W, dt);
+    }
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const sh = this.shake * this.shake * 0.12;
     this.camera.position.set(
@@ -780,5 +786,21 @@ export class World {
   }
 }
 
+/**
+ * How briskly the camera follows (rad/s of a critically damped spring): it starts gently, peaks at about
+ * 0.37·w·distance (a 1.85 m step back: 2.5 m/s, the exponential ease it replaced: 5.9 m/s at once) and
+ * settles in about 1.3 s, without overshooting or wobbling (owner, #83: "as long as it does not shake or
+ * move too fast").
+ */
+const CAM_W = 3.6;
+/** One step of a critically damped spring (exact for any dt, so a long frame cannot make it swing): `x` towards `to`. */
+function spring(x, v, to, w, dt) {
+  const e = Math.exp(-w * dt);
+  for (const c of ['x', 'y', 'z']) {
+    const d = x[c] - to[c], tmp = (v[c] + w * d) * dt;
+    v[c] = (v[c] - w * tmp) * e;
+    x[c] = to[c] + (d + tmp) * e;
+  }
+}
 const _zp = new V3(), _zl = new V3();
 const _zt = { pos: _zp, look: _zl };

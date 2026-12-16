@@ -75,7 +75,7 @@ export const SPECIES = {
       pattern: 'stripes', depth: 0.42,
     },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
-    tricks: ['bow', 'sit'], sit: { pitch: 1.0 }, // (its arms are far too short to give a paw: it bows)
+    tricks: ['bow', 'sit'], sit: { pitch: 1.0 }, bow: 0.7, // (its arms are far too short to give a paw: it bows; a little deeper than the 0.55 a bow gets by default, owner, #83)
     voice: 'roar',
   },
 

@@ -924,3 +924,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   second call; at 8× speed a wish of its own started in between (0 → 1) and the step failed once in
   the #92 run. Wilting never changes the count (checked five times in a row in one call each): the
   step now reads before and after in the same call.
+
+## An exponential ease is fastest in its first frame (#83, December 2026)
+
+`pos.lerp(target, 1 - e^(-k·dt))` looks smooth in a recording, but its speed is greatest the
+moment the target changes: k × distance (3.2/s × 1.85 m = 5.9 m/s for a trick's step back). On a
+big screen that reads as a jolt. A critically damped spring with about the same settling time
+starts from rest and peaks at 0.37 × w × distance, never overshooting (world.js `spring`). Measure
+the camera's own target position (`world.camPos`), not `camera.position`: that has the idle drift
+mixed in. And in a test script, check that the close-up actually opened: `openVisit` quietly
+returns false while a present waits.

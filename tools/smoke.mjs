@@ -223,7 +223,10 @@ await until('game.visit.ball?.phase === "hand"', 30000);
   for (let i = 1; i <= 4; i++) await page.mouse.move(hx - i * 20, hy - i * 90);
 }
 await page.mouse.up();
-check('fetch: a big flick in the close-up throws far, the close-up ends and it runs after the ball', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'));
+// (it sets off a frame or two after the finger lifts: wait for it; checked at once it failed now and then, #89 helper)
+const fetched = 'game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"';
+await page.waitForFunction(fetched, null, { timeout: 5000, polling: 50 }).catch(() => {});
+check('fetch: a big flick in the close-up throws far, the close-up ends and it runs after the ball', await state(fetched), `(${await state('JSON.stringify({ mode: game.mode, sp: game.actors[0].data.sp, st: game.actors[0].state, claimed: !!game.items.balls[0]?.claimedBy, mine: game.items.balls[0]?.claimedBy === game.actors[0], vball: game.visit.ball?.phase ?? null })')})`);
 await state('(window.__fst = [], window.__fsz = new Set(), window.__fsi = setInterval(() => { const s = game.actors[0].state; if (window.__fst.at(-1) !== s) window.__fst.push(s); const b = game.items.balls[0]; if (b) window.__fsz.add(b.mesh.scale.x.toFixed(4)); }, 100), 1)');
 await until('game.items.balls[0] && !game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
 await state('(clearInterval(window.__fsi), 1)');
@@ -285,6 +288,15 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   check('…it calls out loudly, sound waves roll out of its mouth, and the wish is done', await state('window.__calls >= 3 && game.wishes.done === window.__wd + 1'), `(${await state('window.__calls + " waves"')})`);
   await state('(game.fx.calls = window.__c0, 1)');
   check('…a trick takes its time (paw 4.4 s of game time, held long enough to be seen: #83)', await state('new Promise((ok) => { game.visit.trick("paw"); const t0 = game.time; const i = setInterval(() => { if (!game.visit.trickNow) { clearInterval(i); ok(game.time - t0 > 4); } }, 50); setTimeout(() => { clearInterval(i); ok(false); }, 30000); })'));
+  // the camera steps back for a trick, calmly (owner, #83: "as long as it does not shake or move too fast"): a spring
+  // that sets off gently, no faster than 4.5 m/s of game time (the old ease: 6–8 m/s in the first frame) and never back and forth
+  await until('!game.visit.trickNow && game.world._camV.length() < 0.01', 20000);
+  const calm = await state(`new Promise((ok) => { const W = game.world, s = []; let last = null, prev = null, vmax = 0, rev = 0;
+    const tick = () => { const p = W.camPos.clone(), t = game.time;
+      if (last && t > last.t) { const v = p.clone().sub(last.p).divideScalar(t - last.t); vmax = Math.max(vmax, v.length()); if (prev && v.length() > 0.05 && prev.length() > 0.05 && v.dot(prev) < 0) rev++; prev = v; }
+      last = { p, t }; if (game.visit.trickNow || t - t0 < 1) requestAnimationFrame(tick); else ok({ vmax: +vmax.toFixed(2), rev, moved: +p.distanceTo(p0).toFixed(2) }); };
+    const p0 = W.camPos.clone(), t0 = game.time; game.visit.trick("sit"); requestAnimationFrame(tick); })`);
+  check('…and the camera steps back for it calmly: no faster than 4.5 m/s, never back and forth (#83)', calm.vmax > 0.2 && calm.vmax < 4.5 && calm.rev === 0, JSON.stringify(calm));
   // #83: the tricks are big, every species its own. Measured on a model of every species (baby and grown-up) at the
   // trick's peak: the paw goes up more than a leg's length, sitting drops the hips and tips the body up with the head
   // held high; the T. rex bows (tail up, head down), the Ankylosaurus rolls onto its back
@@ -316,10 +328,12 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   check('…a species that rolls over instead: a wish for a paw becomes its own trick, its picture is in the bubble, the play pocket has it (no paw) and it beckons',
     await state('(() => { const a = game.actors[0], w = game.wishes.of(a); return w?.item === "roll" && w.icon === game.icon("roll") && !game.hud.tray.querySelector(".item.play[data-id=paw]") && !!game.hud.tray.querySelector(".item.play.want[data-id=roll]"); })()'),
     `(${await state('JSON.stringify({ w: game.wishes.of(game.actors[0])?.item, row: [...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ") })')})`);
-  await state('(game.visit.tap(1), 1)');
+  // (what counts is that the roll did this wish: another wish done meanwhile also moved the count, and the step failed now and then)
+  await state('(() => { window.__rolled = false; window.__did0 = game.wishes.did; game.wishes.did = function (a, k, i) { const r = window.__did0.call(this, a, k, i); if (k === "trick" && i === "roll" && r) window.__rolled = true; return r; }; game.visit.tap(1); return 1; })()');
   await until('game.visit.trickNow?.kind === "roll"', 10000);
   await until('!game.visit.trickNow', 20000);
-  check('…a tap on its chest rolls it over, and that is the wish done', await state('game.wishes.done === window.__wd + 1'));
+  check('…a tap on its chest rolls it over, and that is the wish done', await state('window.__rolled && game.wishes.done > window.__wd'), `(${await state('JSON.stringify({ rolled: window.__rolled, done: game.wishes.done - window.__wd, wishes: game.wishes.list.map((w) => w.kind + ":" + w.item) })')})`);
+  await state('(game.wishes.did = window.__did0, 1)');
   await state('(game.actors[0].spec = window.__spec, 1)');
 }
 await state('game.hud.closeTray()');
@@ -620,8 +634,11 @@ await until('game.camera.fov < 20');
 const yaw0 = await state('game.world.binoc.yaw');
 // (the furthest it went while sliding: a finger that then rests lets the glass steady on what is near the middle, by design)
 await state('(window.__ymax = game.world.binoc.yaw, window.__yi = setInterval(() => { window.__ymax = Math.max(window.__ymax, game.world.binoc?.yaw ?? -9); }, 10), 1)');
-await page.mouse.move(600, 380); await page.mouse.down(); await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
-check('…a finger slides the view', await state('(clearInterval(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
+const under = await state('(() => { const e = document.elementFromPoint(600, 380); return (e?.id || String(e?.className?.baseVal ?? e?.className ?? e?.tagName)).slice(0, 40); })()');
+await page.mouse.move(600, 380); await page.mouse.down();
+const kinds = await state('JSON.stringify({ ptr: [...game.pointers.values()].map((P) => P.kind ?? "-"), mode: game.mode, rw: game.rewards.active })');
+await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
+check('…a finger slides the view', await state('(clearInterval(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)}; under the finger: ${under}, ${kinds})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
 await page.mouse.up();
 await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
   B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = -1.5; game.lookout.aim = null; game.idle = 0; })()`); // (idle < 0: as if a finger had just steered there – the glass must not pull back to the dinosaur it was holding)
@@ -1279,10 +1296,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
 // a double tap on a dinosaur in the park opens its close-up (#93); one tap is still just a hello
 {
   await until('game.mode === "play" && !game.present && !game.presentFlying && !game.growShow && !game.rewards.active && game.actors.some((a) => !a.asleep && !a.script && !a.frozen)', 60000);
-  const sp = await state('(() => { window.__wo2 = game.wishes.off; game.wishes.off = true; game.hud.closeTray(); const a = game.actors.find((x) => !x.asleep && !x.script && !x.frozen); a.data.ouch = null; a.stop(); a.setState("idle"); a.idleFor = 30; return a.data.sp; })()');
+  // (everybody stands still, and the touch goes where the game's own picking says it reaches that one: another one
+  // in front of it, or its middle on screen falling between its legs, made this step fail now and then, #89 helper)
+  const sp = await state('(() => { window.__wo2 = game.wishes.off; game.wishes.off = true; game.hud.closeTray(); for (const x of game.actors) if (!x.frozen && !x.script) { x.stop(); x.setState(x.asleep ? x.state : "idle"); x.idleFor = 60; } const a = game.actors.find((x) => !x.asleep && !x.script && !x.frozen); a.data.ouch = null; return a.data.sp; })()');
   const who = `game.actors.find((x) => x.data.sp === ${JSON.stringify(sp)})`;
   await page.waitForTimeout(300);
-  const at = await state(`(() => { const p = ${who}.centre().project(game.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; })()`);
+  const at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
+    for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
+    return [x0, y0]; })()`);
   await page.mouse.click(...at); await page.waitForTimeout(700);
   const one = await state('game.mode');
   await page.mouse.click(...at); await page.waitForTimeout(120); await page.mouse.click(...at); await page.waitForTimeout(500);
