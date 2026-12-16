@@ -462,7 +462,7 @@ await until('game.actors.every((a) => !a.asleep)');
 check('the close-up button shows a face after a night', await state('!game.hud.cats.visit.hidden && !!game.hud.cats.visit.querySelector("canvas")'));
 
 // one-on-one: in a close-up the others walk out of the picture and sit down to watch (#43)
-await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => a.growing)', 60000); // (no close-up during a grow-up show)
+await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => a.growing) && game.actors.every((a) => !a.asleep && !a.state.startsWith("wake"))', 60000); // (no close-up during a grow-up show; and all up after the night: one still in bed is not asked to watch, Game.gatherAudience)
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
 // (no wish, ouch or squabble that would give the close-up to the other one, or keep it out of the audience: seen under load)
