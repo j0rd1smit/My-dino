@@ -15,6 +15,8 @@ const HEAD = ['nuzzle', 'giggle', 'achoo', 'roar', 'wave'];
 /** Tricks on a picture in the play row (#46). */
 export const TRICKS = ['paw', 'sit', 'spin'];
 const BODY = ['giggle', 'hop', 'spin', 'cheer'];
+/** Spots the sponge soaps on a clean dinosaur before it shakes itself and the sponge goes back (#72 review). */
+const SOAPS = 4;
 
 export class Visit {
   constructor(game) {
@@ -468,7 +470,9 @@ export class Visit {
    * The sponge from the tray (there once washing has come, muddy or not: #72). It waits in the
    * hand; then every touch, anywhere, or a rub on the dinosaur scrubs one patch of mud off. On a
    * clean dinosaur it soaps a spot: bubbles, a giggle and a happy wiggle, and no star (like the
-   * toothbrush, it is something to do, not a task). A second tap on the sponge puts it away again.
+   * toothbrush, it is something to do, not a task); after a few spots it shakes the foam off and
+   * the sponge goes back, so his touches are strokes again (review of #72: else a cuddle wish could
+   * not be done while he kept touching). A second tap on the sponge puts it away again.
    */
   sponge() {
     const a = this.actor, G = this.game;
@@ -478,7 +482,7 @@ export class Visit {
     const mesh = makeItemMesh('sponge');
     mesh.castShadow = false;
     G.scene.add(mesh);
-    this.wash = { mesh, phase: 'hand', t: 0, idle: 0, i: -1, queued: false, size: Math.min(0.42, Math.max(0.16, a.model.dims.headLen * a.model.scale * 0.6)) };
+    this.wash = { mesh, phase: 'hand', t: 0, idle: 0, i: -1, queued: false, soaps: 0, size: Math.min(0.42, Math.max(0.16, a.model.dims.headLen * a.model.scale * 0.6)) };
     this._hand(mesh.position); mesh.scale.setScalar(0.01);
     this.rubT = 0;
     G.audio.sfx('pop', { gain: 0.6 });
@@ -539,7 +543,7 @@ export class Visit {
         G.audio.sfx('pop', { gain: 0.4 });
         if (a.mud?.on.includes(W.i)) { // a patch of mud: off it comes
           if (!G.mud.scrub(a, W.i)) { this._washed(); return; }
-        } else this._soaped(m.position); // clean already: bubbles and a wiggle (#72)
+        } else if (this._soaped(m.position)) return; // clean already: bubbles and a wiggle (#72); enough: the sponge goes
         W.from = m.position.clone(); W.t = 0;
         if (W.queued) this._goScrub(); else W.phase = 'back';
       }
@@ -561,13 +565,24 @@ export class Visit {
     G.hud.refreshTray();
   }
 
-  /** The sponge on a clean dinosaur (#72): a cloud of soap bubbles, a giggle, a happy wiggle. No star (nothing was asked). */
+  /**
+   * The sponge on a clean dinosaur (#72): a cloud of soap bubbles, a giggle, a happy wiggle. No star
+   * (nothing was asked). After SOAPS spots it shakes itself dry and the sponge goes back (returns true).
+   */
   _soaped(at) {
-    const a = this.actor, G = this.game;
+    const a = this.actor, G = this.game, W = this.wash;
     G.fx.burst('bubble', at, 6, { speed: 0.6, up: 1.1, life: 1.8, size: 0.16 + 0.08 * a.model.scale, sway: 0.5, spread: 0.2, stagger: 0.06 });
     this.soaps = (this.soaps ?? 0) + 1; // (tests)
-    if (!a.emote && Math.random() < 0.6) a.play(Math.random() < 0.5 ? 'giggle' : 'shiver');
     this.lookT = 3;
+    if (++W.soaps >= SOAPS) {
+      this._dropSponge(true);
+      G.fx.burst('bubble', a.centre(), 10, { speed: 0.9, up: 1.2, life: 2, size: 0.18 + 0.1 * a.model.scale, sway: 0.5, spread: 0.5, stagger: 0.05 });
+      a.play('shiver', true); a.play('giggle');
+      G.hud.refreshTray();
+      return true;
+    }
+    if (!a.emote && Math.random() < 0.6) a.play(Math.random() < 0.5 ? 'giggle' : 'shiver');
+    return false;
   }
 
   _dropSponge(puff = true) {

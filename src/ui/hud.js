@@ -565,6 +565,9 @@ export class Hud {
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
   }
 
+  /** Is the hand showing something now? */
+  get pointing() { return !!this.hand?.classList.contains('show'); }
+
   pointAtCat(cat) {
     const b = this.cats[cat];
     if (!b || this.open) return;

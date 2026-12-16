@@ -76,7 +76,7 @@ tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, 
 
 `Game.frame()` → `step(dt)` (timers → pointers → mic → actors → items → reward scene →
 present → world → fx → hud → autosave) → render → adaptive quality. `?fast=N` runs N steps
-per frame (headless tests). dt is clamped to 50 ms.
+per frame (headless tests). dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
 
 ## Game modes
 
@@ -462,7 +462,13 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   back 15–24 % on a landscape tablet in a park of one to three (in a bigger park, and on every
   portrait screen, the width of the paddock decides and nothing changed). A bubble that has
   no room above a head slides down beside it (`Fx.update`, `BUBBLE_TOP`), on the side where
-  the screen has room: that also keeps bubbles out from under the top buttons.
+  the screen has room: that also keeps bubbles out from under the top buttons. While rain
+  clouds hang over the top, the line is lower (`Fx.bubbleTop`, from `fx.cover` that
+  `Weather` sets: the band's bottom edge) and a bubble may slide down up to 4 m instead of
+  1.5; the close-up's corner bubble moves down too. A wish must always be seen (review of #74).
+- **Adaptive quality** (`Game.frame`): 120 frames averaging over 25 ms lower the pixel ratio,
+  then shadows, for the rest of the session. Not measured while a shower is on (the rain is
+  a quarter of a minute of extra drawing; review of #74).
 - The player's zoom sits on top: `world.zoom` (1 = overview) and `world.pan` (ground offset
   of the look point, only non-zero when zoomed in; `_clampPan`). `zoomBy(factor, ground)`
   keeps the pinched spot in place, `panBy`, `panToward` (follow), `resetZoom`.
@@ -710,7 +716,8 @@ saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, b
   day, no reward, no grow show) and once `save.wishes >= 4` and the close-up is open: the first
   after 160–280 s, then every 5–8 min (`EVERY`). The garden also calls `start('thirst')` when
   flowers have drooped 90 s (also only through `_can`). A shower that is running is never
-  paused: it goes on in a close-up, a present, a grow show (owner on #58); bedtime sends it off.
+  paused: it goes on in a close-up, a present, a gift box or hatch scene, a grow show (owner on
+  #58; the lead confirmed the reward scenes after the review of #74); bedtime sends it off.
   Phases: clouds in 3 s (`IN`), rain 15 s (`RAIN`), clouds out 3½ s (`OUT`).
   **The sky (#74).** Until #74 one cloud sprite hung over the back half of the park, sized
   from the overview camera; the owner found it "strange so low … just fill the sky". Now:
@@ -718,13 +725,23 @@ saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, b
     canvas, behind every button, `pointer-events: none`). Two rows (`i.back`, `i.front`), each a
     `repeat-x` background of one seamless canvas tile (`bandTile`: all puffs of a row are one
     path filled with one vertical gradient, painted three times across the tile edge). Height
-    `clamp(96px, 20vmin + 6vh, 230px)`: about 130 px on an upright phone, 100 px sideways, 210 px
-    on a tablet. CSS slides it down (`.on`, 3 s transition) and up; `Weather` drifts the rows
-    sideways with `translateX` every frame (by the tile width measured at `_band(true)`), and
-    hides it in the binoculars (`.look`). A DOM band fills the top on every screen shape, which
-    a 3-D cloud could not: on an upright phone the trees fill the top of the picture;
+    `clamp(60px, 11vmin + 4vh, 150px)`: about 77 px on an upright phone, 60 px sideways, 123 px
+    on a tablet (it was 130 / 100 / 210 px and hid a Brachiosaurus' wish bubble on a tablet:
+    review of #74). `Weather._bandStep` slides it (its own clock, `slide` 0 → 1 in 3 s, not a
+    CSS transition, so it knows where the band is), lifts it by 40% of its height in a close-up
+    (`lift`: only the bellies show, the dinosaur's head and bubble are up there), sets
+    `fx.cover` (its bottom edge, + 6 px, as a part of the screen: thought bubbles stay below)
+    and drifts the rows sideways with `translateX` (wrapping at the tile width, measured again
+    when the window changes size: a turned tablet jumped 75 px). `.on` marks it as coming or
+    there; `.look` hides it in the binoculars. Two composited layers of (screen + 900 px) × the
+    band's height: about 15 MB of layer memory on a 2× tablet, cheap but not free. A DOM band
+    fills the top on every screen shape, which a 3-D cloud could not: on an upright phone the
+    trees fill the top of the picture;
   - **rain over the whole picture**: one `Points` of up to 1300 drops (`DROPS`), `drawRange`
-    as many as the screen is wide (`_fit`: 470 × aspect, at least 500; in a close-up 60% of that, the dinosaur is right there). Every drop falls down
+    as many as the screen is wide (`_fit`: 470 × aspect, at least 500; in a close-up 60% of that, the dinosaur is right there),
+    times `sharp` = (0.8 M / buffer pixels)^0.35 between 0.6 and 1: each drop is blended over
+    the picture, and the review measured the drops at 0.9–1 extra screen of pixels per frame
+    (10–15% of a SwiftShader frame); a 2× tablet now draws 60% of them. Every drop falls down
     its own **column in the camera's view** (`_drop`): a random spot of the picture, chosen
     more often low on the screen (`ny = −1 + 2.05·u³`), stands on the ground where its ray meets
     it (or, sky or too far, at a depth between `near` = 0.35 × and `far` = 1.5 × + 4 m the
@@ -782,7 +799,10 @@ saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, b
   put it away. **On a clean dinosaur** (or a spot that is clean already) a scrub soaps one of
   the `anchors.mud` spots that faces the camera (`Mud.cleanSpot`; `Mud.patchPos` gives a clean
   spot's place from its bone): foam, then `_soaped`: soap bubbles, now and then a giggle or a
-  shake, no star and no growth (nothing was asked; `visit.soaps` counts them for tests).
+  shake, no star and no growth (nothing was asked; `visit.soaps` counts them for tests). After
+  `SOAPS` (4) spots it shakes itself, a big cloud of bubbles, and the sponge goes back to the
+  tray by itself, like the toothbrush ends itself: otherwise every touch stayed a soap while
+  he kept touching, and a cuddle wish could not be done (review of #72).
 - **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
   `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
   picks a flower bed decoration or, with three or more flowers and not on a phone
@@ -800,6 +820,9 @@ saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, b
   The can flies over and pours for 1.4 s, then `water(true)` (bloom, butterflies, `giveStar`).
   `rained()` → `water(false)`: no star. (Until #52 the can was a bar button that went into the
   hand first, `Game.holdCan`; removed with the menu redesign.) The night waters everything.
+  The first two times the hand points at the can every 8 s, but never while the hand is
+  showing something else (`hud.pointing`, a wish's hint): one hint at a time (lead, after the
+  review of #73: thirsty flowers can now come on top of two wishes).
 
 ## The page for parents
 

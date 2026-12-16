@@ -120,8 +120,9 @@ export class Garden {
       // the first times, the hand shows the can
       this.pointT -= dt;
       if (this.pointT < 0 && G.mode === 'play' && (G.save.tips.water ?? 0) < 2) {
-        this.pointT = 8;
-        G.hud.pointAtCat('water');
+        // (one hint at a time: while the hand shows a wish, it waits its turn; lead, review of #73)
+        if (G.hud.pointing) this.pointT = 2;
+        else { this.pointT = 8; G.hud.pointAtCat('water'); }
       }
     } else if (!this.pour) {
       if (this._canStart()) { this.dryT -= dt * this.K; if (this.dryT <= 0) { if (!this.wilt()) this.dryT = 30 / this.K; } }

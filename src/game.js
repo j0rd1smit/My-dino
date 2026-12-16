@@ -1679,15 +1679,20 @@ export class Game {
 
   // ------------------------------------------------------------------ loop
   frame(now) {
-    const raw = Math.min(0.25, (now - this.last) / 1000);
+    // (never below 0: the frame's time can be from before `last` – set at start-up or on coming back
+    // to the tab, after a long task – and one step backwards in time blew the camera up to 1e147,
+    // then NaN for a few seconds; seen in the smoke test, review of #74)
+    const raw = Math.max(0, Math.min(0.25, (now - this.last) / 1000));
     this.last = now;
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
     for (let i = 0; i < this.fast; i++) this.step(dt);
     this.renderer.render(this.scene, this.camera);
 
-    // adaptive quality: keep it smooth on older tablets
-    if (!this.qualityLock && this.started && !document.hidden) {
+    // adaptive quality: keep it smooth on older tablets (not measured in a rain shower: a quarter of a
+    // minute of rain must not make the rest of the day less sharp, review of #74)
+    if (this.weather.shower) { this.frameAcc = 0; this.frameN = 0; }
+    else if (!this.qualityLock && this.started && !document.hidden) {
       this.frameAcc += raw; this.frameN++;
       if (this.frameN >= 120) {
         const avg = this.frameAcc / this.frameN;

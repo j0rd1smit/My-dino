@@ -50,7 +50,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
-| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star) | the mud dries and drops off (about 3 min) |
+| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star, and goes back by itself after four spots) | the mud dries and drops off (about 3 min) |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant (not one of the things asked, #73) | droopy flowers (a bed, or the poop-flower row; on a phone only a bed) and a watering can beside them (#52) | taps the can, or the flowers: they stand up, a star | after 1½ min a shower comes and waters them (no star) |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |

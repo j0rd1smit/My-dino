@@ -130,19 +130,49 @@ export class Weather {
     if (hud?.parentNode) hud.parentNode.insertBefore(el, hud); else document.body.appendChild(el);
     this.band = el;
     this.drift = 0;
+    this.slide = 0; // 0: up out of sight … 1: down (its own clock, not a CSS transition: the thought bubbles must know where it is)
+    this.lift = 0; // 1: a close-up, where the band hangs higher (only its bellies show: the dinosaur's head and bubble are up there)
   }
 
-  /** The cloud band comes down (on) or goes up again (off). */
+  /** The cloud band comes down (on) or goes up again (off): it slides in _bandStep. */
   _band(on) {
     const el = this.band;
     if (!el) return;
-    if (on) {
-      el.hidden = false;
-      el.classList.remove('on');
-      void el.offsetWidth; // (start from above the screen)
-      this.tileW = Math.max(1, el.offsetHeight * TILE_W / TILE_H);
-      el.classList.add('on');
-    } else el.classList.remove('on');
+    if (on) { el.hidden = false; this._measure(); }
+    el.classList.toggle('on', on);
+  }
+
+  /** The band's size (again after a turn of the screen: the sideways scroll wraps at its tile width). */
+  _measure() {
+    this.bandW = innerWidth; this.bandH = innerHeight;
+    this.bandPx = this.band.offsetHeight;
+    this.tileW = Math.max(1, this.bandPx * TILE_W / TILE_H);
+  }
+
+  /**
+   * The band slides down or up, hangs higher in a close-up, and drifts slowly sideways; the
+   * thought bubbles keep below it (Fx.cover: a wish must always be seen, review of #74).
+   */
+  _bandStep(dt, look) {
+    const G = this.game, el = this.band;
+    if (innerWidth !== this.bandW || innerHeight !== this.bandH) this._measure();
+    const on = el.classList.contains('on');
+    this.slide = on ? Math.min(1, this.slide + dt / IN) : Math.max(0, this.slide - dt / IN);
+    this.lift += ((G.mode === 'visit' ? 1 : 0) - this.lift) * Math.min(1, dt * 2);
+    const k = this.slide * this.slide * (3 - 2 * this.slide), up = 1.05 * (1 - k) + 0.4 * this.lift; // (part of its height above the screen's edge)
+    el.style.transform = `translateY(${(-up * 100).toFixed(2)}%)`;
+    G.fx.cover = look ? 0 : Math.max(0, (this.bandPx * (1 - up) + 6) / innerHeight);
+    if (el.classList.contains('look') !== look) el.classList.toggle('look', look);
+    this.drift += dt;
+    el.children[0].style.transform = `translateX(${-((this.drift * 9) % this.tileW)}px)`;
+    el.children[1].style.transform = `translateX(${-((this.drift * 16 + this.tileW * 0.3) % (this.tileW * 0.78))}px)`; // (the front row is 78% as high: so is its tile)
+  }
+
+  /** The band is put away (the shower is over). */
+  _bandOff() {
+    this.band.hidden = true; this.band.classList.remove('on', 'look');
+    this.slide = 0; this.lift = 0;
+    this.game.fx.cover = 0;
   }
 
   /**
@@ -154,7 +184,10 @@ export class Weather {
     const G = this.game, cam = G.camera, D = Math.max(2, cam.position.distanceTo(G.world.camLookCur));
     cam.updateMatrixWorld(); // (_drop reads it; without drawing – the pace bot – nobody else updates it)
     this.near = Math.max(1.4, D * 0.35); this.far = D * 1.5 + 4;
-    this.n = Math.round(Math.min(DROPS, Math.max(500, 470 * cam.aspect)) * (G.mode === 'visit' ? 0.6 : 1)); // (a close-up: lighter, the dinosaur is right there)
+    // (each drop is drawn see-through over the picture: on a big sharp screen that is a lot of
+    // pixels, review of #74, so fewer drops there – about 0.9 of a screen of drops at 1024×768, 0.55 on a 2× tablet)
+    const px = innerWidth * innerHeight * G.renderer.getPixelRatio() ** 2, sharp = Math.min(1, Math.max(0.6, (0.8e6 / px) ** 0.35));
+    this.n = Math.round(Math.min(DROPS, Math.max(500, 470 * cam.aspect)) * sharp * (G.mode === 'visit' ? 0.6 : 1)); // (a close-up: lighter, the dinosaur is right there)
     this.rain.geometry.setDrawRange(0, this.n);
   }
 
@@ -217,17 +250,14 @@ export class Weather {
     } else {
       this.rain.material.opacity = Math.max(0, 0.85 - S.t * 0.9);
       if (S.t >= OUT) {
-        this.rain.visible = false; this.band.hidden = true; this.shower = null;
+        this.rain.visible = false; this._bandOff(); this.shower = null;
         W.gloomTarget = 0;
         return;
       }
     }
-    // the band drifts slowly sideways; through the binoculars there is neither band nor rain (they look far away)
+    // through the binoculars there is neither band nor rain (they look far away)
     const look = G.mode === 'look';
-    if (this.band.classList.contains('look') !== look) this.band.classList.toggle('look', look);
-    this.drift += dt;
-    this.band.children[0].style.transform = `translateX(${-((this.drift * 9) % this.tileW)}px)`;
-    this.band.children[1].style.transform = `translateX(${-((this.drift * 16 + this.tileW * 0.3) % (this.tileW * 0.78))}px)`; // (the front row is 78% as high: so is its tile)
+    this._bandStep(dt, look);
     this.rain.visible = !look;
     if (S.phase !== 'in' || S.t > IN * 0.6) {
       const p = this.rain.geometry.attributes.position, sp = this.speed, cam = G.camera;
@@ -330,7 +360,7 @@ export class Weather {
   /** Everything away at once (a new park, tests). */
   clear() {
     for (const it of [...this.puddles]) this._removePuddle(it);
-    if (this.shower) { this.shower = null; this.rain.visible = false; this.band.hidden = true; this.band.classList.remove('on'); this.game.world.gloomTarget = 0; }
+    if (this.shower) { this.shower = null; this.rain.visible = false; this._bandOff(); this.game.world.gloomTarget = 0; }
   }
 }
 
