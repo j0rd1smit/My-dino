@@ -96,8 +96,10 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   by `BABY_RATE[hatch order]` (1.5, 0.8, 0.6, 0.5 …): the first baby grows fast, later ones slower.
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
-  (run after every star, after the growing-up show, after a reward scene, at start, and when
-  the binoculars, dress-up or a close-up is closed: it only acts in the park) then
+  (run after every star, after the growing-up show, after a reward scene, at start, 3.5 s into
+  the morning, at the first touch after time stood still, and when the binoculars, dress-up or
+  a close-up is closed: it only acts in the park, **never at night** and never while time
+  stands still, #62/#64) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
 - **A favourite thing comes from growing up.** `Favourites.owed()` is a state too: a
@@ -112,6 +114,34 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   due waits until the gift box has been opened, and the other way round.
 - One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
   far meadow" below.
+- **Nothing lands at night** (#62): `_checkMeter` returns at night (a full meter, a nest that
+  is due, an owed favourite thing all wait), `_grow` waits for the day, a present still flying
+  when the moon comes does not land (it stays in `save.pending`), and a present that already
+  stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
+  The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up), `_checkMeter()`
+  after 3.5 s, `_changeOver(true)` after 4.5 s. The moon only yawns (a soft pop) during a
+  growing-up show, a present flying in or a present's scene.
+- **Growing up first, then what it brings**: `_checkMeter` also waits while any actor is
+  `growing` (the show calls it when it ends, so a nest lands beside the proud one), and
+  `_grow` waits while a present is flying. Without this the morning landed the nest 3.5 s in
+  and the show started a moment later around it (review of #62).
+- **Time stands still while nobody plays** (#64). `Game.untouched` counts game seconds since
+  the last real touch (`touched()`: the window's `pointerdown`, a `pointermove` with a button
+  or pressure down (a long stroke, rubbing, a drag), `keydown`, all captured, and a shout into
+  the microphone: any loud sound that trips the shout detector, a TV too, keeps time running); `Game.still` is true after `stillAfter` (`STILL_AFTER` = 60 s,
+  `?still=N`). It is one flag that every progress clock reads, so a later director can own
+  it: `Game.reward` / `Actor.reward` / `giveStar` pay nothing, `_checkMeter` waits, the wish
+  director stops (`dayT`, `sessT`, `gap`, `playT`, so no new wishes and no buttons by the
+  clock), needs do not drop and `poopT` does not run (`Actor._needs`, `canPoop`), `_careStep`
+  starts no squabble or cold, the rain clock and the thirst clock stop (`weather.update`,
+  `garden._canStart`, a thirsty bed does not age), the change-over clock stops, keep's
+  20 s "he did not choose" clock stops, and the reward scene's "nobody tapped, so it goes on by
+  itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
+  things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
+  busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later. A wish completed
+  while still is paid in full (`Game.reward` lets kind `'wish'` through: he did it).
+  `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
+  egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
 
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
@@ -153,6 +183,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   characters) still free; else it stays for this visit only. `storeSave()` that fails asks
   `dropOldestPhoto()` and tries again until the save fits or no photo is left (the dropped ones
   still show this visit). The smoke fills the storage to the brim and proves the save still writes.
+- `sleepy` (optional, no version; only kept while `night`): the id of the dinosaur whose
+  sleepy wish the moon answered; its star is paid when it wakes (#62). The transfer link does
+  not carry it (it is one star).
 - Needs are saved, and `_catchUp()` lowers them a little for the time the game was closed
   (never below 0.25) so the dinosaurs are pleased to see you but never suffer.
 
@@ -185,13 +218,22 @@ file to its `CORE` list) to force a clean switch.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
-  `nosw` (no service worker). `window.game` is exposed for poking from the console.
+  `nosw` (no service worker), `still=N` (seconds without a touch before time stands still,
+  default 60, `0` = never: #64), `change=N` (seconds of play between change-overs of the family,
+  default 300, `0` = only in the morning: #75). The smoke tests run with `still=0&change=0`
+  (their steps poke the game from the console, which is no touch) and switch them on in the
+  steps about them. `window.game` is exposed for poking from the console.
 
 `node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
 (`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and
 at twenty steps a frame, and prints the minutes of play to every milestone plus the longest
 stretch without anything new. About 100 s per 30 played minutes. Run it after changing
-anything in the reward or growth numbers, and put the table in `notes/game-loop.md`.
+anything in the reward or growth numbers, and put the table in `notes/game-loop.md`. Its
+children call `game.touched()` whenever they act (a minute without a touch and time stands
+still, #64); a row says how many seconds time stood still, which should be 0. It cuts the
+play into sessions of five minutes (`SESSION=5`, the default; `SESSION=0` = one long one),
+each opened with `game.newSession()` as after a reload, and counts the hellos and goodbyes
+at the gate (#75).
 
 ## Decorations (`src/world/decor.js`)
 
@@ -694,7 +736,9 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   If that was the wish it returns true and pays (`Game.reward(actor, 'wish', 2 xp, 1 star)`);
   the caller then pays nothing else. Callers: `Actor.pet`, `Visit.rubbing` (cuddle); the end
   of eating in `Actor._behave` and `Visit` (food); ball kick, bubble pop, fetch, bounce (play);
-  `Game.setNight` → `wishes.nightfall()` (sleepy). `wishes.brought(toy)` marks a play wish
+  `Game.setNight` → `wishes.nightfall()` (sleepy: it ends the wish unpaid and writes
+  `save.sleepy = actor.id`; `Actor.wakeUp` → `wishes.woke(actor)` pays it in the morning, and
+  `wishes.morning()` 2.5 s after the sun pays one that never lay down; #62). `wishes.brought(toy)` marks a play wish
   whose toy has come into the park; it is done seven seconds later even if a friend got to
   the ball first. `wishes.quiet(actor)` ends a wish without a reward (it found food on the
   ground). After `ttl` (90 s) a wish ends by itself.
@@ -949,8 +993,27 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   - `callIn(d)` (the album's come-home button, #76): only when `canCallIn(d)` – play or visit mode (closes the close-up), and never at
     night (#54: returns false; the album card yawns);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
-  - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
-    in 90 s of game time).
+  - `_changeOver(all)` runs 4.5 s after the sun button turns night into day (`all`: as many
+    as can come home do, #5), and from `_parkStep` when `changeT` (seconds of play by day, not
+    while time stands still, not in a reward scene) reaches `changeEvery` (`CHANGE_EVERY` =
+    300 s, `?change=N`): then just one comes home (the one out longest) and so one goes. A
+    session (`newSession()`: the constructor's clock, and `visibilitychange` back after
+    `SESSION_GAP` = 30 min hidden) sets `changeT` to `changeEvery − 5`, so it opens with one
+    5 s in; every change-over sets it back to 0. The clock's change-over waits for a calm
+    park: `play`, day, no reward, show or flying present, no choosing (`keep.on`), nobody
+    walking or waiting to come, `leaveHold` run out (the half minute after a moment), no
+    overlay (album, grown-ups' panel), and the park not already too full (#75 and its review).
+    Never more than once in 90 s of game time.
+  - `_leaver` never sends out one that came home less than `HOME_HOLD` = 90 s ago (`a.homeAt`,
+    set when a walk in ends and by `stay`), not even after waiting: before, the comers of one
+    change-over all had the same `since`, and when the longest-in was busy with a wish the
+    tie-break sent out the one that had just said hello (a parade of 4 hellos and 4 goodbyes
+    in 26 s; review of #75).
+  - `stay(a)` (#75): a tap on a walker going out that is still waving or on its way to the gate
+    (`leg <= 1`; `_pickLeaver(ray)` in `_down`, unless a dinosaur in the park is nearer along
+    the ray) puts it back: out of `walkers`, into `actors`, `in = true`, `since = now`,
+    `lastIn` (so the next choosing does not ask it), `leaveHold ≥ 28` (its hearts and name,
+    then about 4 s later the choosing of who goes instead), hearts, a hop, its name said.
 - **He chooses who stays** (`Keep`, `src/dino/keep.js`, #59; the design: game-loop.md, "He
   chooses who stays"). `G.keep.update(dt)` runs every frame from `_parkStep`.
   - `over` = ins − `parkRoom`. Nothing to do when `over <= 0` or `G.autoOut > 0` (the morning

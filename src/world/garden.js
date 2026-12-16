@@ -62,7 +62,7 @@ export class Garden {
 
   _canStart() {
     const G = this.game;
-    return G.started && G.mode === 'play' && !G.night && !G.rewards.active && !G.growShow && (G.save.wishes ?? 0) >= 4
+    return G.started && G.mode === 'play' && !G.night && !G.still && !G.rewards.active && !G.growShow && (G.save.wishes ?? 0) >= 4
       && !G.weather?.shower && (G.wishes.off || G.wishes.asked < G.wishes.max);
   }
 
@@ -114,7 +114,7 @@ export class Garden {
     if (this.thirsty && G.night) this.water(false); // a night's dew: in the morning they are fine
     if (this.thirsty) {
       const S = this.thirsty;
-      if (G.mode === 'play') S.age += dt * this.K;
+      if (G.mode === 'play' && !G.still) S.age += dt * this.K; // (nobody there: the rain does not come for them either)
       // nobody came with the can: the rain does it
       if (S.age > THIRST_TIME && !this.pour && !G.weather?.shower) G.weather?.start('thirst');
       // the first times, the hand shows the can

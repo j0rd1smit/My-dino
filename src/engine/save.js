@@ -87,6 +87,7 @@ export function freshSave() {
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     theme: 'valley',
     night: false,
+    sleepy: null, // the dinosaur (id) whose sleepy wish the moon answered: its star comes in the morning (#62)
     pending: null, // a present that waits in the park: { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
     settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true, poop: true }, // ouch: squabbles and small ouches happen
     t: Date.now(),
@@ -108,6 +109,8 @@ export function sanitize(raw) {
   if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 64)) s.tips[k] = Number(v) || 0;
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
+  // whose sleepy wish was answered with the moon: its star is paid when it wakes up (#62; optional, no version)
+  if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
   s.t = Number(raw.t) || Date.now();
   s.playT = Math.max(0, Number(raw.playT) || 0); // seconds played (buttons also arrive by the clock)
   // how many of the first wishes have been asked; a park that already has its first buttons is past them

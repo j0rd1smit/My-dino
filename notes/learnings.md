@@ -527,3 +527,51 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   close-up button goes to whoever has a wish, an ouch or a squabble first; with the baby wishing,
   the close-up was the baby's and "the other one sits and watches" could never come true. End
   wishes, ouches and squabbles in the step, and log who the game chose when a wait runs out.
+## Night, nobody there, and change-overs (#62, #64, #75; December 2026)
+
+- **A reward that arrives on the wall clock escapes every game-state check made before it.**
+  The sleepy star was paid inside `setNight(true)`; the star's flight is a CSS animation, and
+  0.85 s later its callback ran `_checkMeter` in the dark (a gift box, or a nest when the baby
+  had just grown). Guarding the moment of payment is not enough: the *receiver* of a delayed
+  callback (`_checkMeter`, the present's landing) must check again whether now is a good time.
+- **A rule like "nothing happens at night" needs a list of everything that can happen, and
+  each needs its own answer.** Paying later (the sleepy star), waiting (meter, nest, growing
+  up: they are states, so the morning's `_checkMeter` finds them), not landing (a present in
+  flight stays in `save.pending`), and sleeping along (a present already standing: z z z, as
+  the album cards at night). Write the answers down (game-loop.md, "Night and nobody there").
+- **"Stop the clocks" is one flag read by many, not one clock.** `Game.still` (a minute
+  without a touch) is read by each clock that makes progress, and walking, napping and the
+  camera never look at it. Measure the threshold in game time, not wall time: the pace tool
+  plays 30 minutes in two, and an idle test machine must behave like an idle tablet. That
+  means every test harness that pokes the game from the console is "nobody touching": the
+  smoke tests run with `still=0` and the pace tool's children call `game.touched()` whenever
+  they act (it prints how many seconds time stood still: 0 for all three children).
+- **A test can step the game itself.** `for (…) game.step(0.05)` inside one `page.evaluate`
+  plays four game minutes in about two seconds, the same on every machine, and nothing can
+  happen between the setup and the look. Used for "untouched for four minutes" and for the
+  change-over walks; much faster and steadier than polling at `fast=8`.
+- **Hold the clock the check is not about, from inside the game.** To tap a dinosaur while it
+  waves goodbye (1.5 s of game time, a fifth of a second at test speed), the test wraps
+  `_goOut` so the leaver's `legT` starts at −∞: it waves until tapped. `delete game._goOut`
+  puts the real method back (it lives on the prototype).
+- **A session-start change-over is the same code as the morning one, started by a clock
+  that begins nearly run out** (`newSession()`: `changeT = changeEvery − 5`). No second code path, and the
+  clock's guards (calm park, no choosing) apply to it too. Test flags `still=0&change=0` keep
+  the older smoke sections deterministic; a section that loads a family bigger than the park
+  would otherwise see dinosaurs walk 5 s after every reload.
+- **Running old code more often multiplies its rare bugs** (review). The morning change-over
+  had always let a dinosaur that had just come home be the next to leave (comers share one
+  `since`; when the longest-in was busy, the tie-break chose the newest). Once a day nobody
+  saw it; at every page load it was a parade. When a change makes a path run 10× as often,
+  re-read that path's edge cases, and give a non-morning change-over a smaller size (one).
+- **"Nobody touching" must mean no finger at all**, not "no new finger". Only `pointerdown`
+  counted, so a minute of stroking made time stand still under his hand. Count a pressed
+  `pointermove` too. And a payment for something he did must not depend on the flag: half a
+  payment (the wish counted, no star) is worse than either.
+- **Order is a state question, not a timer question.** "Grow up, then the nest" held at test
+  speed and broke at real speed, because it was two timers racing (`after(3.5)` vs the wake
+  and `_grow`'s retries). The fix is a guard on the state (`_checkMeter` waits while anybody
+  is `growing`), and the smoke step records the order (wrap `_grow`/`_landPresent` and push
+  to a list) instead of checking only the end state.
+- **The first frame's dt can be negative**: the rAF timestamp may be older than the
+  `performance.now()` taken in the constructor; clamp at 0.

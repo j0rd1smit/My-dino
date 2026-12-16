@@ -18,7 +18,7 @@
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
 //   play    the toys in world/items.js and Actor (kick, pop, fetch, bounce)
-//   sleepy  Game.setNight
+//   sleepy  Game.setNight (the moon); its star is paid when it wakes up: Actor.wakeUp → woke (#62)
 //   outfit  Game.wear
 //   place   Decor.add → Favourites.placed (that decoration is put in the park)
 //   teeth   Visit (brushing in the close-up)
@@ -127,6 +127,7 @@ export class Wishes {
     }
     if (!live) return;
     if (G.mode !== 'play') return; // new wishes only come up in the park
+    if (G.still) return; // nobody has touched the screen for a minute: the day, the clocks and new wishes wait for him (#64)
     this.dayT += dt * this.K;
     this.sessT += dt * this.K;
     this.gap -= dt * this.K;
@@ -255,11 +256,53 @@ export class Wishes {
     if (w) this._end(w, false, true);
   }
 
-  /** Night falls: the sleepy one got its wish; everybody else forgets theirs. */
+  /**
+   * Night falls: everybody forgets its wish. The sleepy one got what it asked for, but its star
+   * waits for the morning (#62, owner: "maybe the sleep star should be given after waking up"):
+   * a star that flies to the meter before it is even in its bed brought a gift box or a nest
+   * into the dark. `save.sleepy` remembers who is owed it (a reload at night keeps it).
+   */
   nightfall() {
-    for (const w of [...this.list]) this._end(w, w.kind === 'sleepy', true);
+    for (const w of [...this.list]) {
+      if (w.kind === 'sleepy') this.game.save.sleepy = w.actor.id;
+      this._end(w, false, true);
+    }
     this.dayT = 0; this.slept = false;
     this.gap = rand(12, 20);
+  }
+
+  /** This dinosaur wakes up: if it was the sleepy one, its wish is paid now (hearts, a star, growth). */
+  woke(actor) {
+    const S = this.game.save;
+    if (S.sleepy == null || S.sleepy !== actor.id || this.game.night) return false;
+    S.sleepy = null;
+    this._pay(actor, 'sleepy');
+    return true;
+  }
+
+  /** A little while into the morning: a sleepy one that never lay down (sun right after moon) is paid too; one still in bed when it gets up. */
+  morning() {
+    const G = this.game, S = G.save;
+    if (S.sleepy == null || G.night) return;
+    const a = G.actorById(S.sleepy);
+    if (!a || a.removed) { S.sleepy = null; return; } // (not in the park this morning: a reload on a smaller screen)
+    if (a.asleep || a.state === 'drowsy') { G.after(1, () => this.morning()); return; } // (still in bed: it is paid as it gets up, not over a sleeping head)
+    this.woke(a);
+  }
+
+  /** The child did it: a star and growth for that dinosaur, and it is delighted. */
+  _pay(a, kind) {
+    const G = this.game;
+    this.done++;
+    if (kind === 'cuddle') G._tip('cuddle');
+    G.save.wishes = (G.save.wishes ?? 0) + 1;
+    if (kind === 'food') { const k = (G.save.know ??= {}); k[a.data.sp] = Math.min(99, (k[a.data.sp] ?? 0) + 1); } // (by hand, for a wish: that is knowing)
+    G.fx.stars(a.centre(), 7);
+    if (kind === 'sleepy') G.fx.hearts(a.bubbleAnchor(), 3); // (good morning!)
+    G.audio.sfx('heart');
+    if (!a.asleep && !a.frozen) a.play('cheer');
+    G.reward(a, 'wish', 2, 1);
+    if (kind === 'food') G.speech.say(t('likes', { name: dinoText(a.data.sp).say })); // "oh, it likes that": the two taps were right
   }
 
   _end(w, byChild, silent = false) {
@@ -272,17 +315,8 @@ export class Wishes {
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly
     if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play' || w.kind === 'outfit' || w.kind === 'place') N.fun = 1;
-    if (byChild) {
-      this.done++;
-      if (w.kind === 'cuddle') G._tip('cuddle');
-      G.save.wishes = (G.save.wishes ?? 0) + 1;
-      if (w.kind === 'food') { const k = (G.save.know ??= {}); k[a.data.sp] = Math.min(99, (k[a.data.sp] ?? 0) + 1); } // (by hand, for a wish: that is knowing)
-      G.fx.stars(a.centre(), 7);
-      G.audio.sfx('heart');
-      if (!a.asleep && !a.frozen) a.play('cheer');
-      G.reward(a, 'wish', 2, 1);
-      if (w.kind === 'food') G.speech.say(t('likes', { name: dinoText(a.data.sp).say })); // "oh, it likes that": the two taps were right
-    } else if (!silent && !a.busy && !a.frozen) {
+    if (byChild) this._pay(a, w.kind);
+    else if (!silent && !a.busy && !a.frozen) {
       a.play('peek'); // "oh well" – and off it goes to help itself
     }
     G.hud?.refreshWish?.();
