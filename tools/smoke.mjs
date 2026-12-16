@@ -1341,10 +1341,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
     return [x0, y0]; })()`);
+  // (two fingers on it at once, as a flat hand pats: one pat, not a double tap, #98)
+  const pat = await state(`new Promise((ok) => { const el = game.canvas, [x, y] = ${JSON.stringify(at)}, ev = (type, id) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, isPrimary: id === 21, pointerType: 'touch' }));
+    ev('pointerdown', 21); ev('pointerdown', 22); setTimeout(() => { ev('pointerup', 21); setTimeout(() => { ev('pointerup', 22); setTimeout(() => ok(game.mode), 400); }, 60); }, 120); })`);
+  await page.waitForTimeout(700);
   await page.mouse.click(...at); await page.waitForTimeout(700);
   const one = await state('game.mode');
   await page.mouse.click(...at); await page.waitForTimeout(120); await page.mouse.click(...at); await page.waitForTimeout(500);
-  check('a double tap on a dinosaur opens its close-up; one tap does not', one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ one, mode: await state('game.mode'), sp }));
+  check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp }));
   await state('(game.closeVisit(), game.wishes.off = window.__wo2, 1)');
   await until('game.mode === "play"');
 }

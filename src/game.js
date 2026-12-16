@@ -1785,7 +1785,7 @@ export class Game {
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
     if (this.mode === 'play' && this.hud.open && !this.held) this.hud.foldPocket(); // a touch on the park folds the open pocket (#52)
-    const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0 };
+    const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0, down: performance.now() };
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
@@ -1873,7 +1873,8 @@ export class Game {
     // a second tap on the same dinosaur soon after: its close-up (#93; an extra way in, the door stays; once the door has come)
     const now = performance.now(), last = this._dinoTap;
     this._dinoTap = P.petted ? null : { a, t: now };
-    if (!P.petted && last?.a === a && now - last.t < 450 && this.save.open.visit && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); return; }
+    // (only a finger that went down after the first one lifted: two fingers or a flat hand on it are one pat, not a double tap, #98)
+    if (!P.petted && last?.a === a && now - last.t < 450 && P.down > last.t && this.save.open.visit && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); return; }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }
