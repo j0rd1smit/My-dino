@@ -188,8 +188,9 @@ await until('!game.visit.food && game.actors[0].data.needs.food > 0.5');
 check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > window.__xp'));
 // a picture given during a short animation waits for it and is done right after (#77): the brush during a bite, a trick while the ball flies
 await state('(game.actors[0].data.needs.food = 0.2, game.visit.feed(game.actors[0].spec.likes[0]), 1)');
-await until('game.visit.food?.phase === "bite"', 10000);
-check('a picture during a short animation is remembered, not lost (#77): the toothbrush while it eats', await state('(game.visit.takeBrush(), game.visit.later?.fn === "takeBrush" && !game.visit.brush && game.visit.food?.phase === "bite")'));
+// (the brush is given in the same look that sees the bite: at test speed a bite can be over between two looks)
+await until('game.visit.food?.phase === "bite" && (window.__lb = (game.visit.takeBrush(), game.visit.later?.fn === "takeBrush" && !game.visit.brush), true)', 10000);
+check('a picture during a short animation is remembered, not lost (#77): the toothbrush while it eats', await state('window.__lb'));
 await until('!game.visit.food && !game.visit.later', 10000); // (the bite ends, the next frame takes the brush)
 check('…and done right after the last bite (the bite was not cut off)', await state('!!game.visit.brush && game.actors[0].data.needs.food > 0.5'));
 await state('(game.visit._dropBrush(false), game.hud.openPocket("play"), game.hud._use("catch"), 1)');
