@@ -126,7 +126,7 @@ export class Weather {
   update(dt) {
     const G = this.game, W = G.world, K = this.K;
     // the next shower comes by itself after a while of play (not in a brand-new game's first minutes)
-    if (!this.shower && this._can() && (G.save.wishes ?? 0) >= 4 && G.opened('visit')) {
+    if (!this.shower && this._can() && !G.still && (G.save.wishes ?? 0) >= 4 && G.opened('visit')) { // (still: nobody has touched the screen for a minute, Game.still)
       this.rainT -= dt * K;
       if (this.rainT <= 0) { if (this.start('time')) this.rainT = rand(...EVERY) / K; else this.rainT = 20; }
     }

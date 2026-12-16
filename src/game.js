@@ -49,6 +49,12 @@ const STAR_STEPS = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
  * nest of eggs arrives within the first session or two. After babyhood everybody grows alike.
  */
 const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
+/**
+ * Seconds without a touch after which time stands still (#64, owner: "if I walk away the game
+ * keeps moving: I suddenly have a grown dino and a new egg while I was not there"). The clocks
+ * that make progress stop (see `still`); the park keeps living. `?still=N` sets it, 0 = never (tests).
+ */
+const STILL_AFTER = 60;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -86,6 +92,8 @@ export class Game {
     this.dirty = false;
     this.saveT = 0;
     this.namesSaid = new Set(); // whose name was said this visit: a touch says it only the first time (owner, #37); the banner says it again
+    this.untouched = 0; // seconds since the last touch (only real touches, a shout and a key count: see touched)
+    this.stillAfter = this.params.has('still') ? Math.max(0, Number(this.params.get('still')) || 0) : STILL_AFTER;
 
     // --- settings
     const S = save.settings;
@@ -194,6 +202,21 @@ export class Game {
   after(sec, fn) { this.timers.push({ t: sec, fn }); }
 
   persistSoon() { this.dirty = true; }
+
+  /**
+   * Time stands still: nobody has touched the screen for a minute (#64). Then nothing is earned
+   * (growth, stars), nothing new comes (wishes, piles, squabbles, ouches, thirsty flowers, rain,
+   * change-overs, presents, nests, buttons by the clock) and nobody gets hungrier. The park
+   * keeps living: they wander, sit, nap, a wish runs out, a shower that started finishes.
+   */
+  get still() { return this.stillAfter > 0 && this.untouched > this.stillAfter; }
+
+  /** A real touch (or a shout, or a key): time runs again, and what waited (a full meter) comes. */
+  touched() {
+    const was = this.still;
+    this.untouched = 0;
+    if (was) this.after(1.5, () => this._checkMeter());
+  }
   persist() { this.dirty = false; this.saveT = 0; storeSave(this.save); }
 
   /** Dinos get a bit hungry and lonely while the game was closed – never more than that. */
@@ -229,7 +252,8 @@ export class Game {
     this.speech.prime();
     // browsers differ in which event may start sound: keep nudging the audio context awake
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
-    window.addEventListener('pointerdown', () => { this.idle = 0; }, { passive: true, capture: true });
+    window.addEventListener('pointerdown', () => { this.idle = 0; this.touched(); }, { passive: true, capture: true });
+    window.addEventListener('keydown', () => this.touched(), { passive: true, capture: true }); // (a grown-up at a keyboard)
     // ask the browser not to throw the save away when storage gets tight (the origin is shared with a whole website)
     try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
     this.setMode('play');
@@ -565,6 +589,7 @@ export class Game {
 
   /** Called by actors when the child did something kind for them: growth for that dinosaur, and (stars) a star. */
   reward(actor, kind, xp = 1, stars = 1) {
+    if (this.still) return; // nobody is playing: nobody grows, no star (#64)
     const D = actor.data;
     if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
     D.xp = (D.xp ?? 0) + xp;
@@ -712,7 +737,7 @@ export class Game {
    */
   _checkMeter() {
     // (never at night: a gift box, a nest or a big present wakes the park; a full meter waits for the morning, #62)
-    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night) return;
+    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || this.still) return; // (still: it waits for his next touch, #64)
     if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
@@ -908,7 +933,7 @@ export class Game {
   /** May this dinosaur leave a little pile now? (Never early in a new game, never more than two, grown-ups can switch it off.) */
   canPoop(a) {
     const S = this.save;
-    return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow
+    return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.still && !this.rewards.active && !this.growShow
       && this.items.poops.length < 2 && (S.wishes ?? 0) >= 4
       && (this.wishes.off || this.wishes.asked < this.wishes.max) // a pile is one of the things asked: never more at once
       && !a.busy && !a.frozen && !a.script && !a.data.ouch && !this.keep.holds(a) && ['idle', 'sit'].includes(a.state);
@@ -1035,6 +1060,7 @@ export class Game {
 
   /** Whistle (button) or a shout into the microphone: everybody comes running. */
   callAll(fromMic = false) {
+    if (fromMic) this.touched(); // (a shout is playing too)
     if (this.mode !== 'play' || !this.started) return;
     if (!fromMic) this.audio.sfx('whistle');
     this.hud.pulseCall();
@@ -1087,6 +1113,7 @@ export class Game {
 
   /** A star for something that is not a dinosaur (a far sight found with the binoculars). */
   giveStar(worldPos) {
+    if (this.still) return;
     this.save.stars++;
     const p = _v.copy(worldPos).project(this.camera);
     this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); this._checkMeter(); });
@@ -1315,7 +1342,7 @@ export class Game {
 
   _careStep(dt) {
     if (this.squabble && !this.squabble.update(dt)) this.squabble = null;
-    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.rewards.active || this.growShow || this.keep.on) return; // (#59: not while he chooses who stays)
+    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.still || this.rewards.active || this.growShow || this.keep.on) return; // (#59: not while he chooses who stays; #64: nor while nobody plays)
     this.tiffT -= dt; this.coldT -= dt; this.ouchCool -= dt;
     if (this.tiffT > 0 && this.coldT > 0) return;
     const sore = this.actors.some((a) => a.data.ouch);
@@ -1704,6 +1731,7 @@ export class Game {
   /** Advance the simulation by dt seconds. */
   step(dt) {
     this.time += dt;
+    if (this.started) this.untouched += dt; // (game time: a hidden tab, which does not step, counts nothing)
     this.freeStarT = (this.freeStarT ?? 0) - dt * (this.careK ?? 1);
 
     for (let i = this.timers.length - 1; i >= 0; i--) {

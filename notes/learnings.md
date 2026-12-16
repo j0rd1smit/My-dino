@@ -451,7 +451,7 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
 
-## The night (#62, December 2026)
+## Night and nobody there (#62, #64; December 2026)
 
 - **A reward that arrives on the wall clock escapes every game-state check made before it.**
   The sleepy star was paid inside `setNight(true)`; the star's flight is a CSS animation, and
@@ -463,3 +463,14 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   up: they are states, so the morning's `_checkMeter` finds them), not landing (a present in
   flight stays in `save.pending`), and sleeping along (a present already standing: z z z, as
   the album cards at night). Write the answers down (game-loop.md, "Night and nobody there").
+- **"Stop the clocks" is one flag read by many, not one clock.** `Game.still` (a minute
+  without a touch) is read by each clock that makes progress, and walking, napping and the
+  camera never look at it. Measure the threshold in game time, not wall time: the pace tool
+  plays 30 minutes in two, and an idle test machine must behave like an idle tablet. That
+  means every test harness that pokes the game from the console is "nobody touching": the
+  smoke tests run with `still=0` and the pace tool's children call `game.touched()` whenever
+  they act (it prints how many seconds time stood still: 0 for all three children).
+- **A test can step the game itself.** `for (…) game.step(0.05)` inside one `page.evaluate`
+  plays four game minutes in about two seconds, the same on every machine, and nothing can
+  happen between the setup and the look. Used for "untouched for four minutes"; much faster
+  and steadier than polling at `fast=8`.

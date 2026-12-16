@@ -127,6 +127,7 @@ export class Wishes {
     }
     if (!live) return;
     if (G.mode !== 'play') return; // new wishes only come up in the park
+    if (G.still) return; // nobody has touched the screen for a minute: the day, the clocks and new wishes wait for him (#64)
     this.dayT += dt * this.K;
     this.sessT += dt * this.K;
     this.gap -= dt * this.K;

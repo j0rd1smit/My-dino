@@ -417,7 +417,7 @@ export class RewardScene {
   update(dt) {
     if (!this.active) return;
     const G = this.game;
-    this.t += dt; this.idle += dt;
+    this.t += dt; if (!this.game.still) this.idle += dt; // (nobody there: the eggs and the box wait for him instead of opening themselves, #64)
     const time = G.time;
 
     if (this.nest) {

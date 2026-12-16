@@ -60,6 +60,10 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
   dress-up 7 min, places 10 min). The first gift box holds his own binoculars, the second a
   hat (dress-up), the third a decoration (the places tile). The album comes
   with the second dinosaur. A park from before this change keeps every button.
+- **Time stands still while nobody plays** (#64): after a minute without a touch nothing
+  grows, nothing is earned, no new wish, pile, squabble, thirst or rain, nobody gets hungrier,
+  no button, present or nest arrives. They still wander and nap. The first touch
+  starts it again.
 - Sessions are meant to be **short: up to five minutes**. The day goes on across visits
   (it is saved), so even short sessions reach the evening and the moon; nobody is sleepy in
   the first minute of a visit. Measured pace: see `notes/game-loop.md`, "Pace".

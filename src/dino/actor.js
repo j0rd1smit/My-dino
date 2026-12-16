@@ -156,7 +156,7 @@ export class Actor {
   distTo(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
 
   reward(kind, xp = 1, coolTime = 0) {
-    if ((this.cool[kind] ?? 0) > 0) return false;
+    if ((this.cool[kind] ?? 0) > 0 || this.game.still) return false; // (still: nobody is playing, nothing is earned: Game.still, #64)
     this.cool[kind] = coolTime;
     // Free play (everything with a cool-down) pays a star at most once per FREE_STAR seconds
     // for the whole park; the dinosaur still grows from it. Wishes pay every time, so working
@@ -604,7 +604,7 @@ export class Actor {
 
   _needs(dt) {
     const N = this.data.needs;
-    if (!this.asleep) {
+    if (!this.asleep && !this.game.still) { // (nobody playing: nobody gets hungrier either, #64)
       N.food = Math.max(0, N.food - dt / 300);
       N.fun = Math.max(0, N.fun - dt / 260);
       N.love = Math.max(0, N.love - dt / 380);
@@ -624,7 +624,7 @@ export class Actor {
       return; // one bubble at a time: the ouch comes first
     }
     // … must come out: some time after a meal, a little pile for the child to clean up
-    if (this.poopT > 0 && !this.asleep) {
+    if (this.poopT > 0 && !this.asleep && !G.still) {
       this.poopT -= dt * (G.careK ?? 1);
       if (this.poopT <= 0) {
         if (G.canPoop(this)) this._poop();

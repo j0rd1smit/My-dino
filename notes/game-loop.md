@@ -197,6 +197,26 @@ runs per child, so partly noise. Still inside the targets (second dinosaur in th
 session, something new within about six minutes), but the casual child's margin is gone.
 How often the toothbrush is asked for is one of the owner's questions in #57.
 
+**Re-measured** 16 December 2026 for #62/#64/#75 (the sleepy star paid in the morning, time
+standing still after a minute without a touch, change-overs at the start and every five
+minutes; the children now call `game.touched()` whenever they act). Before → after, same day,
+two runs each:
+
+| | keen | casual | ignoring |
+| --- | --- | --- | --- |
+| first gift box | 0.58–0.59 → 0.57 | 1.07–1.34 → 1.09–1.37 | 1.49–1.56 → 1.35–1.97 |
+| second dinosaur | 2.3–2.4 → 2.4 | 4.1–4.2 → 2.7–2.8 | 3.2–4.7 → 3.8–4.6 |
+| third dinosaur | 8.8–9.2 → 7.7–8.8 | 11.3–16.2 → 9.5–12.3 | 12.5 → 12.2–13.3 |
+| fourth dinosaur | 18.9–20.1 → 17.8–18.4 | 21.1 – later → 23.4–24.7 | 23.7–29.0 → 24.6–25.6 |
+| gift boxes in 30 min | 9 → 9–10 | 6–7 → 7 | 6 → 6 |
+| longest stretch with nothing new | 4.4–5.1 → 4.9–5.5 | 4.7–7.8 → 4.7–6.6 | 4.8–5.5 → 6.7–6.9 |
+| seconds time stood still | – → 0 | – → 0 | – → 0 |
+
+Within the noise of two runs: for a child who plays nothing changed (time never stood still for
+any of the three; the ignoring child taps every 4–8 s). The ignoring child's longest quiet
+stretch came out longer in both runs (6.7–6.9 minutes, mid-game); worth watching in the next
+measurement, it may be noise.
+
 So: the two dinosaurs meet in the first or second short session; each later baby takes
 longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
 gets something new in every 4-minute stretch; a child who ignores every bubble is never
@@ -222,6 +242,17 @@ night: no gift box or nest lands, no growing-up show, no hatch. A full meter, a 
 due and a dinosaur that has grown enough all wait for the sun, and come one after the other
 in the morning. A present already standing in the park sleeps too: it stops sparkling, and a
 tap on it only gets a z z z (like an album card at night, #54); in the morning it opens.
+
+**Time stands still while nobody plays** (#64, owner: "if I walk away the game keeps moving:
+I suddenly have a grown dino and a new egg while I was not there"). After a minute without a
+touch (or a shout), the clocks that make progress stop: nobody grows or earns a star, no new
+wish, pile, squabble, cold, thirsty flower bed or shower starts, nobody gets hungrier, no
+button arrives by the clock, the day does not get later, no present or nest
+lands, the "he did not choose" wait and a present's "open it by itself" wait. The park keeps
+living: they wander, sit, nap, visit their favourite things; a wish he left runs out as
+usual (so the park gets quieter, not busier). The first touch starts it all again, and
+whatever waited (a full meter) comes. A hidden tab already pauses everything. A child who
+plays touches far more often than once a minute, so the pace did not change ("Re-measured" under Pace, above).
 
 ## When things arrive (the release schedule)
 

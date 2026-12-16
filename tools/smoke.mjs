@@ -8,7 +8,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
-const query = `?autostart=1&q=1&fast=8${process.env.SW === '1' ? '' : '&nosw=1'}`;
+// (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
+// console, not with a finger. The step about it switches it on again.)
+const query = `?autostart=1&q=1&fast=8&still=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
 const url = base + '/' + query;
 // a remote site may only be reachable through the machine's proxy; Chromium does not read the environment
 const proxy = /\/\/(localhost|127\.0\.0\.1)/.test(base) ? null : process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -853,6 +855,43 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…the sun: it wakes up and now its star flies (the wish is paid in the morning)', await state('game.save.sleepy === null && game.save.stars > game.starsNeeded'), await state(bed));
   await until('game.actors[0].stage === 1 && !game.growShow && game.present && game.present.kind === "egg" && game.present.prop.landed', 90000);
   check('…and what waited comes in the morning: it grows up, then the nest', await state('game.save.pending?.kind === "egg"'), await state(bed));
+}
+
+// time stands still while nobody plays (#64): after a minute without a touch nothing grows, hatches, arrives or is
+// wished for (the park keeps living: they wander); the first touch starts it all again
+{
+  const all = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true]));
+  const two = { v: 4, open: all, unlocked: ['look'], intro: 9, wishes: 9, flowers: 5, stars: 0, rewards: 0, playT: 900, dayT: 30, settings: { ouch: true, poop: true },
+    dinos: [['trex', 30], ['triceratops', 5]].map(([x, xp], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(two))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  // (game time stepped inside the page: the same on every machine)
+  const advance = (sec) => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) game.step(0.05); return game.time; })()`);
+  await state('(game.stillAfter = 60, game.untouched = 0, 1)'); // (the URL switched it off for the other steps)
+  await advance(30);
+  const early = await state('game.still');
+  await advance(31);
+  check('a minute without a touch: time stands still', !early && await state('game.still'));
+  // every clock that makes progress is due now: a wish, a pile, thirsty flowers, a squabble, a full meter, a ball to kick about
+  const due = `(() => { const G = game, W = G.wishes; for (const w of [...W.list]) W._end(w, false, true); W.gap = 0;
+    if (!window.__counting) { window.__counting = true; for (const [o, f] of [[W, 'start'], [G.items, 'spawnPoop'], [G.garden, 'wilt'], [G, 'startSquabble']]) { const g = o[f].bind(o); o[f] = (...x) => { const r = g(...x); if (r) window.__made = (window.__made ?? 0) + 1; return r; }; } }
+    window.__made = 0; for (const a of G.actors) { a.wishAt = -1e9; a.poopT = 1; a.poopTries = 0; } G.garden.dryT = 1; G.tiffT = 1; G.coldT = 1; G.ouchCool = 0;
+    G.save.stars = G.starsNeeded; G._checkMeter(); if (!G.items.balls?.length) G.items.spawnBall(); return 1; })()`;
+  const snap = 'JSON.stringify({ xp: game.save.dinos.map((d) => +d.xp.toFixed(3)), stars: game.save.stars, rewards: game.save.rewards, pending: game.save.pending, present: !!game.present || !!game.presentFlying, dinos: game.save.dinos.length, made: window.__made, piles: game.items.poops.length, playT: Math.round(game.save.playT), dayT: Math.round(game.save.dayT), food: game.actors.map((a) => +a.data.needs.food.toFixed(3)), ouch: game.actors.filter((a) => a.data.ouch).length, show: !!game.growShow, arrivals: game.arrivals.length })';
+  await state(due);
+  const s0 = await state(snap), p0 = await state('game.actors.map((a) => [a.pos.x, a.pos.z])');
+  await advance(240);
+  const s1 = await state(snap), moved = await state(`game.actors.some((a, i) => Math.hypot(a.pos.x - ${JSON.stringify(p0)}[i][0], a.pos.z - ${JSON.stringify(p0)}[i][1]) > 0.5)`);
+  check('…four minutes later nothing grew, hatched, arrived or was wished for, nobody got hungrier', s0 === s1 && await state('game.still'), `(${s0} → ${s1})`);
+  check('…and the park kept living: they wandered about', moved);
+  // one real touch, on the lawn
+  const lawn = await state('(() => { for (const [x, y] of [[512, 430], [400, 470], [620, 470], [512, 520]]) { const r = game._ray(x, y); if (!game._pickActor(r) && !game.items.pick(r) && !game.decor.pick(r) && game._ground(r)) return [x, y]; } return [512, 430]; })()');
+  await page.mouse.click(...lawn);
+  await state(due);
+  await advance(20);
+  check('…one touch and it runs again: a wish, the clocks, and the full meter turns into a present', await state('!game.still && window.__made > 0 && (game.presentFlying || !!game.present) && Math.round(game.save.playT) > JSON.parse(' + JSON.stringify(s1) + ').playT'), await state(snap));
 }
 
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game

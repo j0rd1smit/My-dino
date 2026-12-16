@@ -109,7 +109,7 @@ export class Keep {
       else if (!left.length) this.end(); // (all of them got cared for: the old rule finds somebody, Game._parkStep)
       return;
     }
-    this.t += dt; // (play time: _live holds it under the album and the grown-ups' panel)
+    if (!G.still) this.t += dt; // (play time: _live holds it under the album and the grown-ups' panel; nobody touching, #64: it waits for him)
     if (this.t >= KEEP_WAIT && (G.leaveHold ?? 0) <= 0 && this._calm()) { // he did not choose: the longest-in goes, as before #59
       const a = left.filter((x) => this._may(x) && !this._touched(x)).sort(longestIn)[0];
       if (a) { this._send(a); this.t = 0; }

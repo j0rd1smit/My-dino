@@ -96,8 +96,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
   (run after every star, after the growing-up show, after a reward scene, at start, 3.5 s into
-  the morning, and when the binoculars, dress-up or a close-up is closed: it only acts in the
-  park, **never at night**, #62) then
+  the morning, at the first touch after time stood still, and when the binoculars, dress-up or
+  a close-up is closed: it only acts in the park, **never at night** and never while time
+  stands still, #62/#64) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
 - **A favourite thing comes from growing up.** `Favourites.owed()` is a state too: a
@@ -117,6 +118,19 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   when the moon comes does not land (it stays in `save.pending`), and a present that already
   stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
   The sun: `wishes.morning()` after 2.5 s, `_checkMeter()` after 3.5 s, `_changeOver()` after 4.5 s.
+- **Time stands still while nobody plays** (#64). `Game.untouched` counts game seconds since
+  the last real touch (`touched()`: the window's `pointerdown` and `keydown`, captured, and a
+  shout into the microphone); `Game.still` is true after `stillAfter` (`STILL_AFTER` = 60 s,
+  `?still=N`). It is one flag that every progress clock reads, so a later director can own
+  it: `Game.reward` / `Actor.reward` / `giveStar` pay nothing, `_checkMeter` waits, the wish
+  director stops (`dayT`, `sessT`, `gap`, `playT`, so no new wishes and no buttons by the
+  clock), needs do not drop and `poopT` does not run (`Actor._needs`, `canPoop`), `_careStep`
+  starts no squabble or cold, the rain clock and the thirst clock stop (`weather.update`,
+  `garden._canStart`, a thirsty bed does not age), keep's
+  20 s "he did not choose" clock stops, and the reward scene's "nobody tapped, so it goes on by
+  itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
+  things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
+  busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later.
 
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
@@ -178,13 +192,17 @@ file to its `CORE` list) to force a clean switch.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
-  `nosw` (no service worker). `window.game` is exposed for poking from the console.
+  `nosw` (no service worker), `still=N` (seconds without a touch before time stands still,
+  default 60, `0` = never: #64). The smoke tests run with `still=0` (their steps poke the game
+  from the console, which is no touch) and switch it on in the step about it. `window.game` is exposed for poking from the console.
 
 `node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
 (`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and
 at twenty steps a frame, and prints the minutes of play to every milestone plus the longest
 stretch without anything new. About 100 s per 30 played minutes. Run it after changing
-anything in the reward or growth numbers, and put the table in `notes/game-loop.md`.
+anything in the reward or growth numbers, and put the table in `notes/game-loop.md`. Its
+children call `game.touched()` whenever they act (a minute without a touch and time stands
+still, #64); the last row says how many seconds time stood still, which should be 0.
 
 ## Decorations (`src/world/decor.js`)
 
