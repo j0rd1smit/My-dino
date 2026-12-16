@@ -417,7 +417,9 @@ export class RewardScene {
   update(dt) {
     if (!this.active) return;
     const G = this.game;
-    this.t += dt; if (!this.game.still) this.idle += dt; // (nobody there: the eggs and the box wait for him instead of opening themselves, #64)
+    // (the eggs and the box only go on by themselves while he is there: a touch in the last 20 s. One tap on a nest
+    // and walking away is not a hatch without him; #64 and its review)
+    this.t += dt; if (!this.game.noTouchFor(20)) this.idle += dt;
     const time = G.time;
 
     if (this.nest) {

@@ -217,6 +217,28 @@ any of the three; the ignoring child taps every 4–8 s). The ignoring child's l
 stretch came out longer in both runs (6.7–6.9 minutes, mid-game); worth watching in the next
 measurement, it may be noise.
 
+**Re-measured after the review**, same day, now in sessions of five minutes (`SESSION=5`, each
+opening with its change-over), two runs each; before = the branch before the review fixes
+(whole-park change-overs, no "came home" hold), after = one-dinosaur change-overs, the 90 s
+hold, growing up before the nest, the hatch that waits for a touch:
+
+| tablet (park of 4) | keen | casual | ignoring |
+| --- | --- | --- | --- |
+| second dinosaur | 2.9–3.0 → 2.5–2.6 | 2.9–4.4 → 2.8–4.5 | 4.0–4.2 → 4.2–4.8 |
+| third dinosaur | 11.0–13.1 → 8.9–9.6 | 11.8–14.5 → 9.8–11.2 | 11.2–14.6 → 14.7–14.8 |
+| fourth dinosaur | 23.9–24.4 → 19.6–20.4 | 24.1–26.6 → 22.3–27.2 | 22.9–25.8 → 26.1–28.1 |
+| longest stretch with nothing new | 3.7–4.3 → 4.1–4.8 | 4.6–5.2 → 4.7–5.1 | 6.4–6.6 → 4.8–7.0 |
+
+| phone (park of 3, `ROOM=3`) | keen | casual | ignoring |
+| --- | --- | --- | --- |
+| fourth dinosaur (park full) | 18.5–21.4 → 17.1–18.0 | 20.2 → 24.6 – later | 26.1–28.1 → 27.0 – later |
+| hellos / goodbyes at the gate in 30 min | 3–5 / 4–5 → 4–5 / 5–7 | 2–3 / 2–4 → 0–2 / 0–3 | 1 / 1–2 → 0 / 0–1 |
+
+Within the noise of two runs. Time never stood still for any child. A family stays at most
+the park's size for the first 20 minutes or so, so session change-overs only start to move
+dinosaurs late in these runs; the parade the review found (a complete family of 8) is outside
+them (a smoke step and the review's script cover it: one hello and one goodbye now).
+
 So: the two dinosaurs meet in the first or second short session; each later baby takes
 longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
 gets something new in every 4-minute stretch; a child who ignores every bubble is never
@@ -240,7 +262,8 @@ the sleep star should be given after waking up"). The moon answers a sleepy wish
 the star flying to the meter are its "good morning". Nothing that wakes the park happens at
 night: no gift box or nest lands, no growing-up show, no hatch. A full meter, a nest that is
 due and a dinosaur that has grown enough all wait for the sun, and come one after the other
-in the morning. A present already standing in the park sleeps too: it stops sparkling, and a
+in the morning: first it wakes and its star flies, then it grows up, then the nest or present
+lands (beside it). The moon waits too: during a growing-up show it only yawns. A present already standing in the park sleeps too: it stops sparkling, and a
 tap on it only gets a z z z (like an album card at night, #54); in the morning it opens.
 
 **Time stands still while nobody plays** (#64, owner: "if I walk away the game keeps moving:
@@ -248,10 +271,14 @@ I suddenly have a grown dino and a new egg while I was not there"). After a minu
 touch (or a shout), the clocks that make progress stop: nobody grows or earns a star, no new
 wish, pile, squabble, cold, thirsty flower bed or shower starts, nobody gets hungrier, no
 button arrives by the clock, the day does not get later, no change-over, no present or nest
-lands, the "he did not choose" wait and a present's "open it by itself" wait. The park keeps
+lands, the "he did not choose" wait. The park keeps
 living: they wander, sit, nap, visit their favourite things; a wish he left runs out as
 usual (so the park gets quieter, not busier). The first touch starts it all again, and
-whatever waited (a full meter) comes. A hidden tab already pauses everything. A child who
+whatever waited (a full meter) comes. A finger that stays down and moves (a long stroke,
+rubbing, a drag) is playing too. A wish he completed is paid in full even then. A present's
+scene goes on by itself (an egg chosen, a crack) only while he touched in the last 20 s: one
+tap on a nest and walking away is not a hatch without him (lead's decision after the
+review). A hidden tab already pauses everything. A child who
 plays touches far more often than once a minute, so the pace did not change ("Re-measured" under Pace, above).
 
 ## When things arrive (the release schedule)
@@ -293,8 +320,8 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 - The newest baby is always in the park.
 - When there is one too many because of him (a hatch, a call-in), **he chooses who stays**
   (#59, below); if he does not, the one who has been in longest waves and walks out through
-  a gate at the side. In the morning, at the start of a session and after five minutes of
-  play the family changes over by itself (#75).
+  a gate at the side. In the morning the family changes over by itself; at the start of a
+  session and after five minutes of play one comes home and one goes (#75).
 - A tap on one that is waving goodbye (or still on its way to the gate) keeps it (#75).
 - The album shows who is home; a tap on somebody who is out calls it in (and he chooses who
   goes out).
@@ -370,11 +397,17 @@ How it plays (decisions the issue left open, each easy to turn back):
   minutes and at the start of the game might be wise"). The same change-over, 5 s into a
   session (before the first wish, after the gathering at the front) and again after
   `CHANGE_EVERY` = 5 minutes of play by day; any change-over (the morning too) starts those
-  five minutes again. Why five: a session is three to five minutes (owner), so a session
+  five minutes again. These two swap **one** dinosaur: the one out longest comes home and one
+  goes out (lead, after the review: a whole-park swap at every page load was 4 hellos and 4
+  goodbyes in the first half minute, close to a nag, and the first thing he saw). The morning
+  still swaps as many as it can. A session is a page load, or coming back to the tab after
+  half an hour or more away (owner's decision via the lead). Nobody who came home less than
+  a minute and a half ago is sent out again, by any change-over. Why five: a session is three to five minutes (owner), so a session
   normally has exactly one, at its start, and only a long one has a second; more often and
   the goodbyes become the thing he watches. Only time that counts as play: not at night, not
   while time stands still, not in a present's scene. The clock's change-over waits for a calm
-  park (no choosing, nobody walking, no present on its way).
+  park (no choosing, nobody walking, no present on its way, not in the half minute after a
+  moment, not under the album or the grown-ups' panel, not when the park is too full anyway).
 - **A tap on one waving goodbye keeps it** (#75; owner on #56: "fix it"). It works as long as
   it waves or walks to the gate (not once it is through): it turns round, hops, hearts, its
   name is said (his answer, as with a keep). The park is one too many again, so after a beat

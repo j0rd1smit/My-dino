@@ -358,7 +358,9 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
           if (x < 20 || x > innerWidth - 20 || y < 70 || y > innerHeight - 150) continue;
           const ray = game._ray(x, y);
           if (game.items.pick(ray) || (game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81) || game._pickActor(ray)) continue;
-          if (game.decor.pick(ray) === it) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 4; } return [x, y, it.u, it.v]; } // (and nobody walks in front of it before the touch lands)
+          // (any nest away from the middle that the game gives this touch to: two nests can overlap so that each one's middle picks the other)
+          const pk = game.decor.pick(ray);
+          if (pk?.id === 'nest' && Math.hypot(pk.u, pk.v) > 0.7) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 4; } return [x, y, pk.u, pk.v]; } // (and nobody walks in front of it before the touch lands)
         }
         return null; })()`);
       if (hit) return hit;
@@ -851,11 +853,16 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(() => { game.save.stars = game.starsNeeded; game._checkMeter(); const a = game.actors[0]; game.reward(a, "test", 1, 0); window.__t0 = game.time; })()');
   await until('game.time - window.__t0 > 8');
   check('…at night nothing lands: no present for a full meter, no growing-up show, and still no star for the wish', await state('game.night && !game.present && !game.presentFlying && game.save.pending === null && !game.growShow && game.actors[0].stage === 0 && game.actors[0].growing && game.save.stars === game.starsNeeded && game.save.wishes === window.__w && game.actors[0].asleep'), await state(bed));
+  // (the order in the morning: the growing-up show first, then the nest; and the moon only yawns during the show)
+  await state(`(() => { window.__order = []; const g = game._grow.bind(game), l = game._landPresent.bind(game);
+    game._grow = (a) => { const was = !!game.growShow; g(a); if (!was && game.growShow) { game.setNight(true); window.__order.push(game.night ? 'grow+night' : 'grow'); } };
+    game._landPresent = (...x) => { window.__order.push(game.growShow || game.actors.some((a) => a.growing) ? 'land during the growing' : 'land'); return l(...x); }; return 1; })()`);
   await page.mouse.click(...await xy('game.hud.cats.sleep'));
   await until('!game.night && game.save.wishes === window.__w + 1', 30000);
   check('…the sun: it wakes up and now its star flies (the wish is paid in the morning)', await state('game.save.sleepy === null && game.save.stars > game.starsNeeded'), await state(bed));
   await until('game.actors[0].stage === 1 && !game.growShow && game.present && game.present.kind === "egg" && game.present.prop.landed', 90000);
-  check('…and what waited comes in the morning: it grows up, then the nest', await state('game.save.pending?.kind === "egg"'), await state(bed));
+  check('…and what waited comes in the morning, one after the other: it grows up (the moon yawns meanwhile), then the nest', await state('game.save.pending?.kind === "egg" && window.__order.join() === "grow,land"'), `${await state('window.__order.join()')} ${await state(bed)}`);
+  await state('(delete game._grow, delete game._landPresent, 1)');
 }
 
 // time stands still while nobody plays (#64): after a minute without a touch nothing grows, hatches, arrives or is
@@ -893,6 +900,11 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state(due);
   await advance(20);
   check('…one touch and it runs again: a wish, the clocks, and the full meter turns into a present', await state('!game.still && window.__made > 0 && (game.presentFlying || !!game.present) && Math.round(game.save.playT) > JSON.parse(' + JSON.stringify(s1) + ').playT'), await state(snap));
+  // a finger that does not lift (a long stroke, rubbing, a drag) is playing too
+  await page.mouse.move(...lawn); await page.mouse.down();
+  for (let i = 0; i < 4; i++) { await advance(20); await page.mouse.move(lawn[0] + (i % 2 ? 12 : -12), lawn[1] + 4); }
+  check('…a finger that stays down and moves for 80 s: time keeps running', !await state('game.still'), `(${await state('Math.round(game.untouched)')} s since the last touch)`);
+  await page.mouse.up();
 }
 
 // the family changes over at the start of a session and after a while of play, not only in the morning (#75);
@@ -912,12 +924,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // (the walks, the holds and the "he did not choose" wait are game time: stepped inside the page, the same on every machine)
   const settle = (js, sec) => state(`(() => { for (let i = 0; i < ${sec} * 20 && !(${js}); i++) game.step(0.05); return ${js}; })()`);
   await settle(`game.changedAt !== undefined && ${settled}`, 120);
-  check('a new session starts with a change-over: the two that were out are home', await state('["stegosaurus", "ankylosaurus"].every((s) => game.actors.some((a) => a.data.sp === s)) && game.actors.some((a) => a.data.sp === "velociraptor")'), await state(fam));
+  check('a new session starts with a change-over, of one: the one out longest is home, the one in longest went out', await state('game.actors.some((a) => a.data.sp === "stegosaurus") && game.save.dinos.filter((d) => !d.in).map((d) => d.sp).sort().join() === "ankylosaurus,trex" && game.actors.some((a) => a.data.sp === "velociraptor")'), await state(fam));
+  await settle('false', 40);
+  check('…and the one that just came home does not go straight out again', await state('game.actors.some((a) => a.data.sp === "stegosaurus") && !game.walkers.length'), await state(fam));
   const outs = await state('game.save.dinos.filter((d) => !d.in).map((d) => d.sp)');
   // after CHANGE_EVERY of play the next one: the one that goes first waves, and he taps it
   await state('(() => { const g = game._goOut.bind(game); game._goOut = (a) => { g(a); a.legT = -1e9; window.__bye = a; }; window.__bye = null; game.changedAt = -1e9; game.changeT = game.changeEvery - 1; })()'); // (it keeps waving until the test has tapped it)
   await until('window.__bye', 60000);
-  check('…and after a while of play another change-over: the ones out longest come home, one waves goodbye', await state(`${JSON.stringify(outs)}.every((s) => game.save.dinos.find((d) => d.sp === s).in)`), await state(fam));
+  check('…and after a while of play another change-over: the one out longest comes home, one waves goodbye (not the one that came home a minute ago)', await state(`game.save.dinos.find((d) => d.sp === ${JSON.stringify(outs.includes('ankylosaurus') ? 'ankylosaurus' : outs[0])}).in && window.__bye.data.sp !== "stegosaurus"`), await state(fam));
   let stayed = false;
   for (let i = 0; i < 15 && !stayed; i++) {
     const at = await state(`(() => { const a = window.__bye; for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, 12], [0, -28]]) { const p = a.centre().project(game.camera), x = (p.x + 1) / 2 * innerWidth + dx, y = (1 - p.y) / 2 * innerHeight + dy; if (game._pickLeaver(game._ray(x, y)) === a) return [x, y]; } return null; })()`);

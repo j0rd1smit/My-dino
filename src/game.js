@@ -61,6 +61,10 @@ const STILL_AFTER = 60;
  * minutes: it opens with a change-over, and only a long one has a second. The morning is one too.
  */
 const CHANGE_EVERY = 300;
+/** Minutes a tab must have been hidden for its return to be a new session (with its change-over; owner, December 2026). */
+const SESSION_GAP = 30 * 60; // (seconds)
+/** Seconds of game time after coming home before a dinosaur may be sent out again ("hello" and "bye bye" never in one breath). */
+const HOME_HOLD = 90;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -195,7 +199,10 @@ export class Game {
     window.visualViewport?.addEventListener('resize', () => this.resize()); // address bar sliding in or out
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.persist(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
+      if (document.hidden) { this.persist(); this.audio.suspend(); this.speech.stop(); this.hiddenAt = Date.now(); } else {
+        if (this.started) this.audio.resume(); this.last = performance.now();
+        if (Date.now() - (this.hiddenAt ?? Date.now()) >= SESSION_GAP * 1000) this.newSession(); // (back after a long while: a new session, #75)
+      }
     });
     window.addEventListener('pagehide', () => this.persist());
 
@@ -218,7 +225,20 @@ export class Game {
    * change-overs, presents, nests, buttons by the clock) and nobody gets hungrier. The park
    * keeps living: they wander, sit, nap, a wish runs out, a shower that started finishes.
    */
-  get still() { return this.stillAfter > 0 && this.untouched > this.stillAfter; }
+  get still() { return this.noTouchFor(this.stillAfter); }
+
+  /** Has nobody touched the screen for this many seconds (game time)? Never with `?still=0` (the tests). */
+  noTouchFor(sec) { return this.stillAfter > 0 && this.untouched > sec; }
+
+  /**
+   * A new session (#75): the page is opened, or the tab comes back after SESSION_GAP hidden. The
+   * family changes over 5 s in (one comes home, one goes out: _changeOver).
+   */
+  newSession() {
+    if (!Number.isFinite(this.changeEvery)) return;
+    this.changeT = Math.max(this.changeT, this.changeEvery - 5);
+    this.changedAt = -1e9; // (a hidden tab does not step: the "not twice in 90 s" of the last session does not hold)
+  }
 
   /** A real touch (or a shout, or a key): time runs again, and what waited (a full meter) comes. */
   touched() {
@@ -263,6 +283,8 @@ export class Game {
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
     window.addEventListener('pointerdown', () => { this.idle = 0; this.touched(); }, { passive: true, capture: true });
     window.addEventListener('keydown', () => this.touched(), { passive: true, capture: true }); // (a grown-up at a keyboard)
+    // a finger that does not lift (a long stroke, rubbing, a drag) is playing too (review of #64)
+    window.addEventListener('pointermove', (e) => { if (e.buttons || e.pressure > 0) this.touched(); }, { passive: true, capture: true });
     // ask the browser not to throw the save away when storage gets tight (the origin is shared with a whole website)
     try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
     this.setMode('play');
@@ -416,7 +438,8 @@ export class Game {
     const pin = this._pinned();
     const touched = new Set([...this.pointers.values()].map((P) => P.actor).filter(Boolean));
     // never the one under his finger or being stroked (the one he chose: only after waiting)
-    const list = this.actors.filter((a) => a.data !== pin && !a.removed && !a.frozen && !a.script && !a.growing && !touched.has(a) && a.state !== 'pet')
+    // … and never one that came home less than HOME_HOLD ago: it said hello, it does not say goodbye (review of #75)
+    const list = this.actors.filter((a) => a.data !== pin && !a.removed && !a.frozen && !a.script && !a.growing && !touched.has(a) && a.state !== 'pet' && !(this.time - (a.homeAt ?? -1e9) < HOME_HOLD))
       .sort((a, b) => (a.data.since ?? 0) - (b.data.since ?? 0) || b.id - a.id); // (ties: the newer one goes, as in _fitPark: his first dinosaurs stay)
     // never in the middle of something he is doing for it: a wish, an ouch, food on its way to it
     const caredFor = (a) => this.wishes.of(a) || a.data.ouch || this.items.foods.some((f) => f.forActor === a);
@@ -503,6 +526,7 @@ export class Game {
       }
     } else { // home: one of the family again
       a.walk = null; a.frozen = false; a.run = false;
+      a.homeAt = this.time; // (not sent out again for a while: _leaver)
       this.actors.push(a);
       if (a.data === this.lastIn) this.leaveHold = Math.max(this.leaveHold ?? 0, 30); // (called home: its "hello" first; the others ask who stays about 6 s later, #59 review)
       if (this.beds.on) this.beds.layout(); // (home at night: its bed pops up)
@@ -541,14 +565,15 @@ export class Game {
 
   /**
    * The family changes over: whoever has been out longest comes home; the director sends the
-   * others out. In the morning, 5 s into a session and after CHANGE_EVERY of play (#75).
+   * others out. In the morning (`all`: as many as can, #5), and 5 s into a session and after
+   * CHANGE_EVERY of play (#75: just one comes home and one goes, not a parade; review of #75).
    */
-  _changeOver() {
+  _changeOver(all = false) {
     if (this.night || this.time - (this.changedAt ?? -1e9) < 90) return; // (sun, moon, sun: one change-over, not a parade)
     this.changedAt = this.time; this.changeT = 0;
     const S = this.save, pin = this._pinned(), room = this.parkRoom;
     const ins = S.dinos.filter((d) => d.in), outs = S.dinos.filter((d) => !d.in && !this.walkers.some((w) => w.data === d)).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id - b.id);
-    const n = Math.min(outs.length, ins.filter((d) => d !== pin).length + Math.max(0, room - ins.length));
+    const n = Math.min(all ? Infinity : 1, outs.length, ins.filter((d) => d !== pin).length + Math.max(0, room - ins.length));
     const now = Date.now();
     for (const d of outs.slice(0, n)) { d.in = true; d.since = now; this.comers.push(d); }
     this.autoOut = (this.autoOut ?? 0) + n; // (#59: he did not cause this one: as many go out by the old rule, no choosing)
@@ -568,6 +593,7 @@ export class Game {
     if (a.emote) { a.emote.end?.(a); a.emote = null; }
     a.emoteQueue.length = 0;
     a.stop(); a.setState('idle'); a.idleFor = 2.5; a.faceCamera();
+    a.homeAt = this.time;
     this.actors.push(a);
     d.in = true; d.since = Date.now();
     this.lastIn = d; this.lastInAt = this.time; // (not asked again in the next choosing: keep.js _may)
@@ -604,8 +630,10 @@ export class Game {
     if (!this.started) return;
     // a change-over also 5 s into a session and after CHANGE_EVERY of play (#75): only in a calm park, never while he chooses
     if (!this.night && !this.still && this.mode !== 'reward') this.changeT += dt;
+    // (and not in the half minute after a moment, not under the album or the grown-ups' panel, not while the park is too full anyway)
     if (this.changeT >= this.changeEvery && this.mode === 'play' && !this.night && !this.still && !this.rewards.active && !this.growShow && !this.presentFlying
-      && !this.keep.on && !this.walkers.length && !this.comers.length) this._changeOver();
+      && !this.keep.on && !this.walkers.length && !this.comers.length && (this.leaveHold ?? 0) <= 0 && this.hud.overlay?.classList.contains('hidden') !== false
+      && this.save.dinos.filter((d) => d.in).length <= this.parkRoom) this._changeOver();
     this.keep.update(dt); // a full park he caused (a hatch, a call-in): he chooses who stays (dino/keep.js, #59)
     this.parkT = (this.parkT ?? 2) - dt;
     // a new baby, a gift, a growth: nobody leaves during it or for half a minute after (not "hello" and "bye bye" in one breath)
@@ -646,7 +674,7 @@ export class Game {
 
   /** Called by actors when the child did something kind for them: growth for that dinosaur, and (stars) a star. */
   reward(actor, kind, xp = 1, stars = 1) {
-    if (this.still) return; // nobody is playing: nobody grows, no star (#64)
+    if (this.still && kind !== 'wish') return; // nobody is playing: nobody grows, no star (#64; a wish he did is paid in full: Wishes._pay)
     const D = actor.data;
     if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
     D.xp = (D.xp ?? 0) + xp;
@@ -673,7 +701,7 @@ export class Game {
   _grow(actor) {
     if (actor.removed) return;
     // (not at night: a growing-up show wakes the park, it waits for the morning – #62)
-    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
+    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.presentFlying || this.mode !== 'play' || this.night || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
     const st = stageForXp(actor.data.xp);
     if (st <= actor.stage) { actor.growing = false; return; }
     actor.stop(); actor.setState('idle'); actor.idleFor = 9;
@@ -794,7 +822,8 @@ export class Game {
    */
   _checkMeter() {
     // (never at night: a gift box, a nest or a big present wakes the park; a full meter waits for the morning, #62)
-    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || this.still) return; // (still: it waits for his next touch, #64)
+    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || this.still
+      || this.actors.some((a) => a.growing && !a.removed)) return; // (still: it waits for his next touch, #64; growing up comes first, then the nest or present: the show calls this when it ends)
     if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
@@ -1087,6 +1116,8 @@ export class Game {
 
   setNight(on) {
     if (on === this.night) return;
+    // (not in the middle of a growing-up show, a gift flying in or a present's scene: the moon only yawns, #62 review)
+    if (on && (this.growShow || this.presentFlying || this.rewards.active)) { this.audio.sfx('pop', { gain: 0.3 }); return; }
     this.night = on;
     this.save.night = on;
     this.world.setNight(on);
@@ -1102,7 +1133,7 @@ export class Game {
     if (!on) { // a new day
       this.after(2.5, () => this.wishes.morning()); // the sleepy one's star, if it never lay down (it is paid as it wakes: Actor.wakeUp)
       this.after(3.5, () => this._checkMeter()); // what waited for the morning: a full meter, a nest, a present (#62)
-      this.after(4.5, () => this._changeOver()); // the family changes over (#5)
+      this.after(4.5, () => this._changeOver(true)); // the family changes over (#5)
     }
     if (on) {
       this._tip('sleep');
@@ -1770,7 +1801,7 @@ export class Game {
 
   // ------------------------------------------------------------------ loop
   frame(now) {
-    const raw = Math.min(0.25, (now - this.last) / 1000);
+    const raw = Math.min(0.25, Math.max(0, (now - this.last) / 1000)); // (≥ 0: the first frame's time can be older than the constructor's)
     this.last = now;
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)

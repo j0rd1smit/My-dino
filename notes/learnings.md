@@ -479,7 +479,23 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   `_goOut` so the leaver's `legT` starts at −∞: it waves until tapped. `delete game._goOut`
   puts the real method back (it lives on the prototype).
 - **A session-start change-over is the same code as the morning one, started by a clock
-  that begins nearly run out** (`changeT = changeEvery − 5`). No second code path, and the
+  that begins nearly run out** (`newSession()`: `changeT = changeEvery − 5`). No second code path, and the
   clock's guards (calm park, no choosing) apply to it too. Test flags `still=0&change=0` keep
   the older smoke sections deterministic; a section that loads a family bigger than the park
   would otherwise see dinosaurs walk 5 s after every reload.
+- **Running old code more often multiplies its rare bugs** (review). The morning change-over
+  had always let a dinosaur that had just come home be the next to leave (comers share one
+  `since`; when the longest-in was busy, the tie-break chose the newest). Once a day nobody
+  saw it; at every page load it was a parade. When a change makes a path run 10× as often,
+  re-read that path's edge cases, and give a non-morning change-over a smaller size (one).
+- **"Nobody touching" must mean no finger at all**, not "no new finger". Only `pointerdown`
+  counted, so a minute of stroking made time stand still under his hand. Count a pressed
+  `pointermove` too. And a payment for something he did must not depend on the flag: half a
+  payment (the wish counted, no star) is worse than either.
+- **Order is a state question, not a timer question.** "Grow up, then the nest" held at test
+  speed and broke at real speed, because it was two timers racing (`after(3.5)` vs the wake
+  and `_grow`'s retries). The fix is a guard on the state (`_checkMeter` waits while anybody
+  is `growing`), and the smoke step records the order (wrap `_grow`/`_landPresent` and push
+  to a list) instead of checking only the end state.
+- **The first frame's dt can be negative**: the rAF timestamp may be older than the
+  `performance.now()` taken in the constructor; clamp at 0.

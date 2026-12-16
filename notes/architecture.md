@@ -117,10 +117,17 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   is due, an owed favourite thing all wait), `_grow` waits for the day, a present still flying
   when the moon comes does not land (it stays in `save.pending`), and a present that already
   stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
-  The sun: `wishes.morning()` after 2.5 s, `_checkMeter()` after 3.5 s, `_changeOver()` after 4.5 s.
+  The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up), `_checkMeter()`
+  after 3.5 s, `_changeOver(true)` after 4.5 s. The moon only yawns (a soft pop) during a
+  growing-up show, a present flying in or a present's scene.
+- **Growing up first, then what it brings**: `_checkMeter` also waits while any actor is
+  `growing` (the show calls it when it ends, so a nest lands beside the proud one), and
+  `_grow` waits while a present is flying. Without this the morning landed the nest 3.5 s in
+  and the show started a moment later around it (review of #62).
 - **Time stands still while nobody plays** (#64). `Game.untouched` counts game seconds since
-  the last real touch (`touched()`: the window's `pointerdown` and `keydown`, captured, and a
-  shout into the microphone); `Game.still` is true after `stillAfter` (`STILL_AFTER` = 60 s,
+  the last real touch (`touched()`: the window's `pointerdown`, a `pointermove` with a button
+  or pressure down (a long stroke, rubbing, a drag), `keydown`, all captured, and a shout into
+  the microphone: any loud sound that trips the shout detector, a TV too, keeps time running); `Game.still` is true after `stillAfter` (`STILL_AFTER` = 60 s,
   `?still=N`). It is one flag that every progress clock reads, so a later director can own
   it: `Game.reward` / `Actor.reward` / `giveStar` pay nothing, `_checkMeter` waits, the wish
   director stops (`dayT`, `sessT`, `gap`, `playT`, so no new wishes and no buttons by the
@@ -130,7 +137,10 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   20 s "he did not choose" clock stops, and the reward scene's "nobody tapped, so it goes on by
   itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
   things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
-  busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later.
+  busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later. A wish completed
+  while still is paid in full (`Game.reward` lets kind `'wish'` through: he did it).
+  `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
+  egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
 
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
@@ -204,7 +214,10 @@ at twenty steps a frame, and prints the minutes of play to every milestone plus 
 stretch without anything new. About 100 s per 30 played minutes. Run it after changing
 anything in the reward or growth numbers, and put the table in `notes/game-loop.md`. Its
 children call `game.touched()` whenever they act (a minute without a touch and time stands
-still, #64); the last row says how many seconds time stood still, which should be 0.
+still, #64); a row says how many seconds time stood still, which should be 0. It cuts the
+play into sessions of five minutes (`SESSION=5`, the default; `SESSION=0` = one long one),
+each opened with `game.newSession()` as after a reload, and counts the hellos and goodbyes
+at the gate (#75).
 
 ## Decorations (`src/world/decor.js`)
 
@@ -947,13 +960,22 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   - `callIn(d)` (the album): only in play or visit mode (closes the close-up), and never at
     night (#54: returns false; the album card yawns);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
-  - `_changeOver()` runs 4.5 s after the sun button turns night into day, and from
-    `_parkStep` when `changeT` (seconds of play by day, not while time stands still, not in a
-    reward scene) reaches `changeEvery` (`CHANGE_EVERY` = 300 s, `?change=N`). `changeT` starts
-    at `changeEvery − 5`, so a session opens with one 5 s in; every change-over sets it back
-    to 0. The clock's change-over waits for a calm park: `play`, day, no reward, show or
-    flying present, no choosing (`keep.on`), nobody walking or waiting to come (#75). Never
-    more than once in 90 s of game time.
+  - `_changeOver(all)` runs 4.5 s after the sun button turns night into day (`all`: as many
+    as can come home do, #5), and from `_parkStep` when `changeT` (seconds of play by day, not
+    while time stands still, not in a reward scene) reaches `changeEvery` (`CHANGE_EVERY` =
+    300 s, `?change=N`): then just one comes home (the one out longest) and so one goes. A
+    session (`newSession()`: the constructor's clock, and `visibilitychange` back after
+    `SESSION_GAP` = 30 min hidden) sets `changeT` to `changeEvery − 5`, so it opens with one
+    5 s in; every change-over sets it back to 0. The clock's change-over waits for a calm
+    park: `play`, day, no reward, show or flying present, no choosing (`keep.on`), nobody
+    walking or waiting to come, `leaveHold` run out (the half minute after a moment), no
+    overlay (album, grown-ups' panel), and the park not already too full (#75 and its review).
+    Never more than once in 90 s of game time.
+  - `_leaver` never sends out one that came home less than `HOME_HOLD` = 90 s ago (`a.homeAt`,
+    set when a walk in ends and by `stay`), not even after waiting: before, the comers of one
+    change-over all had the same `since`, and when the longest-in was busy with a wish the
+    tie-break sent out the one that had just said hello (a parade of 4 hellos and 4 goodbyes
+    in 26 s; review of #75).
   - `stay(a)` (#75): a tap on a walker going out that is still waving or on its way to the gate
     (`leg <= 1`; `_pickLeaver(ray)` in `_down`, unless a dinosaur in the park is nearer along
     the ray) puts it back: out of `walkers`, into `actors`, `in = true`, `since = now`,
