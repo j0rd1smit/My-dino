@@ -37,13 +37,23 @@ export class Lookout {
   }
 
   open() {
-    const W = this.game.world;
-    const d = _v.copy(W.camLook).sub(W.camBase);
-    // (the field of view is the upright one: an upright phone needs more of it to show the same width)
-    W.binoc = { yaw: 0, pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), fov: clamp(FOV_START / Math.min(1, this.game.camera.aspect), FOV_MIN, FOV_MAX) };
+    this.aimAhead();
     this.on = true; this.idle = 0; this.aim = null; this.aimT = 0;
     this.toured.clear();
     this.seen.clear();
+  }
+
+  /**
+   * Point the glass at the middle of the park from where the child stands now. Also after the
+   * screen turned (Game.resize): the standpoint and the screen's shape are new, and the old aim
+   * looked steeply down into the grass or too wide (#82).
+   */
+  aimAhead() {
+    const W = this.game.world;
+    const d = _v.copy(W.camLook).sub(W.camBase);
+    // (the field of view is the upright one: an upright phone needs more of it to show the same width)
+    W.binoc = { yaw: 0, pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), fov: clamp(FOV_START / Math.min(1, W.view ? W.view.width / W.view.height : this.game.camera.aspect), FOV_MIN, FOV_MAX) };
+    this.aim = null; this.aimT = 0;
   }
 
   close() {

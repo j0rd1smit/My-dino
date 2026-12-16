@@ -330,11 +330,12 @@ export class Game {
    * zoom, so the way back is always the whole park (#65; the list of ways in and out: architecture.md, "Camera").
    */
   resize() {
-    const w = window.innerWidth, h = window.innerHeight, V = this.world.view;
-    if (V && (V.width > V.height) !== (w > h)) this.world.resetZoom();
+    const w = window.innerWidth, h = window.innerHeight, V = this.world.view, turned = V && (V.width > V.height) !== (w > h);
+    if (turned) this.world.resetZoom();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0);
+    if (turned && this.world.binoc) this.lookout.aimAhead(); // (binoculars up: aimed again from the new standpoint, for the new shape, #82)
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -1335,6 +1336,31 @@ export class Game {
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
     // nobody may stroll through the picture: the strip between the camera and its star is kept free
     this.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
+    this._presentAside();
+  }
+
+  /**
+   * A present waiting in the park may stand in the close-up's strip (a growing-up show does not
+   * wait for it: he may leave it for ever). It hops aside, out of the picture's way, and waits
+   * there (#82). The nest too: it is moved with its obstacle (they share the position).
+   */
+  _presentAside() {
+    const P = this.present, Z = this.zone;
+    if (!P || !Z) return;
+    const p = P.pos, ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez || 1;
+    const u = THREE.MathUtils.clamp(((p.x - Z.a.x) * ex + (p.z - Z.a.z) * ez) / el, 0, 1);
+    let dx = p.x - (Z.a.x + ex * u), dz = p.z - (Z.a.z + ez * u), d = Math.hypot(dx, dz);
+    const need = Z.r + (P.kind === 'egg' || P.id ? 0.8 : 0.55) + 0.3;
+    if (d >= need) return;
+    if (d < 1e-3) { dx = -ez; dz = ex; d = Math.hypot(dx, dz) || 1; }
+    const side = (s) => this.world.clamp(new V3(Z.a.x + ex * u + (dx / d) * need * s, 0, Z.a.z + ez * u + (dz / d) * need * s), 1);
+    const off = (q) => { const v = THREE.MathUtils.clamp(((q.x - Z.a.x) * ex + (q.z - Z.a.z) * ez) / el, 0, 1); return Math.hypot(q.x - Z.a.x - ex * v, q.z - Z.a.z - ez * v); };
+    let q = side(1);
+    if (off(q) < need - 0.05) { const o = side(-1); if (off(o) > off(q)) q = o; } // (the fence on that side: the other side)
+    this.fx.puff(p.clone().setY(0.2), 5, 0xffffff, 0.6);
+    p.set(q.x, 0, q.z);
+    P.prop.group.position.x = q.x; P.prop.group.position.z = q.z;
+    P.prop.landed = false; P.prop.vy = 4; P.prop.y = Math.max(P.prop.y, 0.05); // (a little hop: it moved by itself, not by magic)
   }
 
   /**
@@ -1459,9 +1485,9 @@ export class Game {
     this.setMode('visit');
     this._tip('visit');
     this.visit.open(a);
-    this.gatherAudience(a);
     this.hud.enterVisit(); // (its face on the door, the others' faces, the pocket of its wish)
     this.visit.frame(); // (again, now that the faces along the top are there: the head goes below them)
+    this.gatherAudience(a); // (after the last framing: it places them out of the picture the camera goes to, #82)
     return true;
   }
 
@@ -1477,9 +1503,9 @@ export class Game {
   _visitTo(a) {
     this.dismissAudience();
     this.visit.open(a);
-    this.gatherAudience(a);
     this.hud.enterVisit(); // (the faces, the door, and the pocket of this one's wish)
     this.visit.frame(); // (with the faces there, below them)
+    this.gatherAudience(a); // (after the last framing, #82)
   }
 
   closeVisit() {
@@ -2088,7 +2114,7 @@ export class Game {
       if (P.sparkT < 0 && P.prop.landed && !this.night) { // (at night it sleeps with the rest: no sparkle, no hand)
         P.sparkT = 2.2; P.prop.wob = 0.9;
         this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
-        if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play') { // "tap me!"
+        if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play' && !this.growShow) { // "tap me!" (not while a growing-up show has the camera: a tap would do nothing then, and the hand stayed where the box was in the close-up)
           const p = _v.copy(P.pos).setY(1.2).project(this.camera);
           this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 1.8);
         }

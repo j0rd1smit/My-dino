@@ -489,6 +489,7 @@ export class World {
     const { width, height } = this.view;
     const aspect = width / height, t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
     // how much of a phone this screen is: 1 below a short side of 420 px, 0 from 620 px (tablets, laptops: as before)
+    // (the window's pixels, whatever the device; screen.isPhone() is the device: why they differ, notes/architecture.md, #82)
     const ph = THREE.MathUtils.clamp((620 - Math.min(width, height)) / 200, 0, 1);
     const T = this.tune ?? {};
     return {

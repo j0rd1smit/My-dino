@@ -5,7 +5,7 @@
 // he turns it himself: phones are played sideways only (owner, #84). Held upright, main.js shows a
 // picture of a phone turning (no words) and the game waits behind it (Game.setTurned).
 
-/** A phone: a touch screen whose short side is under 560 px (the same line as the park of three). */
+/** A phone: a touch screen whose short side is under 560 px (the same line as the park of three). The device's screen, not the window: World._frame's "how much of a phone" is the window's, on purpose (notes/architecture.md, "Four lines for a phone"). */
 export function isPhone() {
   const s = Math.min(window.screen?.width ?? innerWidth, window.screen?.height ?? innerHeight);
   return s < 560 && !!window.matchMedia?.('(pointer: coarse)').matches;

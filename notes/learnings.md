@@ -861,3 +861,33 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - The trampoline walk step also starts a leg again when something else takes the dinosaur over
   (a walk is given up after 14 s and its `then` dropped, by design): it tests that nobody walks
   *through* the trampoline, not that a walk is never interrupted.
+## Small findings of the phones/camera review (#82, December 2026)
+
+- **"Wait until X is over" cannot wait for something the child may never do.** Growing up waited
+  while a present *flew*, not while one *stood*: right, because he may leave a box unopened for ever.
+  The fix is to make room (the box hops out of the show's strip, `_presentAside`), not to wait.
+  The same holds for any hint tied to it: the "tap me" hand pointed at the box during the show,
+  where a tap does nothing, and was projected with the close-up camera, so it hung over grass.
+- **Mirroring a texture mirrors everything on it.** `tex.repeat.x = -1` turned the bubble's tail
+  round and the picture inside too (a fish swimming backwards). Draw the asymmetric part again
+  (one canvas, `needsUpdate`) instead of flipping the whole image.
+- **Every rule for one kind of overlay needs a look at its siblings.** Bubbles had "no room above:
+  slide beside the head"; badges, placed by the same loop, only clamped down onto the head. When a
+  placement rule is added, check every other thing placed the same way. (Testing it: `Keep` hides the
+  kept ones' hearts in a close-up by clearing every `heart` badge of a kept one, a test's own
+  included; the smoke step uses the squabble's `cloud`. And check "not on the head" against two
+  points, the head bone and the point just above it: the head moves with every pose, and with one
+  point the unfixed code passed whenever the head happened to be low.)
+- **An aim kept across a resize is an aim from somewhere else.** The binoculars' yaw / pitch / fov
+  are relative to the standpoint and the screen's shape, both of which a turn changes; aim again
+  on a flip, as the zoom already ends on one.
+- **Check that a "second pass" changes anything before building on it.** `openVisit` frames twice
+  (after the faces are filled), but `setMode('visit')` already fills the faces before the first
+  framing, so on every phone shape measured the two framings were identical. Gathering the audience
+  after the second one is still the right order, but it was not why watchers sat in the picture: on
+  a phone held sideways with big dinosaurs there is often no spot outside the picture inside the
+  park, and the fallback (behind the star) is by design.
+- **Two thresholds with the same number can answer different questions.** "Is this a phone?"
+  (`isPhone`, the device: turn picture, full screen) and "how small is the window?" (`_frame`'s `ph`,
+  the pixels: how big things are drawn) look like duplicates; unifying them would show a turn picture
+  on a desktop or reframe short laptop windows. Write down why they differ next to both.
