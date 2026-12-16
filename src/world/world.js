@@ -431,30 +431,63 @@ export class World {
    * not lost in a huge field and eight grown-ups still have room.
    * @param {number} area  wanted floor space in m²
    * @param {number} tall  height of the tallest dinosaur in m
+   * @param {number} long  length of the longest dinosaur in m
    */
-  setHerd(area, tall) {
-    this.herd = { area, tall };
+  setHerd(area, tall, long = tall * 2) {
+    this.herd = { area, tall, long };
     if (this.view) this._layout();
+  }
+
+  /**
+   * How the overview frames the park on this screen (#70). `t` 0 = upright … 1 = wide.
+   * `bigH` / `bigL`: the most of the picture the biggest dinosaur may take when it stands in the
+   * middle of the park (its height as a share of the room between the buttons and the top, its
+   * length as a share of the width). On a phone a park of three grown-ups used to fill the
+   * screen: the camera now steps back until they fit, and the park takes the lawn that leaves.
+   */
+  _frame() {
+    const { width, height } = this.view;
+    const aspect = width / height, t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
+    // how much of a phone this screen is: 1 below a short side of 420 px, 0 from 620 px (tablets, laptops: as before)
+    const ph = THREE.MathUtils.clamp((620 - Math.min(width, height)) / 200, 0, 1);
+    const T = this.tune ?? {};
+    return {
+      t, ph,
+      fov: T.fov ?? lerp(46, 40, t),
+      // a phone looks down a little more: more lawn per centimetre of screen, and the dinosaurs stand less tall in it
+      pitch: T.pitch ?? lerp(0.36, 0.32, t) + 0.3 * ph,
+      bigH: T.bigH ?? lerp(1, 0.24, ph), bigL: T.bigL ?? lerp(1, 0.3, ph),
+      // and its park may take all the lawn the scenery leaves (it used to stop at 115 % of the phone's standard park)
+      capX: T.capX ?? (ph > 0 ? lerp(Math.min(8.2, this._maxR.x * 1.15), 8.2, ph) : null),
+      capZ: T.capZ ?? (ph > 0 ? lerp(Math.min(5.4, this._maxR.z * 1.15), 5.4, ph) : null),
+    };
   }
 
   /** Pick play-area size and camera distance for the current viewport and herd. */
   _layout() {
     const { width, height, inset } = this.view;
     const aspect = width / height;
-    const cam = this.camera;
-    const small = Math.min(width, height) < 520; // phones: keep the paddock a little smaller
+    // (measured with a camera of its own: the real one may be looking through the binoculars, or easing)
+    const cam = (this._cam ??= new THREE.PerspectiveCamera());
     const t = THREE.MathUtils.clamp((aspect - 0.7) / (1.5 - 0.7), 0, 1);
+    const small = Math.min(width, height) < 520; // phones: the standard park (for the family's size) is a little smaller
     const maxRx = lerp(3.6, small ? 6.2 : 7.0, t), maxRz = lerp(5.2, small ? 3.3 : 3.9, t);
-    const herd = this.herd ?? { area: 20, tall: 1.2 };
+    this._maxR = { x: maxRx, z: maxRz };
+    const F = this._frame();
+    const herd = this.herd ?? { area: 20, tall: 1.2, long: 2.4 };
     // a big family gets a little more room than the standard park (the camera steps back for it)
     const k = THREE.MathUtils.clamp(Math.sqrt(herd.area / (Math.PI * maxRx * maxRz)), 0.36, 1.15);
     this.bounds.rx = maxRx * k;
     this.bounds.rz = maxRz * k;
     cam.aspect = aspect;
-    cam.fov = lerp(46, 40, t);
-    this.baseFov = cam.fov;
+    cam.fov = F.fov;
+    cam.near = this.camera.near; cam.far = this.camera.far;
     cam.updateProjectionMatrix();
-    const pitch = lerp(0.36, 0.32, t);
+    this.baseFov = F.fov;
+    this.camera.aspect = aspect;
+    if (!this.laidOut) this.camera.fov = F.fov;
+    this.camera.updateProjectionMatrix();
+    const pitch = F.pitch;
     // Head room for thought bubbles, up to the height of an ordinary big dinosaur. One that is
     // much taller (Brachiosaurus) only has to keep its head in the picture: stepping back until
     // its bubble fitted as well made everybody else small (fx.js slides that bubble beside the head).
@@ -464,13 +497,22 @@ export class World {
       [0, tall, -rz], [-rx * 0.7, tall, -rz * 0.7], [rx * 0.7, tall, -rz * 0.7],
     ].map((p) => new V3(...p));
     const lowY = -1 + (2 * (inset + 8)) / height;
-    const v = new V3();
+    const v = new V3(), v2 = new V3();
     const place = (d, look) => {
       cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
       cam.lookAt(look);
       cam.updateMatrixWorld();
     };
-    const fits = (pts) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= 0.98 && v.y <= 0.95 && v.y >= lowY; });
+    // the biggest dinosaur, standing in the middle of the park, takes no more of the picture than the screen allows (#70)
+    const bigH = Math.min(herd.tall, TALL_CAP), bigL = herd.long, band = 0.95 - lowY;
+    const modest = () => {
+      if (F.bigH >= 1 && F.bigL >= 1) return true;
+      v.set(0, 0, 0).project(cam); v2.set(0, bigH, 0).project(cam);
+      if (v2.y - v.y > F.bigH * band) return false;
+      v.set(-bigL / 2, 0, 0).project(cam); v2.set(bigL / 2, 0, 0).project(cam);
+      return (v2.x - v.x) / 2 <= F.bigL;
+    };
+    const fits = (pts) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= 0.98 && v.y <= 0.95 && v.y >= lowY; }) && modest();
     // the nearest camera that shows all of it
     const nearest = (pts, look) => {
       let lo = 2, hi = 90;
@@ -487,18 +529,27 @@ export class World {
     // (what counts is how near the camera comes to the middle of the park, not to its aim point)
     const away = (dd, L) => Math.hypot(L.z + Math.cos(pitch) * dd, L.y + Math.sin(pitch) * dd - look.y);
     let best = away(d, look);
-    const z0 = look.z;
+    const z0 = look.z, tries = [];
     for (let dz = -1; dz <= 1.001; dz += 0.05) {
       const L = new V3(0, look.y, z0 + dz * this.bounds.rz);
       const dd = nearest(pts, L), a = away(dd, L);
+      tries.push({ L, dd, a });
       if (a < best - 1e-3) { best = a; d = dd; look.copy(L); }
+    }
+    // When the size of the dinosaurs decides the distance (#70), many aims come equally near: take the
+    // one that puts the park lowest on the screen, just above the buttons, so no empty lawn is left in front.
+    let lowest = Infinity;
+    for (const c of tries) {
+      if (c.a > best * 1.01 + 0.02) continue;
+      place(c.dd, c.L); v.set(0, 0, this.bounds.rz + 0.3).project(cam);
+      if (v.y < lowest - 1e-3) { lowest = v.y; d = c.dd; look.copy(c.L); }
     }
     // Lawn left over at the sides (a wide screen) or in front (an upright phone, #26): the
     // park takes it, with a margin so that a dinosaur at the edge is still whole, and never
     // further than the scenery leaves free (trees stand beyond 9.4 m across, 6 m deep).
     place(d, look);
     const roomy = (pts, side) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= side && v.y <= 0.95 && v.y >= lowY; });
-    const capX = Math.max(this.bounds.rx, Math.min(8.2, maxRx * 1.15)), capZ = Math.max(this.bounds.rz, Math.min(5.4, maxRz * 1.15));
+    const capX = Math.max(this.bounds.rx, F.capX ?? Math.min(8.2, maxRx * 1.15)), capZ = Math.max(this.bounds.rz, F.capZ ?? Math.min(5.4, maxRz * 1.15));
     for (let grew = true; grew;) {
       grew = false;
       const rx = Math.min(capX, this.bounds.rx + 0.05), rz = Math.min(capZ, this.bounds.rz + 0.05);
@@ -569,8 +620,14 @@ export class World {
     pos.add(look);
   }
 
-  /** Temporarily move the camera (close-ups). Pass null to return to the overview. */
-  focus(pos, look) { this.camFocus = pos ? { pos: pos.clone(), look: look.clone() } : null; }
+  /**
+   * Temporarily move the camera (close-ups). Pass null to return to the overview. `reframe` works
+   * the close-up out again when the screen changes shape (Game.resize).
+   */
+  focus(pos, look, reframe = null) {
+    this.camFocus = pos ? { pos: pos.clone(), look: look.clone() } : null;
+    this.reframe = pos ? reframe : null;
+  }
 
   /** Clamp a point into the play ellipse (optionally shrunk by a margin). */
   clamp(p, margin = 0) {

@@ -5,6 +5,7 @@ import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
 import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
+import { isPhone, goSideways } from './engine/screen.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -74,6 +75,8 @@ async function boot() {
   const go = () => {
     if (start.classList.contains('gone') || start.classList.contains('reading')) return;
     start.classList.add('gone');
+    // a phone goes full screen and sideways, where the browser lets it (#70; a grown-up can switch it off)
+    if (isPhone() && game.save.settings.sideways !== false) goSideways();
     game.start();
     setTimeout(() => { start.hidden = true; }, 600);
   };

@@ -4,7 +4,7 @@
 // Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
 //   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
-//   settings:{lang,sound,music,voice,mic,ouch}, t }
+//   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t }
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
 // version of the game first opens it. The rules:
@@ -92,7 +92,7 @@ export function freshSave() {
     night: false,
     sleepy: null, // the dinosaur (id) whose sleepy wish the moon answered: its star comes in the morning (#62)
     pending: null, // a present that waits in the park: { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
-    settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true, poop: true }, // ouch: squabbles and small ouches happen
+    settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true, poop: true, sideways: true }, // ouch: squabbles and small ouches happen
     t: Date.now(),
   };
 }

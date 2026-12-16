@@ -234,7 +234,12 @@ check('…and brings it back to the front', await state('game.items.balls[0].pos
 // brushing teeth (#44): a toothbrush wish beckons the close-up; rubbing with the brush foams, then a sparkling grin
 await state('(() => { const a = game.actors[0]; a.stop(); a.setState("idle"); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "teeth"); window.__wd = game.wishes.done; return 1; })()');
 check('teeth: a toothbrush wish makes the close-up button beckon, for that dinosaur', await state('game.hud.cats.visit.classList.contains("want") && game.visitCandidate() === game.actors[0]'));
+// (a present the ball play earned is put aside, with its place in the save so it does not land again: no close-up while
+// one waits, #66; it comes back where the presents are tested, as the one "the play so far may already have earned")
+await until('!game.presentFlying', 20000); await state('(window.__gift = [game.present, game.save.pending], game.present = null, game.save.pending = null, 1)');
+await until('!game.rewards.active && !game.growShow', 60000);
 await state('(game.hud._cat("visit"), 1)');
+if (await state('game.mode !== "visit" || game.hud.open !== "care"')) console.log('   (teeth close-up: ' + await state('JSON.stringify({ mode: game.mode, open: game.hud.open, rw: game.rewards.active, gs: !!game.growShow, p: !!game.present, pf: !!game.presentFlying, door: game.hud.doorActor?.data.sp ?? null, cand: game.visitCandidate()?.data.sp ?? null, asleep: game.actors[0].asleep, n: game.actors.length })') + ')');
 check('…in the close-up the clean & heal pocket is open and its toothbrush beckons', await state('game.mode === "visit" && game.hud.open === "care" && !!game.hud.tray.querySelector(".item.want[data-id=brush]")'));
 await state('(game.hud._use("brush"), 1)');
 await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubbing(2, 0.05); if (!game.visit.brush) { clearInterval(i); ok(1); } }, 50); setTimeout(() => { clearInterval(i); ok(0); }, 30000); })');
@@ -298,6 +303,9 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
 }
 await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)'); // (the first baby grows fast: keep it a baby until the test asks it to grow)
 // a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
+// (a present the play so far has earned is put aside meanwhile: while one waits there is no close-up, #66; it is followed below)
+await until('!game.presentFlying', 10000);
+await state('(window.__present = game.present, game.present = null, 1)');
 check('a bump asks for a plaster', await state('(game.actors[0].hurt("bump"), game.actors[0].needsCare)') === 'plaster' && await state('game.visitCandidate() === game.actors[0] && game.hud.cats.visit.classList.contains("want")'));
 await state('(game.hud._cat("visit"), 1)');
 check('…the visit has plaster and medicine ready', await state('game.mode === "visit" && game.hud.tray.querySelectorAll(".item.care").length') === 2);
@@ -308,6 +316,7 @@ await state('game.visit.treat("plaster")');
 await until('!game.actors[0].data.ouch');
 check('…a plaster makes it better', await state('game.actors[0].data.plaster > 0 && game.actors[0].data.xp > window.__xp && !!game.actors[0].model.careObj && game.hud.tray.querySelectorAll(".item.care").length === 0'));
 await state('game.hud.closeTray()');
+await state('(game.present = game.present ?? window.__present ?? null, window.__present = null, 1)');
 
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }, 100), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
 // new toys: trampoline and fetching stick (they come out of gift boxes)
@@ -363,10 +372,10 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
         }
         return null; })()`);
       if (hit) return hit;
-      // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge)
+      // (half way: the dinosaurs step aside to the front corners (the nests are at the back, where a big one in a back corner still hides one); what is checked here is the drag, not the crowd. Seen twice: #59 merge)
       // (and a present that landed in front of the nests moves to a front corner: seen under load, when the play so far had earned one;
       // again every few tries: a change-over can walk a new one in, in front of the nests, after the first step aside)
-      if (n >= 30 && n % 8 === 6) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; });
+      if (n >= 30 && n % 8 === 6) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, B.rz * 0.9); a.setState('idle'); a.idleFor = 30; });
         const P = game.present; if (P) { P.pos.set(B.rx * 0.85, 0, Math.sign(game.camera.position.z) * B.rz * 0.85); P.prop.group.position.x = P.pos.x; P.prop.group.position.z = P.pos.z; } })()`);
       await page.waitForTimeout(200);
     }
@@ -405,6 +414,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
 // a full star meter turns into a gift box that flies into the park; opening it starts a reward scene
 // (the play so far may already have earned one: then that present is the one we follow)
+await state('(() => { const [p, pend] = window.__gift ?? []; if (p && !game.present && !game.presentFlying && !game.save.pending) { game.present = p; game.save.pending = pend; } else p?.prop.group.removeFromParent(); window.__gift = null; return 1; })()');
 const paid = await state('(() => { if (game.present || game.presentFlying || game.save.pending) return { already: true, pending: !!game.save.pending }; const need = game.starsNeeded; game.save.stars = need + 1; game._checkMeter(); return { left: game.save.stars, need, pending: !!game.save.pending }; })()');
 check('the stars are paid when the present leaves the meter', paid.pending && (paid.already || paid.left === 1), paid.already ? '(earned by playing)' : `(${paid.need} stars)`);
 await until('game.present && game.present.prop.landed');
@@ -456,6 +466,7 @@ await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => 
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
 // (no wish, ouch or squabble that would give the close-up to the other one, or keep it out of the audience: seen under load)
+await until('!game.presentFlying', 20000); await state('(window.__present = game.present, game.present = null, 1)'); // (a present waiting is put aside: no close-up while one waits, #66)
 await state('(game.squabble?.cancel(), [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.actors.forEach((a) => { a.data.ouch = false; }), game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
 await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)'), 'star:', await state('game.visit.actor?.data.sp ?? null')); throw e; });
@@ -610,6 +621,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
   await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
   check('…and wishes for a wash (the sponge in its bubble)', await state(`game.wishes.of(game.actors[${muddy}])?.kind === 'wash' && game.wishes.of(game.actors[${muddy}]).icon === game.icon('sponge')`));
+  await until('!game.presentFlying', 20000); await state('(game.present = null, 1)'); // (no close-up while a present waits, #66: not what this checks)
   await state(`(game.select(game.actors[${muddy}], true), game.hud._cat('visit'), 1)`);
   await until(`game.mode === 'visit' && game.visit.actor === game.actors[${muddy}] && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`);
   const [sx, sy] = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="sponge"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -883,6 +895,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'load' });
   await until('window.game && window.game.started');
+  await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(game.camera.position.distanceTo(c) < 0.002), 400); })`); // (the camera eases into the park's view first)
   const g = await state('(() => { const G = game, p = G.gate.pos.clone().setY(0.6).project(G.camera); return { deg: G.gate.deg, x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; })()');
   check('a phone held upright: the gate stands towards the back, well inside the picture', g.deg < 130 && g.x > 0.15 && g.x < 0.85 && g.y > 0.1 && g.y < 0.9, JSON.stringify(g));
   check('…and on wide screens where it always was', await state('import("./src/world/meadow.js").then((m) => m.gateDeg(844, 390) === 166 && m.gateDeg(1180, 820) === 166 && m.gateDeg(1728, 1000) === 166 && m.gateDeg(768, 1024) < 140)'));
@@ -1093,6 +1106,101 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…a tap on the one waving goodbye: it stays (back in the park, its name, not walking out)', stayed && await state('window.__bye.data.in && !game.walkers.includes(window.__bye) && !window.__bye.frozen && game.lastIn === window.__bye.data && document.querySelector(".banner b").textContent.length > 2'), await state(fam));
   await settle(settled, 150);
   check('…and another one went instead: three in the park, the one he kept among them', await state('game.actors.includes(window.__bye) && game.save.dinos.length === 5'), await state(fam));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// phones (#70): a park of three grown-ups on a phone held sideways is no longer three big animals in a small
+// field: the camera steps back until the biggest takes no more than about a third of the width, and the park
+// takes the lawn that leaves; the smallest can still be touched (a ball of at least 22 px)
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const three = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'sunrock'], intro: 9, // (the grown-ups have their favourite things)
+    settings: { ouch: false, poop: false }, dinos: [['trex', 120], ['triceratops', 25], ['stegosaurus', 90]].map(([x, xp], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(three))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started && game.actors.length === 3');
+  await state('(game.wishes.off = true, game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), 1)');
+  // (a present waiting is the thing to do, and no close-up opens meanwhile (#66): a grown-up's favourite thing can be one)
+  const noPresent = async () => { // (opened and its reward scene over; a grow-up show over too)
+    await until('!game.growShow', 90000);
+    if (await state('!!game.present || !!game.presentFlying')) { await until('game.present && game.present.prop.landed', 20000); await state('game.openPresent()'); await until('!game.rewards.active && game.mode === "play"', 90000); }
+  };
+  await page.waitForTimeout(1500); await noPresent();
+  // (measured with the park's own camera, wherever the eased one is right now)
+  const frame = `(() => { const W = game.world, c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
+    const big = game.actors.reduce((m, a) => Math.max(m, a.model.dims.length * a.model.scale), 0), p = (x) => W.camLook.clone().setY(0).setX(x).project(c).x;
+    return { rx: +W.bounds.rx.toFixed(2), rz: +W.bounds.rz.toFixed(2), wide: +((p(big / 2) - p(-big / 2)) / 2).toFixed(2), pitch: +Math.atan2(W.camBase.y - W.camLook.y, W.camBase.z - W.camLook.z).toFixed(2) }; })()`;
+  const f = await state(frame);
+  check('a phone held sideways: three grown-ups leave room to play (the biggest is at most a third of the width, the park takes the lawn)', f.wide <= 0.31 && f.rx >= 7.5 && f.pitch > 0.5, JSON.stringify(f));
+  const small = await state(`(() => { const a = game.actors.find((x) => x.data.sp === "triceratops"); game.world._overview(game.world.camPos, game.world.camLookCur); game.camera.position.copy(game.world.camPos); game.camera.lookAt(game.world.camLookCur); game.camera.updateMatrixWorld();
+    const p = a.centre().project(game.camera), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight; const all = game.actors; game.actors = [a]; const near = game._pickActor(game._ray(x + 16, y)) === a; game.actors = all; return { near, sp: a.data.sp }; })()`); // (on its own: another may stand in front of it just now)
+  check('…and the smallest one is still easy to touch (16 px beside it is on it)', small.near, JSON.stringify(small));
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await until('game.world.view.width === 1180');
+  const t = await state(frame);
+  check('…on a tablet the park is framed as before (the steeper look is for phones only)', t.pitch < 0.4, JSON.stringify(t));
+
+  // the way back (#65): whatever moved the camera, the way back is the whole park for the screen as it is now
+  await page.setViewportSize({ width: 844, height: 390 });
+  await until('game.world.view.width === 844');
+  await page.mouse.move(420, 200); await page.mouse.wheel(0, -400); await page.waitForTimeout(200);
+  const z0 = await state('game.world.zoom');
+  const zWhy = z0 > 1.2 ? '' : ' ' + await state('JSON.stringify({ can: game._canZoom(), mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, focus: !!game.world.camFocus, el: document.elementFromPoint(420, 200)?.id || document.elementFromPoint(420, 200)?.className })');
+  await page.setViewportSize({ width: 390, height: 844 }); await until('game.world.view.width === 390');
+  await page.setViewportSize({ width: 844, height: 390 }); await until('game.world.view.width === 844');
+  check('turning the phone upright and back: a zoom ends, the camera goes to the park\'s own view for the screen', z0 > 1.2 && await state('game.world.zoom === 1 && game.world.pan.length() === 0 && !game.world.camFocus'), `(zoom was ${z0.toFixed(2)})${zWhy}`);
+  await noPresent();
+  const a0 = await state('(() => { const a = game.actors.find((x) => !x.asleep); game.select(a, false); return game.openVisit(a) && game.mode === "visit"; })()');
+  if (!a0) console.log('   (the close-up did not open: ' + await state('JSON.stringify({ mode: game.mode, p: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow })') + ')');
+  const fo = await state('JSON.stringify(game.world.camFocus?.pos ?? null)');
+  await page.setViewportSize({ width: 390, height: 844 }); await until('game.world.view.width === 390');
+  const turned = await state(`(() => { const F = game.world.camFocus, a = game.visit.actor, c = game.camera.clone(); c.fov = game.world.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(F.pos); c.lookAt(F.look); c.updateMatrixWorld(); const p = a.centre().project(c); return { moved: JSON.stringify(F.pos) !== ${JSON.stringify(fo)}, x: +p.x.toFixed(2), y: +p.y.toFixed(2) }; })()`);
+  check('…a close-up turned with the phone frames its dinosaur again for the new shape', a0 && turned.moved && Math.abs(turned.x) < 0.6 && Math.abs(turned.y) < 0.8, JSON.stringify(turned));
+  await page.mouse.move(195, 400); await page.mouse.wheel(0, -400); // (the wheel does nothing in a close-up)
+  await state('game.closeVisit()');
+  check('…and closing it lands on the whole park', await state('game.mode === "play" && !game.world.camFocus && game.world.zoom === 1'));
+  // at night only the sun shows: the ledge's height is worked out from the tile size, so a turn at night does not hide the park under the ledge in the morning
+  await state('game.setNight(true)');
+  await page.setViewportSize({ width: 844, height: 390 }); await until('game.world.view.width === 844');
+  await state('game.setNight(false)');
+  await page.waitForTimeout(900);
+  const ins = await state('JSON.stringify({ used: game.world.view.inset, now: game.hud.bottomInset })');
+  check('…a turn at night: in the morning the park sits above the ledge as it is now', Math.abs(JSON.parse(ins).used - JSON.parse(ins).now) <= 1, ins);
+  // something that owned the camera ends some other way: the park takes the camera back
+  await state('(game._closeUp(game.actors[0]), 1)');
+  await until('!game.world.camFocus', 5000);
+  check('…a close-up nobody owns any more is undone', true);
+
+  // a thought bubble stays with its dinosaur whatever the camera does (#67), at a size that fits a phone
+  const bub = `(() => { const a = game.visit.actor, b = game.fx.bubbles.find((x) => x.actor === a); if (!b) return null; const h = a.bubbleAnchor().project(game.camera), s = b.s.position.clone().project(game.camera);
+    const W = innerWidth, H = innerHeight, px = (v) => [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H], [hx, hy] = px(h), [sx, sy] = px(s);
+    const perM = H / (2 * game.camera.position.distanceTo(b.s.position) * Math.tan(game.camera.fov * Math.PI / 360)); return { d: Math.round(Math.hypot(sx - hx, sy - hy)), size: Math.round(b.s.scale.x * perM), short: Math.min(W, H) }; })()`;
+  await noPresent(); // (one may have come meanwhile: it comes first, #66)
+  await state('(game.save.stars = 0, 1)');
+  await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "sleepy"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()');
+  await page.waitForTimeout(300);
+  const mid = await state(bub);
+  await until('game.mode === "visit" && game.world.camPos.distanceTo(game.world.camFocus.pos) < 0.05', 20000);
+  await page.waitForTimeout(300);
+  const end = await state(bub);
+  check('in a close-up the wish bubble stays beside the head, while the camera moves and after (#67)', mid && end && mid.d < 0.45 * mid.short && end.d < 0.45 * end.short && end.size <= 0.25 * end.short && end.size >= 50, JSON.stringify({ mid, end }));
+  await state('game.closeVisit()');
+
+  // a present on its way or waiting is the thing to do: no close-up meanwhile, and one never lands in a close-up (#66)
+  await state('(game.save.stars = game.starsNeeded, game._checkMeter(), 1)');
+  check('a present flies in: the close-up door steps aside and does not open', await state('game.presentFlying && game.openVisit() === false && game.mode === "play"'), await state('JSON.stringify({ flying: !!game.presentFlying, present: !!game.present, mode: game.mode, stars: game.save.stars, need: game.starsNeeded, pending: game.save.pending, gs: !!game.growShow, rw: game.rewards.active })'));
+  await until('game.present && game.present.prop.landed && game.hud.door.classList.contains("away")', 20000);
+  check('…while it waits in the park the door stays away', await state('game.openVisit() === false && getComputedStyle(game.hud.door).visibility === "hidden"'));
+  await state('game.openPresent()');
+  await until('!game.rewards.active && game.mode === "play"', 90000);
+  await page.waitForTimeout(400);
+  check('…opened: the door is back', await state('!game.hud.door.classList.contains("away") && !game.present'));
+  await state('(game.openVisit(), game.save.pending = { kind: "gift", sp: [] }, game._presentArrived(game.save.pending, game._presentSpot()), 1)'); // (as if it had set off just before the door was tapped)
+  check('…a gift that arrives during a close-up waits in the save', await state('game.mode === "visit" && !game.present && !!game.save.pending'));
+  await state('game.closeVisit()');
+  await until('game.present', 10000);
+  check('…and lands when he is back in the park', await state('game.mode === "play" && !!game.present'));
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
