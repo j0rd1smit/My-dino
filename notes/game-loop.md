@@ -466,8 +466,9 @@ How it plays (decisions the issue left open, each easy to turn back):
   morning or a clock change-over, the next longest-in goes by the old rule.
 - **The gate** stands on the left, a little behind the middle, and on a screen held upright
   further towards the back so the walk out is in the picture (#55). It is always there (#88:
-  popping up at the first one too many, it came "out of nowhere"). The path beyond it is kept
-  clear of rocks and bushes and stops short of the sea (#89).
+  popping up at the first one too many, it came "out of nowhere"). The way beyond it is kept
+  clear of rocks, bushes, trees, the sights' perches, the turtle and decorations, and ends out of
+  sight short of the sea; on a screen held upright it turns towards the side (#89).
 - **The meadow through the binoculars**: they graze (head down, chewing) on the long-necks'
   hill, step aside when a long-neck walks by, sleep at night. Each counts as a medium find:
   it waves and hops, the banner shows its name, the voice says "There is Rex, in the

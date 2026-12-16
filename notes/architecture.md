@@ -1225,7 +1225,12 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   perches are one mesh (`sights.near`, casts a shadow). `Sights._settle()` runs when the
   theme, the paddock, the camera or the decorations change (checked twice a second, never
   while the binoculars are up): every perch tries its own angle and up to ±18° around it and
-  takes the first spot where `_shows()` sees all of it. The plesiosaur picks a patch of open
+  takes the first spot where `_shows()` sees all of it, that is not on the way through the
+  gate (#89). Only to get off that way it goes further, up to 30° on and 60° back, and then the
+  ones nearest the way choose first (in a small park the rim is short). Seen beats off the way
+  (a sight must stay findable), off the way beats more of it showing. The turtle walks from
+  48° to `turtleTo` (132°, or less, to stay 2.4 m off the gate's way: on a screen held upright
+  the gate stands inside its old stretch). The plesiosaur picks a patch of open
   lagoon that no palm hides each time it comes up.
 - **Cost.** Every animal is one mesh (the long-necks three: body and two pairs of legs that
   are swung by a shear matrix, `swingLegs`; Archaeopteryx three: body and wings), all share
@@ -1259,11 +1264,14 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   only walks change it:
   - `_goOut(a)`: the actor leaves `actors` at once (wish dropped quietly, squabble cancelled,
     bump healed, close-up target cleared), `frozen`, `walk = 'out'`, into `G.walkers`; legs:
-    wave → to the gate's inside → through it → `gate.far(9.5)` (run) → `dispose`.
-  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts at `gate.far(9)`; legs:
-    to the outside of the gate → through it (run) → `_freeSpot(true)` → unfrozen, pushed into
-    `actors`, cheers. A leg that takes more than 25 s ends with a jump to its point (nothing
-    can trap it).
+    wave → to the gate's inside → through it → along the way out (`gate.bend` if it has one,
+    then `gate.far()` = `gate.end`; run) → `dispose`.
+  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts at `gate.far()`; legs:
+    back along the way (via `gate.bend`) to the outside of the gate → through it (run) →
+    `_freeSpot(true)` → unfrozen, pushed into `actors`, cheers. A leg that takes more than 25 s
+    ends with a jump to its point (nothing can trap it). `a.via` = where a leg goes after its
+    target (round the bend). Through the gate itself a walker keeps a third of its lane
+    (±0.15 m, not ±0.45): the widest grown-up brushed a post.
   - `G.walkers` counts in `_herdChanged`, but only the `parkRoom` biggest of actors + walkers
     set the size (#90), so a swap or one too many does not grow the paddock; it changes when
     the family in it really changes (one out of sight, one home), and then it eases.
@@ -1340,14 +1348,31 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   width : height of 1.4 on, 115° (left at the back) at 0.5 and below, in between in proportion
   (768×1024 → 129°). `Decor._freeSpot` keeps new decorations 1.2 m clear of it. It is always
   there (#88; it used to pop in with a puff the first time the family outgrew the park).
-  `gateDeg` lives in world.js (meadow.js re-exports it) because the scenery needs it: the path
-  out (#89) runs from the gate along `gateDir(deg)` (straight away from the middle, more
-  sideways than the fence's normal, which pointed 30° to the back on a wide screen), and
-  `buildScenery` leaves out a rock, bush or fern within 2.2 m + 0.7 r of that line and a tree
-  whose trunk is within 1.7 m (removed right after it is built, like the trees in the lane, so
-  everything else stays where it was). `gate.far(k)` is a point on that path, at most
-  `gate.reach` out: 9.5 m, less where it would go behind `GATE_SHORE` (z = -10; the beach's
-  water starts at -12: on an upright tablet the walk used to end in the sea).
+  `gateDeg` lives in world.js (meadow.js re-exports it) because the scenery needs it.
+  **The way out (#89)** is a fixed line in the world, the same for every park size:
+  `gateWay(deg)` = from the middle of the park along `gateDir(deg)` (straight away from the
+  middle, more sideways than the fence's normal, which pointed 30° to the back on a wide screen),
+  and where that would go further back than z = `WAY_BACK` (−7.5; only a gate at the back, on
+  a screen held upright: 115°…129°) it turns there (`K`) to `WAY_SIDE` = 158°, towards the edge
+  of the picture. `buildScenery` leaves that way open: a rock, bush or fern within
+  2.2 m + 0.7 r of it is taken out again right after it is built, and a tree whose foot is
+  within 1.5 m + how far its trunk and lowest branches reach below 2 m (a conifer's lowest tier
+  hangs at dinosaur height), so everything else stays where it was. The gate's own walk
+  (`gatePath`, `Gate.layout`): from `at(1.7)` (just outside it; on the rim, so up to about a
+  metre beside the line, never more) straight onto the line, closing in on it, round `K` if it
+  has one (`gate.bend`), and 8 m on (7 after the bend) to `gate.end`, never behind
+  `GATE_SHORE` (z = −10; the beach's water starts at −12). `gate.away` = the way it goes at
+  the end. `gate.path` = [inside the gate, outside, (bend), end] and `gate.pathDist(x, z)`
+  are for the others that must keep off the way: the perches of the sights and the turtle
+  (sights.js `_onWay`, `WAY` = 1.9 m + the perch's own reach) and decorations
+  (decor.js `_offWay`: one put down on it moves just off it, `solid` + 1.5 m, but not beyond
+  where decorations may stand, so in a one-baby park it can stay about 1.7 m from the middle of
+  the way; while carried it may cross). `Game._herdChanged` lays out the gate before the decorations for that reason.
+  Measured over 4 places × 6 screens (844×390 … 390×844) × a small and a full park, with
+  a probe script (learnings.md, #89): before, the walker went through the ammonite
+  boulder, the dead tree, the snail's log, a conifer and the turtle, and on upright screens it
+  vanished (and a walk home appeared) in plain sight; now nothing on the way and both ends out
+  of sight.
   `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for
   2.2 s (a walker knocks within 3.2 m).
 - `Meadow` (meadow.js): one real `Actor` per dinosaur out (`frozen`, `meadow` flag, built

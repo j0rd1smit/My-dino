@@ -408,6 +408,10 @@ const RIM = [
   { id: 'archaeopteryx', deg: 127, out: 3.1 },
   { id: 'ammonite', deg: 147, out: 2.5 },
 ];
+/** Where round the rim a perch may move to (degrees from its own place): to be seen, and off the gate's way (#89; the gate is on the left). */
+const NEAR = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, -36, -42, -48, -54, -60];
+/** How far (m) the middle of the way through the gate keeps from a perch: half the widest grown-up, its lane, a little room. */
+const WAY = 1.9;
 const TURTLE_OUT = 1.75; // the turtle walks in front of them (and behind the decorations, which reach about a metre out)
 
 // the far hill of the long-necks: a long ridge behind the trees, high enough to show above them
@@ -445,7 +449,7 @@ export class Sights {
     this.bird = add(makeArchaeopteryx(mat), 1.3);
     this.chick = add(makeChick(mat), 1.45);
     this.turtle = add(makeTurtle(mat), 0.95);
-    this.turtleYaw = 0; this.turtleT = 20;
+    this.turtleYaw = 0; this.turtleT = 20; this.turtleTo = 132;
     this.lizard = add(makeLizard(mat), 1.35);
     this.snail = add(makeSnail(mat), 1.25);
     this.mammal = add(makeMammal(mat), 1.5);
@@ -504,6 +508,9 @@ export class Sights {
     }
   }
 
+  /** Would something r wide standing at p be in the way of a dinosaur walking through the gate (meadow.js Gate.path)? */
+  _onWay(p, r) { return !!this.game.gate && this.game.gate.pathDist(p.x, p.z) < r + WAY; }
+
   /** How much of something `h` tall standing at p shows from where the child stands: 0 … 3 (trees, rocks and decorations can be in the way). */
   _shows(p, h) {
     const G = this.game, from = G.world.camBase, to = this._v;
@@ -517,17 +524,23 @@ export class Sights {
     const G = this.game, W = G.world, T = W.theme;
     const cam = W.camBase, taken = [], p = new V3();
     const b = new GeoBuf();
-    for (const R of this.rim) {
+    // (the ones nearest the gate's way choose first: they have the fewest spots off it, #89)
+    const way = (R) => { const q = this._rimPoint(R.deg, R.out, p); return G.gate ? G.gate.pathDist(q.x, q.z) : 0; };
+    for (const R of [...this.rim].sort((a, b) => way(a) - way(b))) {
       R.on = !!T && !(SIGHTS[R.id].not && T[SIGHTS[R.id].not]);
       if (!R.on) continue;
       const perch = this.perch[R.id];
+      // the nearest spot to its own place that can be seen (or the best seen) and is not on the way through the gate:
+      // a dinosaur walking out went right through the stone and the dead tree (#89). Seen comes first (it must be
+      // found with the binoculars), then off the way, then how much of it shows.
       let best = -1;
-      for (const d of [0, 6, -6, 12, -12, 18, -18]) {
-        this._rimPoint(R.deg + d, R.out, p);
+      for (let i = 0; i < NEAR.length; i++) {
+        if (i === 7 && best >= 12) break; // (further than 18° only to get off the way: the others stay where they always were)
+        this._rimPoint(R.deg + NEAR[i], R.out, p);
         if (taken.some((q) => q.distanceTo(p) < 1.5)) continue;
-        const n = this._shows(p, perch.h);
-        if (n > best) { best = n; R.pos.copy(p); }
-        if (n === 3) break;
+        const n = this._shows(p, perch.h), off = !this._onWay(p, perch.r), score = (n > 0) * 8 + off * 4 + n;
+        if (score > best) { best = score; R.pos.copy(p); }
+        if (off && n === 3) break;
       }
       taken.push(R.pos);
       R.yaw = Math.atan2(cam.x - R.pos.x, cam.z - R.pos.z) * 0.8; // turned (mostly) towards the child
@@ -536,6 +549,9 @@ export class Sights {
       put(b, perch.b, m);
       R.seat.copy(perch.seat).applyMatrix4(m);
     }
+    // the turtle's stretch of the rim: from 48° round to 132°, or to just short of the way through the gate (#89)
+    this.turtleTo = 132;
+    for (let d = 48; d <= 132; d += 2) if (this._onWay(this._rimPoint(d, TURTLE_OUT, p), 0.5)) { this.turtleTo = Math.max(60, d - 4); break; }
     if (this.near) { G.scene.remove(this.near); this.near.geometry.dispose(); }
     this.near = new THREE.Mesh(b.build(), W.sceneryMat);
     this.near.castShadow = true; this.near.receiveShadow = true;
@@ -547,6 +563,7 @@ export class Sights {
     const G = this.game, W = G.world, T = W.theme;
     this.themeId = W.themeId;
     this.perch = Object.fromEntries(Object.entries(PERCH).map(([id, f]) => [id, f(T)]));
+    for (const P of Object.values(this.perch)) { let r = 0; for (let i = 0; i < P.b.pos.length; i += 3) r = Math.max(r, Math.hypot(P.b.pos[i], P.b.pos[i + 2])); P.r = r; } // (how far it reaches out on the ground)
     const b = new GeoBuf();
     // the far hill
     const lo = col(T.hills[0]), hi = col(T.hills[1]), NX = 26, NZ = 8;
@@ -710,7 +727,7 @@ export class Sights {
       Tu.visible = on;
       if (on) {
         this.turtleT += dt * (1 - smooth((night - 0.3) * 3));
-        const w = 0.04, tt = this.turtleT, deg = 90 + 42 * Math.sin(tt * w), moving = Math.abs(Math.cos(tt * w));
+        const w = 0.04, tt = this.turtleT, deg = (48 + this.turtleTo) / 2 + ((this.turtleTo - 48) / 2) * Math.sin(tt * w), moving = Math.abs(Math.cos(tt * w));
         this._rimPoint(deg, TURTLE_OUT, Tu.position);
         this._rimPoint(deg + (Math.cos(tt * w) > 0 ? 1 : -1), TURTLE_OUT, this._v);
         let dy = Math.atan2(this._v.x - Tu.position.x, this._v.z - Tu.position.z) - this.turtleYaw;
