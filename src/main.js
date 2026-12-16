@@ -5,7 +5,7 @@ import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
 import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
-import { isPhone, goSideways, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from './engine/screen.js';
+import { isPhone, goSideways, canFullscreen, toggleFullscreen, isFullscreen } from './engine/screen.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -107,13 +107,16 @@ async function boot() {
   // for a parent who wants to know what this is before the child starts: one line, and a page behind a small button
   const about = $('about');
   about.hidden = false;
-  // full screen on or off before playing (a grown-up's: press and hold, then let go; never a tap on "play")
+  // full screen on or off before playing: a plain tap (owner, #91: the start screen is a grown-up's anyway); it never starts the game
   if (canFullscreen()) {
     const fb = document.createElement('button');
     fb.className = 'round tiny full'; fb.setAttribute('aria-label', t('fullscreen'));
-    const draw = () => { fb.innerHTML = `<span class="hold"></span>${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; };
+    const draw = () => { fb.innerHTML = svgIcon(isFullscreen() ? 'unfull' : 'full'); };
     draw(); document.addEventListener('fullscreenchange', draw);
-    holdToAct(fb, () => toggleFullscreen());
+    fb.addEventListener('pointerdown', (e) => e.stopPropagation());
+    fb.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); toggleFullscreen(); }); // (on the release: the browser's user activation)
+    fb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    fb.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleFullscreen(); } });
     start.append(fb);
   }
   // two little flags in the corner: a grown-up switches the language here, saved like the grown-ups panel does (#53)

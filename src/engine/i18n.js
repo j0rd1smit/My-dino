@@ -90,7 +90,7 @@ const STR = {
     to_meadow: 'Bye bye, {name}! Off to the meadow.',
     come_home: '{name}, come home!',
     cheese: 'Cheese!',
-    who_stays: 'Who stays with you?', // (#59: the park is full, a tap keeps one)
+    who_goes: 'Who goes out to play?', // (#59, #87: the park is full, a tap sends one out to the meadow)
     back_home: '{name} is home!',
     in_meadow: 'There is {name}, in the meadow!',
     // counting the bounces of a game of catch (#45)
@@ -198,7 +198,7 @@ const STR = {
     to_meadow: 'Dag dag, {name}! Naar de wei.',
     come_home: '{name}, kom maar naar huis!',
     cheese: 'Zeg eens kaas!',
-    who_stays: 'Wie blijft er bij jou?',
+    who_goes: 'Wie gaat er buiten spelen?',
     back_home: '{name} is weer thuis!',
     in_meadow: 'Daar is {name}, in de wei!',
     // de stuiters van een potje overgooien tellen (#45)

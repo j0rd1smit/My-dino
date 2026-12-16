@@ -12,26 +12,14 @@ import * as THREE from '../three.js';
 import { GeoBuf, col } from './props.js';
 import { Actor } from '../dino/actor.js';
 import { ridgeAt, ridgeZ } from './sights.js';
-import { MEADOW_AT } from './world.js';
+import { MEADOW_AT, gateDeg, gateDir, GATE_SHORE } from './world.js';
 
 const V3 = THREE.Vector3;
 const clamp = THREE.MathUtils.clamp;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-/**
- * Where the gate stands on the rim of the paddock: degrees round the park (0 = right, 90 = straight
- * behind, 180 = left). On a wide screen at 166° (left, a little behind the middle: well inside the
- * picture, towards the lane to the meadow). A screen held upright cuts the sides of the park off, so
- * there the gate moves towards the back (#55): chosen from the screen's shape when the park is built.
- */
-export function gateDeg(w, h) {
-  const r = w / Math.max(1, h);
-  return Math.round(GATE_UPRIGHT + (GATE_WIDE - GATE_UPRIGHT) * clamp((r - 0.5) / (1.4 - 0.5), 0, 1));
-}
-// (measured, #55: at 115° on a phone held upright the gate stands a third in from the left and the
-// first 4 m of the walk out are on screen; 768×1024 gets 129°; 166° from 1.4 : 1 on, as before)
-const GATE_WIDE = 166, GATE_UPRIGHT = 115;
+export { gateDeg }; // (lives in world.js: the scenery leaves the path out of the gate open, #89)
 /** Half the width of the opening (m): the widest grown-up walks through without touching the posts. */
 const HALF = 1.15;
 
@@ -100,10 +88,9 @@ export class Gate {
       return d;
     });
     this.open = 0; this.openT = 0; // how far the doors are open (0 … 1), and how long they stay open
-    this.show = 0; // pops in the first time it is needed
-    this.group.visible = false;
+    // (always there, #88: it used to pop up the first time the family outgrew the park, and came "out of nowhere")
     game.scene.add(this.group);
-    this.pos = new V3(); this.out = new V3(); this.side = new V3();
+    this.pos = new V3(); this.out = new V3(); this.side = new V3(); this.away = new V3(); this.reach = 9.5;
     this.deg = gateDeg(window.innerWidth, window.innerHeight); // (fixed for the session, like the park's size: a turned tablet does not move the gate)
     this.layout();
   }
@@ -117,23 +104,22 @@ export class Gate {
     this.side.set(-this.out.z, 0, this.out.x);
     this.group.position.copy(this.pos);
     this.group.rotation.set(0, Math.atan2(-this.out.z, this.out.x), 0);
+    // the path beyond it, where the scenery leaves room (world.js gateDir, #89): away from the middle, not into the sea
+    const d = gateDir(this.deg);
+    this.away.set(d.x, 0, d.z);
+    this.reach = d.z < 0 ? Math.min(9.5, Math.max(4, (this.pos.z - GATE_SHORE) / -d.z)) : 9.5;
   }
 
   /** A point on the path through the gate: k metres out of the park (negative: inside). */
   at(k, out = new V3()) { return out.copy(this.pos).addScaledVector(this.out, k); }
 
+  /** Out of sight beyond the gate, where a walk out ends and a walk home starts: along the path, k metres at most. */
+  far(k, out = new V3()) { return out.copy(this.pos).addScaledVector(this.away, Math.min(k, this.reach)); }
+
   /** Somebody is walking through: the doors swing open (and stay open a moment). */
   knock() { this.openT = 2.2; }
 
-  update(dt, needed) {
-    const G = this.game;
-    const want = needed ? 1 : 0;
-    if (want && this.show === 0) G.fx?.puff(this.pos.clone().setY(0.4), 6, 0xffffff, 0.7);
-    this.show = clamp(this.show + (want ? dt * 2.5 : -dt * 2.5), 0, 1);
-    this.group.visible = this.show > 0.01;
-    if (!this.group.visible) return;
-    const k = this.show < 1 ? 1 + 0.25 * Math.sin(this.show * Math.PI) : 1;
-    this.group.scale.set(k, this.show * k, k);
+  update(dt) {
     this.openT -= dt;
     this.open = clamp(this.open + (this.openT > 0 ? dt * 2.2 : -dt * 1.6), 0, 1);
     const sw = this.open * this.open * (3 - 2 * this.open) * 1.75; // (they swing out, towards the meadow)

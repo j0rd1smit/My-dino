@@ -17,6 +17,34 @@ const TALL_CAP = 2.1;
  * every park size: from a small park the tree wall hid nearly all of the hill.
  */
 export const MEADOW_AT = { x: -22, z: -53 };
+/**
+ * Where the gate stands on the rim of the paddock: degrees round the park (0 = right, 90 = straight
+ * behind, 180 = left). On a wide screen at 166° (left, a little behind the middle: well inside the
+ * picture, towards the lane to the meadow). A screen held upright cuts the sides of the park off, so
+ * there the gate moves towards the back (#55): chosen from the screen's shape when the park is built.
+ */
+export function gateDeg(w, h) {
+  const r = w / Math.max(1, h);
+  return Math.round(GATE_UPRIGHT + (GATE_WIDE - GATE_UPRIGHT) * THREE.MathUtils.clamp((r - 0.5) / (1.4 - 0.5), 0, 1));
+}
+// (measured, #55: at 115° on a phone held upright the gate stands a third in from the left and the
+// first 4 m of the walk out are on screen; 768×1024 gets 129°; 166° from 1.4 : 1 on, as before)
+const GATE_WIDE = 166, GATE_UPRIGHT = 115;
+/**
+ * The way out of the gate (#89): from the gate, straight away from the middle of the park (more
+ * sideways than the fence's own normal, which on the flat ellipse of a wide screen pointed 30° to the
+ * back), and never further back than `GATE_SHORE` (the beach's water starts at z = -12). The scenery
+ * leaves a path along it open, so a dinosaur walking out does not walk through rocks and bushes.
+ */
+export const gateDir = (deg) => { const th = (deg * Math.PI) / 180; return { x: Math.cos(th), z: -Math.sin(th) }; };
+export const GATE_SHORE = -10;
+/** Is a thing of the scenery (middle x, z, radius r; `low`: a rock, a bush, a fern) on the path out of the gate? */
+const onGatePath = (deg, x, z, r, low) => {
+  const d = gateDir(deg), t = x * d.x + z * d.z;
+  if (t < 2) return false;
+  const off = Math.abs(x * d.z - z * d.x); // (the path starts at the gate, which stands on the rim of the park: never far off this line)
+  return low ? off < 2.2 + r * 0.7 : off < 1.7; // (a tree only when its trunk is in the way: its crown is above them)
+};
 const LANE = { x0: 0, z0: 12, half: 2 };
 /** Does a tree (its crown: middle x, z and radius r) reach into the lane to the far meadow? */
 const inLane = (x, z, r) => {
@@ -281,6 +309,7 @@ export class World {
     const total = kinds.reduce((a, [, w]) => a + w, 0);
     const pick = () => { let r = rnd() * total; for (const [k, w] of kinds) { r -= w; if (r <= 0) return k; } return kinds[0][0]; };
     const RX = 9.4, RZ = 6.2; // scenery keeps clear of the largest play ellipse
+    const gd = gateDeg(window.innerWidth, window.innerHeight); // (as the gate: fixed for the session)
     for (let i = 0; i < 150; i++) {
       const a = rnd() * Math.PI * 2;
       const ring = 1.06 + Math.pow(rnd(), 1.6) * 2.4;
@@ -301,7 +330,9 @@ export class World {
       big(k, () => make(buf));
       const o = occ[occ.length - 1];
       // a tall tree in the lane to the far meadow is taken out again (built first, so every other tree stays where it was)
-      if ((k === 'palm' || k === 'conifer') && inLane(o.x, o.z, o.r)) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
+      // … and so is anything on the path out of the gate (#89: a rock, a bush, a fern; a tree whose trunk is on it)
+      const tree = k === 'palm' || k === 'conifer';
+      if ((tree && inLane(o.x, o.z, o.r)) || (tree ? onGatePath(gd, at.x, at.z, 0, false) : onGatePath(gd, o.x, o.z, o.r, true))) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
     }
     // grass tufts + flowers sprinkled everywhere, including the play area edge
     for (let i = 0; i < 420; i++) {
@@ -434,9 +465,17 @@ export class World {
    * @param {number} long  length of the longest dinosaur in m
    * @param {number} small height of the smallest dinosaur in m
    */
-  setHerd(area, tall, long = tall * 2, small = tall) {
+  setHerd(area, tall, long = tall * 2, small = tall, ease = false) {
     this.herd = { area, tall, long, small };
-    if (this.view) this._layout();
+    if (!this.view) return;
+    // (a new baby, one going out: the park eases to its new size, as the camera does. Snapped, the scenery
+    // on it, the gate and the beds jumped and the ones at the rim were shoved in, all at once, #90)
+    const was = ease && this.laidOut ? { rx: this.bounds.rx, rz: this.bounds.rz } : null;
+    this._layout();
+    if (was && (Math.abs(was.rx - this.bounds.rx) > 0.01 || Math.abs(was.rz - this.bounds.rz) > 0.01)) {
+      this.boundsTo = { rx: this.bounds.rx, rz: this.bounds.rz };
+      this.bounds.rx = was.rx; this.bounds.rz = was.rz;
+    }
   }
 
   /**
@@ -471,6 +510,7 @@ export class World {
 
   /** Pick play-area size and camera distance for the current viewport and herd. */
   _layout() {
+    this.boundsTo = null; // (a change of the screen snaps)
     const { width, height, inset } = this.view;
     const aspect = width / height;
     // (measured with a camera of its own: the real one may be looking through the binoculars, or easing)
@@ -653,6 +693,13 @@ export class World {
 
   update(dt) {
     this.time += dt;
+    if (this.boundsTo) { // the park easing to its new size (setHerd): what stands on its rim goes with it
+      const B = this.bounds, T = this.boundsTo, k = 1 - Math.exp(-dt * 2.5);
+      B.rx += (T.rx - B.rx) * k; B.rz += (T.rz - B.rz) * k;
+      if (Math.abs(T.rx - B.rx) < 0.01 && Math.abs(T.rz - B.rz) < 0.01) { B.rx = T.rx; B.rz = T.rz; this.boundsTo = null; }
+      this._clampPan();
+      this.onBounds?.();
+    }
     if (this.night !== this.nightTarget) {
       const dir = Math.sign(this.nightTarget - this.night);
       this.night = THREE.MathUtils.clamp(this.night + dir * dt * 0.6, 0, 1);

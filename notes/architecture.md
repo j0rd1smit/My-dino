@@ -526,7 +526,16 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   through the binoculars with a narrow lens; the real one only gets the new aspect, and its fov
   eases to `baseFov` in `update()`.
   The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
-  0.36–1.15 of the largest park). Then, in this order (#41, #26, December 2026):
+  0.36–1.15 of the largest park; only the `parkRoom` biggest count, so one too many after a
+  hatch or two swapping at the gate do not grow it, #90). **A herd change eases** (#90): once
+  the game runs, `setHerd(…, ease = true)` lays out as before but keeps the old `bounds` and
+  sets `boundsTo`; `update()` eases `bounds` towards it (rate 2.5/s, about 1.5 s) and calls
+  `world.onBounds` every frame of it (Game: decor, gate and beds re-laid on the moving rim).
+  A screen change (`_layout` from `resize`) still snaps (it clears `boundsTo`). Measured on a
+  phone: a baby hatched into a park of four moved the rim 6.93 → 5.51 m in one frame (the
+  camera comes nearer so the smallest stays 36 px), and the grown-up walking out 5.51 → 4.25;
+  the play-test saw the scenery jump and the ones at the rim shoved in ("things shake").
+  Then, in this order (#41, #26, December 2026):
   1. **Aim.** The camera's aim point is tried from the back to the front of the park, and the
      one that brings the camera **nearest to the middle of the park** wins (not the nearest to
      the aim point: that only slides the aim forward without coming closer). With the old fixed
@@ -556,10 +565,11 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   and the action runs there, because a browser grants full screen only inside a user activation,
   and on touch that is the release, never a timer. A release under 0.6 s calls `onShort` (the park
   button shows the `hold_hint` tip). Enter or space on a keyboard acts at once. `toggleFullscreen()`
-  exits when in full screen, otherwise `goSideways()`. Two buttons use it: `Hud.fullBtn`
+  exits when in full screen, otherwise `goSideways()`. `Hud.fullBtn` uses it
   (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where
-  `canFullscreen()` is false) and `#start .full` from `main.js`; both swap the `full` / `unfull`
-  icon on `fullscreenchange`.
+  `canFullscreen()` is false). `#start .full` from `main.js` is a plain tap (#91), acting on
+  pointerup and stopping the event so the start screen's own tap does not start the game. Both
+  swap the `full` / `unfull` icon on `fullscreenchange`.
 - **Phones (#70, December 2026).** `_frame()` gives the framing for the screen; `ph` = how much of a
   phone it is (1 below a short side of 420 px, 0 from 620 px: tablets and laptops are framed as
   before). On a phone:
@@ -1249,15 +1259,14 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   only walks change it:
   - `_goOut(a)`: the actor leaves `actors` at once (wish dropped quietly, squabble cancelled,
     bump healed, close-up target cleared), `frozen`, `walk = 'out'`, into `G.walkers`; legs:
-    wave → to the gate's inside → through it → 9.5 m out (run) → `dispose`.
-  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts 9 m outside the gate; legs:
+    wave → to the gate's inside → through it → `gate.far(9.5)` (run) → `dispose`.
+  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts at `gate.far(9)`; legs:
     to the outside of the gate → through it (run) → `_freeSpot(true)` → unfrozen, pushed into
     `actors`, cheers. A leg that takes more than 25 s ends with a jump to its point (nothing
     can trap it).
-  - `G.walkers` counts in `_herdChanged`, so the paddock and the camera breathe less during
-    a swap: the herd changes when one comes in and when one has finished walking out. (Not
-    still: while one walks in and the other walks out both count, so the paddock grows by one
-    for the length of the swap; the review measured rx 6.42 → 6.88 → 4.89.)
+  - `G.walkers` counts in `_herdChanged`, but only the `parkRoom` biggest of actors + walkers
+    set the size (#90), so a swap or one too many does not grow the paddock; it changes when
+    the family in it really changes (one out of sight, one home), and then it eases.
   - `G.comers` = data waiting to come in (the morning change-over sends several, one by one).
   - `_parkStep(dt)` (every frame, after the actors): walkers, gate, meadow; twice a second in
     `play` (no reward scene, no growing, no flying present): start the next comer; if more are
@@ -1291,42 +1300,54 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     the ray) puts it back: out of `walkers`, into `actors`, `in = true`, `since = now`,
     `lastIn` (so the next choosing does not ask it), `leaveHold ≥ 28` (its hearts and name,
     then about 4 s later the choosing of who goes instead), hearts, a hop, its name said.
-- **He chooses who stays** (`Keep`, `src/dino/keep.js`, #59; the design: game-loop.md, "He
-  chooses who stays"). `G.keep.update(dt)` runs every frame from `_parkStep`.
+- **He chooses who goes** (`Keep`, `src/dino/keep.js`, #59, turned round in #87; the design: game-loop.md, "He
+  chooses who goes"). `G.keep.update(dt)` runs every frame from `_parkStep`.
   - `over` = ins − `parkRoom`. Nothing to do when `over <= 0` or `G.autoOut > 0` (the morning
     change-over adds the comers it brings to `autoOut`; each `_goOut` of the old rule takes one
     off; `over <= 0` resets it).
   - Starts (`_begin`) in `play`, by day, with no reward / grow show / flying present, when
     `leaveHold <= 24` (6 s after a reward), nobody is walking in and `wants(over)`: more
-    `candidates()` than must go. Candidates: `_may(a)` = the `_leaver` rules plus "not the one
-    he called home in the last 90 s" (`G.lastIn`, `G.lastInAt`, set in `callIn`).
-  - `cands` (sorted longest-in first), `kept` (Set), `t` (play seconds since the start or the
-    last keep), `calm` (2 s after a keep or after coming back to the park: nobody is sent),
-    `n` (how many had to go: when `over` grows, the new `candidates()` join, `kept` stays),
+    `candidates()` than must go, and at least one the clock may send. Candidates: `_may(a, false)` =
+    the `_leaver` rules plus "not the one he called home in the last 90 s" (`G.lastIn`,
+    `G.lastInAt`, set in `callIn`), the newest baby included (#87); `_may(a)` (auto, by the clock
+    or when decided) leaves the baby out.
+  - `cands` (sorted longest-in first), `t` (play seconds since the start or the
+    last send), `calm` (2 s after coming back to the park: nobody is sent by the clock),
+    `n` (how many had to go: when `over` grows, the new `candidates()` join),
     `spot` (where each asked one walks to, for the teaching hand). `asks(a)` = has a bubble and it is not decided yet;
-    `holds(a)` = asked or kept (wishes `_next`, `canPoop` skip those; `_careStep` starts no
+    `holds(a)` = asked (wishes `_next`, `canPoop` skip those; `_careStep` starts no
     squabble or cold while `keep.on`).
-  - `Game._up`: in `play`, after the ouch / wash branch, `keep.asks(a)` → `keep.keep(a)` and
-    `select(a, false)` instead of `a.tap()` (no free-play star for it; the name is said by
-    `keep`). A one being cared for (`_caredFor`: wish, ouch, food with `forActor`, squabble) is
-    kept quietly. The close-up's dinosaur is not (review: the door picks it, he may not have).
-    A keep sets `a.data.since = Date.now()`.
+  - `Game._up`: in `play`, after the ouch / wash branch, a tap (not a stroke) on one that
+    `keep.asks(a)` → `keep.choose(a)`: name banner, `_send(a)` (`G._goOut`, the other asked ones
+    wave back). One being cared for (`_caredFor`: wish, ouch, food with `forActor`, squabble, being
+    stroked) is dropped from `cands` quietly: it stays. The close-up's dinosaur is not (review:
+    the door picks it, he may not have).
   - `_live()` also needs `hud.overlay` hidden. `_calm()` (needed before any send): `calm <= 0`,
     `leaveHold <= 24`, no `comers`, no walker with `walk === 'in'`. `_walkStep` sets
     `leaveHold = 30` when the one he called home (`lastIn`) arrives.
-  - Decided (`left.length <= over`): the longest-in of them that `_may` go and is not under a
-    finger or being stroked is sent with `_goOut`; the kept wave back 0.5 s later. Otherwise
+  - Decided (`left.length <= over`): the longest-in of them that `_may` go (not the baby) and is not under a
+    finger or being stroked is sent with `_goOut`; with only the baby left, `end()` and the old
+    rule (`_leaver`) decides. Otherwise
     after `KEEP_WAIT` (20 s of `live` time) and
     `leaveHold <= 0` the longest-in of `left` goes.
-  - Bubbles: `fx.bubble(a, icon('meadow'), 1e6)`, re-shown like wish bubbles; kept: `fx.badge(a,
-    'heart', 1e6)`. Paused (not `live`): `_hide()` clears both, the clock stops. `end()` when
+  - Bubbles: `fx.bubble(a, icon('meadow'), 1e6)`, re-shown like wish bubbles. Paused (not
+    `live`): `_hide()` clears them, the clock stops. `end()` when
     `over <= 0`.
   - `Icons.symbol('meadow')` draws the album's sunny hill (`svgIcon('meadow')`) with an ink
     outline for the white bubble.
 - `Gate` (meadow.js) stands on the fence at `gate.deg` = `gateDeg(innerWidth, innerHeight)`,
   chosen once when the park is built (#55): 166° (left side, slightly behind the middle) from a
   width : height of 1.4 on, 115° (left at the back) at 0.5 and below, in between in proportion
-  (768×1024 → 129°). `Decor._freeSpot` keeps new decorations 1.2 m clear of it. It is only shown while `dinos > parkRoom` or someone walks (pops in with a puff).
+  (768×1024 → 129°). `Decor._freeSpot` keeps new decorations 1.2 m clear of it. It is always
+  there (#88; it used to pop in with a puff the first time the family outgrew the park).
+  `gateDeg` lives in world.js (meadow.js re-exports it) because the scenery needs it: the path
+  out (#89) runs from the gate along `gateDir(deg)` (straight away from the middle, more
+  sideways than the fence's normal, which pointed 30° to the back on a wide screen), and
+  `buildScenery` leaves out a rock, bush or fern within 2.2 m + 0.7 r of that line and a tree
+  whose trunk is within 1.7 m (removed right after it is built, like the trees in the lane, so
+  everything else stays where it was). `gate.far(k)` is a point on that path, at most
+  `gate.reach` out: 9.5 m, less where it would go behind `GATE_SHORE` (z = -10; the beach's
+  water starts at -12: on an upright tablet the walk used to end in the sea).
   `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for
   2.2 s (a walker knocks within 3.2 m).
 - `Meadow` (meadow.js): one real `Actor` per dinosaur out (`frozen`, `meadow` flag, built

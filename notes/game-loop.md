@@ -349,9 +349,9 @@ He can follow about three to five animals, fewer on a phone. So the park holds *
 phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the far meadow
 (built, #5).
 
-- The newest baby is always in the park.
-- When there is one too many because of him (a hatch, a call-in), **he chooses who stays**
-  (#59, below); if he does not, the one who has been in longest waves and walks out through
+- The newest baby is in the park (he may send it out himself, #87; the next page load brings it back).
+- When there is one too many because of him (a hatch, a call-in), **he chooses who goes**
+  (#59, turned round in #87, below); if he does not, the one who has been in longest waves and walks out through
   a gate at the side. In the morning the family changes over by itself; at the start of a
   session and after five minutes of play one comes home and one goes (#75).
 - A tap on one that is waving goodbye (or still on its way to the gate) keeps it (#75).
@@ -363,8 +363,10 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 
 How it plays (decisions the issue left open, each easy to turn back):
 
-- **Screen size**: shortest side under 560 px = phone (3); shortest side 860+ and longest
-  1400+ = big screen (5); everything else = tablet (4). `?room=N` overrides it. Fixed for the
+- **Screen size**: shortest side 860+ and longest 1400+ = big screen (5); everything else
+  (tablets, and phones, which are held sideways since #84) = 4 (`roomFor`). Phones held 3
+  until #94: the owner saw room for one more once upright phones were gone, and four grown-ups
+  side by side at 844×390 leave the park as roomy as three did (the park's size does not change). `?room=N` overrides it. Fixed for the
   session once the game has started (review: resizing a window or Split View sent dinosaurs
   out and never brought them back).
 - **On load** a park that is too full is trimmed without a walk (the newest baby, then the
@@ -380,32 +382,36 @@ How it plays (decisions the issue left open, each easy to turn back):
   "Rex, come home!" is heard). It waves, the gate swings open, it walks out to the
   side; the voice says "Bye bye, Rex! Off to the meadow." The first two times a hand points
   at the album button.
-- **He chooses who stays** (#59; owner on #56: "it can feel gradual and he can easily come
-  back. Maybe make him choose which one he keeps once the max is reached"). Designed as a
-  moment, not a menu (sketches and the three concepts compared: the #59 report):
+- **He chooses who goes** (#59 as "who stays"; owner on #56: "it can feel gradual and he can
+  easily come back. Maybe make him choose which one he keeps once the max is reached". Turned
+  round after the owner's play-test, #87: "Pick who leaves is less confusing. Since you pick who
+  stays that is more clicks and thus more room for confusion", and "it can also be the baby if he
+  does not want him"). Designed as a moment, not a menu (sketches and the three concepts
+  compared: the #59 report):
   1. The newcomer gets its moment first: the choosing starts about 6 s after the hatch scene
      (the "nobody leaves" hold of 30 s is down to 24), or about 6 s after the one he called
      home is in (its arrival sets the same 30 s hold: "Rex is home!" first).
-  2. Every dinosaur that may go (the `_leaver` rules: not the newest baby, not the one he just
+  2. Every dinosaur that may go (the `_leaver` rules, but the newest baby too (#87); not the one he just
      called home, not frozen, scripted, growing or asleep, no wish, no ouch, no food on its
      way, not in a squabble) chirps, takes a few steps towards the front, turns to him and
      shows the **meadow bubble** (the sunny hill of the album's out cards; one following his
      finger stays with the finger). While it lasts
-     they get no new wishes, squabbles or piles. Until he has kept two by tapping, the voice asks
-     "Who stays with you?" and the hand taps one (once a session at most; `save.tips.keep`
+     they get no new wishes, squabbles or piles. Until he has chosen two by tapping, the voice asks
+     "Who goes out to play?" and the hand taps one (once a session at most; `save.tips.keep`
      counts his taps, a new key in the save; the hand points where the dinosaur is walking to).
-  3. **A tap keeps one** (a stroke too, or a food given to it by hand; not the close-up: the
-     door may have picked that dinosaur, not he): its bubble pops into
-     hearts, it hops, its name is said (always: it is his answer) and shown, and a small heart
-     floats over it while the choosing lasts. A tap on a kept one is an ordinary tap. A kept
-     one counts as just come in (`since` = now): it is not the "longest in" the next time.
-  4. When only as many bubbles are left as must go, those go one after the other, 2 s after
-     his last tap (the hearts and the name are his answer; the goodbye must not cut them off),
-     and never in the hold after a reward or while one is still walking in (one under his
-     finger waits until he lets go): it waves, the kept ones wave back, "Bye bye,
-     Rex! Off to the meadow.", the walk through the gate as before.
+  3. **One tap sends one out** (#87): its name is shown, it waves, the ones that stay wave back,
+     "Bye bye, Rex! Off to the meadow.", the walk through the gate. One tap, whoever it is
+     (the newest baby too: then the eggs wait until it is back, which the next page load, a
+     change-over or the album brings). A stroke, a food given to it by hand, a wish or an ouch
+     means he wants it: it is not asked any more. Not the close-up: the door may have picked
+     that dinosaur, not he. (Before #87 a tap kept one, with hearts and a heart badge, and the
+     untapped ones went: one tap fewer than the family is big, and a toddler taps the one he
+     likes, which then stayed while the "goodbye" went to one he never touched.)
+  4. When only as many bubbles are left as must go (the others were cared for), those go one
+     after the other, never in the hold after a reward or while one is still walking in (one
+     under his finger waits until he lets go); never the baby by itself.
   5. **He does not have to choose**: 20 s of play (game time, not counting the close-up, the
-     album or the grown-ups' panel) after the bubbles came or after his last keep, the longest-in of the ones still asking goes (after the 30 s hold is over).
+     album or the grown-ups' panel) after the bubbles came or after the last one went, the longest-in of the ones still asking goes (after the 30 s hold is over; never the baby by itself: the eggs come from raising it).
   - Only in the park by day: a close-up, the album, a present, a reward or growing-up show, the
     night: bubbles and hearts hide, the clock stops, and it all comes back in the park (2 s
     later, before anybody goes).
@@ -459,8 +465,9 @@ How it plays (decisions the issue left open, each easy to turn back):
   (about 4 s) the others are asked who goes instead (it is not asked again), or, after a
   morning or a clock change-over, the next longest-in goes by the old rule.
 - **The gate** stands on the left, a little behind the middle, and on a screen held upright
-  further towards the back so the walk out is in the picture (#55). It only stands at the fence when the family is bigger than the park, so a small
-  family never sees it.
+  further towards the back so the walk out is in the picture (#55). It is always there (#88:
+  popping up at the first one too many, it came "out of nowhere"). The path beyond it is kept
+  clear of rocks and bushes and stops short of the sea (#89).
 - **The meadow through the binoculars**: they graze (head down, chewing) on the long-necks'
   hill, step aside when a long-neck walks by, sleep at night. Each counts as a medium find:
   it waves and hops, the banner shows its name, the voice says "There is Rex, in the

@@ -47,6 +47,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | Gesture | Result |
 | --- | --- |
 | Tap a dino | It reacts (hop, roar, spin, giggle…), is selected, its name is shown; it is **spoken only the first time** that dinosaur is touched in a visit (owner, #37: "plays too often"). A tap on the name banner says the name and a fact again |
+| Double-tap a dino | Its close-up opens (#93, owner's play-test). An extra way in: the door stays the way, and one tap is still a hello. Not before the close-up has arrived, not on one asleep or in a squabble, not while a present waits. Not a long press: holding a dinosaur is petting |
 | Rub or hold a dino | Petting: eyes close, purr, hearts |
 | Tap the ground | A ripple; the nearest free dino walks over to look |
 | Hold / drag on the ground | All dinos run after the finger |
@@ -150,9 +151,10 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   because a wrong language should be fixable before the game starts; a stray tap there only
   switches the words, nothing is lost and nothing starts. The second exception: full screen
   on / off (owner, December 2026: "too hidden in the settings menu"), a small grey button top
-  left on the start screen and top right in the park. It is a grown-up button, so it works only
-  when **held** (the ring grows like the gear's, turns yellow when held long enough, and it
-  switches on letting go); a tap does nothing.
+  left on the start screen and top right in the park. In the park it is a grown-up button, so it
+  works only when **held** (the ring grows like the gear's, turns yellow when held long enough,
+  and it switches on letting go); a tap does nothing. On the start screen a plain tap switches it
+  (owner, #91: a grown-up starts the game anyway, and a hold there gave no feedback).
 - No external links, no ads, no purchases, nothing that leaves the page.
 - Browser gestures are disabled (zoom, pull-to-refresh, text selection, context menu).
 

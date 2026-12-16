@@ -80,6 +80,15 @@ export const UNLOCK_ORDER = [
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
+/**
+ * How many dinosaurs the park holds on a screen of w × h: 4 on a phone (held sideways: since #84
+ * there is no upright phone, and four fit, #94) and a tablet, 5 on a big screen.
+ */
+export function roomFor(w, h) {
+  const s = Math.min(w, h), l = Math.max(w, h);
+  return s >= 860 && l >= 1400 ? 5 : 4;
+}
+
 export class Game {
   /**
    * @param {{canvas: HTMLCanvasElement, hudRoot: HTMLElement, save: object, params: URLSearchParams}} o
@@ -182,6 +191,7 @@ export class Game {
     this._fitPark(); // 3 to 5 in the park, the rest of the family in the far meadow (#5)
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
     this.gate = new Gate(this); // the way out to the meadow …
+    this.world.onBounds = () => { this.decor.layout(); this.gate.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
     this.meadow = new Meadow(this); // … and the meadow on the far hill, where the binoculars find them
     this.decor.load(save.decor.filter((d) => this.decorOwned.includes(d.id)));
     if (this.night) { // everybody is already tucked up in their own bed
@@ -369,14 +379,19 @@ export class Game {
    */
   _herdChanged() {
     let area = 6, tall = 1, long = 1, small = Infinity;
+    // (only as many as the park holds count for its size, the biggest: one too many after a hatch, or two
+    // swapping at the gate, used to grow the park and shrink it again a moment later, and the scenery, the
+    // gate and the camera all moved twice, #90)
+    const sizes = [];
     for (const a of [...this.actors, ...(this.walkers ?? [])]) {
       const s = a.model.scale, L = a.model.dims.length * s;
-      area += 2.0 * L * L;
+      sizes.push(2.0 * L * L);
       tall = Math.max(tall, a.model.dims.height * s);
       long = Math.max(long, L);
       small = Math.min(small, a.model.dims.height * s);
     }
-    this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall);
+    for (const x of sizes.sort((p, q) => q - p).slice(0, this.parkRoom)) area += x;
+    this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall, !!this.started); // (eases once the game runs, #90)
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -447,13 +462,12 @@ export class Game {
     const n = Math.floor(Number(this.params.get('room')));
     if (n >= 1) return Math.min(8, n);
     if (this._room) return this._room; // fixed for the session: turning a tablet or resizing a window must not send dinosaurs out
-    const w = window.innerWidth, h = window.innerHeight, s = Math.min(w, h), l = Math.max(w, h);
-    const room = s < 560 ? 3 : s >= 860 && l >= 1400 ? 5 : 4; // phone · tablet · big screen
+    const room = roomFor(window.innerWidth, window.innerHeight);
     if (this.started) this._room = room;
     return room;
   }
 
-  /** A phone: the shorter side under 560 px (the same line as parkRoom's). */
+  /** A phone: the shorter side under 560 px (parkRoom used the same line until #94; a phone now holds four too). */
   get smallScreen() { return Math.min(window.innerWidth, window.innerHeight) < 560; }
 
   /** The newest baby is always in the park (it is the one that needs him most). */
@@ -524,8 +538,8 @@ export class Game {
     const a = new Actor(this, d);
     a.frozen = true;
     a.walk = 'in'; a.leg = 1; a.legT = 0; a.lane = 0.45;
-    this.gate.at(9, a.pos).addScaledVector(this.gate.side, a.lane);
-    a.heading = Math.atan2(-this.gate.out.x, -this.gate.out.z);
+    this.gate.far(9, a.pos).addScaledVector(this.gate.side, a.lane);
+    a.heading = Math.atan2(-this.gate.away.x, -this.gate.away.z);
     a._place(); a.model.snap();
     this.walkers.push(a);
     this._herdChanged();
@@ -537,7 +551,7 @@ export class Game {
     const G = this.gate, p = new V3();
     a.legT = 0; a.onArrive = null;
     if (a.walk === 'out') {
-      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else G.at(9.5, p);
+      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else G.far(9.5, p);
       a.run = a.leg === 3;
     } else {
       if (a.leg === 1) G.at(1.7, p); else if (a.leg === 2) G.at(-1.3, p);
@@ -674,7 +688,7 @@ export class Game {
   /** Every frame: the walkers, the gate, the meadow; and now and then: is the park too full? */
   _parkStep(dt) {
     for (const a of [...this.walkers]) this._walkStep(a, dt);
-    this.gate.update(dt, this.save.dinos.length > this.parkRoom || this.walkers.length > 0);
+    this.gate.update(dt);
     this.meadow.update(dt);
     if (!this.started) return;
     // a change-over also 5 s into a session and after CHANGE_EVERY of play (#75): only in a calm park, never while he chooses
@@ -1808,7 +1822,11 @@ export class Game {
       if (this.mode !== 'visit') this.hud._cat('visit');
       if (this.mode === 'visit') return;
     }
-    if (this.keep.asks(a)) { this.keep.keep(a); this.select(a, false); return; } // the park is full and it could go: a tap (or a stroke) keeps it (#59)
+    if (!P.petted && this.keep.asks(a)) { this.keep.choose(a); return; } // the park is full and it could go: a tap sends it out to the meadow (#59, #87; a stroke keeps it: Keep._caredFor)
+    // a second tap on the same dinosaur soon after: its close-up (#93; an extra way in, the door stays; once the door has come)
+    const now = performance.now(), last = this._dinoTap;
+    this._dinoTap = P.petted ? null : { a, t: now };
+    if (!P.petted && last?.a === a && now - last.t < 450 && this.save.open.visit && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); return; }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }
