@@ -457,6 +457,11 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a
   touch reaches the thing (`game._ray`). Feed gestures as synthetic paths. No `waitForTimeout`
   without a comment.
+- A short phase is recorded, not sampled. A 50 ms poll missed the ball's `juggled` (under a second
+  of game time) and the fetch run near the back fence (the ball lands a metre away). Keep a
+  reference to the game's own log (`a.bp.log`) or wrap `setState` and read the list afterwards.
+  And a close-up nobody really touches closes by itself after 45 s (`game.idle`): a long stretch
+  of API-driven steps in one close-up resets `game.idle`, as a child's touch would (December 2026).
 - A new feature gets a full-suite section, not a CI step. CI's short smoke only grows by
   "a new screen opens and closes".
 - No retries. A flake is filed as a `bug` and fixed in the test (or the game).

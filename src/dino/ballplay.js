@@ -38,8 +38,8 @@ export function startBallPlay(a, b) {
   // a friend comes and joins in, now and then (once per game, and only if somebody is free)
   if (force === 'friend' || (!force && Math.random() < 0.35)) moves.splice(Math.min(1, moves.length), 0, 'friend');
   let end = force ? 'bring' : Math.random() < BRING_AFTER ? 'bring' : 'leave';
-  if (typeof force === 'object' && force) { moves = [...force.moves]; end = force.end ?? 'bring'; } // (tests: { moves: ['kick', …], end: 'leave', passes: 2 })
-  a.bp = { moves, i: -1, phase: '', t: 0, total: 0, end, mate: null, log: [], wantPasses: force?.passes };
+  if (typeof force === 'object' && force) { moves = [...force.moves]; end = force.end ?? 'bring'; } // (tests: { moves: ['kick', …], end: 'leave', passes: 2, cap: 90 })
+  a.bp = { moves, i: -1, phase: '', t: 0, total: 0, end, mate: null, log: [], wantPasses: force?.passes, cap: force?.cap ?? 40 };
   b.claimedBy = a; b.carrier = null; b.thrown = false; b.waitT = 0; b.puppet = null;
   a.toy = b;
   a.stop(); a.setState('ballplay');
@@ -202,7 +202,7 @@ export function ballPlayStep(a, dt, Pose) {
   P.t += dt; P.total += dt; P.mt = (P.mt ?? 0) + dt;
   Pose.tailWag = 1;
   a.lookTarget = b.pos; a.lookTime = 0.5;
-  if (P.total > 40 && P.move !== 'end') { P.i = P.moves.length - 1; P.mate && dropMate(a, false); next(a); return; } // (enough: on to the end)
+  if (P.total > P.cap && P.move !== 'end') { P.i = P.moves.length - 1; P.mate && dropMate(a, false); next(a); return; } // (enough – 40 s, two or three moves fit in it: on to the end)
   // (every move ends: one that cannot get going – the ball somewhere awkward – is given up after 12 s, the passing game after 20 s)
   if (P.move !== 'end' && P.mt > (P.move === 'friend' ? 20 : 12)) { b.puppet = null; P.mate && dropMate(a, P.passes > 0); next(a); return; }
   switch (P.move) {
@@ -281,7 +281,7 @@ export function ballPlayStep(a, dt, Pose) {
             const d = new V3(Math.sin(a.heading), 0, Math.cos(a.heading));
             kick(a, b, d, rand(2.2, 3), rand(3.4, 4.2));
             a.play('hop');
-            P.move = 'juggled'; P.phase = 'chase'; P.t = 0;
+            P.move = 'juggled'; P.log.push('juggled'); P.phase = 'chase'; P.t = 0; // (logged: a short phase, a look now and then missed it)
           }
         }
       }
