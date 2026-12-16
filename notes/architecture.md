@@ -653,7 +653,7 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   over that head (a "no, I eat this" bubble may cover it for three seconds) and removes while
   the dinosaur sleeps, squabbles, is sore, or a scene has the stage.
 - `wishes.max` is 1 with one dinosaur, else 2; `wishes.asked` counts wishes + a running
-  squabble + every ouch + sitting piles + thirsty flowers (`garden.asked`). A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
+  squabble + every ouch + sitting piles (thirsty flowers no longer count: #73). A new wish comes when `gap` (15–35 s after the last one ended, 20–40 s
   after one started) has run out and `asked < max`. The youngest dinosaur is drawn most often.
   `?care=N` speeds the clock up; `wishes.off = true` stops new ones (tests ask by hand with
   `wishes.start(actor, kind, item)`).
@@ -752,8 +752,12 @@ saved**: a reload is a dry, clean, watered park (no save field, no migration).
   put it away.
 - **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
   `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
-  picks a flower bed decoration or, with three or more flowers, the poop-flower row, if a care
-  task fits (`asked < max`, `save.wishes >= 4`, day, no shower). Drooping is drawn by the bed
+  picks a flower bed decoration or, with three or more flowers and not on a phone
+  (`Game.smallScreen`: the shorter side under 560 px, the same line as `parkRoom`), the
+  poop-flower row (#73), when `save.wishes >= 4`, by day, with no shower. Thirsty flowers are
+  **not** one of the things asked (#73, owner on #58: "water does not count as asked"):
+  `Wishes.asked` leaves them out and `_canStart` does not look at it. (Before, they held one of
+  the two places for about 95 s every 4–7 min.) Drooping is drawn by the bed
   itself (`userData.droop`: each of its 7 flowers is a stem mesh plus a head group that tilts,
   shrinks and fades through the bed's own head material; 14 draw calls, was 63) and by the
   row (`items.droop`, one shared head material). While thirsty the HUD shows the **can** beside the

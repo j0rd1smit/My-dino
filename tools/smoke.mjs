@@ -611,7 +611,10 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // a flower bed hangs its heads: the watering can, touched on the bed, waters it
   await state('(window.__bed = game.decor.add("flowerbed", new (game.camera.position.constructor)(0.6, 0, game.world.bounds.rz * 0.35)), 1)');
   await until('window.__bed.pop > 0.95');
-  check('flowers can droop (and that counts as asking for something)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.garden.asked === 1'));
+  await state('(window.__asked = game.wishes.asked, 1)');
+  check('flowers can droop (and that is not one of the things asked, #73)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.wishes.asked === window.__asked'), await state('JSON.stringify({ asked: game.wishes.asked, before: window.__asked })'));
+  // on a phone only a flower bed gets thirsty, never the row of little flowers at the back (#73)
+  check('…on a phone the flower row is never thirsty, a bed still is', await state(`(() => { const I = game.items, fl = I.flowers; I.flowers = [fl[0] ?? {}, fl[1] ?? {}, fl[2] ?? {}]; try { const wide = game.garden.targets().map((T) => T.kind); Object.defineProperty(game, 'smallScreen', { value: true, configurable: true }); const phone = game.garden.targets().map((T) => T.kind); return wide.includes('row') && wide.includes('bed') && !phone.includes('row') && phone.includes('bed'); } finally { delete game.smallScreen; I.flowers = fl; } })()`));
   await until('!game.hud.can.hidden');
   check('…the watering can stands beside the flowers (#52)', true);
   // (it pops in from nothing: a touch in its first moments finds nothing to hit; CI was that quick)

@@ -353,6 +353,9 @@ export class Game {
     return room;
   }
 
+  /** A phone: the shorter side under 560 px (the same line as parkRoom's). */
+  get smallScreen() { return Math.min(window.innerWidth, window.innerHeight) < 560; }
+
   /** The newest baby is always in the park (it is the one that needs him most). */
   _pinned() {
     let n = null;

@@ -7,9 +7,11 @@
 //    bloom, butterflies, a star.
 //  - Nobody waters: after a while a rain shower comes over and does it (world/weather.js), no star.
 //
-// A thirsty bed is one of the things asked (Wishes.asked): it only starts while fewer than the
-// most are asked, never at night, and not in a brand-new game. Nothing is saved: a reload, or
-// the night, and the flowers are fine again.
+// Thirsty flowers are NOT one of the things asked (owner on #58: "water does not count as asked",
+// #73): they never hold a wish back. They start never at night, not during a shower and not in a
+// brand-new game. On a phone only a flower bed gets thirsty, not the row of little flowers at
+// the back (#73: there they are a few pixels tall, often behind a dinosaur). Nothing is saved: a
+// reload, or the night, and the flowers are fine again.
 import * as THREE from '../three.js';
 import { makeItemMesh } from './items.js';
 
@@ -31,16 +33,14 @@ export class Garden {
   }
 
   get K() { return Math.min(this.game.careK ?? 1, 6); }
-  /** One of the things asked right now (Wishes.asked). */
-  get asked() { return this.thirsty ? 1 : 0; }
 
-  /** What can be thirsty: every flower bed in the park, and the flower row once it has a few flowers. */
+  /** What can be thirsty: every flower bed in the park, and (not on a phone) the flower row once it has a few flowers. */
   targets() {
     const G = this.game, cam = G.camera;
     // (only a bed he can see: one on the rim of the park can be half off the screen – review)
     const seen = (p) => { _v.copy(p).setY(0.3).project(cam); return Math.abs(_v.x) < 0.85 && Math.abs(_v.y) < 0.85 && _v.z < 1; };
     const out = G.decor.list.filter((d) => d.id === 'flowerbed' && !d.held && d.pop > 0.9 && seen(d.pos)).map((it) => ({ kind: 'bed', it }));
-    if (G.items.flowers.length >= 3) out.push({ kind: 'row' });
+    if (G.items.flowers.length >= 3 && !G.smallScreen) out.push({ kind: 'row' }); // (#73: on a phone the row is too small to see drooping)
     return out;
   }
 
@@ -63,7 +63,7 @@ export class Garden {
   _canStart() {
     const G = this.game;
     return G.started && G.mode === 'play' && !G.night && !G.rewards.active && !G.growShow && (G.save.wishes ?? 0) >= 4
-      && !G.weather?.shower && (G.wishes.off || G.wishes.asked < G.wishes.max);
+      && !G.weather?.shower; // (not one of the things asked, #73: no "fewer than the most" here)
   }
 
   /** This bed (or the row) gets thirsty. Returns false when nothing can. */
