@@ -15,7 +15,7 @@ import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js'
 import { isPhone, canFullscreen } from '../engine/screen.js';
 
 /** The picture of each game in the close-up's play row. */
-const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak)
+const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak, bow, roll)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 

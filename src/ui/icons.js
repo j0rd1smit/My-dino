@@ -238,7 +238,7 @@ export class Icons {
         note(0.3, 0.72, 1); note(0.66, 0.62, 1);
         g.beginPath(); g.moveTo(s * 0.375, s * 0.3); g.lineTo(s * 0.775, s * 0.2); g.lineTo(s * 0.775, s * 0.3); g.lineTo(s * 0.375, s * 0.4); g.closePath(); g.stroke(); g.fill();
       }
-      // tricks (#46): a footprint (give a paw), a dino sitting down (sit), a turning arrow (spin); speak (#71) below
+      // tricks (#46): a footprint (give a paw), a dino sitting down (sit), a turning arrow (spin); speak (#71), bow and roll over (#83) below
       if (name === 'paw') {
         g.fillStyle = '#c98a4b'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = 'round';
         g.beginPath(); g.ellipse(s * 0.5, s * 0.66, s * 0.2, s * 0.17, 0, 0, 7); g.stroke(); g.fill(); // the pad
@@ -259,6 +259,33 @@ export class Icons {
         g.quadraticCurveTo(s * 0.78, s * 0.8, s * 0.7, s * 0.86); g.lineTo(s * 0.3, s * 0.88); g.closePath(); g.stroke(); g.fill();
         g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.74, s * 0.19, s * 0.028, 0, 7); g.fill(); // eye
         g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.04, s * 0.92); g.lineTo(s * 0.96, s * 0.92); g.stroke(); // the ground
+      }
+      if (name === 'bow') { // the T. rex's trick instead of a paw (#83): a dino bowing deeply, tail up high, head down by the ground
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(s * 0.06, s * 0.12); g.quadraticCurveTo(s * 0.3, s * 0.36, s * 0.5, s * 0.46); // the tail, up high
+        g.quadraticCurveTo(s * 0.66, s * 0.52, s * 0.74, s * 0.62); g.quadraticCurveTo(s * 0.8, s * 0.66, s * 0.94, s * 0.66); // back, neck down to the head
+        g.quadraticCurveTo(s * 0.98, s * 0.72, s * 0.92, s * 0.78); g.lineTo(s * 0.74, s * 0.78);
+        g.quadraticCurveTo(s * 0.62, s * 0.74, s * 0.56, s * 0.7); g.lineTo(s * 0.56, s * 0.88); g.lineTo(s * 0.46, s * 0.88); // a leg
+        g.lineTo(s * 0.44, s * 0.66); g.quadraticCurveTo(s * 0.26, s * 0.5, s * 0.06, s * 0.12); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.86, s * 0.69, s * 0.026, 0, 7); g.fill(); // eye
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.04, s * 0.92); g.lineTo(s * 0.96, s * 0.92); g.stroke(); // the ground
+      }
+      if (name === 'roll') { // the Ankylosaurus' trick instead of a paw (#83): on its back, four legs up in the air, and a turning arrow over it
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.13; g.beginPath(); g.arc(s * 0.5, s * 0.5, s * 0.36, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
+        g.strokeStyle = '#ff8a3d'; g.lineWidth = s * 0.07; g.beginPath(); g.arc(s * 0.5, s * 0.5, s * 0.36, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
+        const ax = s * 0.5 + Math.cos(Math.PI * 1.88) * s * 0.36, ay = s * 0.5 + Math.sin(Math.PI * 1.88) * s * 0.36;
+        g.fillStyle = '#ff8a3d'; g.strokeStyle = '#fff'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(ax - s * 0.1, ay - s * 0.1); g.lineTo(ax + s * 0.12, ay - s * 0.02); g.lineTo(ax + s * 0.0, ay + s * 0.13); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+        for (const x of [0.3, 0.42, 0.58, 0.7]) { g.beginPath(); g.roundRect(s * (x - 0.045), s * 0.5, s * 0.09, s * 0.24, s * 0.04); g.stroke(); g.fill(); } // legs up
+        g.beginPath(); g.moveTo(s * 0.06, s * 0.8); // tail … belly up … head on the ground
+        g.quadraticCurveTo(s * 0.2, s * 0.76, s * 0.24, s * 0.7); g.quadraticCurveTo(s * 0.5, s * 0.56, s * 0.76, s * 0.7);
+        g.quadraticCurveTo(s * 0.86, s * 0.72, s * 0.94, s * 0.8); g.quadraticCurveTo(s * 0.9, s * 0.88, s * 0.78, s * 0.88);
+        g.lineTo(s * 0.22, s * 0.88); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fbf3dc'; g.beginPath(); g.ellipse(s * 0.5, s * 0.72, s * 0.2, s * 0.07, 0, Math.PI, 0); g.fill(); // the pale belly
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.86, s * 0.8, s * 0.026, 0, 7); g.fill(); // eye
       }
       if (name === 'spin') {
         g.lineCap = 'round';

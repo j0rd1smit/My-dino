@@ -30,7 +30,9 @@ const RATE = {
   speed: 8, turn: 6, crouch: 3.2, lookYaw: 7, lookPitch: 7, headTilt: 6, headDown: 4.5, jaw: 16,
   tailWag: 5, tailLift: 4, bodyPitch: 7, bodyRoll: 6, squash: 14, lidU: 14, lidL: 10, shake: 10,
   nod: 10, wiggle: 6, armWave: 6, sideLie: 2.5, sit: 3.5, brow: 9,
-  paw: 6, // give a paw (#46): one front foot (or arm) up and forward
+  paw: 5, // give a paw (#46, big since #83): one foot or arm up high and out towards the child (spec.paw)
+  roll: 2.6, // roll over (#83, the Ankylosaurus' trick instead of the paw): onto its back, legs in the air (spec.roll)
+  sitUp: 3.2, // the sit trick (#83): rump on the ground, front up, chest out (spec.sit); the everyday `sit` is smaller
 };
 
 export class DinoModel {
@@ -212,6 +214,68 @@ export class DinoModel {
     this.tailFlex = this.tail.map((_, i) => 1 - (stiff > 0 ? 0.88 * sstep((i + 0.5) / nT, 1 - stiff - 0.12, 1 - stiff + 0.12) : 0));
     this._solveLie();
     this._solveEat();
+    this._solveTricks();
+  }
+
+  /**
+   * The two body tricks (#83), solved once per build from spec.sit and spec.paw: big enough to
+   * read from across the room. sitUp: the body pitches up by `pitch` round the hips and drops
+   * until the rump (the stations from `rump` behind the hips to the chest) touches the ground;
+   * `back` of the pitch is given back along the spine (chest less tipped), `neck` down the neck,
+   * the head gets the rest (it stays level); `beg` lifts the front feet off the ground and holds
+   * them in front of the chest (a dog begging; unused: it looked like a paw); `tail` lifts the tail
+   * base a little more; free arms are held up in front of the chest (`arms`).
+   * paw: which limb (`leg`: fore = a front foot, hind = a hind foot, arm = a free arm), which side
+   * (`side`: -1 is the right, the side the close-up camera sees), where the foot goes (`ang` from
+   * straight down, forward is positive, `reach` of the leg's length), `out` (swung out sideways),
+   * `foot` (sole turned to the child), and the body: `lean` (roll away from the lifted leg),
+   * `rear` (front up), `sink` (hips down, a share of the lying drop) and `tuck` (the other front
+   * foot off the ground too: standing up on its hind legs). A free arm: `arm` = [raise, elbow, out].
+   */
+  _solveTricks() {
+    const sp = this.spec, quad = this.quad, S = sp.sit ?? {}, st = sp.spine;
+    const p = S.pitch ?? (quad ? 0.7 : 0.45);
+    const bot = (r) => r[1] - (r[4] ?? r[3]), hipS = st[sp.hip];
+    let low = 1e9;
+    for (let i = Math.max(0, sp.hip - (S.rump ?? 1)); i <= sp.chest; i++) {
+      const dy = bot(st[i]) - hipS[1], dz = st[i][0] - hipS[0];
+      low = Math.min(low, dy * Math.cos(-p) - dz * Math.sin(-p));
+    }
+    const hipY = Math.min(this.restHipY, -low * (S.sink ?? 1) + (S.lift ?? 0) * this.restHipY);
+    const back = (S.back ?? 0.15) * p, neck = (S.neck ?? 0.3) * (p - back);
+    this.sitUp = {
+      pitch: p, drop: this.restHipY - hipY, back, neck, head: p - back - neck + (S.head ?? 0),
+      beg: S.beg ?? false, tail: S.tail ?? 0, tailDown: S.tailDown ?? 0, slide: S.slide ?? 0.12,
+      arms: S.arms ?? [0.9, 1.2],
+    };
+    const W = sp.paw ?? {}, DEG = Math.PI / 180;
+    this.pawPose = {
+      leg: W.leg ?? (quad ? 'fore' : 'arm'), side: W.side ?? -1,
+      ang: (W.ang ?? 95) * DEG, reach: W.reach ?? 0.92, out: W.out ?? 0.25, foot: W.foot ?? -1.1,
+      lean: W.lean ?? 0.12, rear: W.rear ?? 0.1, sink: W.sink ?? 0.1, meta: (W.meta ?? 60) * DEG,
+      arm: W.arm ?? [2.3, 0.3, 0.5], other: W.other ?? 0.4, tuck: W.tuck ?? 0,
+    };
+    // how much taller than standing each pose gets (head top, or the paw held up): the close-up steps back for it
+    const n = this.fwd.length, iC = this.iChest, nNeck = n - iC - 2, hl = this.dims.headLen * 0.5;
+    const headY = (p0, back, neck, head, y) => {
+      const pit = new Array(n).fill(0);
+      pit[0] = p0;
+      for (let i = 1; i <= iC; i++) pit[i] = back / iC;
+      for (let j = 1; j <= nNeck; j++) pit[iC + j] = neck / nNeck;
+      pit[n - 1] = head + (nNeck ? 0 : neck);
+      const fk = this._fk(pit, y, this.restHipZ);
+      return { head: fk.pos[n - 1].y + hl, chest: fk.pos[iC].y };
+    };
+    const H = this.dims.height, su = this.sitUp, pp = this.pawPose;
+    su.tall = Math.max(1, headY(-su.pitch, su.back, su.neck, su.head, hipY).head / H);
+    const pr = headY(-pp.rear, 0, 0, pp.rear, this.restHipY - pp.sink * this.lieDrop), fore = this.legs.find((l) => l.kind === 'fore');
+    const pawTop = fore ? pr.chest + (fore.L[0] + fore.L[1]) * Math.max(0, -Math.cos(pp.leg === 'arm' ? Math.min(Math.PI, pp.arm[0]) : pp.ang)) : 0;
+    pp.tall = Math.max(1, pr.head / H, pawTop / H);
+    // roll over: the body turns round its long axis by `ang` (away from the camera's side, so the
+    // belly faces the child) about the middle of the hips' cross-section, which is lifted so the
+    // body rests on its back; the head turns back by `head` of it (the face stays the right way up)
+    const R = sp.roll ?? {}, hs = st[sp.hip], rh = (hs[3] + (hs[4] ?? hs[3])) / 2;
+    this.rollPose = { ang: (R.ang ?? 150) * DEG, w: hs[2] * (R.wide ?? 1.1), h: rh * (R.wide ?? 1.1), c: hs[1] + (hs[3] - (hs[4] ?? hs[3])) / 2, head: R.head ?? 0.6, side: R.side ?? 1 };
   }
 
   /**
@@ -433,7 +497,8 @@ export class DinoModel {
     const LIE = this.lie, EAT = this.eat;
     const bobN = this.quad ? 2 : 2;
     const bob = -G.bob * amp * (0.5 - 0.5 * Math.cos(TAU * ph * bobN));
-    const sitDrop = C.sit * this.lieDrop * (this.quad ? 0.55 : 0.5);
+    const SU = this.sitUp, su = C.sitUp, PW = this.pawPose, pw = C.paw;
+    const sitDrop = C.sit * this.lieDrop * (this.quad ? 0.55 : 0.5) * (1 - su) + su * SU.drop + pw * PW.sink * this.lieDrop;
     const hipY = this.restHipY - this.lieDrop * Math.max(lie, reach * this.reachCrouch) - sitDrop + bob * stand + br * 0.004;
     const hipZ = this.restHipZ - reach * EAT.lean * stand;
     const n = this.fwd.length;
@@ -441,19 +506,19 @@ export class DinoModel {
     // eating and lying are whole poses that were solved when the model was built
     for (let i = 0; i < n; i++) pit[i] = reach * EAT.pit[i] * stand + lie * LIE.pit[i];
     // running on two legs: the front comes up, the neck bends back down so the head stays level
-    const up = G.runUp ? sstep(Math.abs(vd), G.runUp[0], G.runUp[1]) * stand * (1 - reach) * (1 - C.sit) : 0;
+    const up = G.runUp ? sstep(Math.abs(vd), G.runUp[0], G.runUp[1]) * stand * (1 - reach) * (1 - Math.max(C.sit, su)) : 0;
     const upP = up * G.runPitch;
-    const poseP = -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) - upP + amp * 0.02 * Math.sin(TAU * ph * 2);
+    const poseP = -C.bodyPitch - C.sit * (this.quad ? 0.42 : 0.3) * (1 - su) - su * SU.pitch - pw * PW.rear - upP + amp * 0.02 * Math.sin(TAU * ph * 2);
     pit[0] += poseP;
     // sitting: keep the chest and head upright by counter-rotating the spine
-    const sitBack = C.sit * (this.quad ? 0.42 : 0.3);
+    const sitBack = C.sit * (this.quad ? 0.42 : 0.3) * (1 - su) + su * SU.back;
     const lookP = clamp(C.lookPitch, -0.9, 0.9) * (1 - reach * 0.8) * (1 - lie * 0.7);
     const nNeck = n - this.iChest - 2;
     for (let i = 1; i < n; i++) {
       const isNeck = i > this.iChest && i < n - 1;
       if (i <= this.iChest) pit[i] += sitBack / this.iChest;
-      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75) / Math.max(1, nNeck);
-      if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) + br * 0.008 * stand;
+      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75 + su * SU.neck) / Math.max(1, nNeck);
+      if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) + br * 0.008 * stand + su * (SU.head + (nNeck ? 0 : SU.neck)) + pw * PW.rear;
     }
     pit[this.iChest] += br * 0.006 * stand;
     const fk = this._fk(pit, hipY, hipZ);
@@ -464,7 +529,7 @@ export class DinoModel {
     const swayRoll = G.roll * amp * Math.sin(TAU * ph) * stand;
     const swayYaw = G.yaw * amp * Math.sin(TAU * ph + Math.PI / 2) * stand;
     const wig = C.wiggle * Math.sin(t * 7.5) * 0.14;
-    hips.rotation.set(pit[0], swayYaw + wig, swayRoll + C.bodyRoll - clamp(C.turn, -2, 2) * 0.05 * amp + C.sideLie * 0, 'YXZ');
+    hips.rotation.set(pit[0], swayYaw + wig, swayRoll + C.bodyRoll + pw * PW.lean * PW.side - clamp(C.turn, -2, 2) * 0.05 * amp + C.sideLie * 0, 'YXZ');
 
     const lookY = clamp(C.lookYaw, -1.5, 1.5) * (1 - lie * 0.7);
     const shake = C.shake * Math.sin(t * 13) * 0.4;
@@ -474,7 +539,7 @@ export class DinoModel {
       let yaw = lie * LIE.yaw[i], roll = 0;
       if (i <= this.iChest) yaw += -swayYaw * 0.5 / this.iChest - wig * 0.6 / this.iChest + lookY * 0.12 / this.iChest;
       if (isNeck) yaw += (lookY * 0.5 + shake * 0.4) / Math.max(1, nNeck);
-      if (i === n - 1) { yaw += lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5; }
+      if (i === n - 1) { yaw += lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5 + C.roll * this.rollPose.ang * this.rollPose.head * this.rollPose.side; }
       b.rotation.set(pit[i], yaw, roll, 'YXZ');
     }
     // breathing: deeper and slower when asleep, so a sleeping animal visibly breathes
@@ -495,7 +560,7 @@ export class DinoModel {
       const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55) * (1 - lie * 0.75);
       const follow = -clamp(C.turn, -2.5, 2.5) * 0.09 * u;
       this.tail[i].rotation.set(
-        C.tailLift * 0.12 * liftK * fx * stand + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 : 0) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
+        C.tailLift * 0.12 * liftK * fx * stand * (1 - su) + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 + su * (0.3 * SU.pitch + SU.tail) : -su * SU.tailDown * fx) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
         (idle + walk + wag + follow + wig * 0.8 * u) * (i === 0 ? 1 : fx) + lie * TL.yaw[i],
         0, 'YXZ');
     }
@@ -515,9 +580,12 @@ export class DinoModel {
         // free limbs (little theropod arms): gentle idle sway + wave
         const wave = C.armWave * (0.5 + 0.5 * Math.sin(t * 10 + L.side)) * 0.9;
         // lying down they fold against the chest (upper arm back, forearm forward) instead of hanging
-        const paw = C.paw * (L.side > 0 ? 1 : 0.2); // a tiny arm held out for a high five
-        L.bones[0].rotation.x = -wave * 0.8 - paw * 1.1 + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * L.fold[0];
-        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - paw * 0.5 - C.jaw * 0.15 * stand + lie * L.fold[1];
+        // the paw trick: one arm up high and out (an arm that gives the paw), the other a little
+        const mine = PW.leg === 'arm' && L.side === PW.side, paw = pw * (mine ? 1 : PW.leg === 'arm' ? PW.other : 0.25);
+        const beg = su * (1 - pw); // sitting up: both hands held up in front of the chest
+        L.bones[0].rotation.x = -wave * 0.8 - paw * (mine ? PW.arm[0] : 1.1) - beg * SU.arms[0] + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + lie * L.fold[0];
+        L.bones[0].rotation.z = mine ? L.side * paw * PW.arm[2] : 0; // (out sideways: z swings the hanging limb before x does, so side × z is always outwards)
+        if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - paw * (mine ? PW.arm[1] : 0.5) - beg * SU.arms[1] - C.jaw * 0.15 * stand + lie * L.fold[1];
         continue;
       }
       // foot target in root space
@@ -538,18 +606,37 @@ export class DinoModel {
         fz = lerp(fz, jz + len * (0.42 + 0.1 * Math.sin(TAU * lp)), up);
         footPitch = lerp(footPitch, 0.5, up);
       }
-      if (C.paw > 0.001 && L.kind === 'fore' && L.side > 0) { // give a paw: this front foot up and forward
+      if (su > 0.001 && SU.beg && L.kind === 'fore') { // sitting up and begging: the front feet off the ground, held in front of the chest
         const len = L.L[0] + L.L[1];
-        fy = lerp(fy, jy - len * 0.45, C.paw);
-        fz = lerp(fz, jz + len * 0.7, C.paw);
-        footPitch = lerp(footPitch, -0.7, C.paw);
+        fy = lerp(fy, jy - len * 0.62, su);
+        fz = lerp(fz, jz + len * 0.5, su);
+        footPitch = lerp(footPitch, 0.9, su);
+      }
+      const pawLeg = pw > 0.001 && L.kind === PW.leg && L.side === PW.side;
+      if (pw > 0.001 && PW.tuck && L.kind === 'fore' && !pawLeg) { // reared up for the paw: the other front foot off the ground too
+        const len = L.L[0] + L.L[1], k = pw * PW.tuck;
+        fy = lerp(fy, jy - len * 0.62, k);
+        fz = lerp(fz, jz + len * 0.5, k);
+        footPitch = lerp(footPitch, 0.9, k);
+      }
+      if (pawLeg) { // give a paw: this foot up high and forward, towards the child
+        const len = L.L[0] + L.L[1] + (nSeg === 3 ? L.L[2] * 0.5 : 0), r = len * PW.reach;
+        fy = lerp(fy, jy - r * Math.cos(PW.ang), pw);
+        fz = lerp(fz, jz + r * Math.sin(PW.ang), pw);
+        footPitch = lerp(footPitch, PW.foot, pw);
+      }
+      if (C.roll > 0.001) { // on its back: the legs pedal in the air
+        const len = L.L[0] + L.L[1], q = t * 9 + L.offset * TAU;
+        fy += C.roll * len * (0.18 + 0.16 * Math.sin(q));
+        fz += C.roll * len * 0.22 * Math.cos(q);
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;
-      if (L.kind === 'hind') fz += C.sit * 0.12 * this.restHipY;
+      if (L.kind === 'hind') fz += (C.sit * 0.12 * (1 - su) + su * SU.slide) * this.restHipY;
       let ay = fy, az = fz, th3 = 0;
       if (nSeg === 3) {
-        th3 = L.restAng[2] + (swingU >= 0 ? amp * 0.6 * Math.sin(Math.PI * swingU) : -amp * 0.35 * (0.5 - lp / G.duty)) + Math.max(lie, C.sit * 0.9) * (1.35 - L.restAng[2]);
+        th3 = L.restAng[2] + (swingU >= 0 ? amp * 0.6 * Math.sin(Math.PI * swingU) : -amp * 0.35 * (0.5 - lp / G.duty)) + Math.max(lie, C.sit * 0.9, su) * (1.35 - L.restAng[2]);
+        if (pawLeg) th3 = lerp(th3, PW.meta, pw);
         ay = fy + L.L[2] * Math.cos(th3); az = fz - L.L[2] * Math.sin(th3);
       }
       const l1 = L.L[0], l2 = L.L[1];
@@ -567,6 +654,7 @@ export class DinoModel {
       const a1 = -(th1 - L.restAng[0]);
       const a2 = -(th2 - L.restAng[1]);
       L.bones[0].rotation.x = a1 - parAcc;
+      L.bones[0].rotation.z = pawLeg ? L.side * pw * PW.out : 0; // (swung out sideways, beside the head where the child sees it)
       L.bones[1].rotation.x = a2 - a1;
       let last = a2;
       if (nSeg === 3) { const a3 = -(th3 - L.restAng[2]); L.bones[2].rotation.x = a3 - a2; last = a3; }
@@ -587,6 +675,13 @@ export class DinoModel {
     // ---- squash & stretch ----
     const q = C.squash;
     this.inner.scale.set(this.scale * (1 - q * 0.35), this.scale * (1 + q), this.scale * (1 - q * 0.35));
+    // ---- rolled over (#83): round the long axis, resting on its back ----
+    const RO = this.rollPose, a = C.roll * RO.ang;
+    if (a > 1e-4) {
+      const low = Math.hypot(RO.w * Math.sin(a), RO.h * Math.cos(a)); // (how far the cross-section reaches below its middle)
+      this.inner.rotation.z = -a * RO.side;
+      this.inner.position.set(-RO.c * Math.sin(a) * RO.side * this.scale, (Math.max(low, RO.c * Math.cos(a)) - RO.c * Math.cos(a)) * this.scale, 0);
+    } else if (this.inner.rotation.z) { this.inner.rotation.z = 0; this.inner.position.set(0, 0, 0); }
   }
 
   /** Snap all smoothed channels to their targets (after teleporting / rebuilding). */
@@ -626,6 +721,10 @@ export class DinoModel {
     if (pose === 'sad') { P.brow = -1; P.lookPitch = 0.3; P.headDown = 0.12; P.tailLift = -0.6; }
     if (pose === 'ouch') { P.brow = -1; P.lidL = 0.5; P.jaw = 0.3; P.lookPitch = -0.1; P.headTilt = 0.22; P.tailLift = -0.4; }
     if (pose === 'sleepy') { P.lidU = 0.4; P.lookPitch = 0.15; P.jaw = 0.5 + 0.4 * Math.sin(t * 1.5); }
+    if (pose === 'paw') { P.paw = 1; P.headTilt = 0.3; P.jaw = 0.3; P.lidL = 0.45; P.tailWag = 1; } // the tricks at their peak (#83)
+    if (pose === 'bow') { P.bodyPitch = -0.55; P.tailLift = 1; P.lookPitch = -0.6; P.armWave = 0.4; P.jaw = 0.25; P.lidL = 0.5; }
+    if (pose === 'roll') { P.roll = 1; P.jaw = 0.35; P.lidL = 0.6; P.tailWag = 1; }
+    if (pose === 'situp') { P.sitUp = 1; P.lookPitch = -0.28; P.lidL = 0.55; P.jaw = 0.18; P.tailWag = 1; }
     this.update(dt);
   }
 

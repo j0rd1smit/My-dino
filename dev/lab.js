@@ -4,8 +4,10 @@
 //   /dev/lab.html?all=1&stage=0                  every species in a row, true relative size
 //   /dev/lab.html?grid=1&pose=sleep              every species in a grid, all drawn the same length
 //        &cols=4 &rot=60 &ids=trex,spinosaurus   (grid / all: columns, turn angle, which species)
-//   &pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy  &t=1.3
-//                                                freeze an animation at time t
+//   &pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp  &t=1.3
+//                                                freeze an animation at time t (paw, situp: the tricks at their peak)
+//   &trick=paw|sit &t=1.5                         a trick of the close-up as it plays, at time t (#83)
+//   &paw={"ang":110} &sit={"pitch":0.9}          try other trick poses (JSON, merged over every species' spec.paw / spec.sit)
 //   &game=1                                      look from the game's camera (front, ~20° above), game grass
 //   &pitch=20                                    camera elevation in degrees (default 8, game 20)
 //   &face=1 &views=50                            close-up of the head
@@ -14,7 +16,8 @@
 // window.labReady is set once the first frame is on screen (for screenshot scripts).
 import * as THREE from '../src/three.js';
 import { DinoModel } from '../src/dino/model.js';
-import { SPECIES_IDS } from '../src/dino/species.js';
+import { SPECIES, SPECIES_IDS } from '../src/dino/species.js';
+import { trickPose } from '../src/dino/tricks.js';
 import { applyOutfit } from '../src/dino/outfits.js';
 
 const q = new URLSearchParams(location.search);
@@ -44,6 +47,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
+for (const k of ['paw', 'sit']) if (q.get(k)) for (const sp of Object.values(SPECIES)) sp[k] = { ...(sp[k] ?? {}), ...JSON.parse(q.get(k)) }; // (variants to compare, #83)
 const stage = num('stage', 2);
 const seed = num('seed', 7);
 const outfit = q.get('outfit') ? (([hat, eyes, neck]) => ({ hat: hat || null, eyes: eyes || null, neck: neck || null }))(q.get('outfit').split(',')) : null;
@@ -116,7 +120,14 @@ if (q.get('grid')) {
   camera.lookAt(...look);
 }
 
-const pose = q.get('pose');
+const trick = q.get('trick');
+const pose = q.get('pose') ?? (trick ? 'trick' : null);
+if (trick) { // the trick's timeline (src/dino/tricks.js) on top of standing still, with its hop
+  for (const m of models) {
+    const y0 = m.group.position.y, hop = (0.45 * m.scale + 0.15) * m.group.scale.x; // (actor.hopHeight; a grid draws everyone the same length)
+    m.labUpdate = (_, t, dt) => { const P = m.pose; for (const k in P) P[k] = 0; m.group.position.y = y0 + hop * trickPose(P, trick, t, { bow: m.spec.bow }); m.update(dt); };
+  }
+}
 const tFreeze = q.get('t') != null ? Number(q.get('t')) : null;
 // pre-roll so smoothed pose channels have settled before the first frame
 if (tFreeze != null) for (const m of models) m.blinkT = 1e9; // no random blink in a still picture

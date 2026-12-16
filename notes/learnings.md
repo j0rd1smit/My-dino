@@ -781,3 +781,27 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   (an ankylosaurus at 2.5 m) every spot was "over" it (hit spheres are inflated by 0.12 m), so the
   ball sat on the body and the "body wins" rule turned every swipe from it into a stroke. Now a
   touch on the ball's own drawn disc is the ball (it is drawn in front); the body wins only around it.
+
+## Tricks that read from across the room (#83, December 2026)
+
+- **Judge a pose through the camera that shows it.** Side views in the lab made a lifted front foot
+  look big; the close-up sees the dinosaur nearly from the front with its head turned to the child,
+  and there a foot lifted *forward* ends behind the frill, in front of the chest or inside the belly.
+  What shows is what leaves the silhouette: *up and out sideways*. Shoot the real close-up
+  (`game.openVisit`, then `visit.trick`, screenshot at the peak) before choosing; the lab is for
+  quick variants (`&paw={…}` JSON overrides).
+- **Rotation order decides the sign of "out".** Bones are `YXZ`: the z swing is applied in the rest
+  frame, where a limb hangs down, so `+z` swings it towards `+x` (the left) whatever the x swing does
+  afterwards. The first attempt swung the paw *inwards* across the chest; a two-line numeric check
+  (foot world x with and without `out`) found it faster than pictures.
+- **Two tricks must differ in silhouette, not only in detail.** A begging sit (front feet up) looked
+  like a paw; a short-legged dinosaur standing up for its paw looked like its sit. So: sit = rump on
+  the ground with the front feet planted (or tiny arms tucked); paw = one limb clearly up; and where
+  the body cannot do that (T. rex arms, Ankylosaurus legs) another trick with an opposite silhouette
+  (bow: tail up, head down; roll: belly up).
+- **A bigger pose needs the camera to know.** The close-up framed the standing height; a sitting
+  Ankylosaurus is twice as tall and its head left a phone held sideways. The pose's height is
+  estimated when the model is built (`tall`), the camera steps back for it, and frames again at the
+  peak, when the real head position is known.
+- **Keep everyday channels apart from show channels.** `sit` is used by watchers, sulks and the tummy
+  rub; making it bigger would have changed the whole park. The trick got its own channel (`sitUp`).

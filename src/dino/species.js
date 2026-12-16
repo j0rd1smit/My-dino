@@ -74,6 +74,8 @@ export const SPECIES = {
       palettes: [{ base: 0xb5523a, back: 0x7a2c20, belly: 0xf6e4bf, mark: 0x571c14 }],
       pattern: 'stripes', depth: 0.42,
     },
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    tricks: ['bow', 'sit'], sit: { pitch: 1.0 }, // (its arms are far too short to give a paw: it bows)
     voice: 'roar',
   },
 
@@ -142,6 +144,8 @@ export const SPECIES = {
       pattern: 'blotches', count: 9, depth: 0.36, speckle: 60,
     },
     scarfAt: 0.78, // neck wear sits at the throat, tucked under the frill
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.6, sink: 0, tuck: 1 }, sit: { pitch: 0.95 },
     voice: 'bellow',
   },
 
@@ -203,6 +207,8 @@ export const SPECIES = {
       palettes: [{ base: 0x3fa59b, back: 0x1f6f6c, belly: 0xeaf0d2, mark: 0x15534f }],
       pattern: 'spots', count: 60, depth: 0.5, spotR: 8,
     },
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 1.0 },
     voice: 'grunt',
   },
 
@@ -264,6 +270,8 @@ export const SPECIES = {
     },
     eat: { nose: 62 },
     gait: { f0: 0.6, lift: 0.14 },
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { ang: 150, out: 0.6, lean: 0.25, rear: 0.3, sink: 0.3 }, sit: { pitch: 0.75 },
     voice: 'rumble',
   },
 
@@ -337,6 +345,8 @@ export const SPECIES = {
     },
     tailStiff: 0.55, // the back half of the tail is a stiff handle for the club
     tailLiftK: 0.15, // …and it stays low: no curling up when roaring
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    tricks: ['roll', 'sit'], sit: { pitch: 0.95 },
     voice: 'grunt',
   },
 
@@ -403,6 +413,8 @@ export const SPECIES = {
       pattern: 'stripes', gap: 34, stripeW: 12, depth: 0.4,
     },
     gait: { duty: 0.6, runUp: [2.6, 3.4] }, // walks on four legs, runs on two
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 0.95 },
     voice: 'honk',
   },
 
@@ -475,6 +487,8 @@ export const SPECIES = {
     },
     tailStiff: 0.6, // stiffened tail: it only bends near the hips
     gait: { f0: 1.3 },
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { arm: [2.0, -0.3, 1.6], rear: 0.5, lean: 0.35, other: 0.2 }, sit: { pitch: 1.0 }, // (the feathered arm held out wide, a wing to shake)
     voice: 'chirp',
   },
 
@@ -540,6 +554,8 @@ export const SPECIES = {
       palettes: [{ base: 0x6c5fb8, back: 0x3f3680, belly: 0xf1ecdc, mark: 0x2c265e }],
       pattern: 'bands', gap: 38, depth: 0.46,
     },
+    // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
+    paw: { arm: [2.8, 0.4, 1.2], rear: 0.45, lean: 0.25 }, sit: { pitch: 0.9 }, // (a big clawed hand up beside the head)
     voice: 'roar',
   },
 };
