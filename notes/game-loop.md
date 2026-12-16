@@ -47,7 +47,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
-| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
+| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star | the mud dries and drops off (about 3 min) |
@@ -335,8 +335,8 @@ How it plays (decisions the issue left open, each easy to turn back):
 The close-up is where he is alone with one dinosaur, and the others sit at the side and watch
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
-meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
-down over it, a circle drawn anywhere), **washing** a muddy dinosaur with a sponge (#9).
+meal (#44), **tricks on a picture** – paw, sit, spin, speak (#46, #71; also a tap on the chest, a stroke
+down over it, a circle drawn anywhere, a stroke up over it), **washing** a muddy dinosaur with a sponge (#9).
 Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 

@@ -241,7 +241,7 @@ await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubb
 check('…rubbing with the brush: foam, a sparkling grin, and the wish is done', await state('!game.visit.brush && game.visit.grinT > 0 && game.wishes.done === window.__wd + 1'));
 // tricks (#46): the pictures always work; a trick wish is done by its picture; a loop or a stroke down does them too
 await state('(() => { const a = game.actors[0]; game.wishes.start(a, "trick", "sit"); window.__wd = game.wishes.done; game.hud.refreshTray?.(); return 1; })()');
-check('tricks: the play pocket opens by itself, it has paw, sit and spin, and the wished one beckons', await state('["paw", "sit", "spin"].every((k) => game.hud.tray.querySelector(`.item.play[data-id=${k}]`)) && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
+check('tricks: the play pocket opens by itself, it has paw, sit, spin and speak, and the wished one beckons', await state('["paw", "sit", "spin", "speak"].every((k) => game.hud.tray.querySelector(`.item.play[data-id=${k}]`)) && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
 await state('(game.hud._use("paw"), 1)');
 await state('(game.hud._use("sit"), 1)');
 check('…another picture during a trick switches to it', await state('game.visit.trickNow?.kind === "sit"'));
@@ -252,7 +252,16 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   const loop = Array.from({ length: 30 }, (_, i) => [0.5 + 0.15 * Math.cos(i / 29 * 7), 0.5 + 0.15 * Math.sin(i / 29 * 7)]);
   const down = Array.from({ length: 8 }, (_, i) => [0.5, 0.3 + i * 0.04]);
   const rub = Array.from({ length: 30 }, (_, i) => [0.5 + (i % 2 ? 0.05 : -0.05), 0.5 + 0.005 * i]);
-  check('…a circle drawn anywhere is a spin, a stroke down over it a sit; a rub, a stroke elsewhere or circles stroked on it neither', await g(loop, false) === 'spin' && await g(down, true) === 'sit' && await g(rub, true) === null && await g(down, false) === null && await g(loop, true) === null);
+  const up = [...down].reverse();
+  check('…a circle drawn anywhere is a spin, a stroke down over it a sit, up over it a speak (#71); a rub, a stroke elsewhere or circles stroked on it neither', await g(loop, false) === 'spin' && await g(down, true) === 'sit' && await g(up, true) === 'speak' && await g(rub, true) === null && await g(down, false) === null && await g(up, false) === null && await g(loop, true) === null);
+  // speak (#71): its picture makes it call out (its own voice, sound waves), and a wish for it is done that way
+  await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "trick", "speak"); window.__wd = game.wishes.done; window.__calls = 0; window.__c0 ??= game.fx.calls; game.fx.calls = function (...x) { window.__calls++; return window.__c0.apply(this, x); }; return 1; })()');
+  check('…speak: a mouth with sound waves in the play pocket, and it beckons for its wish', await state('!!game.hud.tray.querySelector(".item.play.want[data-id=speak]")'));
+  await state('(game.hud._use("speak"), 1)');
+  await until('game.visit.trickNow?.kind === "speak" && game.visit.trickNow.called', 10000);
+  await until('!game.visit.trickNow', 20000);
+  check('…it calls out loudly, sound waves roll out of its mouth, and the wish is done', await state('window.__calls >= 3 && game.wishes.done === window.__wd + 1'), `(${await state('window.__calls + " waves"')})`);
+  await state('(game.fx.calls = window.__c0, 1)');
   check('…a trick takes its time (paw 3.2 s of game time)', await state('new Promise((ok) => { game.visit.trick("paw"); const t0 = game.time; const i = setInterval(() => { if (!game.visit.trickNow) { clearInterval(i); ok(game.time - t0 > 2.9); } }, 50); setTimeout(() => { clearInterval(i); ok(false); }, 30000); })'));
 }
 await state('game.hud.closeTray()');

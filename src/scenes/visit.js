@@ -12,8 +12,9 @@ import { t } from '../engine/i18n.js';
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
 const HEAD = ['nuzzle', 'giggle', 'achoo', 'roar', 'wave'];
-/** Tricks on a picture in the play row (#46). */
-export const TRICKS = ['paw', 'sit', 'spin'];
+/** Tricks on a picture in the play row (#46; speak: #71). */
+export const TRICKS = ['paw', 'sit', 'spin', 'speak'];
+const TRICK_TIME = { paw: 3.2, sit: 2.6, spin: 2.4, speak: 3 };
 const BODY = ['giggle', 'hop', 'spin', 'cheer'];
 
 export class Visit {
@@ -224,11 +225,11 @@ export class Visit {
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
     this.rubT = 0;
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
-    this.trickNow = { kind, t: 0, dur: kind === 'paw' ? 3.2 : kind === 'sit' ? 2.6 : 2.4, five: false };
+    this.trickNow = { kind, t: 0, dur: TRICK_TIME[kind], five: false };
     // the word goes with it, the first times ("Sit!" / "Zit!")
     if ((G.save.tips.trick ?? 0) < 9) { G._tip('trick'); G.speech.say(t('trick_' + kind)); }
     if (kind === 'spin') a.play('spin', true);
-    else a.say(kind === 'sit' ? 'purr' : 'chirp');
+    else if (kind !== 'speak') a.say(kind === 'sit' ? 'purr' : 'chirp'); // (speak: a breath first, then its call: _trickStep)
     return true;
   }
 
@@ -237,6 +238,11 @@ export class Visit {
     if (!tr) return;
     tr.t += dt;
     if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
+    if (tr.kind === 'speak') { // a breath, then a big proud call in its own voice, sound waves rolling out of its mouth (#71)
+      if (!tr.called && tr.t > SPEAK_AT) { tr.called = true; G.audio.voice(a.spec.voice, a.stage, 'call', 0, a.data.seed); if (a.stage === 2) G.world.shake = Math.max(G.world.shake, 0.25); }
+      tr.waveT = (tr.waveT ?? 0) - dt;
+      if (tr.called && tr.t < SPEAK_AT + 1.4 && tr.waveT < 0) { tr.waveT = 0.22; G.fx.calls(a.mouthPos(_v), _v2.set(Math.sin(a.heading), 0.55, Math.cos(a.heading)), 0.14 + 0.4 * a.model.dims.headLen * a.model.scale); }
+    }
     if (tr.t < tr.dur) return;
     this.trickNow = null;
     G.fx.stars(a.centre(), 3);
@@ -607,6 +613,13 @@ export class Visit {
       const on = Math.min(1, tr.t * 3, (tr.dur - tr.t) * 2.5);
       if (tr.kind === 'paw') { P.paw = tr.five ? on * 0.8 : on; P.lookPitch -= 0.08 * on; P.jaw = 0.25; P.tailWag = 1; P.lidL = 0.4; } // "high five?"
       else if (tr.kind === 'sit') { P.sit = on; P.lookPitch -= 0.2 * on; P.lidL = 0.5 * on; P.tailWag = 1; } // sits up, proud
+      else if (tr.kind === 'speak') { // a breath in (head down a little, chest out), the call (head up, mouth wide), then proud
+        const breath = Math.min(1, tr.t / SPEAK_AT), call = tr.t > SPEAK_AT ? Math.min(1, (tr.t - SPEAK_AT) * 6, (SPEAK_AT + 1.45 - tr.t) * 4) : 0, proud = tr.t > SPEAK_AT + 1.2 ? on : 0;
+        if (call > 0) { P.lookPitch -= 0.24 * call; P.bodyPitch = 0.06 * call; P.jaw = 0.9 * call; P.tailLift = call; P.lidU = 0.25 * call; P.armWave = 0.5 * call; P.shake = 0.06 * call; }
+        else if (!proud) { P.lookPitch += 0.12 * breath * on; P.squash = 0.06 * breath; P.jaw = 0.1; }
+        if (proud > 0 && call < 0.5) { P.lookPitch -= 0.22 * proud; P.lidL = 0.55 * proud; P.jaw = 0.12; P.bodyPitch = 0.05 * proud; }
+        P.tailWag = 1;
+      }
       else if (tr.t > 1) { const d = on * Math.min(1, (tr.t - 1) * 3); P.headTilt = 0.32 * d * Math.sin(tr.t * 7); P.bodyRoll = 0.12 * d * Math.sin(tr.t * 7 + 1); P.lidU = 0.45 * d; } // dizzy
     }
     const br = this.brush;
@@ -712,4 +725,6 @@ export class Visit {
   }
 }
 
+/** Seconds into the speak trick when the call comes (after the breath). */
+const SPEAK_AT = 0.5;
 const _v = new V3(), _w = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion(), _v4 = new V3(), _v5 = new V3(), _v6 = new V3(), _m4 = new THREE.Matrix4();

@@ -1539,7 +1539,8 @@ export class Game {
   }
 
   /** Tricks by gesture, for a child who discovers them (#46): a circle drawn anywhere is a spin,
-   *  a quick stroke down over the dinosaur is a sit. The pictures in the play row always work. */
+   *  a quick stroke down over the dinosaur is a sit, a quick stroke up over it a speak (#71).
+   *  The pictures in the play row always work. */
   _trickGesture(P) {
     const v = this.visit, path = P.path;
     if (!v.actor || !path || path.length < 4 || v.ball || v.brush || v.wash || v.food || v.cure || v.trickNow) return false;
@@ -1559,8 +1560,9 @@ export class Game {
     // (not from the dinosaur itself: stroking it in circles is petting – review, December 2026)
     const onIt = P.kind === 'dino' && P.actor === v.actor;
     if (!onIt && Math.abs(turn) > 5 && len > 0.3 * H && x1 - x0 > 0.1 * H && y1 - y0 > 0.1 * H) return v.trick('spin');
-    const a = path[0], b = path[path.length - 1], dy = b.y - a.y;
-    if (P.kind === 'dino' && P.actor === v.actor && dy > 0.18 * H && Math.abs(b.x - a.x) < 0.6 * dy && len < 1.4 * dy && secs < 1.2) return v.trick('sit');
+    const a = path[0], b = path[path.length - 1], dy = b.y - a.y, straight = Math.abs(dy) > 0.18 * H && Math.abs(b.x - a.x) < 0.6 * Math.abs(dy) && len < 1.4 * Math.abs(dy) && secs < 1.2;
+    if (onIt && straight && dy > 0) return v.trick('sit');
+    if (onIt && straight && dy < 0) return v.trick('speak'); // a stroke up over it: "speak up!" (#71)
     return false;
   }
 

@@ -13,7 +13,7 @@ import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN
 import { qrcode } from '../../vendor/qrcode.mjs';
 
 /** The picture of each game in the close-up's play row. */
-const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
+const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 

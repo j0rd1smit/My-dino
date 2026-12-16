@@ -105,6 +105,11 @@ function textures() {
     }
     g.fillStyle = '#3a2a40'; g.beginPath(); g.ellipse(s / 2, s / 2, s * 0.045, s * 0.26, 0, 0, 7); g.fill();
   });
+  // a sound wave: an arc on the right of the picture, turned to point away from a calling mouth (#71)
+  TEX.wave = draw(128, (g, s) => {
+    g.lineCap = 'round';
+    for (const [w, c] of [[s * 0.13, 'rgba(60,50,90,0.35)'], [s * 0.09, '#fff'], [s * 0.045, '#ffb02e']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(s / 2, s / 2, s * 0.38, -0.85, 0.85); g.stroke(); }
+  });
   TEX.ring = draw(128, (g, s) => {
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.beginPath(); g.arc(s / 2, s / 2, s * 0.42, 0, 7); g.stroke();
   });
@@ -168,6 +173,22 @@ export class Fx {
   puff(pos, n = 6, color = 0xffffff, size = 0.8) { this.burst('puff', pos, n, { speed: 0.9, up: 0.5, life: 0.7, size, color, grow: 1.2 }); }
   zzz(pos) { this.burst('zzz', pos, 1, { speed: 0.15, up: 0.7, life: 2.2, size: 0.5, sway: 0.4, grow: 0.5 }); }
   notes(pos, n = 2) { this.burst('note', pos, n, { speed: 0.5, up: 1.2, life: 1.5, size: 0.5, sway: 0.6, colors: [0x7a5cff, 0xff5e9e, 0x2fb8ff, 0xffa53d] }); }
+  /** One sound wave rolling out of a mouth at pos, the way the head points (dir, a unit-ish vector), size m across at first (#71). */
+  calls(pos, dir, size = 0.5) {
+    if (this.live.length > 220) return;
+    const s = this._sprite(textures().wave), cam = this.camera;
+    // (it rolls across the picture, never at the camera: towards the camera a wave grew to fill the screen)
+    const f = cam.getWorldDirection(_u), k = dir.dot(f);
+    const d = _x.copy(dir).addScaledVector(f, -k);
+    if (d.lengthSq() < 1e-4) d.set(0, 1, 0);
+    d.normalize();
+    _v.copy(pos).project(cam); _w.copy(pos).add(d).project(cam);
+    s.material.rotation = Math.atan2((_w.y - _v.y) / (cam.aspect || 1), _w.x - _v.x); // (the arc bulges the way the head points on the screen)
+    s.position.copy(pos);
+    s.scale.setScalar(size * 0.01);
+    this.live.push({ s, size, age: 0, life: 0.75, vx: d.x * size * 1.6, vy: d.y * size * 1.6, vz: d.z * size * 1.6, g: 0, spin: 0, grow: 1.6, sway: 0, phase: 0 });
+  }
+
   crumbs(pos, color, n = 5) { this.burst('crumb', pos, n, { speed: 1.2, up: 1.6, gravity: -7, life: 0.6, size: 0.13, color }); }
   confetti(pos, n = 40) { this.burst('confetti', pos, n, { speed: 3, up: 5, gravity: -6, life: 2.2, size: 0.22, colors: CONFETTI, spin: 9, spread: 0.4 }); }
   shells(pos, color, n = 10) { this.burst('shell', pos, n, { speed: 2.4, up: 3.6, gravity: -9, life: 1.3, size: 0.3, color, spin: 7 }); }
@@ -296,6 +317,6 @@ export class Fx {
   }
 }
 
-const _v = new V3(), _w = new V3();
+const _v = new V3(), _w = new V3(), _u = new V3(), _x = new V3();
 /** Highest a thought bubble's top edge may be on the screen (1 = top edge). */
 const BUBBLE_TOP = 0.9;
