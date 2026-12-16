@@ -677,6 +677,8 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   check('a running shower…', await state('game.weather.start("test")'));
   await until('game.weather.raining');
   // (the shower is held in its rain while the close-up opens and two seconds go by: on a slow machine it could end first – review of #74)
+  // (a present that earlier play earned waits in the park: no close-up while one waits (#66); it is put aside and given back after)
+  await until('!game.presentFlying', 20000); await state('(window.__rainGift = [game.present, game.save.pending], game.present = null, game.save.pending = null, 1)');
   await state('(game.openVisit(game.actors.find((a) => !a.asleep && !a.busy)), 1)');
   await until('(game.weather.shower.t = Math.min(game.weather.shower.t, 2), game.mode === "visit")');
   await state('(window.__t0 = game.time, 1)');
@@ -688,6 +690,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   check('…a puddle in another place turns into that place\'s puddle (#74)', true);
   await state('(game.world.setTheme(game.save.theme), game.closeVisit(), game.weather.clear(), 1)');
   await until('game.mode === "play" && game.weather.puddles.length === 0');
+  await state('(() => { const [p, pend] = window.__rainGift ?? []; if (p && !game.present && !game.presentFlying && !game.save.pending) { game.present = p; game.save.pending = pend; } window.__rainGift = null; return 1; })()');
 }
 
 // album and grown-ups panel build without errors
