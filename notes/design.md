@@ -95,7 +95,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 
 ## Toddler-UX rules
 
-- Touch targets ≥ 64 px, generous hit areas on 3-D things (spheres, not exact meshes).
+- Touch targets ≥ 64 px on tablets, ≥ 50 px on phones (owner on #61: smaller is fine on a phone "as long as there is enough room for the game view"; the park comes first there, #70); generous hit areas on 3-D things (spheres, not exact meshes).
 - One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
