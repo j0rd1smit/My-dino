@@ -540,6 +540,16 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   upright framing code (`t` near 0 with `ph` > 0) is kept: it is still what a tablet or a phone in
   between gets, and it does no harm; the start screen is covered too, so the first tap on a phone is
   always made sideways.
+- **The full-screen button (December 2026).** `screen.js` `holdToAct(button, action, { ms, onShort })`
+  is the press-and-hold for grown-up buttons: pointerdown starts the `.holding` ring (and a timer
+  that adds `.armed`, only for the look); on **pointerup** the time held decides (≥ `ms`, 1.3 s)
+  and the action runs there, because a browser grants full screen only inside a user activation,
+  and on touch that is the release, never a timer. A release under 0.6 s calls `onShort` (the park
+  button shows the `hold_hint` tip). Enter or space on a keyboard acts at once. `toggleFullscreen()`
+  exits when in full screen, otherwise `goSideways()`. Two buttons use it: `Hud.fullBtn`
+  (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where
+  `canFullscreen()` is false) and `#start .full` from `main.js`; both swap the `full` / `unfull`
+  icon on `fullscreenchange`.
 - **Phones (#70, December 2026).** `_frame()` gives the framing for the screen; `ph` = how much of a
   phone it is (1 below a short side of 420 px, 0 from 620 px: tablets and laptops are framed as
   before). On a phone:
@@ -1239,7 +1249,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   - The tail of `_parkStep` runs the old rule only when `keep.on` is false and either
     `autoOut > 0` (the morning) or `keep.wants(over)` is false (nobody to choose between).
   - `callIn(d)` (the album's come-home button, #76): only when `canCallIn(d)` – play or visit mode (closes the close-up), and never at
-    night (#54: returns false; the album card yawns);
+    night (returns false; the album itself is gone at night, see the HUD below);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
   - `_changeOver(all)` runs 4.5 s after the sun button turns night into day (`all`: as many
     as can come home do, #5), and from `_parkStep` when `changeT` (seconds of play by day, not
@@ -1317,9 +1327,10 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `meadow` icon top left). A tap on any card is a looking tap (name, fact; `cur` ring); for one
   out by day (`G.canCallIn(d)`) `Hud._homeFor(d)` shows `.round.home` in the album's head (its
   face, `data-who` = its id; kept in place with `visibility: hidden` so nothing in the head
-  moves) and `_callHome()` calls `G.callIn(d)` and closes the album 0.7 s later (#76). At night
-  the card also gets `asleep` (night sky, the `moon` icon in `.nap`, a `.zz`) and a tap adds
-  `yawn` (the z z z float up) and plays the species' `yawn` voice, and no button (#54). Over the
+  moves) and `_callHome()` calls `G.callIn(d)` and closes the album 0.7 s later (#76). The album
+  sleeps at night (owner, December 2026, replacing #54's asleep cards): `#hud[data-night="1"]
+  .album` is hidden like the rest of the bar, `openAlbum()` returns while `G.night`, and
+  `Hud.setNight(true)` closes an album that is open, so a call-in at night cannot be asked for. Over the
   album the pointing hand lives in the overlay, and `.hand` never takes a touch (it used to swallow
   the tap on what it pointed at). `pointAt(x, y, s, rub, over)` returns false and shows nothing
   while a sheet (`.overlay`) is open, unless `over` (the sheet's own hint, drawn on top of it): a

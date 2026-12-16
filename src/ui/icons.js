@@ -335,6 +335,9 @@ const SVG = {
   turn: '<g class="ph"><rect x="20" y="6" width="24" height="52" rx="5" fill="#3a4a66" stroke="#fff" stroke-width="3"/><rect x="23" y="12" width="18" height="40" rx="2" fill="#9fd98f"/>'
     + '<g transform="rotate(90 32 32)"><ellipse cx="30" cy="31" rx="9" ry="5.5" fill="#ff9d3c"/>' + P('M35 29l4-2', 'stroke="#ff9d3c" stroke-width="4" stroke-linecap="round"') + '<circle cx="41" cy="27" r="3.8" fill="#ff9d3c"/>' + P('M21.5 30l-7 3 7 1.5z', 'fill="#ff9d3c"') + P('M26 35.5v3.5M33 35.5v3.5', 'stroke="#ff9d3c" stroke-width="2.4" stroke-linecap="round"') + '<circle cx="42.2" cy="26.2" r="1" fill="#3a4a66"/></g></g>'
     + P('M52 42a22 22 0 0 0 0-20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" class="arrow"') + P('M47 25l5-4 3 6', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="arrow"'),
+  // full screen on (corners out) and off (corners in): a grown-up's button, behind a press-and-hold
+  full: P('M10 25V10h15M39 10h15v15M54 39v15H39M25 54H10V39', 'fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"'),
+  unfull: P('M25 10v15H10M39 10v15h15M54 39H39v15M10 39h15v15', 'fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"'),
   mic: '<rect x="24" y="8" width="16" height="30" rx="8" fill="#fff"/>' + P('M16 30a16 16 0 0 0 32 0M32 46v10M22 56h20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
 };
 

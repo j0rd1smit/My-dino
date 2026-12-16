@@ -148,7 +148,11 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - Parent-only things (language, transfer, reset) sit behind a hold-to-open gate. One exception:
   the language can also be switched by two small flags in a corner of the start screen (#53),
   because a wrong language should be fixable before the game starts; a stray tap there only
-  switches the words, nothing is lost and nothing starts.
+  switches the words, nothing is lost and nothing starts. The second exception: full screen
+  on / off (owner, December 2026: "too hidden in the settings menu"), a small grey button top
+  left on the start screen and top right in the park. It is a grown-up button, so it works only
+  when **held** (the ring grows like the gear's, turns yellow when held long enough, and it
+  switches on letting go); a tap does nothing.
 - No external links, no ads, no purchases, nothing that leaves the page.
 - Browser gestures are disabled (zoom, pull-to-refresh, text selection, context menu).
 

@@ -5,7 +5,7 @@ import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
 import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
-import { isPhone, goSideways } from './engine/screen.js';
+import { isPhone, goSideways, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from './engine/screen.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -107,6 +107,15 @@ async function boot() {
   // for a parent who wants to know what this is before the child starts: one line, and a page behind a small button
   const about = $('about');
   about.hidden = false;
+  // full screen on or off before playing (a grown-up's: press and hold, then let go; never a tap on "play")
+  if (canFullscreen()) {
+    const fb = document.createElement('button');
+    fb.className = 'round tiny full'; fb.setAttribute('aria-label', t('fullscreen'));
+    const draw = () => { fb.innerHTML = `<span class="hold"></span>${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; };
+    draw(); document.addEventListener('fullscreenchange', draw);
+    holdToAct(fb, () => toggleFullscreen());
+    start.append(fb);
+  }
   // two little flags in the corner: a grown-up switches the language here, saved like the grown-ups panel does (#53)
   const langs = $('langs');
   for (const l of LANGS) {

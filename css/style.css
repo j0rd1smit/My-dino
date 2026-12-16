@@ -115,7 +115,7 @@ svg { width: 100%; height: 100%; display: block; }
 @keyframes want { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12) rotate(-3deg); } }
 /* night: only the sun, big, in the middle */
 #hud[data-night="1"] .bar { grid-template-columns: 1fr; justify-items: center; }
-#hud[data-night="1"] .bar > :not(.moon) { display: none; }
+#hud[data-night="1"] .bar > :not(.moon), #hud[data-night="1"] .album { display: none; } /* (the album sleeps at night too) */
 #hud[data-night="1"] .moon { grid-column: 1; --c: #ffb43c; --btn: calc(var(--u) * 1.35); animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.07); } }
 /* the door also hears him calling (microphone) and rings when somebody comes */
@@ -183,7 +183,7 @@ svg { width: 100%; height: 100%; display: block; }
   padding: calc(var(--pad) + var(--st)) calc(var(--pad) + var(--sr)) 0 calc(var(--pad) + var(--sl));
 }
 .top .right { display: flex; gap: var(--gap); align-items: flex-start; }
-.album { --c: #45c46a; } .gear { --c: #7d8aa5; } .close { --c: #ff5d7a; } .look, .lookx { --c: #3d8bd9; }
+.album { --c: #45c46a; } .gear, .full { --c: #7d8aa5; } .close { --c: #ff5d7a; } .look, .lookx { --c: #3d8bd9; }
 /* binoculars: the park seen through two round windows; one big button puts them down again */
 .glass { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 #hud[data-mode="look"] .glass { opacity: 1; visibility: visible; transition: opacity .3s; }
@@ -193,8 +193,10 @@ svg { width: 100%; height: 100%; display: block; }
 #hud[data-mode="look"] .bar, #hud[data-mode="look"] .right, #hud[data-mode="look"] .pocket { opacity: 0; pointer-events: none; visibility: hidden; }
 .lookx { position: absolute; left: 50%; bottom: calc(var(--pad) + var(--sb)); margin-left: calc(var(--btn) * -.5); display: none; }
 #hud[data-mode="look"] .lookx { display: grid; animation: breathe 2.4s ease-in-out infinite; }
-.gear .hold { position: absolute; inset: -18%; border-radius: 50%; border: 5px solid #fff; opacity: 0; transform: scale(.6); pointer-events: none; }
-.gear.holding .hold { opacity: 1; transform: scale(1.25); transition: transform 1.3s linear, opacity .2s; }
+.gear .hold, .full .hold { position: absolute; inset: -18%; border-radius: 50%; border: 5px solid #fff; opacity: 0; transform: scale(.6); pointer-events: none; }
+.gear.holding .hold, .full.holding .hold { opacity: 1; transform: scale(1.25); transition: transform 1.3s linear, opacity .2s; }
+.full.armed .hold { border-color: #ffd53d; } /* (held long enough: let go and it switches) */
+#start .full { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }
 
 .meter {
   --p: 0; position: relative; width: calc(var(--btn) * .92); height: calc(var(--btn) * .92); flex: 0 0 auto; border-radius: 50%;
@@ -300,17 +302,6 @@ svg { width: 100%; height: 100%; display: block; }
 .card .away { display: none; position: absolute; left: 4%; top: 4%; width: 30%; height: 30%; filter: drop-shadow(0 2px 2px #0003); }
 .card.out { background: linear-gradient(#bfe6ff 0 52%, #a5dc7f 52% 100%); }
 .card.out .away { display: block; }
-/* #54: out at night it is asleep: a night sky, the moon in the corner, z z z; a tap only gets a yawn */
-.card .nap, .card .zz { display: none; }
-.card.out.asleep { background: linear-gradient(#26345f 0 52%, #46704f 52% 100%); }
-.card.out.asleep .pic { filter: brightness(.82) saturate(.85); }
-.card.out.asleep .away { display: none; }
-.card.out.asleep .nap { display: block; position: absolute; left: 4%; top: 4%; width: 30%; height: 30%; filter: drop-shadow(0 2px 2px #0003); }
-.card.out.asleep .zz { display: block; position: absolute; right: 9%; top: 6%; color: #fff; font: 800 clamp(13px, 2.6vw, 20px)/1 system-ui, sans-serif; text-shadow: 0 1px 2px #0006; pointer-events: none; }
-.card .zz i { font-size: 1.25em; font-style: normal; } .card .zz b { font-size: 1.55em; }
-.card.out.asleep.yawn .zz { animation: zzup 1.5s ease-out; }
-@keyframes zzup { 0% { transform: translateY(8px) scale(.7); opacity: .2; } 35% { opacity: 1; } 100% { transform: translateY(-12px) scale(1.2); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .card.out.asleep.yawn .zz { animation: none; } }
 /* #76: the card he looked at has a yellow ring; if it is out in the meadow, its face comes into the album's head as a big
    button that calls it home (a looking tap never does). The place is kept while it is hidden: nothing in the head moves. */
 .card.cur { outline: 5px solid #ffd54a; outline-offset: -2px; }
@@ -456,7 +447,7 @@ svg { width: 100%; height: 100%; display: block; }
 /* an upright phone in the close-up: the camera and the album share the top row with the name, so the grown-ups' gear
    (needed in the park, not here) makes way, and a long name may take two lines (in the park too) instead of being cut to "T…" (#19 review) */
 @media (max-width: 420px) {
-  #hud[data-mode="visit"] .gear { display: none; }
+  #hud[data-mode="visit"] .gear, #hud[data-mode="visit"] .full { display: none; }
   .banner b { white-space: normal; hyphens: auto; overflow-wrap: break-word; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
 

@@ -968,8 +968,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
-// no call-ins at night (#54): out in the meadow everybody is asleep, so an out card in the album only yawns; one
-// called home just before the night still comes and goes to bed, and nobody is asked who stays until the morning
+// the album sleeps at night (owner, December 2026; it replaced the asleep cards of #54): its button goes, an open
+// album closes, so nobody is called in at night; one called home just before the night still comes and goes to bed,
+// and nobody is asked who stays until the morning
 {
   await page.setViewportSize({ width: 844, height: 390 });
   const five = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'roarrock', 'ferns'], intro: 9,
@@ -978,16 +979,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.goto(base + '/', { waitUntil: 'load' });
   await page.goto(url, { waitUntil: 'load' });
   await until('window.game && window.game.started');
-  await state('(game.wishes.off = true, game.setNight(true), 1)');
+  await state('(game.wishes.off = true, game.hud.openAlbum(), 1)'); await page.waitForTimeout(600);
+  await state('(game.setNight(true), 1)'); await page.waitForTimeout(400);
+  check('at night the album closes, and its button is gone', await state('!game.hud.albumOpen && getComputedStyle(game.hud.albumBtn).display === "none"'));
   await until('game.actors.every((a) => a.asleep)', 60000);
-  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
-  check('at night the album shows the ones out asleep', await state('document.querySelectorAll(".overlay .card.out").length === 2 && document.querySelectorAll(".overlay .card.out.asleep").length === 2'));
-  const sleeper = await state('document.querySelector(".overlay .card.out").dataset.sp');
-  const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
-  await page.mouse.click(...card);
-  await page.waitForTimeout(600);
-  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning); no come-home button', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn') && document.querySelector('.overlay .round.home').classList.contains('hidden')`));
-  await state('(game.hud.closeOverlay(), game.setNight(false), 1)');
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(400);
+  check('…and it does not open at night, so nobody out in the meadow can be called in', await state('!game.hud.albumOpen && !game.comers.length && !game.walkers.length'));
+  await state('(game.setNight(false), 1)'); await page.waitForTimeout(400);
+  check('…in the morning the button is back', await state('getComputedStyle(game.hud.albumBtn).display !== "none"'));
   await until('game.walkers.length === 0 && game.comers.length === 0 && !game.keep.on', 120000);
   // called home by day, and the moon straight after: it still comes, and goes to bed
   const late = await state('(() => { const d = game.save.dinos.find((x) => !x.in); game.leaveHold = 0; game.callIn(d); game.setNight(true); return d.sp; })()');
@@ -1193,6 +1192,23 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const went = await ph.waitForFunction('document.getElementById("turn").hidden && game.time > ' + up.t0, null, { timeout: 15000 }).then(() => true, () => false);
   check('…turned sideways: the picture goes and the park goes on from the same moment', went && errs.length === 0, JSON.stringify({ errs, t: await ph.evaluate(() => game.time), turned: await ph.evaluate(() => game.turned) }));
   await ctx.close();
+}
+
+// full screen on and off, for a grown-up (owner, December 2026): a button in the park and on the start screen; a tap
+// does nothing (a hint), only a press held for about a second and then let go switches it
+{
+  const fs = () => state('!!document.fullscreenElement');
+  const at = await state('(() => { const r = game.hud.fullBtn.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()');
+  if (at) {
+    await page.mouse.click(...at); await page.waitForTimeout(600);
+    const tapped = await fs();
+    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+    const on = await page.waitForFunction('!!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+    const off = await page.waitForFunction('!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    check('full screen: a tap on its button does nothing, a long press switches it on, another off', !tapped && on && off, JSON.stringify({ tapped, on, off }));
+  } else check('full screen: the park has its button', false, '(no button)');
+  check('…and the start screen has one too', await state('!!document.querySelector("#start .full")'));
 }
 
 // phones (#70): a park of three grown-ups on a phone held sideways is no longer three big animals in a small

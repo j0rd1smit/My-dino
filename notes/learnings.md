@@ -801,3 +801,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **Test a phone with a phone.** `isPhone()` needs a coarse pointer and a small *screen*; the
   suite's page is a desktop page at a phone's size and never counts. The #84 step opens its own
   context (`isMobile`, `hasTouch`, `screen`) for it.
+- **A hold that ends in a browser permission must act on the release.** Full screen needs a user
+  activation, and on touch only the pointerup gives one; a timer that fires while the finger is
+  still down does not count. And on a busy page a 1.3 s timer can fire late, so a release just
+  after it was ignored: let the time held (measured on release) decide, the timer only colours
+  the ring. `requestFullscreen()` also applies asynchronously (~0.9 s headless): wait for it in a
+  test, do not read it right after.
+- **A button that does nothing at times feels broken; hide it.** The album at night first stayed
+  with sleeping cards that only yawned (#54); the owner asked to simply switch it off at night.
+  Hidden with the rest of the bar (only the sun left) is clearer than a dead button and removes a
+  whole branch of call-in rules.

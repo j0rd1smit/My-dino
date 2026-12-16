@@ -12,7 +12,7 @@ import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
-import { isPhone, canFullscreen } from '../engine/screen.js';
+import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak)
@@ -86,12 +86,17 @@ export class Hud {
     this.glass.innerHTML = '<svg width="100%" height="100%"><defs><mask id="glassmask"><rect width="100%" height="100%" fill="#fff"/><circle class="h1" fill="#000"/><circle class="h2" fill="#000"/></mask></defs>'
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
     this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
+    // full screen on and off, for a grown-up: press and hold, then let go (owner: the switch in the panel was too hidden)
+    this.fullBtn = el('button', 'round tiny full', `<span class="hold"></span>${svgIcon('full')}`);
+    this.fullBtn.hidden = !canFullscreen();
+    holdToAct(this.fullBtn, () => toggleFullscreen(), { onShort: () => this._tip(t('hold_hint')) });
+    document.addEventListener('fullscreenchange', () => { this.fullBtn.innerHTML = `<span class="hold"></span>${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; });
     this._bindGear();
     // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
     this.camBtn = el('button', 'round small camera', svgIcon('camera'));
     onPress(this.camBtn, () => game.takePhoto());
     const right = el('div', 'right');
-    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.gearBtn);
+    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- bottom
@@ -145,6 +150,7 @@ export class Hud {
     this.camBtn.setAttribute('aria-label', t('a_photo'));
     this.lookExit.setAttribute('aria-label', t('a_look'));
     this.gearBtn.setAttribute('aria-label', t('parents'));
+    this.fullBtn.setAttribute('aria-label', t('fullscreen'));
     this.meter.setAttribute('aria-label', t('a_stars'));
   }
 
@@ -174,6 +180,8 @@ export class Hud {
 
   setNight(on) {
     this.root.dataset.night = on ? '1' : '0';
+    // the album sleeps at night (owner, December 2026): its button goes with the rest, and an open album closes
+    if (on && this.overlay?.classList.contains('album')) this.closeOverlay();
     this.cats.sleep.innerHTML = svgIcon(on ? 'sun' : 'moon');
     this._labels();
     this.refreshVisit(); // (who the close-up goes to changes when everybody falls asleep or wakes up)
@@ -749,6 +757,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- album
   openAlbum() {
+    if (this.game.night) return; // (asleep at night: everybody in the meadow is asleep too)
     const G = this.game;
     if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
@@ -783,7 +792,7 @@ export class Hud {
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
       // out in the far meadow (#5): the card shows it standing in a meadow, with the meadow picture in the corner
-      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}${d && !d.in && G.night ? ' asleep' : ''}`); // (asleep: out at night, #54)
+      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}`);
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
@@ -794,18 +803,12 @@ export class Hud {
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
         const st = stageForXp(d.xp);
         const pips = el('span', 'pips', [0, 1, 2].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join(''));
-        card.append(row, pips, el('span', 'away', svgIcon('meadow')), el('span', 'nap', svgIcon('moon')), el('span', 'zz', 'z<i>z</i><b>z</b>')); // (#54: the moon and z z z while it sleeps out there)
+        card.append(row, pips, el('span', 'away', svgIcon('meadow')));
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
         this.albumIdle = 0;
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
         if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
-        if (!d.in && G.night) { // #54: asleep out in the meadow: a sleepy yawn, nothing else (it can be called in the morning)
-          card.classList.add('asleep'); card.classList.remove('yawn'); void card.offsetWidth; card.classList.add('yawn');
-          G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'yawn', 0, d.seed);
-          this._homeFor(null);
-          return;
-        }
         // a tap is always a looking tap (#76): the name and a fact, for the ones out in the meadow too
         const txt = dinoText(sp);
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);

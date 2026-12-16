@@ -296,7 +296,7 @@ night: no gift box or nest lands, no growing-up show, no hatch. A full meter, a 
 due and a dinosaur that has grown enough all wait for the sun, and come one after the other
 in the morning: first it wakes and its star flies, then it grows up, then the nest or present
 lands (beside it). The moon waits too: during a growing-up show it only yawns. A present already standing in the park sleeps too: it stops sparkling, and a
-tap on it only gets a z z z (like an album card at night, #54); in the morning it opens.
+tap on it only gets a z z z; in the morning it opens.
 
 **Time stands still while nobody plays** (#64, owner: "if I walk away the game keeps moving:
 I suddenly have a grown dino and a new egg while I was not there"). After a minute without a
@@ -427,10 +427,12 @@ How it plays (decisions the issue left open, each easy to turn back):
   park, the card grid scrolls, a smear would drag, and a drag that ends on the sheet is a silent
   fail) and over a card that opens big (a menu in a menu); sketches and the comparison: the #76
   report. A tap on the button: the card turns into an in card, "Rex, come home!", the
-  album closes and it comes. **Not at night** (#54, owner: option C): out in the meadow
-  everybody is asleep. At night their album cards show it (a night sky, the moon in the corner,
-  z z z) and a tap on one only gets a sleepy yawn and no button: nothing happens, nothing to get wrong; in the
-  morning it can be called. One called home just before the moon still comes and goes to bed
+  album closes and it comes. **Not at night**: out in the meadow everybody is asleep, and
+  the album sleeps too (owner, December 2026: simpler than #54's asleep cards, which showed a
+  night sky and z z z and only yawned). At night the album button is gone with the rest of the
+  bar (only the sun is left) and an album that is open closes; in the morning it is back. A
+  button that is gone, not a dead one: a button that does nothing feels broken to a toddler.
+  The cost: no looking at the album (names, facts, photos) at bedtime. One called home just before the moon still comes and goes to bed
   (nobody leaves at night, so the park holds one more until the morning, and then he chooses).
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
   ones that are in) come in, oldest out first, so each morning brings different faces. Not

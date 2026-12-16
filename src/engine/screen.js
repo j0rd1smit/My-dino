@@ -27,3 +27,38 @@ export function goSideways() {
       .catch(() => {});
   } catch { /* an old browser: fine */ }
 }
+
+/** Is the page in full screen now? */
+export const isFullscreen = () => !!document.fullscreenElement;
+
+/** Full screen on or off: on goes sideways too where it can (call it from a release: the browser's rule). */
+export function toggleFullscreen() {
+  if (document.fullscreenElement) { try { document.exitFullscreen?.()?.catch?.(() => {}); } catch { /* fine */ } return; }
+  goSideways();
+}
+
+/**
+ * A grown-up's button (owner, December 2026): only a press held for `ms` counts, so a three-year-old's
+ * tap does nothing. A ring fills while it is held (css `.hold`), turns yellow when it is enough
+ * (`.armed`), and the action runs on the release: on a phone a browser allows full screen only from a
+ * finger lifting, not from a timer while it is still down. Let go early: `onShort` (a hint), nothing else.
+ */
+export function holdToAct(b, action, { ms = 1300, onShort = null } = {}) {
+  let t0 = 0, armed = false, down = false, timer = null;
+  const reset = () => { clearTimeout(timer); timer = null; down = false; armed = false; b.classList.remove('holding', 'armed'); };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    reset(); down = true; t0 = performance.now(); b.classList.add('holding');
+    timer = setTimeout(() => { armed = true; b.classList.add('armed'); }, ms);
+  });
+  b.addEventListener('pointerup', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!down) return;
+    const held = performance.now() - t0, ok = armed || held >= ms, short = held < 600; // (the time held decides: a busy page can fire the timer late)
+    reset();
+    if (ok) action(); else if (short) onShort?.();
+  });
+  for (const n of ['pointercancel', 'pointerleave']) b.addEventListener(n, reset);
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); action(); } });
+}
