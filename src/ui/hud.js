@@ -99,12 +99,13 @@ export class Hud {
     right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
-    // ------------------------------------------------------------- bottom
-    // Three rooms (#52). The park: [door] [ledge: food · toys · decorations] [moon]. One dinosaur
-    // (the close-up, dress-up included): [door] [ledge: eat · play · clean & heal · dress], with
-    // its face and the others' faces at the top. A tile opens a POCKET above itself: nothing on
-    // the ledge moves; the tile (or the park, or a while) folds it. A pocket never grows rows: a
-    // handful of things and a box that tips out the next handful.
+    // ------------------------------------------------------------- edges
+    // Three rooms (#52), all controls on the edges so the middle is the dinosaurs' (#92). The park:
+    // the door bottom left, a rail of tiles up the right edge (food · toys · decorations) and the
+    // moon under it. One dinosaur (the close-up, dress-up included): the door, the rail (eat · play
+    // · clean & heal · dress), and every awake dinosaur's face down the left edge. A tile opens a
+    // POCKET beside itself, left of the rail: nothing on the ledge moves; the tile (or the park, or
+    // a while) folds it. A pocket never grows: a handful of things and a box that tips out the next.
     this.bar = el('div', 'bar');
     this.door = el('button', 'round door cat visit'); // to one dinosaur, and the same button back
     this.ledge = el('div', 'ledge');
@@ -154,15 +155,40 @@ export class Hud {
     this.meter.setAttribute('aria-label', t('a_stars'));
   }
 
-  /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
+  /** Height (px) the bottom controls cover (the door, the moon in the corners), so the camera keeps the park above them. */
   get bottomInset() {
-    // At night only the sun shows (and a new game's ledge waits for its first tile): then the height is
+    // At night only the sun shows (and a new game's door waits for the close-up to arrive): then the height is
     // worked out from the tile size, which follows the screen – keeping the day's value parked the
-    // camera behind the ledge after a turn of the phone at night (review of #52, #65).
-    const h = Math.max(this.ledge.getBoundingClientRect().height, this.door.getBoundingClientRect().height);
+    // camera behind the buttons after a turn of the phone at night (review of #52, #65).
+    const h = Math.max(this.door.getBoundingClientRect().height, this.moon.getBoundingClientRect().height);
     const u = this.uprobe.getBoundingClientRect().width;
-    if (h > 0 && this.root.dataset.night !== '1') { this._inset = h + 24; if (u > 0) this._insetK = h / u; } else if (u > 0) this._inset = (this._insetK ?? 1.28) * u + 24;
-    return this._inset ?? 112;
+    if (h > 0 && this.root.dataset.night !== '1') { this._inset = h + 24; if (u > 0) this._insetK = h / u; } else if (u > 0) this._inset = (this._insetK ?? 1.2) * u + 24;
+    return this._inset ?? 100;
+  }
+
+  /**
+   * Width (px) the rail of tiles covers on the right edge, so the park is framed beside it (#92). The
+   * same whether the rail is drawn or not (night, a new game before its first tile): the camera does not
+   * move when a tile arrives or the sun comes up.
+   */
+  get rightInset() {
+    const W = this.root.clientWidth || innerWidth, u = this.uprobe.getBoundingClientRect().width, r = this.ledge.getBoundingClientRect();
+    if (r.width > 0 && this.root.dataset.night !== '1') { this._right = W - r.left + 8; if (u > 0) this._rightK = this._right / u; } else if (u > 0) this._right = (this._rightK ?? 1.6) * u;
+    return this._right ?? 100;
+  }
+
+  /**
+   * The close-up's free middle (#92): from the faces and the door on the left to the open pocket
+   * beside the rail on the right. Returns how far (a share of the width) the dinosaur moves left to
+   * stand in its middle, so its head is not next to the pictures. A pocket is open in the close-up most
+   * of the time, so it counts as open (nothing jumps when one opens or folds).
+   */
+  closeUpShift() {
+    const W = this.root.clientWidth || innerWidth, u = this.uprobe.getBoundingClientRect().width || 56;
+    const r = this.ledge.getBoundingClientRect(), rail = r.width > 0 ? r.left : W - this.rightInset + 8;
+    const left = (this.meter.getBoundingClientRect().left || 8) + Math.max(52, u * 0.8) + 8;
+    const right = rail - Math.max(14, u * 0.2) - u * 2.6; // (the pocket: two pictures wide)
+    return Math.max(0, Math.min(0.14, (W / 2 - (left + right) / 2) / W));
   }
 
   setMode(mode) {
@@ -284,14 +310,14 @@ export class Hud {
 
   _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry && !this.open; } // (not over an open pocket's pictures)
 
-  /** Beside the drooping flowers, kept on the screen and above the ledge. */
+  /** Beside the drooping flowers, kept on the screen, above the door and the moon and left of the rail. */
   _placeCan() {
     const G = this.game, T = G.garden?.thirsty;
     if (!T) return;
     const p = G.garden.spot(T).setY(0.35).project(G.camera);
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
     const s = this.can.offsetWidth || 80;
-    const x = Math.min(W - s * 0.6, Math.max(s * 0.6, (p.x * 0.5 + 0.5) * W + s * 0.75));
+    const x = Math.min(W - this.rightInset - s * 0.6, Math.max(s * 0.6, (p.x * 0.5 + 0.5) * W + s * 0.75)); // (never on the rail, #92)
     const y = Math.min(H - this.bottomInset - s * 0.6, Math.max(s * 1.2, (-p.y * 0.5 + 0.5) * H - s * 0.2));
     this.can.style.left = `${x}px`; this.can.style.top = `${y}px`;
   }
@@ -310,7 +336,7 @@ export class Hud {
     b.addEventListener('pointerdown', calm, { once: true });
     setTimeout(calm, 30000);
     // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
-    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) { const r = b.getBoundingClientRect(); if (r.width) this.pointAt(r.left + r.width / 2, r.top, 2.6); }
+    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) this._pointAtBtn(b);
   }
 
   /** The door shows the face of the dinosaur it goes to (in the park), or of the one being visited (the way back). */
@@ -398,7 +424,7 @@ export class Hud {
     this.openPocket(id);
   }
 
-  /** Unfold a tile's pocket above it (page: which handful; a wish's thing is always in the first). */
+  /** Unfold a tile's pocket beside it (page: which handful; a wish's thing is always in the first). */
   openPocket(id, page = 0) {
     const G = this.game, b = this.cats[id];
     if (!b || b.hidden || b.dataset.room !== this.room) return false;
@@ -433,22 +459,28 @@ export class Hud {
     if (G.mode === 'visit') G.closeVisit();
   }
 
-  /** The pocket sits above its own tile, its little tip pointing at it, and always on the screen. */
+  /**
+   * The pocket sits beside its own tile, left of the rail, its little tip pointing at it: level with the
+   * tile where it can be, always below the buttons along the top and on the screen (#92).
+   */
   _placePocket() {
     if (!this.open) return;
-    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    const H = this.root.clientHeight || innerHeight, m = 8;
     const t = this.cats[this.open].getBoundingClientRect(), L = this.ledge.getBoundingClientRect(), P = this.pocket;
-    const w = P.offsetWidth, cx = t.left + t.width / 2, m = 8;
-    const left = Math.min(W - m - w, Math.max(m, cx - w / 2));
-    P.style.left = `${left}px`;
-    P.style.bottom = `${H - L.top + Math.max(10, t.height * 0.16)}px`;
-    P.style.setProperty('--tip', `${Math.min(w - 22, Math.max(22, cx - left))}px`);
+    const w = P.offsetWidth, h = P.offsetHeight, cy = t.top + t.height / 2;
+    const top0 = Math.max(this.meter.getBoundingClientRect().bottom, this.albumBtn.getBoundingClientRect().bottom, this.gearBtn.getBoundingClientRect().bottom) + m;
+    const top = Math.max(m, Math.min(H - m - h, Math.max(top0, cy - h / 2)));
+    const left = L.left - Math.max(14, t.width * 0.2) - w;
+    P.style.left = `${left}px`; P.style.top = `${top}px`;
+    P.style.setProperty('--tip', `${Math.min(h - 22, Math.max(22, cy - top))}px`);
+    if (this.heldEl) this._placeHeld();
   }
 
-  /** How many things a pocket shows at once (the box makes one more): five, four on a narrow phone. */
+  /** How many things a pocket shows at once (the box makes one more): two wide and as many rows as fit under the top buttons (three, so five). */
   _pocketN() {
-    const W = this.root.clientWidth || innerWidth, u = this.cats.food.offsetWidth || this.cats.eat.offsetWidth || 72;
-    return Math.max(3, Math.min(5, Math.floor((W - 24) / (u * 1.18)) - 1));
+    const H = this.root.clientHeight || innerHeight, u = this.cats.food.offsetWidth || this.cats.eat.offsetWidth || 72;
+    const rows = Math.floor((H - this.meter.getBoundingClientRect().bottom - 24 - u * 0.32) / (u * 1.2));
+    return Math.max(3, Math.min(5, 2 * rows - 1));
   }
 
   /** What a pocket holds, in order: the wished-for thing first, the newest next, then the rest. */
@@ -501,6 +533,7 @@ export class Hud {
     const pages = all.length > N + 1 ? Math.ceil(all.length / N) : 1;
     this.page = ((this.page % pages) + pages) % pages;
     const shown = pages > 1 ? all.slice(this.page * N, this.page * N + N) : all;
+    this.pocket.classList.toggle('one', shown.length + (pages > 1) < 2); // (a single picture: no empty second column)
     for (const it of shown) {
       const b = el('button', `item ${it.cls ?? ''}${it.want ? ' want' : ''}${it.on ? ' on' : ''}`);
       b.dataset.id = it.id;
@@ -550,7 +583,7 @@ export class Hud {
     else if (this.open) this.refreshTray();
   }
 
-  /** The faces at the top of the close-up: a tap on another one moves the close-up there. */
+  /** The faces down the left edge of the close-up: a tap on another one moves the close-up there. */
   _fillFaces() {
     const G = this.game, cur = G.visit?.actor;
     this.faces.innerHTML = '';
@@ -565,11 +598,19 @@ export class Hud {
     }
   }
 
-  /** A food is in the child's hand: it hovers big above the ledge until it is given to somebody (null: gone). */
+  /** A food is in the child's hand: it hovers big beside the pocket until it is given to somebody (null: gone). */
   setHeld(id) {
     this.heldEl?.remove(); this.heldEl = null;
-    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); }
+    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); this._placeHeld(); }
     for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('on', !!id && b.dataset.id === id && this.open === 'food');
+  }
+
+  /** The food in the hand hovers just left of the open pocket, level with its middle (over the park, never over a picture). */
+  _placeHeld() {
+    const P = this.pocket.getBoundingClientRect(), s = this.heldEl.offsetWidth || 90;
+    if (!P.width) return;
+    this.heldEl.style.setProperty('--hx', `${Math.max(s * 0.6, P.left - s * 0.7)}px`);
+    this.heldEl.style.setProperty('--hy', `${P.top + P.height / 2}px`);
   }
 
   _use(id) {
@@ -643,14 +684,14 @@ export class Hud {
    * album, the grown-ups' panel) only the sheet's own hint shows (`over`: drawn on top of it);
    * any other waits: false, nothing shown (it would tap on whatever card lies over its spot).
    */
-  pointAt(x, y, seconds = 2.4, rub = false, over = false) {
+  pointAt(x, y, seconds = 2.4, rub = false, over = false, side = false) {
     const sheet = !this.overlay.classList.contains('hidden');
     if (sheet && !over) return false;
     if (!this.hand) this.hand = el('div', 'hand', svgIcon('hand'));
     const h = this.hand, host = over ? this.overlay : this.layer;
     if (h.parentNode !== host) host.append(h);
     h.style.left = `${x}px`; h.style.top = `${y}px`;
-    h.classList.remove('show', 'rub'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); // rub: "stroke here" instead of "tap here"
+    h.classList.remove('show', 'rub', 'side'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); h.classList.toggle('side', side); // rub: "stroke here" instead of "tap here"; side: from the left
     clearTimeout(this._handT);
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
     return true;
@@ -662,8 +703,15 @@ export class Hud {
   pointAtCat(cat) {
     const b = this.cats[cat];
     if (!b || this.open) return;
+    this._pointAtBtn(b);
+  }
+
+  /** The hand at a button: a tile of the rail is shown from the left (from above, the hand would cover the tile over it), anything else from above. */
+  _pointAtBtn(b) {
     const r = b.getBoundingClientRect();
-    if (r.width) this.pointAt(r.left + r.width / 2, r.top, 2.6);
+    if (!r.width) return;
+    if (b.classList.contains('tile')) this.pointAt(r.left, r.top + r.height / 2, 2.6, false, false, true);
+    else this.pointAt(r.left + r.width / 2, r.top, 2.6);
   }
 
   // ---------------------------------------------------------------- meter
@@ -745,10 +793,10 @@ export class Hud {
     if ((this._doorT = (this._doorT ?? 0) + dt) > 1) { this._doorT = 0; if (this.game.mode === 'play') this.refreshVisit(); } // (a need can come without an event)
     const away = this.game.mode !== 'visit' && !!(this.game.present || this.game.presentFlying);
     if (away !== this.door.classList.contains('away')) this.refreshVisit(); // (a present flies in, or has been opened: #66)
-    if (this.faces.firstChild) { // the faces sit below whatever the top row holds (a long name banner on an upright phone)
-      const r = this.banner.classList.contains('hidden') ? this.meter.getBoundingClientRect() : this.banner.getBoundingClientRect();
-      const top = Math.round(Math.max(r.bottom, this.meter.getBoundingClientRect().bottom) + 8);
-      if (this._facesTop !== top) { this._facesTop = top; this.faces.style.top = `${top}px`; }
+    if (this.faces.firstChild) { // the faces go down the left edge, from under the star meter to above the door (#92)
+      const H = this.root.clientHeight || innerHeight, top = Math.round(this.meter.getBoundingClientRect().bottom + 10);
+      const d = this.door.getBoundingClientRect(), max = Math.round((d.height ? d.top : H - 8) - 10 - top);
+      if (this._facesTop !== top || this._facesMax !== max) { this._facesTop = top; this._facesMax = max; this.faces.style.top = `${top}px`; this.faces.style.maxHeight = `${max}px`; }
     }
     if (this.open && (this._W !== innerWidth || this._H !== innerHeight)) { this._W = innerWidth; this._H = innerHeight; this._fillTray(this.open); this._placePocket(); }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)

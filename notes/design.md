@@ -73,7 +73,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   bounces too. Tapping either opens it. Reward scenes also advance by themselves if nobody
   taps, so nothing can get stuck.
 - **The paddock grows with the family** (camera closer for one baby, wider for a herd).
-- **Three rooms, pockets above a ledge (#52, December 2026).** The bottom is [door] [wooden
+- **Three rooms, pockets above a ledge (#52, December 2026).** (Where the controls stand was
+  changed by #92, below: the rooms, the tiles, the pockets and the reasons here all still hold.) The bottom is [door] [wooden
   ledge of tiles] [moon]. The park's ledge: food · toys · places. The door (the face of the
   dinosaur it goes to) leads to one dinosaur, whose ledge is eat · play · clean & heal ·
   dress up, with every awake dinosaur's face at the top (a tap moves there); the same door
@@ -87,6 +88,36 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.
   Why: the old single bar of categories with trays that replaced it had grown to eight
   buttons and three kinds of "back" (review in December 2026, sketches approved).
+- **The controls stand on the edges; the middle is the dinosaurs' (#92, December 2026).** The
+  owner, play-testing on a phone held sideways: the menus "might not be in the most logical
+  location, since a lot of gameplay happens in the middle, and that is exactly the place they
+  block, but few on the edges. So maybe putting them on the right edge might be better?" They did: the play pocket (a row of five tiles
+  above the ledge) covered the dinosaur's legs and body, the faces along the top sat on its head
+  and sail, while a third of the screen on each side was empty lawn. Now: **left = who, right =
+  what.** Bottom left the door; in the close-up the faces go down the left edge between the star
+  meter and the door (more than fit: a second column). Up the right edge a wooden **rail** of the
+  same tiles (the moon under it in the park); a tile's **pocket opens beside it, to the left of
+  the rail**, two pictures wide and up to three high (five and the box), its tip pointing at its
+  tile, level with it where the screen allows. The close-up puts its dinosaur a little left of
+  the middle (the middle of what the faces, the rail and an open pocket leave), so its head is
+  never beside the pictures, and with the faces gone from the top the picture no longer has to
+  move down under them: a tall one stands bigger. The park never reaches under the rail: where it
+  would, it is framed in the band left of it (a phone with a family of grown-ups: no change, the
+  height decides there; a phone with a young family: the park is up to a tenth narrower; a tablet
+  or a laptop, where the width decides: the camera stands about an eighth further back). Everything else of #52 stays: the tiles, the sockets, the pockets with a box,
+  the door that goes in and out, nothing on the rail moves.
+  Why the right edge: a phone held sideways is short and wide, so height is what the park and the
+  close-up need and width is what there is to spare; the edges are under the thumbs of a phone held
+  in two hands (the rail within about a centimetre of the edge, the pocket within four); nothing is
+  left over the middle but the name, which comes and goes. Compared in the real game at 844×390,
+  740×360 and 1180×820 (sheets in the #92 report): **A, the rail** (chosen); **B, the ledge in the
+  bottom right corner with its pocket rising above it** against the right edge (as good in the
+  close-up, and closer to what he knew, but the leftmost tile is five centimetres from the edge and
+  the ledge still takes the bottom band); **C, the ledge in the corner with the pocket as a drawer
+  along the bottom** (nothing ever above the bottom band, but the pictures ended up far from the
+  tile that opened them, out in the middle of the bottom edge, and barely fitted a 740 px phone).
+  Also turned down: the faces in a row beside the star meter (they reach the middle again with
+  four or five dinosaurs, and meet the name).
 - **A photo is of somebody, and goes where he looks at them (#19, December 2026).** The owner:
   "fix this as you see fit, but fix it." The camera lives in the close-up (he dresses a
   dinosaur up there) where the binoculars are in the park; a tap is "Cheese!", a look into the
@@ -131,8 +162,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - **Bubbles stay with their dinosaur (#67).** A thought bubble or a badge is always beside its
   dinosaur's head on the screen, whatever the camera does; never smaller than a picture a child
   can make out on a phone, never more than about a fifth of the screen in a close-up. And the
-  close-up never puts its dinosaur's face behind the name and faces along the top (a short
-  screen): the picture moves down under them.
+  close-up never puts its dinosaur's face behind the name along the top (a short
+  screen): the picture moves down under it. (The faces were along the top too until #92.)
 - **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
   exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
   binoculars have night sights. Corrected after the menu review, December 2026.)
@@ -143,7 +174,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 ## Toddler-UX rules
 
 - Touch targets ≥ 64 px on tablets, ≥ 50 px on phones (owner on #61: smaller is fine on a phone "as long as there is enough room for the game view"; the park comes first there, #70); generous hit areas on 3-D things (spheres, not exact meshes, and never smaller than about 44 px on the screen).
-- One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52).
+- One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52), all on the edges of the screen (#92).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
 - Parent-only things (language, transfer, reset) sit behind a hold-to-open gate. One exception:
@@ -267,7 +298,7 @@ over. Decisions that came out of it:
   head makes it purr and close its eyes, rubbing the body makes it flop down and wriggle,
   taps do tricks (a tap on the nose can make it sneeze), and the food pictures hand food
   straight to its mouth (wrong food: sniff, head shake, thought bubble with the right food).
-  The faces at the top go to another dinosaur (arrows until #52); the same door (or 45 s of nothing) goes back. While any
+  The faces (at the top until #92, down the left edge since) go to another dinosaur (arrows until #52); the same door (or 45 s of nothing) goes back. While any
   close-up is on screen the strip between camera and star is kept free of other dinosaurs
   (`game.zone`).
 - **More toys that change what they do**, handed out by gift boxes so they do not all come
