@@ -11,6 +11,7 @@ re-discovered. Update them in the same commit as the change they describe.
 | [design.md](design.md) | Who the game is for, the play loops, toddler-UX rules, safety rules |
 | [architecture.md](architecture.md) | Code map, module responsibilities, data flow, save format, deployment |
 | [dino-builder.md](dino-builder.md) | How the procedural dinosaurs are generated, rigged and animated; how to add a species |
+| [engine-review.md](engine-review.md) | The December 2026 review of time, events and ordering: why gifts landed in the close-up, the plan for a director and a story clock (line numbers are of commit 2129c02) |
 | [learnings.md](learnings.md) | Gotchas and things that were tried and did not work |
 
 House rules:
