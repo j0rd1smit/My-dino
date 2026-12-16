@@ -394,6 +394,9 @@ The root cause: game time follows the frame rate (`dt = min(0.05, frame)` × `fa
 test waits in wall time, and 116 `Math.random` calls are unseeded. A software-WebGL runner at
 5 fps runs the game at about 2× real time where a laptop runs 8×.
 
+- **Rules for new steps. The first three describe tools that do not exist yet: they are #60 (and
+  `?seed=`/`?fixed=` in notes/engine-review.md step 6). Until then: hold the clock a check is not
+  about, and wait with `until(...)`.**
 - Wait in game time: `game.advanceUntil(cond, maxGameSeconds)` steps the simulation inside
   the page. Timeouts in game seconds are the same on every CPU. Polling is for the DOM only.
 - `?seed=N` for repeatable randomness, `?calm=1` for a quiet park. Switch on only what the step
