@@ -835,3 +835,10 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   peak, when the real head position is known.
 - **Keep everyday channels apart from show channels.** `sit` is used by watchers, sulks and the tummy
   rub; making it bigger would have changed the whole park. The trick got its own channel (`sitUp`).
+- **Never let a pipe decide a push.** `npm run test:quick | tail -3 && git commit … && git push`
+  pushed a red quick smoke: the pipe's status is `tail`'s. Use `set -o pipefail`, or write the
+  log to a file and check it (`! grep -q FAIL`), before a commit and push are chained on.
+- **A step that reads a value after a wait reads what the game did in the wait.** The binoculars
+  slide step read the yaw 150 ms after the finger stopped; at 8× speed that is 1.2 s in which the
+  glass steadies on what is near the middle (by design) and can pull the view back. Sample the
+  furthest it went during the gesture instead.

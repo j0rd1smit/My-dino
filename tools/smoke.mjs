@@ -599,8 +599,10 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
 check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));
 await until('game.camera.fov < 20');
 const yaw0 = await state('game.world.binoc.yaw');
+// (the furthest it went while sliding: a finger that then rests lets the glass steady on what is near the middle, by design)
+await state('(window.__ymax = game.world.binoc.yaw, window.__yi = setInterval(() => { window.__ymax = Math.max(window.__ymax, game.world.binoc?.yaw ?? -9); }, 10), 1)');
 await page.mouse.move(600, 380); await page.mouse.down(); await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
-check('…a finger slides the view', await state('game.world.binoc.yaw') > yaw0 + 0.02); // (while it is down: let go, and the glass may hold on to a dinosaur)
+check('…a finger slides the view', await state('(clearInterval(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
 await page.mouse.up();
 await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
   B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = -1.5; game.lookout.aim = null; game.idle = 0; })()`); // (idle < 0: as if a finger had just steered there – the glass must not pull back to the dinosaur it was holding)
