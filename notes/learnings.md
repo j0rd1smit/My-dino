@@ -759,3 +759,20 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **A remembered action belongs to someone.** The queued picture (#77) remembered only what to
   do, so after a switch it fired on the next dinosaur. Keep the actor with it and forget it when
   that dinosaur leaves.
+
+## The phones and camera review, second round (#65–#70, December 2026)
+
+- **A limit on the biggest needs a floor for the smallest.** "The longest dinosaur takes at most 30 %
+  of the width" was measured on a herd of grown-ups. Upright (390 px wide) with a Brachiosaurus in the
+  park it sent the camera 45 m back and left the baby 10 × 18 px: touchable thanks to the 22 px hit
+  ball, but no longer a dinosaur a child can see. Any "step back until X fits" rule needs the
+  opposite rule as a stop (`minPx`), and a measurement over mixed herds, not one typical herd.
+- **A tweak tuned for one shape leaks into the others.** The steeper phone pitch was for a short,
+  wide screen; upright it only pushed the camera back, and for a lone baby it turned the view into a
+  look from above. Scale such tweaks by what they are for (here `t` and the herd's height).
+- **A closed door needs an answer for everything behind it.** "No close-up while a present waits"
+  left a sore dinosaur crying on every tap for a remedy that only the close-up has. When a gate
+  closes, list what lives behind it (asks, wishes, hints) and make each one wait or point at what
+  opens the gate.
+- **A full-screen request uses up the tap.** `requestFullscreen()` consumes the user activation;
+  start the sound and the voice first, then ask for full screen.

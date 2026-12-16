@@ -75,9 +75,9 @@ async function boot() {
   const go = () => {
     if (start.classList.contains('gone') || start.classList.contains('reading')) return;
     start.classList.add('gone');
+    game.start(); // (first: the sound and the voice start in this tap; a full-screen request uses the tap up, camera review)
     // a phone goes full screen and sideways, where the browser lets it (#70; a grown-up can switch it off)
     if (isPhone() && game.save.settings.sideways !== false) goSideways();
-    game.start();
     setTimeout(() => { start.hidden = true; }, 600);
   };
   play.innerHTML = svgIcon('play');

@@ -356,14 +356,15 @@ export class Game {
    * through the gate counts too: while two swap places the park (and the camera) stays put.
    */
   _herdChanged() {
-    let area = 6, tall = 1, long = 1;
+    let area = 6, tall = 1, long = 1, small = Infinity;
     for (const a of [...this.actors, ...(this.walkers ?? [])]) {
       const s = a.model.scale, L = a.model.dims.length * s;
       area += 2.0 * L * L;
       tall = Math.max(tall, a.model.dims.height * s);
       long = Math.max(long, L);
+      small = Math.min(small, a.model.dims.height * s);
     }
-    this.world.setHerd(area, tall, long);
+    this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall);
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -1120,6 +1121,12 @@ export class Game {
     this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, rub ? 3.4 : 2.6, rub);
   }
 
+  _pointAtPresent() {
+    if (!this.present) return;
+    const p = _v.copy(this.present.pos).setY(0.5).project(this.camera);
+    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.6);
+  }
+
   _clearHeld() { if (!this.held) return; this.held = null; this.hud.setHeld(null); }
 
   dropHeld() {
@@ -1261,6 +1268,8 @@ export class Game {
     // (an ouch, a hat: both live in the close-up now, so the door wiggles)
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
+    // a present waiting shuts the close-up (#66): what helps first is opening it, so the hand shows the present
+    if (cat === 'visit' && (this.present || this.presentFlying)) { this._pointAtPresent(); return; }
     // (an open pocket stays open: the tiles never hide, so the one that helps can wiggle beside it – review of #52)
     this.hud.nudge(cat);
     if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?

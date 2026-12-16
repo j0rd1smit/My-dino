@@ -115,8 +115,11 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **A present only lands in the park, and while one flies or waits there is no close-up (#66).**
   `hud.flyPresent`'s landing calls `Game._presentArrived(pending, pos)`: in `play` (no reward, no
   growing) it lands; anywhere else it stays in `save.pending` and `_checkMeter()` drops it from the sky
-  on the way back. `openVisit()` refuses while `present || presentFlying` (so a tap on a sore or
-  muddy one is an ordinary tap then), `openLook()` and `_grow()` wait while one flies, and the door
+  on the way back. `openVisit()` refuses while `present || presentFlying`; meanwhile a sore one does
+  not ask (`askT` is held), a tap on it sniffs towards the present and `hint('care')` points the hand at
+  the present (`_pointAtPresent`), and `Wishes._pick` asks no close-up-only wish (wash, teeth, trick,
+  outfit; camera review: else a need he could not answer, repeated). `openLook()` refuses and
+  `_grow()` waits while one flies (a growing-up show may still start beside a standing present), and the door
   gets class `away` (scaled to nothing, still in its grid cell so the ledge does not move;
   `Hud.update` notices the change) until the present has been opened.
 - One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
@@ -531,12 +534,18 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   before). On a phone:
   1. **The biggest dinosaur may take only so much of the picture**: standing in the middle of the
      park, its height (capped at `TALL_CAP`) at most 24 % of the room between the buttons and the
-     top, its length at most 30 % of the width (`bigH`, `bigL`; part of `fits()`, so the camera
-     steps back until it holds). A park of three grown-ups used to take 36 % (height, sideways) and
-     44 % (length, upright); a tablet with four is at 23 % / 27 %, so a phone now shows the tablet's
-     picture, smaller. A lone baby is small and changes nothing (the camera still comes close).
-  2. **It looks down more**: pitch + 0.3 rad (≈ 0.62 instead of 0.32). More lawn per centimetre of a
-     short screen, and the dinosaurs stand less tall in it.
+     top, its length at most 30 % of the width sideways, 45 % upright (`bigH`, `bigL`; part of
+     `fits()`, so the camera steps back until it holds). A park of three grown-ups used to take 36 %
+     (height, sideways) and 44 % (length, upright); a tablet with four is at 23 % / 27 %, so a phone
+     now shows the tablet's picture, smaller. **A floor wins over both**: the smallest dinosaur stays
+     at least `minPx` (36 px on a phone) tall in the middle of the park (`herd.small`). The review
+     found an adult Brachiosaurus and T. rex with a baby upright sent the camera 45 m back and left the
+     baby 23 × 18 px (10 × 18 at 360 × 640); with the floor and the 45 % it is about 30 × 32 px and the
+     big ones about 135 px.
+  2. **Sideways it looks down more**: pitch + 0.3 rad × `t` (sideways only: upright the park is deep
+     already and a steeper look only pushed the camera back) × how big the herd is (0 for a herd no
+     taller than 1 m: a lone baby is seen as on a tablet). More lawn per centimetre of a short screen,
+     and the dinosaurs stand less tall in it.
   3. **The park takes all the lawn the scenery leaves** (caps 8.2 × 5.4 m, as on a big screen; it
      stopped at 115 % of the phone's standard park).
   4. **When the dinosaurs' size decides the distance**, many aims come equally near; the one that
@@ -545,7 +554,7 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   Measured (`shoot.mjs` in the #70 report: trex, triceratops kid, stegosaurus; 844×390 / 390×844 /
   360×640): the park 6.2 × 3.3 m → 8.2 × 3.4 m sideways and 3.8 × 5.5 → 5.2 × 5.5 m upright; floor
   per footprint 2.2 → 2.9 / 3.0; the adults 160 → 120 px tall sideways (of 390), 165 → 110 px long
-  upright (of 390); the smallest still 53–65 px. `_pickActor` makes every hit ball at least 22 px
+  upright (of 390); the smallest 53–65 px in that herd (it depends on the herd: see the floor above). `_pickActor` makes every hit ball at least 22 px
   in radius on the screen, so a small one on a phone is as easy to touch as before. The bottom inset is the
   door / ledge height only (a pocket does not change it), so opening a pocket never resizes the park.
 - **How much height counts.** The frame must hold the ground of the paddock and, at the back
@@ -578,7 +587,7 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
 
   | moves the camera | how it comes back |
   | --- | --- |
-  | pinch / wheel zoom, two-finger pan | stays while he plays (that is his); reset by a present, the night, the binoculars, every close-up's end, and a turn between upright and sideways |
+  | pinch / wheel zoom, two-finger pan | stays while he plays (that is his); reset by a present that lands from its flight (one waiting in the save and dropped from the sky by `_checkMeter` does not), the night, the binoculars, every close-up's end, and a turn between upright and sideways |
   | close-up (door, a tap on a sore or muddy one, a face at the top, dress-up) | the door, 45 s idle, a fetch flick, the night, any mode change → `_endCloseUp()` = focus off + `resetZoom()` |
   | growing-up show | `_endCloseUp()` at its end; if a reward scene took over, that scene's end; else `_cameraOwner` |
   | reward scene (egg, gift) | `RewardScene._finish`: focus off + `resetZoom()` |

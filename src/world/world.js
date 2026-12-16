@@ -432,9 +432,10 @@ export class World {
    * @param {number} area  wanted floor space in m²
    * @param {number} tall  height of the tallest dinosaur in m
    * @param {number} long  length of the longest dinosaur in m
+   * @param {number} small height of the smallest dinosaur in m
    */
-  setHerd(area, tall, long = tall * 2) {
-    this.herd = { area, tall, long };
+  setHerd(area, tall, long = tall * 2, small = tall) {
+    this.herd = { area, tall, long, small };
     if (this.view) this._layout();
   }
 
@@ -454,9 +455,14 @@ export class World {
     return {
       t, ph,
       fov: T.fov ?? lerp(46, 40, t),
-      // a phone looks down a little more: more lawn per centimetre of screen, and the dinosaurs stand less tall in it
-      pitch: T.pitch ?? lerp(0.36, 0.32, t) + 0.3 * ph,
-      bigH: T.bigH ?? lerp(1, 0.24, ph), bigL: T.bigL ?? lerp(1, 0.3, ph),
+      // a phone held sideways looks down a little more: more lawn per centimetre of screen, and the dinosaurs stand
+      // less tall in it (upright the park is deep already: a steeper look only pushed the camera back, review of #70)
+      // (and only for a herd with big ones in it: a lone baby is seen from as low as on a tablet)
+      pitch: T.pitch ?? lerp(0.36, 0.32, t) + 0.3 * ph * t * THREE.MathUtils.clamp(((this.herd?.tall ?? 1.2) - 1) / 1.5, 0, 1),
+      // (upright the width is short: a long neck or tail at 30 % of 390 px sent everybody 40 m away; 45 % there)
+      bigH: T.bigH ?? lerp(1, 0.24, ph), bigL: T.bigL ?? lerp(1, lerp(0.45, 0.3, t), ph),
+      // and however big the others are, the smallest stays a dinosaur he can see: at least this many pixels tall
+      minPx: T.minPx ?? 36 * ph,
       // and its park may take all the lawn the scenery leaves (it used to stop at 115 % of the phone's standard park)
       capX: T.capX ?? (ph > 0 ? lerp(Math.min(8.2, this._maxR.x * 1.15), 8.2, ph) : null),
       capZ: T.capZ ?? (ph > 0 ? lerp(Math.min(5.4, this._maxR.z * 1.15), 5.4, ph) : null),
@@ -504,9 +510,12 @@ export class World {
       cam.updateMatrixWorld();
     };
     // the biggest dinosaur, standing in the middle of the park, takes no more of the picture than the screen allows (#70)
-    const bigH = Math.min(herd.tall, TALL_CAP), bigL = herd.long, band = 0.95 - lowY;
+    const bigH = Math.min(herd.tall, TALL_CAP), bigL = herd.long, band = 0.95 - lowY, smallH = herd.small ?? herd.tall;
     const modest = () => {
       if (F.bigH >= 1 && F.bigL >= 1) return true;
+      // (a floor that wins: once the smallest would be smaller than minPx, the big ones may take more of the picture)
+      v.set(0, 0, 0).project(cam); v2.set(0, smallH, 0).project(cam);
+      if ((v2.y - v.y) / 2 * height < F.minPx) return true;
       v.set(0, 0, 0).project(cam); v2.set(0, bigH, 0).project(cam);
       if (v2.y - v.y > F.bigH * band) return false;
       v.set(-bigL / 2, 0, 0).project(cam); v2.set(bigL / 2, 0, 0).project(cam);

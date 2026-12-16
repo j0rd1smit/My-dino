@@ -213,6 +213,7 @@ export class Actor {
     this.stop();
     this.setState('idle'); this.idleFor = 2.2;
     this.faceCamera();
+    if (D.ouch && (this.game.present || this.game.presentFlying)) { if (this.game.present) this.facePoint(this.game.present.pos); this.play('sniff'); this.game.hint('care', this); return; } // (the present first: the hand shows it, #66)
     if (D.ouch) { this._ask(); return; } // not in the mood for tricks: "it hurts, look!"
     const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
     this.play(name, true);
@@ -702,7 +703,7 @@ export class Actor {
     if (D.ouch && !this.asleep) {
       this.soreT += dt;
       if (this.soreT > 200) { this.heal(false); this.play('hop'); } // nobody helped: it got better by itself
-      else if (!this.busy && !G.night) {
+      else if (!this.busy && !G.night && !G.present && !G.presentFlying) { // (not while a present shuts the close-up: it would ask for what he cannot give, #66)
         this.askT -= dt;
         if (this.askT < 0) { this.askT = rand(7, 11); this._ask(); }
       }

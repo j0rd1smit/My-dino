@@ -1205,6 +1205,12 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.world.view.width === 1180');
   const t = await state(frame);
   check('…on a tablet the park is framed as before (the steeper look is for phones only)', t.pitch < 0.4, JSON.stringify(t));
+  // (camera review: upright, a Brachiosaurus's length sent the camera 45 m back and the baby was 10 × 18 px)
+  await page.setViewportSize({ width: 360, height: 640 });
+  await until('game.world.view.width === 360');
+  const tiny = await state(`(() => { const W = game.world; W.setHerd(260, 6.5, 14, 0.45); const c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
+    const y0 = W.camLook.clone().setY(0).project(c).y, y1 = W.camLook.clone().setY(0.45).project(c).y, r = { px: Math.round((y1 - y0) / 2 * innerHeight), d: +W.camBase.distanceTo(W.camLook).toFixed(1) }; game._herdChanged(); return r; })()`);
+  check('…an upright phone with a long grown-up and a baby: the baby is still a dinosaur he can see (at least about 34 px tall)', tiny.px >= 34, JSON.stringify(tiny));
 
   // the way back (#65): whatever moved the camera, the way back is the whole park for the screen as it is now
   await page.setViewportSize({ width: 844, height: 390 });

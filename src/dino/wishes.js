@@ -172,7 +172,10 @@ export class Wishes {
     kinds.sort((x, y) => x[1] - y[1]);
     // mostly what it needs most, sometimes something else: no two days alike
     let kind = (Math.random() < 0.7 ? kinds[0] : pick(kinds))[0];
+    // (a present waiting shuts the close-up, #66: no wish that only the close-up answers meanwhile; camera review)
+    const cu = !G.present && !G.presentFlying;
     if (this._can('sleepy') && Math.random() < 0.6) kind = 'sleepy';
+    else if (!cu) { /* the park's wishes only */ }
     else if (this._muddy(a) && this._can('wash') && Math.random() < 0.8) kind = 'wash'; // muddy for a while: the sponge (once per mud)
     else if (a.lastWish !== 'teeth' && G.opened('visit') && G.time - (a.ateAt ?? -1e9) < 90 && Math.random() < 0.2) kind = 'teeth'; // just ate what he gave it: "brush my teeth!" (owner, #57: 4 in 10 was a bit much)
     else if (a.lastWish !== 'trick' && G.opened('visit') && (G.save.tips.trick ?? 0) > 0 && Math.random() < 0.1) kind = 'trick'; // "look what I can do!" (once tricks have been seen)
