@@ -45,7 +45,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
-| sleepy | a moon | makes it night | everybody dozes off at dusk |
+| sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
@@ -210,6 +210,18 @@ park** (`FREE_STAR`). Before that clock (measured the same day) free play paid a
 wishes: 12 gift boxes in 30 minutes for a child who never answered a wish, against 11–12 for
 a keen one, and five dinosaurs with the bubbles made 14 stars a minute. Answering wishes is
 now clearly the quicker way (9 boxes against 6), which is what the loop is for.
+
+## Night and nobody there: what waits
+
+**The night is for sleeping** (#62, owner after his first bedtime on a phone: "even before my
+Dino was in his bed we got a star and as a result new eggs; this messed up the sleeping. Maybe
+the sleep star should be given after waking up"). The moon answers a sleepy wish, but its star
+(and its growth) is paid when that dinosaur wakes up in the morning: the hearts, the cheer and
+the star flying to the meter are its "good morning". Nothing that wakes the park happens at
+night: no gift box or nest lands, no growing-up show, no hatch. A full meter, a nest that is
+due and a dinosaur that has grown enough all wait for the sun, and come one after the other
+in the morning. A present already standing in the park sleeps too: it stops sparkling, and a
+tap on it only gets a z z z (like an album card at night, #54); in the morning it opens.
 
 ## When things arrive (the release schedule)
 

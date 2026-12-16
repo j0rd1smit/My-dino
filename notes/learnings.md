@@ -450,3 +450,16 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
+
+## The night (#62, December 2026)
+
+- **A reward that arrives on the wall clock escapes every game-state check made before it.**
+  The sleepy star was paid inside `setNight(true)`; the star's flight is a CSS animation, and
+  0.85 s later its callback ran `_checkMeter` in the dark (a gift box, or a nest when the baby
+  had just grown). Guarding the moment of payment is not enough: the *receiver* of a delayed
+  callback (`_checkMeter`, the present's landing) must check again whether now is a good time.
+- **A rule like "nothing happens at night" needs a list of everything that can happen, and
+  each needs its own answer.** Paying later (the sleepy star), waiting (meter, nest, growing
+  up: they are states, so the morning's `_checkMeter` finds them), not landing (a present in
+  flight stays in `save.pending`), and sleeping along (a present already standing: z z z, as
+  the album cards at night). Write the answers down (game-loop.md, "Night and nobody there").

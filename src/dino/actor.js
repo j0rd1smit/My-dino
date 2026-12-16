@@ -256,6 +256,7 @@ export class Actor {
     if (!this.asleep && this.state !== 'drowsy') return;
     this.setState('idle'); this.idleFor = rand(2.4, 3.4);
     this.play('wake', true);
+    this.game.wishes.woke(this); // the one that asked for the moon: its star comes now, in the morning (#62)
     if (this.reward('sleep', 3, 150)) this.data.needs.fun = Math.max(this.data.needs.fun, 0.5);
     if (this.data.ouch) this.heal(false); // a good night's sleep makes everything better
   }

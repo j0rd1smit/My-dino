@@ -345,7 +345,10 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   // spot on a nest that the game itself would give to that nest (and wait if there is none yet).
   const freeNest = async () => {
     for (let n = 0; n < 60; n++) {
+      // (a present the play has earned lands in the middle at the front, in front of the back nests – since #62 the morning
+      // brings one that waited: it is moved to the side, the drag is what is checked here)
       const hit = await state(`(() => {
+        const P = game.present, B = game.world.bounds; if (P && P.pos.x < B.rx * 0.7) { P.pos.set(B.rx * 0.75, 0, B.rz * 0.6); P.prop.group.position.x = P.pos.x; P.prop.group.position.z = P.pos.z; }
         for (const it of game.decor.list.filter((d) => d.id === 'nest' && Math.hypot(d.u, d.v) > 0.7)) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
           const p = it.pos.clone().setY(0.4).project(game.camera);
           const x = (p.x * 0.5 + 0.5) * innerWidth + ox, y = (-p.y * 0.5 + 0.5) * innerHeight + oy;
@@ -356,11 +359,12 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
         }
         return null; })()`);
       if (hit) return hit;
-      // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge)
-      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; }); })()`);
+      // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge.
+      // Again every few tries: the morning change-over can walk a new one in, in front of the nests, after the first step aside)
+      if (n >= 30 && n % 8 === 6) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; }); })()`);
       await page.waitForTimeout(200);
     }
-    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: !!game.present, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
+    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: game.present ? [+game.present.pos.x.toFixed(2), +game.present.pos.z.toFixed(2), +Math.sqrt(ray.distanceSqToPoint(game.present.pos.clone().setY(0.5))).toFixed(2)] : null, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray) === it ? 'this nest' : game.decor.pick(ray)?.id ?? null }; }))`);
     throw new Error('no nest can be touched: something stands in front of every one of them ' + why);
   };
   // (aim only once the camera stands still: it glides back from a zoom or a close-up)
@@ -824,6 +828,31 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.dinos.filter((d) => d.in).length === game.parkRoom && !game.walkers.length && !game.comers.length', 180000);
   check('…in the morning the park is back to its size, nobody lost', await state('game.actors.length === game.parkRoom && game.save.dinos.length === 5'));
   await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// bedtime (#62): the moon answers a sleepy wish, but its star comes when it wakes up, in the morning; at night nothing
+// lands that would wake the park (a gift box, a nest, a growing-up show): a full meter and a grown baby wait for the sun
+{
+  const all = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true]));
+  const one = { v: 4, open: all, unlocked: ['look'], intro: 9, wishes: 9, stars: 2, rewards: 0, settings: { ouch: false, poop: false }, dinos: [{ id: 1, sp: 'triceratops', seed: 5, xp: 19.2, in: true }] };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(one))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  const bed = 'JSON.stringify({ night: game.night, stars: game.save.stars, need: game.starsNeeded, wishes: game.save.wishes, sleepy: game.save.sleepy, xp: +game.actors[0].data.xp.toFixed(2), stage: game.actors[0].stage, growing: !!game.actors[0].growing, show: !!game.growShow, present: game.present ? [game.present.kind, game.present.prop.landed] : null, flying: !!game.presentFlying, pending: game.save.pending, state: game.actors[0].state })';
+  await state('(game.wishes.off = true, game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), window.__w = game.save.wishes, game.wishes.start(game.actors[0], "sleepy").actT = 1e9, 1)');
+  await page.mouse.click(...await xy('game.hud.cats.sleep'));
+  check('the moon answers a sleepy wish: night, and no star yet (it is not even in its bed)', await state('game.night && !game.wishes.list.length && game.save.sleepy === 1 && game.save.stars === 2 && game.save.wishes === window.__w'), await state(bed));
+  await until('game.actors[0].asleep', 30000);
+  // a star from somewhere else fills the meter, and the baby has grown big enough: both wait
+  await state('(() => { game.save.stars = game.starsNeeded; game._checkMeter(); const a = game.actors[0]; game.reward(a, "test", 1, 0); window.__t0 = game.time; })()');
+  await until('game.time - window.__t0 > 8');
+  check('…at night nothing lands: no present for a full meter, no growing-up show, and still no star for the wish', await state('game.night && !game.present && !game.presentFlying && game.save.pending === null && !game.growShow && game.actors[0].stage === 0 && game.actors[0].growing && game.save.stars === game.starsNeeded && game.save.wishes === window.__w && game.actors[0].asleep'), await state(bed));
+  await page.mouse.click(...await xy('game.hud.cats.sleep'));
+  await until('!game.night && game.save.wishes === window.__w + 1', 30000);
+  check('…the sun: it wakes up and now its star flies (the wish is paid in the morning)', await state('game.save.sleepy === null && game.save.stars > game.starsNeeded'), await state(bed));
+  await until('game.actors[0].stage === 1 && !game.growShow && game.present && game.present.kind === "egg" && game.present.prop.landed', 90000);
+  check('…and what waited comes in the morning: it grows up, then the nest', await state('game.save.pending?.kind === "egg"'), await state(bed));
 }
 
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game

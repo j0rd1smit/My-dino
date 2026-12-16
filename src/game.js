@@ -590,7 +590,8 @@ export class Game {
    */
   _grow(actor) {
     if (actor.removed) return;
-    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.mode !== 'play' || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
+    // (not at night: a growing-up show wakes the park, it waits for the morning – #62)
+    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
     const st = stageForXp(actor.data.xp);
     if (st <= actor.stage) { actor.growing = false; return; }
     actor.stop(); actor.setState('idle'); actor.idleFor = 9;
@@ -710,7 +711,8 @@ export class Game {
    * the present is remembered in the save until it has been opened.
    */
   _checkMeter() {
-    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play') return;
+    // (never at night: a gift box, a nest or a big present wakes the park; a full meter waits for the morning, #62)
+    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night) return;
     if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
@@ -740,7 +742,7 @@ export class Game {
     const p = _v.copy(pos).setY(0.5).project(this.camera);
     this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight,
       () => this._updateMeter(),
-      () => { this.presentFlying = false; this._landPresent(pending, true, pos); });
+      () => { this.presentFlying = false; if (!this.night) this._landPresent(pending, true, pos); }); // (the moon while it flew: it lands in the morning, from save.pending)
   }
 
   /** Put the waiting present into the park (fresh = it just flew in; otherwise it was saved from last time). */
@@ -764,6 +766,7 @@ export class Game {
     const P = this.present;
     if (P && this.mode === 'visit') this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
     if (!P || !P.prop.landed || this.rewards.active || this.growShow || this.mode !== 'play') return;
+    if (this.night) { this.fx.zzz(P.pos.clone().setY(1)); this.audio.sfx('pop', { gain: 0.3 }); return; } // asleep too: it opens in the morning (#62; like an album card at night, #54)
     this.hud.closeTray();
     this._tip('present');
     this.present = null;
@@ -1014,7 +1017,11 @@ export class Game {
     this.world.resetZoom();
     this.beds.show(on);
     this.wishes.dayT = 0;
-    if (!on) this.after(4.5, () => this._changeOver()); // a new day: the family changes over (#5)
+    if (!on) { // a new day
+      this.after(2.5, () => this.wishes.morning()); // the sleepy one's star, if it never lay down (it is paid as it wakes: Actor.wakeUp)
+      this.after(3.5, () => this._checkMeter()); // what waited for the morning: a full meter, a nest, a present (#62)
+      this.after(4.5, () => this._changeOver()); // the family changes over (#5)
+    }
     if (on) {
       this._tip('sleep');
       this.wishes.nightfall();
@@ -1749,7 +1756,7 @@ export class Game {
       animateProp(P.prop, dt, this.time);
       if (!was && P.prop.landed) { this.audio.sfx('plop'); this.fx.puff(P.pos.clone().setY(0.1), 6); this.fx.stars(P.pos.clone().setY(1), 6); P.prop.wob = 1; }
       P.sparkT -= dt;
-      if (P.sparkT < 0 && P.prop.landed) {
+      if (P.sparkT < 0 && P.prop.landed && !this.night) { // (at night it sleeps with the rest: no sparkle, no hand)
         P.sparkT = 2.2; P.prop.wob = 0.9;
         this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
         if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play') { // "tap me!"

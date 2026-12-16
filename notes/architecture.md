@@ -95,8 +95,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   by `BABY_RATE[hatch order]` (1.5, 0.8, 0.6, 0.5 …): the first baby grows fast, later ones slower.
 - **Eggs come from growing.** `Game._eggDue()` is a *state*, not an event: there is a
   dinosaur, none of them is a baby, no egg is waiting, and species are left. `_checkMeter()`
-  (run after every star, after the growing-up show, after a reward scene, at start, and when
-  the binoculars, dress-up or a close-up is closed: it only acts in the park) then
+  (run after every star, after the growing-up show, after a reward scene, at start, 3.5 s into
+  the morning, and when the binoculars, dress-up or a close-up is closed: it only acts in the
+  park, **never at night**, #62) then
   puts a nest of three eggs next to the dinosaur that just grew (`growProud`). So there is one
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
 - **A favourite thing comes from growing up.** `Favourites.owed()` is a state too: a
@@ -111,6 +112,11 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   due waits until the gift box has been opened, and the other way round.
 - One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
   far meadow" below.
+- **Nothing lands at night** (#62): `_checkMeter` returns at night (a full meter, a nest that
+  is due, an owed favourite thing all wait), `_grow` waits for the day, a present still flying
+  when the moon comes does not land (it stays in `save.pending`), and a present that already
+  stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
+  The sun: `wishes.morning()` after 2.5 s, `_checkMeter()` after 3.5 s, `_changeOver()` after 4.5 s.
 
 ## Save format (version 4, localStorage key `my-dino-save-v1`)
 
@@ -137,6 +143,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
   carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
+- `sleepy` (optional, no version; only kept while `night`): the id of the dinosaur whose
+  sleepy wish the moon answered; its star is paid when it wakes (#62). The transfer link does
+  not carry it (it is one star).
 - Needs are saved, and `_catchUp()` lowers them a little for the time the game was closed
   (never below 0.25) so the dinosaurs are pleased to see you but never suffer.
 
@@ -661,7 +670,9 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   If that was the wish it returns true and pays (`Game.reward(actor, 'wish', 2 xp, 1 star)`);
   the caller then pays nothing else. Callers: `Actor.pet`, `Visit.rubbing` (cuddle); the end
   of eating in `Actor._behave` and `Visit` (food); ball kick, bubble pop, fetch, bounce (play);
-  `Game.setNight` → `wishes.nightfall()` (sleepy). `wishes.brought(toy)` marks a play wish
+  `Game.setNight` → `wishes.nightfall()` (sleepy: it ends the wish unpaid and writes
+  `save.sleepy = actor.id`; `Actor.wakeUp` → `wishes.woke(actor)` pays it in the morning, and
+  `wishes.morning()` 2.5 s after the sun pays one that never lay down; #62). `wishes.brought(toy)` marks a play wish
   whose toy has come into the park; it is done seven seconds later even if a friend got to
   the ball first. `wishes.quiet(actor)` ends a wish without a reward (it found food on the
   ground). After `ttl` (90 s) a wish ends by itself.
