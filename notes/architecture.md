@@ -126,7 +126,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   director stops (`dayT`, `sessT`, `gap`, `playT`, so no new wishes and no buttons by the
   clock), needs do not drop and `poopT` does not run (`Actor._needs`, `canPoop`), `_careStep`
   starts no squabble or cold, the rain clock and the thirst clock stop (`weather.update`,
-  `garden._canStart`, a thirsty bed does not age), keep's
+  `garden._canStart`, a thirsty bed does not age), the change-over clock stops, keep's
   20 s "he did not choose" clock stops, and the reward scene's "nobody tapped, so it goes on by
   itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
   things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
@@ -193,8 +193,10 @@ file to its `CORE` list) to force a clean switch.
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
   `nosw` (no service worker), `still=N` (seconds without a touch before time stands still,
-  default 60, `0` = never: #64). The smoke tests run with `still=0` (their steps poke the game
-  from the console, which is no touch) and switch it on in the step about it. `window.game` is exposed for poking from the console.
+  default 60, `0` = never: #64), `change=N` (seconds of play between change-overs of the family,
+  default 300, `0` = only in the morning: #75). The smoke tests run with `still=0&change=0`
+  (their steps poke the game from the console, which is no touch) and switch them on in the
+  steps about them. `window.game` is exposed for poking from the console.
 
 `node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
 (`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and
@@ -945,8 +947,18 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   - `callIn(d)` (the album): only in play or visit mode (closes the close-up), and never at
     night (#54: returns false; the album card yawns);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
-  - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
-    in 90 s of game time).
+  - `_changeOver()` runs 4.5 s after the sun button turns night into day, and from
+    `_parkStep` when `changeT` (seconds of play by day, not while time stands still, not in a
+    reward scene) reaches `changeEvery` (`CHANGE_EVERY` = 300 s, `?change=N`). `changeT` starts
+    at `changeEvery − 5`, so a session opens with one 5 s in; every change-over sets it back
+    to 0. The clock's change-over waits for a calm park: `play`, day, no reward, show or
+    flying present, no choosing (`keep.on`), nobody walking or waiting to come (#75). Never
+    more than once in 90 s of game time.
+  - `stay(a)` (#75): a tap on a walker going out that is still waving or on its way to the gate
+    (`leg <= 1`; `_pickLeaver(ray)` in `_down`, unless a dinosaur in the park is nearer along
+    the ray) puts it back: out of `walkers`, into `actors`, `in = true`, `since = now`,
+    `lastIn` (so the next choosing does not ask it), `leaveHold ≥ 28` (its hearts and name,
+    then about 4 s later the choosing of who goes instead), hearts, a hop, its name said.
 - **He chooses who stays** (`Keep`, `src/dino/keep.js`, #59; the design: game-loop.md, "He
   chooses who stays"). `G.keep.update(dt)` runs every frame from `_parkStep`.
   - `over` = ins − `parkRoom`. Nothing to do when `over <= 0` or `G.autoOut > 0` (the morning

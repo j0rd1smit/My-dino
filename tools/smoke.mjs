@@ -9,8 +9,9 @@ const { chromium } = require('playwright');
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
-// console, not with a finger. The step about it switches it on again.)
-const query = `?autostart=1&q=1&fast=8&still=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
+// console, not with a finger; change=0: the family changes over only in the morning, not 5 s into every reload, #75.
+// The steps about those two switch them on again.)
+const query = `?autostart=1&q=1&fast=8&still=0&change=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
 const url = base + '/' + query;
 // a remote site may only be reachable through the machine's proxy; Chromium does not read the environment
 const proxy = /\/\/(localhost|127\.0\.0\.1)/.test(base) ? null : process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -892,6 +893,43 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state(due);
   await advance(20);
   check('…one touch and it runs again: a wish, the clocks, and the full meter turns into a present', await state('!game.still && window.__made > 0 && (game.presentFlying || !!game.present) && Math.round(game.save.playT) > JSON.parse(' + JSON.stringify(s1) + ').playT'), await state(snap));
+}
+
+// the family changes over at the start of a session and after a while of play, not only in the morning (#75);
+// a tap on one that waves goodbye keeps it (as a keep, #59), and then another one goes
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const all = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true]));
+  const five = { v: 4, open: all, unlocked: ['look', 'roarrock', 'ferns'], intro: 9, settings: { ouch: false, poop: false },
+    dinos: [['trex', 120, true], ['triceratops', 90, true], ['stegosaurus', 60, false], ['ankylosaurus', 45, false], ['velociraptor', 12, true]].map(([x, xp, inn], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: inn, since: 1000 + i })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(five))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url.replace('&change=0', ''), { waitUntil: 'load' }); // (the change-overs on, as in the game)
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, 1)');
+  const fam = 'JSON.stringify({ park: game.actors.map((a) => a.data.sp), out: game.save.dinos.filter((d) => !d.in).map((d) => d.sp), walkers: game.walkers.map((a) => [a.data.sp, a.walk, a.leg]), comers: game.comers.map((d) => d.sp), keep: game.keep.on, changeT: Math.round(game.changeT), every: game.changeEvery, hold: Math.round(game.leaveHold ?? 0) })';
+  const settled = '!game.walkers.length && !game.comers.length && !game.keep.on && game.actors.length === 3 && game.save.dinos.filter((d) => d.in).length === 3';
+  // (the walks, the holds and the "he did not choose" wait are game time: stepped inside the page, the same on every machine)
+  const settle = (js, sec) => state(`(() => { for (let i = 0; i < ${sec} * 20 && !(${js}); i++) game.step(0.05); return ${js}; })()`);
+  await settle(`game.changedAt !== undefined && ${settled}`, 120);
+  check('a new session starts with a change-over: the two that were out are home', await state('["stegosaurus", "ankylosaurus"].every((s) => game.actors.some((a) => a.data.sp === s)) && game.actors.some((a) => a.data.sp === "velociraptor")'), await state(fam));
+  const outs = await state('game.save.dinos.filter((d) => !d.in).map((d) => d.sp)');
+  // after CHANGE_EVERY of play the next one: the one that goes first waves, and he taps it
+  await state('(() => { const g = game._goOut.bind(game); game._goOut = (a) => { g(a); a.legT = -1e9; window.__bye = a; }; window.__bye = null; game.changedAt = -1e9; game.changeT = game.changeEvery - 1; })()'); // (it keeps waving until the test has tapped it)
+  await until('window.__bye', 60000);
+  check('…and after a while of play another change-over: the ones out longest come home, one waves goodbye', await state(`${JSON.stringify(outs)}.every((s) => game.save.dinos.find((d) => d.sp === s).in)`), await state(fam));
+  let stayed = false;
+  for (let i = 0; i < 15 && !stayed; i++) {
+    const at = await state(`(() => { const a = window.__bye; for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, 12], [0, -28]]) { const p = a.centre().project(game.camera), x = (p.x + 1) / 2 * innerWidth + dx, y = (1 - p.y) / 2 * innerHeight + dy; if (game._pickLeaver(game._ray(x, y)) === a) return [x, y]; } return null; })()`);
+    if (at) await page.mouse.click(...at);
+    stayed = await state('game.actors.includes(window.__bye)');
+    if (!stayed) await page.waitForTimeout(300);
+  }
+  await state('(delete game._goOut, 1)');
+  check('…a tap on the one waving goodbye: it stays (back in the park, its name, not walking out)', stayed && await state('window.__bye.data.in && !game.walkers.includes(window.__bye) && !window.__bye.frozen && game.lastIn === window.__bye.data && document.querySelector(".banner b").textContent.length > 2'), await state(fam));
+  await settle(settled, 150);
+  check('…and another one went instead: three in the park, the one he kept among them', await state('game.actors.includes(window.__bye) && game.save.dinos.length === 5'), await state(fam));
+  await page.setViewportSize({ width: 1024, height: 768 });
 }
 
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game

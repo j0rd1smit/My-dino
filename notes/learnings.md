@@ -451,7 +451,7 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
 
-## Night and nobody there (#62, #64; December 2026)
+## Night, nobody there, and change-overs (#62, #64, #75; December 2026)
 
 - **A reward that arrives on the wall clock escapes every game-state check made before it.**
   The sleepy star was paid inside `setNight(true)`; the star's flight is a CSS animation, and
@@ -472,5 +472,14 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   they act (it prints how many seconds time stood still: 0 for all three children).
 - **A test can step the game itself.** `for (…) game.step(0.05)` inside one `page.evaluate`
   plays four game minutes in about two seconds, the same on every machine, and nothing can
-  happen between the setup and the look. Used for "untouched for four minutes"; much faster
-  and steadier than polling at `fast=8`.
+  happen between the setup and the look. Used for "untouched for four minutes" and for the
+  change-over walks; much faster and steadier than polling at `fast=8`.
+- **Hold the clock the check is not about, from inside the game.** To tap a dinosaur while it
+  waves goodbye (1.5 s of game time, a fifth of a second at test speed), the test wraps
+  `_goOut` so the leaver's `legT` starts at −∞: it waves until tapped. `delete game._goOut`
+  puts the real method back (it lives on the prototype).
+- **A session-start change-over is the same code as the morning one, started by a clock
+  that begins nearly run out** (`changeT = changeEvery − 5`). No second code path, and the
+  clock's guards (calm park, no choosing) apply to it too. Test flags `still=0&change=0` keep
+  the older smoke sections deterministic; a section that loads a family bigger than the park
+  would otherwise see dinosaurs walk 5 s after every reload.

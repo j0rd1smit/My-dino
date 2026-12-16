@@ -247,7 +247,7 @@ tap on it only gets a z z z (like an album card at night, #54); in the morning i
 I suddenly have a grown dino and a new egg while I was not there"). After a minute without a
 touch (or a shout), the clocks that make progress stop: nobody grows or earns a star, no new
 wish, pile, squabble, cold, thirsty flower bed or shower starts, nobody gets hungrier, no
-button arrives by the clock, the day does not get later, no present or nest
+button arrives by the clock, the day does not get later, no change-over, no present or nest
 lands, the "he did not choose" wait and a present's "open it by itself" wait. The park keeps
 living: they wander, sit, nap, visit their favourite things; a wish he left runs out as
 usual (so the park gets quieter, not busier). The first touch starts it all again, and
@@ -293,7 +293,9 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 - The newest baby is always in the park.
 - When there is one too many because of him (a hatch, a call-in), **he chooses who stays**
   (#59, below); if he does not, the one who has been in longest waves and walks out through
-  a gate at the side. In the morning the family changes over by itself.
+  a gate at the side. In the morning, at the start of a session and after five minutes of
+  play the family changes over by itself (#75).
+- A tap on one that is waving goodbye (or still on its way to the gate) keeps it (#75).
 - The album shows who is home; a tap on somebody who is out calls it in (and he chooses who
   goes out).
 - Through the binoculars the ones in the meadow can be seen grazing on the far hill.
@@ -363,6 +365,21 @@ How it plays (decisions the issue left open, each easy to turn back):
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
   ones that are in) come in, oldest out first, so each morning brings different faces. Not
   more often than once in 90 s of play.
+- **Also at the start of a session and after five minutes of play** (#75; owner on #56: a
+  child who never uses the moon never got a change-over, so the same ones stayed out; "after N
+  minutes and at the start of the game might be wise"). The same change-over, 5 s into a
+  session (before the first wish, after the gathering at the front) and again after
+  `CHANGE_EVERY` = 5 minutes of play by day; any change-over (the morning too) starts those
+  five minutes again. Why five: a session is three to five minutes (owner), so a session
+  normally has exactly one, at its start, and only a long one has a second; more often and
+  the goodbyes become the thing he watches. Only time that counts as play: not at night, not
+  while time stands still, not in a present's scene. The clock's change-over waits for a calm
+  park (no choosing, nobody walking, no present on its way).
+- **A tap on one waving goodbye keeps it** (#75; owner on #56: "fix it"). It works as long as
+  it waves or walks to the gate (not once it is through): it turns round, hops, hearts, its
+  name is said (his answer, as with a keep). The park is one too many again, so after a beat
+  (about 4 s) the others are asked who goes instead (it is not asked again), or, after a
+  morning or a clock change-over, the next longest-in goes by the old rule.
 - **The gate** stands on the left, a little behind the middle, and on a screen held upright
   further towards the back so the walk out is in the picture (#55). It only stands at the fence when the family is bigger than the park, so a small
   family never sees it.
