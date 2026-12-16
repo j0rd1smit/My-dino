@@ -489,3 +489,25 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   the link: they go in the save file, and the grown-ups' panel says so.
 - **Padding in % is a share of the parent's width**, not of the element: the print's white border
   was huge on a wide phone. Size borders from the element's own width variable.
+
+## The album and camera review (#76, #19, December 2026)
+
+- **A new slot in localStorage shares the quota with the save** (and with every other page on
+  the same origin, here jordismit.com). Photos of a few dozen KB each could have filled it until
+  the save failed to write: lost progress. Rule: the save always wins. A photo only goes in
+  while a probe write shows room for the save to grow (twice its size), and a save that fails
+  makes photos go, oldest first, and tries again. Prove it by filling the storage to the brim in
+  the test (chunks of shrinking size until nothing fits), not by reasoning.
+- **A hint must ask whether it can be seen.** `pointAt` drew every hint above the open album,
+  where it tapped on whatever card lay over its spot. Now it returns false behind a sheet, and a
+  hint that is counted in `tips` counts only when it showed. Count what the child saw, not what
+  the code asked for.
+- **A CSS class that starts an animation must be taken off again.** `arrive` stayed on the
+  come-home button for ever, so its `:not(.arrive)` wiggle never ran. Take it off on
+  `animationend`, and hang follow-ups (the hand) on that event: headless frames are slow, a
+  fixed 0.9 s (or 2 s) timer found the button still at scale 0 (width 0) and silently skipped.
+- **Match on everything that identifies a thing.** Dinosaur ids start at 1 again in a new game,
+  so an id + species check could show another park's photo; the seed makes it this dinosaur.
+- **A smoke test that asserts on sizes needs margins it controls**: the storage-full step grew
+  the save by more than the one photo freed, so the save rightly did not fit. Grow it by less
+  than what you free.

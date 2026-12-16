@@ -711,6 +711,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.mouse.click(...card);
   await page.waitForTimeout(300);
   check('…a tap on an out card only names it: it stays out, the album stays open, and a come-home button with its face appears', await state(`(() => { const d = game.save.dinos.find((x) => x.sp === ${JSON.stringify(called)}), b = document.querySelector('.overlay .round.home'); return !d.in && !game.comers.length && game.hud.albumOpen && document.querySelector('.overlay .title b').textContent.length > 2 && b && !b.classList.contains('hidden') && b.dataset.who === String(d.id) && document.querySelector('.overlay .card.cur')?.dataset.sp === d.sp; })()`));
+  await until('document.querySelector(".overlay .hand.show")', 10000);
+  check('…the hand shows the button over the album (counted: it shows twice in all), and the game\'s other hints wait until the album is closed', await state('game.save.tips.homeHand === 1 && game.hud.hand.parentNode === game.hud.overlay && game.hud.pointAt(20, 20) === false'), await state('JSON.stringify({ tips: game.save.tips, host: game.hud.hand?.parentNode?.className })'));
+  await until('!document.querySelector(".overlay .round.home").classList.contains("arrive")', 10000);
+  check('…the button has popped in and now wiggles', await state('getComputedStyle(document.querySelector(".overlay .round.home")).animationName === "want"'));
   { // a tap on a card that is home takes the button away again; a second look at the out one brings it back
     const home = await state('(() => { const r = document.querySelector(".overlay .card.have:not(.out)").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
     await page.mouse.click(...home);
@@ -859,7 +863,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(() => { window.__prints = 0; const o = game.hud.photoTaken.bind(game.hud); game.hud.photoTaken = (s) => { window.__prints++; window.__shot = s; return o(s); }; })()');
   await press('.round.camera');
   await until('window.__prints === 1', 10000);
-  const shot = 'JSON.stringify((() => { const s = JSON.parse(localStorage.getItem("my-dino-photos") || "null"); const p = s?.p?.["1"]; return { kept: Object.keys(s?.p ?? {}), sp: p?.sp, kb: p ? Math.round(p.src.length / 1024) : 0, jpeg: !!p?.src.startsWith("data:image/jpeg;base64,"), print: !!document.querySelector(".print"), soft: game.hud.flashEl.classList.contains("soft") }; })())';
+  const shot = '(async () => { (await import("./src/engine/photos.js")).flushPhotos(); /* (written a moment after the click: here at once) */ return JSON.stringify((() => { const s = JSON.parse(localStorage.getItem("my-dino-photos") || "null"); const p = s?.p?.["1"]; return { kept: Object.keys(s?.p ?? {}), sp: p?.sp, kb: p ? Math.round(p.src.length / 1024) : 0, jpeg: !!p?.src.startsWith("data:image/jpeg;base64,"), print: !!document.querySelector(".print"), soft: game.hud.flashEl.classList.contains("soft") }; })()); })()';
   const got = JSON.parse(await state(shot));
   check('…a tap takes a photo of that dinosaur: a soft flash, the print flies to the album, and the photo is kept (a JPEG of a few dozen KB)', got.kept.join() === '1' && got.sp === 'trex' && got.jpeg && got.kb > 3 && got.kb < 150 && got.print && got.soft, JSON.stringify(got));
   await press('.round.camera');
@@ -877,8 +881,29 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(game.hud.openParents(), 1)');
   check('…grown-ups find it in their panel (a tap saves or shares it)', await state('document.querySelectorAll(".photos .shot img").length === 1'));
   await state('(game.hud.closeOverlay(), 1)');
-  check('…a photo of a dinosaur that is not in this park (a park from elsewhere) is never shown', await state('import("./src/engine/photos.js").then((m) => m.photoOf({ id: 1, sp: "triceratops" }) === null && m.photoOf({ id: 1, sp: "trex" })?.startsWith("data:image/jpeg"))'));
-  await state('(localStorage.removeItem("my-dino-photos"), 1)');
+  check('…a photo of a dinosaur that is not this one (another species, or another seed: a new game whose ids start at 1 again) is never shown', await state('import("./src/engine/photos.js").then((m) => m.photoOf({ ...game.save.dinos[0], sp: "triceratops" }) === null && m.photoOf({ ...game.save.dinos[0], seed: game.save.dinos[0].seed + 1 }) === null && m.photoOf(game.save.dinos[0])?.startsWith("data:image/jpeg"))'));
+  // the save always wins the storage (review of #19): fill the device's storage to the brim, then the save grows; it
+  // must still be written (the photo makes way, and is still shown this visit); and a new photo does not take the last room
+  const full = await state(`(async () => {
+    const P = await import('./src/engine/photos.js'), S = await import('./src/engine/save.js');
+    P.flushPhotos();
+    const had = !!localStorage.getItem('my-dino-photos');
+    let n = 0; const fill = []; // (chunks of shrinking size until nothing more fits)
+    for (let size = 1 << 21; size >= 256; size >>= 1) { for (;;) { try { localStorage.setItem('smoke-fill-' + n, 'x'.repeat(size)); fill.push('smoke-fill-' + n++); } catch { break; } } }
+    game.save.pad = 'y'.repeat(5000); // (a save that has grown, by less than the photo frees)
+    const wrote = S.storeSave(game.save);
+    const stored = JSON.parse(localStorage.getItem('my-dino-save-v1')).pad?.length === 5000;
+    const shown = !!P.photoOf(game.save.dinos[0]), slot = !!localStorage.getItem('my-dino-photos');
+    delete game.save.pad;
+    // a new photo while the storage is full: shown, but not written (no room left for the save to grow)
+    P.storePhoto(game.save.dinos[1], 'data:image/jpeg;base64,' + 'B'.repeat(3000), 5000); P.flushPhotos();
+    const second = !!P.photoOf(game.save.dinos[1]) && !(localStorage.getItem('my-dino-photos') ?? '').includes('BBBB');
+    for (const k of fill) localStorage.removeItem(k);
+    S.storeSave(game.save);
+    return { had, wrote, stored, shown, slot, second };
+  })()`);
+  check('…storage full: the save is still written (the photo made way, and is still shown this visit); a new photo does not take the last room', full.had && full.wrote && full.stored && full.shown && !full.slot && full.second, JSON.stringify(full));
+  await state('import("./src/engine/photos.js").then((m) => (m.clearPhotos(), 1))');
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 

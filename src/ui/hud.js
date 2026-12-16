@@ -11,7 +11,7 @@ import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
-import { photoOf, loadPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
+import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
@@ -230,10 +230,11 @@ export class Hud {
    * A photo has just been taken (src: its data URL, null if it failed): a soft flash, and the
    * picture pops up like a print and flies into the album book.
    */
-  photoTaken(src) {
+  photoTaken(src, d = null) {
     const f = this.flashEl;
     f.classList.remove('go', 'soft'); void f.offsetWidth; f.classList.add('go', 'soft');
     if (!src) return;
+    if (this.albumOpen) { if (d) this._photoCard(d); return; } // (he opened the album before the click: the card gets it at once, no print under the sheet)
     const p = el('div', 'print');
     const img = new Image(); img.src = src; img.alt = '';
     p.append(img);
@@ -612,15 +613,22 @@ export class Hud {
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
   }
 
-  /** A little hand that taps at a screen point: "press here". */
-  pointAt(x, y, seconds = 2.4, rub = false) {
+  /**
+   * A little hand that taps at a screen point: "press here". While a sheet covers the park (the
+   * album, the grown-ups' panel) only the sheet's own hint shows (`over`: drawn on top of it);
+   * any other waits: false, nothing shown (it would tap on whatever card lies over its spot).
+   */
+  pointAt(x, y, seconds = 2.4, rub = false, over = false) {
+    const sheet = !this.overlay.classList.contains('hidden');
+    if (sheet && !over) return false;
     if (!this.hand) this.hand = el('div', 'hand', svgIcon('hand'));
-    const h = this.hand, host = this.albumOpen ? this.overlay : this.layer; // (over the album it must be on top of the sheet)
+    const h = this.hand, host = over ? this.overlay : this.layer;
     if (h.parentNode !== host) host.append(h);
     h.style.left = `${x}px`; h.style.top = `${y}px`;
     h.classList.remove('show', 'rub'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); // rub: "stroke here" instead of "tap here"
     clearTimeout(this._handT);
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
+    return true;
   }
 
   pointAtCat(cat) {
@@ -737,6 +745,7 @@ export class Hud {
     this.homeBtn = el('button', 'round home hidden');
     this.homeBtn.setAttribute('aria-label', t('a_home'));
     onPress(this.homeBtn, () => this._callHome());
+    this.homeBtn.addEventListener('animationend', (e) => { if (e.animationName === 'arrive') { this.homeBtn.classList.remove('arrive'); this._homeHint(); } }); // (then it wiggles, and the hand may show it)
     head.append(this.homeBtn, this.albumTitle, x);
     this.albumGrid = el('div', 'cards');
     sheet.append(head, this.albumGrid);
@@ -756,8 +765,7 @@ export class Hud {
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
-      const photo = d && photoOf(d); // (#19: the photo he took in the close-up fills the card; one each)
-      if (photo) { card.classList.add('photo'); const img = new Image(); img.src = photo; img.alt = ''; img.draggable = false; pic.append(img); }
+      if (d && photoOf(d)) this._photoCard(d, card); // (#19: the photo he took in the close-up fills the card; one each)
       else jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
       if (d) {
         const row = el('span', 'likes');
@@ -796,6 +804,15 @@ export class Hud {
     requestAnimationFrame(step);
   }
 
+  /** Put this dinosaur's photo on its album card (the card: found by species when not given). */
+  _photoCard(d, card = this.albumGrid?.querySelector(`.card[data-sp="${d.sp}"]`)) {
+    const src = photoOf(d), pic = card?.querySelector('.pic');
+    if (!src || !pic) return;
+    card.classList.add('photo');
+    const img = new Image(); img.src = src; img.alt = ''; img.draggable = false;
+    pic.replaceChildren(img);
+  }
+
   /** The big "come home" button in the album's head shows the face of the out card he looked at last (null: none). */
   _homeFor(d) {
     const b = this.homeBtn, G = this.game;
@@ -809,11 +826,23 @@ export class Hud {
       cv.getContext('2d').drawImage(G.icons.dino(d.sp, d.seed, stageForXp(d.xp)), -10, -4, 212, 212);
       this._setPic(b, cv);
     }
-    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive');
-    if ((G.save.tips.home ?? 0) < 2) { // the first times the hand shows it (once it has popped in)
-      clearTimeout(this._homeHand);
-      this._homeHand = setTimeout(() => { if (this.albumOpen && this.homeD === d) { const r = b.getBoundingClientRect(); if (r.width) this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6); } }, 900);
-    }
+    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive'); // (then it wiggles: animationend takes `arrive` off)
+    // the hand shows it twice in all, whether he then calls or not: a child who only looks is not nagged (lead's decision on #76)
+    // (once it has popped in: on the end of its `arrive`, or after 2 s where animations do not run)
+    this._handFor = (G.save.tips.homeHand ?? 0) < 2 ? d : null;
+    clearTimeout(this._homeHand);
+    if (this._handFor) this._homeHand = setTimeout(() => this._homeHint(), 2000);
+  }
+
+  /** The pointing hand on the come-home button (twice in all). */
+  _homeHint() {
+    const G = this.game, d = this._handFor, b = this.homeBtn;
+    // still popping in (slow frames): its own animationend comes later and shows the hand then
+    if (d && b.getAnimations?.().some((a) => a.animationName === 'arrive' && a.playState === 'running')) return;
+    this._handFor = null; clearTimeout(this._homeHand);
+    if (!d || !this.albumOpen || this.homeD !== d || (G.save.tips.homeHand ?? 0) >= 2) return;
+    const r = b.getBoundingClientRect();
+    if (r.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6, false, true)) G._tip('homeHand');
   }
 
   /** The come-home button: "Rex, come home!", its card comes home too, and the album makes way so he can watch it run in. */
@@ -1052,7 +1081,7 @@ export class Hud {
       try { await navigator.clipboard.writeText(link); copyB.textContent = t('copied'); } catch { window.prompt(t('copy_link'), link); }
     });
     const saveB = btn(t('save_file'), () => {
-      const blob = new Blob([JSON.stringify({ ...G.save, photos: loadPhotos() })], { type: 'application/json' }); // (the file carries the photos, #19; the link cannot)
+      const blob = new Blob([JSON.stringify({ ...G.save, photos: allPhotos() })], { type: 'application/json' }); // (the file carries the photos, #19; the link cannot)
       const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'my-dino.json';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);

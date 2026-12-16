@@ -438,3 +438,9 @@ svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   .nudge, #play, #hud[data-night="1"] .moon, .door.want, .tile.want, .canbtn.want, .pocket .item.want { animation: none; }
 }
+/* an upright phone in the close-up: the camera and the album share the top row with the name, so the grown-ups' gear
+   (needed in the park, not here) makes way, and a long name may take two lines (in the park too) instead of being cut to "T…" (#19 review) */
+@media (max-width: 420px) {
+  #hud[data-mode="visit"] .gear { display: none; }
+  .banner b { white-space: normal; hyphens: auto; overflow-wrap: break-word; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}

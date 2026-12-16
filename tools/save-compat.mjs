@@ -90,11 +90,12 @@ for (const file of files) {
 {
   const { cleanPhotos } = await import(resolve(root, 'src/engine/photos.js'));
   const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(400);
-  const file = { v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }], photos: { 1: { sp: 'trex', t: 5, src: jpg } } };
+  const file = { v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }], photos: { 1: { sp: 'trex', seed: 9, t: 5, src: jpg } } };
   const s = sanitize(migrate(JSON.parse(JSON.stringify(file))));
   check(s.dinos.length === 1 && !('photos' in s), 'a save file with photos does not open as a clean save');
-  const got = cleanPhotos({ 1: { sp: 'trex', t: 5, src: jpg }, 2: { sp: 'trex', src: 'javascript:alert(1)' }, x: { sp: 'trex', src: jpg }, 3: { sp: 'T Rex!', src: jpg }, 4: { sp: 'stegosaurus', src: 'data:image/jpeg;base64,' + 'A'.repeat(300000) }, 5: null });
+  const got = cleanPhotos({ 1: { sp: 'trex', seed: 9, t: 5, src: jpg }, 6: { sp: 'trex', src: jpg } /* (no seed: whose is it?) */, 2: { sp: 'trex', src: 'javascript:alert(1)' }, x: { sp: 'trex', src: jpg }, 3: { sp: 'T Rex!', src: jpg }, 4: { sp: 'stegosaurus', src: 'data:image/jpeg;base64,' + 'A'.repeat(300000) }, 5: null });
   check(same(Object.keys(got), ['1']) && got[1].src === jpg && got[1].sp === 'trex', `photos are not cleaned up: ${Object.keys(got)}`);
+  check(got[1]?.seed === 9, 'a photo loses the seed of its dinosaur');
   for (const junk of [null, 42, 'x', [], { 1: 'no' }]) check(same(cleanPhotos(junk), {}), `junk photos ${JSON.stringify(junk)} are not dropped`);
 }
 

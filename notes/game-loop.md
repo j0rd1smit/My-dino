@@ -315,8 +315,10 @@ How it plays (decisions the issue left open, each easy to turn back):
   **Looking and calling are two things (#76, owner on #56: "let's split this")**: a tap on an out
   card in the album is a looking tap like on every card (its name and a fact, and a chirp from far
   away), the card gets the yellow ring, and a big round button with **its face** pops into the
-  album's head, left (far from the X and from the cards), and wiggles; the first two times the
-  pointing hand taps it (`tips.home`). A tap on another card moves it there, or takes it away for
+  album's head, left (far from the X and from the cards), and wiggles; the pointing hand taps it
+  **twice in all** (`tips.homeHand`, counted when the hand shows, not when he calls: a child who
+  only likes looking at the out cards is not shown it again and again; lead's decision after the
+  #76 review). A tap on another card moves it there, or takes it away for
   one who is home. Chosen over dragging the card out of the album (on a phone the album covers the
   park, the card grid scrolls, a smear would drag, and a drag that ends on the sheet is a silent
   fail) and over a card that opens big (a menu in a menu); sketches and the comparison: the #76

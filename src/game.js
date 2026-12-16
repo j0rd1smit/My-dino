@@ -20,7 +20,7 @@ import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
 import { storeSave, OPEN_KEYS } from './engine/save.js';
-import { storePhoto, PHOTO_SIZE } from './engine/photos.js';
+import { storePhoto, flushPhotos, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
@@ -179,9 +179,9 @@ export class Game {
     window.visualViewport?.addEventListener('resize', () => this.resize()); // address bar sliding in or out
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.persist(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
+      if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
     });
-    window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('pagehide', () => { this.persist(); flushPhotos(); }); // (the save first: it always wins the storage, #19)
 
     this.last = performance.now();
     r.setAnimationLoop((now) => this.frame(now));
@@ -465,9 +465,8 @@ export class Game {
       a.dispose();
       this._herdChanged();
       if ((this.save.tips.meadow ?? 0) < 2 && this.opened('album') && this.mode === 'play') { // "they are in here": the album
-        this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
-        const r = this.hud.albumBtn.getBoundingClientRect();
-        if (r.width) this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6);
+        const r = this.hud.albumBtn.getBoundingClientRect(); // (counted only when it shows: not while a sheet is open)
+        if (r.width && this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6)) this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
       }
     } else { // home: one of the family again
       a.walk = null; a.frozen = false; a.run = false;
@@ -1272,15 +1271,14 @@ export class Game {
     this._tip('photo');
     this.hud.refreshCamera();
     if ((this.save.tips.photo ?? 0) <= 6) this.speech.say(t('cheese'));
-    a.lookTarget = this.camera.position; a.lookTime = 1e9; // (into the lens: that is what the close-up does anyway, unless a ball or a brush holds its eyes)
+    if (!this.visit.ball && !this.visit.brush) { a.lookTarget = this.camera.position; a.lookTime = 1e9; } // (into the lens, as the close-up does anyway; a ball or a brush keeps its eyes)
     this.after(0.45, () => {
       if (this.mode !== 'visit' || this.visit.actor !== a) return; // (the close-up ended or moved on: no photo of somebody else)
       const src = this._snap(a);
       this.audio.sfx('shutter');
-      this.hud.photoTaken(src);
-      if (!src) return;
-      storePhoto(a.data, src);
-      a.play('giggle', true);
+      if (src) storePhoto(a.data, src, JSON.stringify(this.save).length); // (shown at once; written a moment later, and only while the save keeps room to grow)
+      this.hud.photoTaken(src, a.data);
+      if (src) a.play('giggle', true);
     });
     return true;
   }
