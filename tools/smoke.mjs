@@ -1090,7 +1090,8 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // (the walks, the holds and the "he did not choose" wait are game time: stepped inside the page, the same on every machine)
   const settle = (js, sec) => state(`(() => { for (let i = 0; i < ${sec} * 20 && !(${js}); i++) game.step(0.05); return ${js}; })()`);
   await settle(`game.changedAt !== undefined && ${settled}`, 120);
-  check('a new session starts with a change-over, of one: the one out longest is home, the one in longest went out', await state('game.actors.some((a) => a.data.sp === "stegosaurus") && game.save.dinos.filter((d) => !d.in).map((d) => d.sp).sort().join() === "ankylosaurus,trex" && game.actors.some((a) => a.data.sp === "velociraptor")'), await state(fam));
+  // (who goes is the longest-in that is calm at that moment: the T. rex, or the Triceratops when the T. rex is busy just then; never the newest)
+  check('a new session starts with a change-over, of one: the one out longest is home, one of the longest in went out', await state('game.actors.some((a) => a.data.sp === "stegosaurus") && ["ankylosaurus,trex", "ankylosaurus,triceratops"].includes(game.save.dinos.filter((d) => !d.in).map((d) => d.sp).sort().join()) && game.actors.some((a) => a.data.sp === "velociraptor")'), await state(fam));
   await settle('false', 40);
   check('…and the one that just came home does not go straight out again', await state('game.actors.some((a) => a.data.sp === "stegosaurus") && !game.walkers.length'), await state(fam));
   const outs = await state('game.save.dinos.filter((d) => !d.in).map((d) => d.sp)');
