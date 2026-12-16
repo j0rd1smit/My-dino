@@ -331,6 +331,10 @@ const SVG = {
   // the far meadow (#5): a sunny green hill with a flower; on an album card it means "out in the meadow"
   meadow: '<circle cx="46" cy="17" r="8" fill="#ffd53d" stroke="#fff" stroke-width="3"/>' + P('M3 58c4-20 18-30 32-24 8-6 20-3 26 8v16z', 'fill="#6cc24a" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"')
     + P('M14 50l-2-7M19 49l1-8M40 46l-1-7M46 47l3-6', 'stroke="#3f8f2f" stroke-width="2.6" stroke-linecap="round"') + '<circle cx="29" cy="43" r="4.2" fill="#ff7aa8" stroke="#fff" stroke-width="1.8"/><circle cx="29" cy="43" r="1.6" fill="#ffe066"/>',
+  // (#84) "turn me": a phone with a little dinosaur on it turns sideways (the .ph group turns, css #turn)
+  turn: '<g class="ph"><rect x="20" y="6" width="24" height="52" rx="5" fill="#3a4a66" stroke="#fff" stroke-width="3"/><rect x="23" y="12" width="18" height="40" rx="2" fill="#9fd98f"/>'
+    + '<g transform="rotate(90 32 32)"><ellipse cx="30" cy="31" rx="9" ry="5.5" fill="#ff9d3c"/>' + P('M35 29l4-2', 'stroke="#ff9d3c" stroke-width="4" stroke-linecap="round"') + '<circle cx="41" cy="27" r="3.8" fill="#ff9d3c"/>' + P('M21.5 30l-7 3 7 1.5z', 'fill="#ff9d3c"') + P('M26 35.5v3.5M33 35.5v3.5', 'stroke="#ff9d3c" stroke-width="2.4" stroke-linecap="round"') + '<circle cx="42.2" cy="26.2" r="1" fill="#3a4a66"/></g></g>'
+    + P('M52 42a22 22 0 0 0 0-20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" class="arrow"') + P('M47 25l5-4 3 6', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="arrow"'),
   mic: '<rect x="24" y="8" width="16" height="30" rx="8" fill="#fff"/>' + P('M16 30a16 16 0 0 0 32 0M32 46v10M22 56h20', 'fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"'),
 };
 

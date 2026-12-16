@@ -529,6 +529,17 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   Measured (`node tools/park.mjs out save.js`, 1728×1000 / 1180×820 / 844×390 / 390×844, two
   dinosaurs): the park went from 23 / 24 / 11 / 18 % of the screen above the buttons to
   30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger.
+- **Upright phones wait behind a picture (#84, December 2026).** `main.js` `checkTurn` (on resize,
+  orientationchange and every 0.6 s, since iOS can report a turn late): `isPhone()` and the window
+  taller than 1.05 × its width shows `#turn` (z-index 100, `svgIcon('turn')`: a phone whose `.ph`
+  group turns −90° in CSS, the little dinosaur in it drawn lying so it stands when turned, an arrow
+  that fades) and calls `Game.setTurned(true)`: persist, photos flushed, audio suspended, speech
+  stopped, and `frame()` returns before stepping or drawing. `setTurned(false)` resumes the audio
+  (if started and visible), resets `last` and calls `resize()`. A tap on `#turn` calls `goSideways()`
+  (full screen + landscape lock where allowed; the grown-ups' switch still turns that off). The
+  upright framing code (`t` near 0 with `ph` > 0) is kept: it is still what a tablet or a phone in
+  between gets, and it does no harm; the start screen is covered too, so the first tap on a phone is
+  always made sideways.
 - **Phones (#70, December 2026).** `_frame()` gives the framing for the screen; `ph` = how much of a
   phone it is (1 below a short side of 420 px, 0 from 620 px: tablets and laptops are framed as
   before). On a phone:

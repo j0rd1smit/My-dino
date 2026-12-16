@@ -2,8 +2,8 @@
 // screen, and only some can (Chrome on Android; an iPhone cannot do either). So on a phone the tap on
 // the start screen asks for full screen held sideways: where that works the picture turns and the
 // browser's bars (which a small hand taps by mistake) are gone; where it does not, nothing happens and
-// the game is laid out for the phone as it is held. Never a "please turn your phone" screen: he cannot
-// read it, and a game that stops until the phone is turned is a game that is broken.
+// he turns it himself: phones are played sideways only (owner, #84). Held upright, main.js shows a
+// picture of a phone turning (no words) and the game waits behind it (Game.setTurned).
 
 /** A phone: a touch screen whose short side is under 560 px (the same line as the park of three). */
 export function isPhone() {

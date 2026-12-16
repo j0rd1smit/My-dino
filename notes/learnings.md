@@ -791,3 +791,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **Removing a save field: stop writing it, keep reading old ones harmlessly.** `save.know` and the
   link field `k` are simply ignored now; `tools/save-compat.mjs` opens an old save and an old
   transfer link that still carry them.
+
+## Phones sideways only (#84, December 2026)
+
+- **A rule written against a message is not a rule against a picture.** "Never a turn-your-phone
+  screen" was about text he cannot read and a game that looks broken. A wordless picture that shows
+  the movement (a phone turning, a dinosaur lying on its side that stands up when it is sideways),
+  with the game safe and still behind it, keeps both reasons and drops a whole layout to maintain.
+- **Test a phone with a phone.** `isPhone()` needs a coarse pointer and a small *screen*; the
+  suite's page is a desktop page at a phone's size and never counts. The #84 step opens its own
+  context (`isMobile`, `hasTouch`, `screen`) for it.

@@ -213,6 +213,18 @@ export class Game {
     r.setAnimationLoop((now) => this.frame(now));
   }
 
+  /**
+   * A phone held upright (#84, owner: phones are played sideways): the "turn me" picture covers the
+   * park (main.js) and the game waits as in a hidden tab: saved, quiet, no steps (time stands still,
+   * nothing is lost). Turned back, it goes on from the same moment.
+   */
+  setTurned(on) {
+    if (!!this.turned === on) return;
+    this.turned = on;
+    if (on) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); }
+    else { if (this.started && !document.hidden) this.audio.resume(); this.last = performance.now(); this.resize(); }
+  }
+
   // ------------------------------------------------------------- basics
   /** Picture for thought bubbles and buttons, by name. */
   icon(name) { return this.icons.get(name); }
@@ -1970,6 +1982,7 @@ export class Game {
     // then NaN for a few seconds; seen in the smoke test, review of #74)
     const raw = Math.max(0, Math.min(0.25, (now - this.last) / 1000));
     this.last = now;
+    if (this.turned) return; // (a phone held upright: the park waits behind the "turn me" picture, #84)
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
     for (let i = 0; i < this.fast; i++) this.step(dt);

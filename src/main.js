@@ -88,6 +88,22 @@ async function boot() {
   for (const ev of ['pointerup', 'click']) start.addEventListener(ev, (e) => { if (!$('ask').hidden) return; e.preventDefault(); go(); });
   start.addEventListener('pointerdown', () => play.classList.add('pressed'));
   play.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
+  // a phone is played sideways (owner, #84): held upright, a picture of a phone turning sideways covers
+  // everything (no words) and the park waits, time standing still; a tap on it asks for full screen
+  // sideways where the browser can (Android), else he turns it himself (an iPhone cannot be locked)
+  const turn = $('turn');
+  turn.innerHTML = svgIcon('turn');
+  const checkTurn = () => {
+    const on = isPhone() && window.innerHeight > window.innerWidth * 1.05;
+    if (on === !turn.hidden) return;
+    turn.hidden = !on;
+    game.setTurned(on);
+  };
+  turn.addEventListener('pointerup', (e) => { e.preventDefault(); if (game.save.settings.sideways !== false) goSideways(); });
+  window.addEventListener('resize', checkTurn);
+  window.addEventListener('orientationchange', () => setTimeout(checkTurn, 250));
+  setInterval(checkTurn, 600); // (iOS can report a turn late, without an event: camera review of #70)
+  checkTurn();
   // for a parent who wants to know what this is before the child starts: one line, and a page behind a small button
   const about = $('about');
   about.hidden = false;

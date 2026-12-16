@@ -459,3 +459,13 @@ svg { width: 100%; height: 100%; display: block; }
   #hud[data-mode="visit"] .gear { display: none; }
   .banner b { white-space: normal; hyphens: auto; overflow-wrap: break-word; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
+
+/* (#84) a phone held upright: the park waits behind a picture of a phone turning sideways (no words) */
+#turn { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: linear-gradient(#58aee8, #9fd98f); touch-action: none; }
+#turn[hidden] { display: none; }
+#turn svg { width: min(80vw, 80vh); height: min(80vw, 80vh); overflow: visible; }
+#turn .ph { transform-box: view-box; transform-origin: 32px 32px; animation: turn-me 3s ease-in-out infinite; }
+#turn .arrow { animation: turn-arrow 3s ease-in-out infinite; }
+@keyframes turn-me { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@keyframes turn-arrow { 0%, 15% { opacity: 1; } 35%, 90% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #turn .ph { animation: none; transform: rotate(-90deg); } }

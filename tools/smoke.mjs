@@ -1176,6 +1176,25 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
+// phones are played sideways (#84): held upright, a picture of a phone turning covers the park (no words) and the
+// game waits behind it; turned sideways it goes on from the same moment. (A phone of its own: a touch screen.)
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, screen: { width: 390, height: 844 } });
+  const ph = await ctx.newPage();
+  const errs = []; ph.on('pageerror', (e) => errs.push(e.message));
+  await ph.goto(url, { waitUntil: 'load' });
+  await ph.waitForFunction('window.game && game.started', null, { timeout: 30000 });
+  await ph.waitForTimeout(1500);
+  const up = await ph.evaluate(() => ({ shown: !document.getElementById('turn').hidden, words: document.getElementById('turn').textContent.trim().length, t0: game.time }));
+  await ph.waitForTimeout(1500);
+  const t1 = await ph.evaluate(() => game.time);
+  check('a phone held upright: a picture of a phone turning covers the park (no words), and time stands still', up.shown && up.words === 0 && t1 === up.t0, JSON.stringify({ ...up, t1 }));
+  await ph.setViewportSize({ width: 844, height: 390 });
+  const went = await ph.waitForFunction('document.getElementById("turn").hidden && game.time > ' + up.t0, null, { timeout: 15000 }).then(() => true, () => false);
+  check('…turned sideways: the picture goes and the park goes on from the same moment', went && errs.length === 0, JSON.stringify({ errs, t: await ph.evaluate(() => game.time), turned: await ph.evaluate(() => game.turned) }));
+  await ctx.close();
+}
+
 // phones (#70): a park of three grown-ups on a phone held sideways is no longer three big animals in a small
 // field: the camera steps back until the biggest takes no more than about a third of the width, and the park
 // takes the lawn that leaves; the smallest can still be touched (a ball of at least 22 px)

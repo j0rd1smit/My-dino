@@ -112,10 +112,14 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   on a phone, the tap on the start screen (the tap that starts the sound anyway) asks for full
   screen held sideways. Where that works the picture turns, he turns the phone, and the
   browser's bars that a small hand taps by mistake are gone. Where it does not, nothing happens
-  and the game is laid out for the phone as it is held: an upright park that is deeper than wide,
-  seen a little more from above. **No "please turn your phone" screen**: he cannot read it, and a
-  game that stops until the phone is turned is a broken game for him; a parent who sees a
-  sideways picture turns the phone without being told. Leaving full screen (the system's back
+  and he (or a grown-up) turns the phone. **Phones are played sideways only (owner, December 2026,
+  #84: the upright park "makes the UX not look that good")**: held upright, a phone shows a picture
+  instead of the park, a phone with a little dinosaur lying on its side turning until the dinosaur
+  stands (no words, nothing to fail; a tap on it asks for full screen sideways where the browser can).
+  The game waits behind it like a hidden tab (saved, quiet, time standing still) and goes on from the
+  same moment when the phone is turned. This replaces the earlier rule "never a turn-your-phone
+  screen": that rule was about a *message* he cannot read; a picture that shows what to do, with the
+  game safe behind it, is not one. Tablets keep both ways. Leaving full screen (the system's back
   gesture) is the parent's choice: the game does not ask again until the next start. A switch in
   the grown-ups panel ("Phone: full screen, sideways", only shown on a phone whose browser can go
   full screen) turns it off.
