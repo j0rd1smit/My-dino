@@ -95,6 +95,13 @@ for (const file of files) {
   check(moved.dinos.length === 8 && same(moved.dinos.map((d) => [d.in, d.since]), s.dinos.map((d) => [d.in, d.since])), 'who is out in the meadow does not survive a transfer link');
 }
 
+// the size he has seen it at ("shown", #40: a growing-up show cut off by a reload comes again) is kept; nonsense is dropped,
+// and a save from before it has none (it is then as big as its xp says)
+{
+  const s = sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 30, shown: 0 }, { id: 2, sp: 'trex', xp: 30, shown: 'x' }, { id: 3, sp: 'trex', xp: 90, shown: 7 }, { id: 4, sp: 'trex', xp: 30 }] });
+  check(same(s.dinos.map((d) => d.shown), [0, undefined, 2, undefined]), `"shown" is not kept or cleaned up: ${JSON.stringify(s.dinos.map((d) => d.shown))}`);
+}
+
 // photos (#19) live in their own slot; a save file carries them next to the save. The save itself never keeps them,
 // and junk in a file's photos is dropped (only JPEG data URLs of a known shape, by dinosaur id)
 {

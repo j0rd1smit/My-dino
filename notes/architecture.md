@@ -76,8 +76,11 @@ tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, 
 ## Frame
 
 `Game.frame()` → `step(dt)` (timers → pointers → mic → actors → items → reward scene →
-present → world → fx → hud → autosave) → render → adaptive quality. `?fast=N` runs N steps
-per frame (headless tests). dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
+present → world → fx → autosave) → `hud.update(dt × fast)` → render → adaptive quality. `?fast=N` runs N steps
+per frame (headless tests); the HUD writes the page once per drawn frame, not once per step (#79).
+`Game.after(sec, fn)` timers that fall due in the same step fire in the order they were set (first
+in, first out, #79); one set inside a timer's fn waits for the next step. A test that calls
+`game.step()` itself does not run the HUD. dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
 
 ## Game modes
 
@@ -158,12 +161,19 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 ```js
 { v: 4, nextId, stars, rewards, pending: {kind, sp, id?} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
-  intro, playT, dayT, wishes, flowers, know: { trex: 3, … },   // the start, the clocks, wishes done, flowers, meals learned
+  intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
   tips: { food, toys, present, dress, visit, … }, theme, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop }, t /* ms timestamp */,
-  dinos: [{ id, sp, seed, xp, in, since, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster }] }
+  dinos: [{ id, sp, seed, xp, in, since, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
 ```
+
+- `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
+  old stage) when xp crosses a stage, before the 1.4 s wait and the show; `Actor.growTo` writes
+  the new stage when the show swaps the model. An actor is built at `min(stageForXp(xp), shown)`,
+  and `Game.step` looks once a second for one smaller than its xp and starts the show, so a
+  reload in the middle of growing up plays it again (and the nest lands next to it). Missing =
+  as big as its xp says (older saves, and transfer links, which do not carry it).
 
 - `in` (default true) = in the park, false = in the far meadow; `since` = ms timestamp of the
   last time it came in or went out (default 0, "long ago"). Both need no version: an old save

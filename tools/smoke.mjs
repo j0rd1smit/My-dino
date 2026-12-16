@@ -392,11 +392,16 @@ check('…and it hops off over the rim, not walking through it (#69)', await sta
 { // walking across the park, the trampoline is in the way: round it, never through it (#69)
   // (round it where there is room; a small park may leave none: then it hops across the mat, never walks through it)
   const across = await state(`new Promise((ok) => { const a = game.actors[0], t = game.items.tramps[0], V = a.pos.constructor; a.cool.tramp = 1e9; let deep = 0, legs = 0, hops = 0;
-    const leg = () => { const s = legs % 2 ? 1 : -1; a.goTo(new V(t.pos.x - s * 2.6, 0, t.pos.z + 0.05), { run: legs > 0, then: () => { a.setState('idle'); a.idleFor = 1e9; if (++legs < 3) leg(); else { clearInterval(i); ok({ legs, deep, hops }); } } }); };
+    // (a leg something else interrupted (a walk given up after 14 s, a friend, an emote) is started again and counted: #85)
+    let cb = null, again = [];
+    const leg = () => { const s = legs % 2 ? 1 : -1; cb = () => { a.setState('idle'); a.idleFor = 1e9; if (++legs < 3) leg(); else { clearInterval(i); done(); } }; a.goTo(new V(t.pos.x - s * 2.6, 0, t.pos.z + 0.05), { run: legs > 0, then: cb }); };
+    const done = () => { game.wishes.off = window.__wo; ok({ legs, deep, hops, again }); };
+    window.__wo = game.wishes.off; game.wishes.off = true;
     a.stop(); a.pos.set(t.pos.x + 2.6, 0, t.pos.z); a.setState('idle'); a.idleFor = 1e9; leg();
-    const i = setInterval(() => { const into = t.radius + a.radius * 0.7 - a.distTo(t.pos); if (into > 0.05) { if (a.hopY > 0.05) hops++; else deep = Math.max(deep, into); } }, 20);
-    setTimeout(() => { clearInterval(i); ok({ legs, deep, hops }); }, 20000); })`);
-  check('…and to everybody else it is in the way: walking across, round it or hopping over it (#69)', across.legs === 3 && across.deep === 0, `(${JSON.stringify(across)}: legs walked of 3, metres walked into it, samples hopping over it)`);
+    const i = setInterval(() => { const into = t.radius + a.radius * 0.7 - a.distTo(t.pos); if (into > 0.05) { if (a.hopY > 0.05) hops++; else deep = Math.max(deep, into); }
+      if (legs < 3 && a.onArrive !== cb && again.length < 6) { again.push(legs + ':' + a.state + (a.emoteName ? '/' + a.emoteName : '')); leg(); } }, 20);
+    setTimeout(() => { clearInterval(i); done(); }, 30000); })`);
+  check('…and to everybody else it is in the way: walking across, round it or hopping over it (#69)', across.legs === 3 && across.deep === 0, `(${JSON.stringify(across)}: legs walked of 3, metres walked into it, samples hopping over it, legs started again after something else took over)`);
   await state('(game.actors[0].cool.tramp = 0, 1)');
 }
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');
@@ -1035,6 +1040,22 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.dinos.filter((d) => d.in).length === game.parkRoom && !game.walkers.length && !game.comers.length', 180000);
   check('…in the morning the park is back to its size, nobody lost', await state('game.actors.length === game.parkRoom && game.save.dinos.length === 5'));
   await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// a growing-up show that a reload cut off is played again (#40): the save says what size he has seen ("shown"); a
+// save without it (older ones) means he has seen it as it is
+{
+  const two = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [{ id: 1, sp: 'triceratops', seed: 3, xp: 30, in: true, since: 1000, shown: 0 }, { id: 2, sp: 'trex', seed: 4, xp: 30, in: true, since: 1000 }] };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(two))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, window.__gs = [], window.__gsi = setInterval(() => { if (game.growShow) window.__gs.push(game.growShow.actor.data.sp); }, 50), 1)');
+  const tri = 'game.actors.find((a) => a.data.sp === "triceratops")', rex = 'game.actors.find((a) => a.data.sp === "trex")';
+  check('a reload in the middle of growing up: it comes back at the size he saw (a baby), the other one as it is', await state(`${tri}.stage === 0 && ${rex}.stage === 1`));
+  await until(`${tri}.stage === 1 && !game.growShow && !${tri}.growing`, 90000);
+  check('…and its growing-up show is played again; the save now knows he has seen it', await state(`(clearInterval(window.__gsi), window.__gs.includes("triceratops") && !window.__gs.includes("trex") && game.save.dinos.find((d) => d.sp === "triceratops").shown === 1)`), await state('JSON.stringify([...new Set(window.__gs)])'));
 }
 
 // the camera in the close-up (#19): a tap takes a photo of the dinosaur there; it flies into the album, where it fills

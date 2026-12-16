@@ -73,7 +73,9 @@ export class Actor {
     this.lunge = 0; this.lungeDist = 0;
     this.soreT = 0; this.askT = 1.5;
     if (data.ouch && !CARE[data.ouch]) data.ouch = null;
-    this._buildModel(stageForXp(data.xp ?? 0));
+    // (data.shown: the size he has seen; a growing-up show a reload cut off is played again, #40)
+    const st = stageForXp(data.xp ?? 0);
+    this._buildModel(data.shown != null ? Math.min(st, data.shown) : st);
   }
 
   _buildModel(stage) {
@@ -635,7 +637,8 @@ export class Actor {
     this.goTo(p, { then: () => {
       this.facePoint(other.pos);
       this.setState('idle'); this.idleFor = 2.6;
-      if (other.busy || other.asleep) { this.play('peek'); return; }
+      // (only one standing or sitting about is stopped for a hello: not one on its way somewhere, after the ball he threw, #86)
+      if (other.busy || other.asleep || (other.state !== 'idle' && other.state !== 'sit')) { this.play('peek'); return; }
       const act = pick(['nuzzle', 'dance', 'roar', 'hop', 'giggle']);
       other.stop(); other.setState('idle'); other.idleFor = act === 'dance' ? 4.6 : 2.6; other.facePoint(this.pos);
       this.play(act); other.play(act === 'roar' ? 'roar' : act);
@@ -1046,6 +1049,7 @@ export class Actor {
   /** Grow up to the next stage with a little celebration. */
   growTo(stage, fanfare = true) {
     if (stage === this.stage) return;
+    this.data.shown = stage; // (the show has got as far as the new size: saved, a reload does not play it again, #40)
     const pose = { ...this.model.pose };
     this._buildModel(stage);
     Object.assign(this.model.pose, pose);

@@ -728,6 +728,7 @@ export class Game {
     if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
     D.xp = (D.xp ?? 0) + xp;
     const st = stageForXp(D.xp);
+    if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)
     if (st > actor.stage && !actor.growing) {
       actor.growing = true;
       this.after(1.4, () => this._grow(actor));
@@ -1986,6 +1987,7 @@ export class Game {
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
     for (let i = 0; i < this.fast; i++) this.step(dt);
+    this.hud.update(dt * this.fast); // (once per drawn frame, not per step: it writes the page, #79)
     this._watchView(raw);
     this.renderer.render(this.scene, this.camera);
 
@@ -2008,10 +2010,17 @@ export class Game {
     if (this.started) this.untouched += dt; // (game time: a hidden tab, which does not step, counts nothing)
     this.freeStarT = (this.freeStarT ?? 0) - dt * (this.careK ?? 1);
 
-    for (let i = this.timers.length - 1; i >= 0; i--) {
-      const tm = this.timers[i];
-      tm.t -= dt;
-      if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
+    // a dinosaur bigger in the save than he has seen it (a reload cut its growing-up show off, #40): the show comes now
+    if ((this._growLookT = (this._growLookT ?? 0) - dt) <= 0) {
+      this._growLookT = 1;
+      for (const a of this.actors) if (!a.removed && !a.growing && stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(1.4, () => this._grow(a)); }
+    }
+    // timers due in the same step fire in the order they were set (first in, first out, #79); one set
+    // by a timer's own fn waits for the next step
+    if (this.timers.length) {
+      const due = [];
+      this.timers = this.timers.filter((tm) => { tm.t -= dt; if (tm.t > 0) return true; due.push(tm); return false; });
+      for (const tm of due) tm.fn();
     }
 
     this._pointers(dt);
@@ -2076,7 +2085,6 @@ export class Game {
     const ro = this.selected && !this.selected.removed ? Math.min(0.85, Math.max(0, this.ringT)) : 0;
     this.ring.material.opacity += (ro - this.ring.material.opacity) * Math.min(1, dt * 8);
     this.ring.visible = this.ring.material.opacity > 0.01;
-    this.hud.update(dt);
     // a forgotten close-up goes back to the park by itself, and a forgotten pocket folds (no dead ends)
     this.idle = (this.idle ?? 0) + dt;
     if (this.mode === 'look' && this.idle > 40) this.closeLook();

@@ -254,6 +254,8 @@ a Mac" (#36) cannot be reproduced here. Rather than guess at a fix, `dev/tts.htm
 with the site) has one button per suspect: the game's speed and pitch, plain settings, with
 and without Web Audio running, the cancel-then-speak path, the silent warm-up. The owner
 clicks through it on the machine where it happens; the answer says which line to change.
+Afterwards the pop could no longer be reproduced, on the page with any option nor in the game,
+so the page was removed (#51, December 2026); it is in the git history if the pop comes back.
 
 ## "Small on a big screen": measure the share, then ask what binds (December 2026)
 
@@ -842,3 +844,20 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   slide step read the yaw 150 ms after the finger stopped; at 8× speed that is 1.2 s in which the
   glass steadies on what is near the middle (by design) and can pull the view back. Sample the
   furthest it went during the gesture instead.
+
+## Flaky steps were the game interrupting itself (#85, #86, December 2026)
+
+- **A friend's hello stopped a dinosaur on its way somewhere.** `_goMeet` stopped the other one
+  unless it was `busy`, and `busy` does not cover walking or chasing the ball he threw
+  (`fetchball`). Now and then the fetcher was stopped for a dance and the ball just lay there;
+  a walk with a `then` lost it. A repeat script found it in 1 of 25 fetches (two seconds into
+  the chase: `idle/dance`, the ball within reach). Now a hello stops only one that is standing or
+  sitting about; otherwise the friend just peeks. Rule: **something that stops another
+  dinosaur must check what that one is doing, not only whether it is "busy"**.
+- **Repeat the one step in a loop before guessing.** Neither flake showed in the full suite on
+  demand; a small script that runs just that step 25–40 times in a fresh page (save seeded with
+  `addInitScript`, so the page's own save on leaving cannot overwrite it) found one in minutes and
+  logged the state changes that explained it.
+- The trampoline walk step also starts a leg again when something else takes the dinosaur over
+  (a walk is given up after 14 s and its `then` dropped, by design): it tests that nobody walks
+  *through* the trampoline, not that a walk is never interrupted.

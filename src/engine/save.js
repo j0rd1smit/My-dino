@@ -2,7 +2,7 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster}],
+// { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?}],
 //   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t }
 //
@@ -142,6 +142,8 @@ export function sanitize(raw) {
       needs: { food: clamp01(n.food, 0.6), fun: clamp01(n.fun, 0.6), love: clamp01(n.love, 0.7) },
       // a small ouch that waits for the child's help, and the seconds a plaster still stays on (both optional)
       ouch: d.ouch === 'bump' || d.ouch === 'cold' ? d.ouch : null, plaster: num(d.plaster, 0, 600),
+      // the stage he has seen it at: lower than its xp says when a growing-up show was cut off by a reload (optional, #40)
+      ...(d.shown != null && Number.isFinite(+d.shown) ? { shown: Math.min(2, Math.max(0, Math.round(+d.shown))) } : {}),
     });
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);

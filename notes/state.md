@@ -49,7 +49,9 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
   The **first baby grows one and a half times as fast** (so the second dinosaur, and the two
   of them together, come in the first or second short session); later babies grow slower
-  each time.
+  each time. Growing up is a little show (everybody looks, the camera comes close, it swells
+  and pops out bigger); if the page is closed in the middle of it, the dinosaur comes back at
+  the size he saw and the show plays again (#40).
 - **Its favourite thing is earned by raising it all the way**: when a dinosaur becomes adult
   a big present lands beside it with the thing its species loves (no stars involved). A park
   from before this existed gets the things its grown-ups never had, one present at a time. The

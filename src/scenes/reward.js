@@ -114,21 +114,24 @@ export function makeEgg(sp, seed = 1) {
 }
 
 const giftMats = {};
+// (the geometries are shared too, like the materials: a gift or nest built each time used to leave 9 or 4 behind, #79)
+const giftGeos = {};
+const geo = (k, make) => (giftGeos[k] ??= make());
 /** A gift box. big: the present a dinosaur gets for growing up (its favourite thing): half as big again, sky blue with gold. */
 export function makeGift(big = false) {
   const M = (k, c) => { if (big) { k += 'B'; c = { box: 0x3f9bff, lid: 0x6fc0ff, rib: 0xffd23f }[k.slice(0, -1)] ?? c; } return (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); };
   const group = new THREE.Group();
   const add = (parent, geo, mat, pos) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.castShadow = true; parent.add(m); return m; };
-  add(group, new THREE.BoxGeometry(0.8, 0.6, 0.8), M('box', 0xff6f91), [0, 0.3, 0]);
-  add(group, new THREE.BoxGeometry(0.82, 0.6, 0.16), M('rib', 0xffe066), [0, 0.3, 0]);
-  add(group, new THREE.BoxGeometry(0.16, 0.6, 0.82), M('rib', 0xffe066), [0, 0.3, 0]);
+  add(group, geo('box', () => new THREE.BoxGeometry(0.8, 0.6, 0.8)), M('box', 0xff6f91), [0, 0.3, 0]);
+  add(group, geo('ribX', () => new THREE.BoxGeometry(0.82, 0.6, 0.16)), M('rib', 0xffe066), [0, 0.3, 0]);
+  add(group, geo('ribZ', () => new THREE.BoxGeometry(0.16, 0.6, 0.82)), M('rib', 0xffe066), [0, 0.3, 0]);
   const lid = new THREE.Group();
   lid.position.y = 0.6;
-  add(lid, new THREE.BoxGeometry(0.9, 0.16, 0.9), M('lid', 0xff8fab), [0, 0.08, 0]);
-  add(lid, new THREE.BoxGeometry(0.92, 0.17, 0.16), M('rib', 0xffe066), [0, 0.08, 0]);
-  add(lid, new THREE.BoxGeometry(0.16, 0.17, 0.92), M('rib', 0xffe066), [0, 0.08, 0]);
-  for (const s of [1, -1]) { const b = add(lid, new THREE.SphereGeometry(0.16, 12, 8), M('rib', 0xffe066), [s * 0.15, 0.24, 0]); b.scale.set(1, 0.6, 0.55); b.rotation.z = s * 0.5; }
-  add(lid, new THREE.SphereGeometry(0.07, 10, 8), M('rib', 0xffe066), [0, 0.2, 0]);
+  add(lid, geo('lid', () => new THREE.BoxGeometry(0.9, 0.16, 0.9)), M('lid', 0xff8fab), [0, 0.08, 0]);
+  add(lid, geo('lidX', () => new THREE.BoxGeometry(0.92, 0.17, 0.16)), M('rib', 0xffe066), [0, 0.08, 0]);
+  add(lid, geo('lidZ', () => new THREE.BoxGeometry(0.16, 0.17, 0.92)), M('rib', 0xffe066), [0, 0.08, 0]);
+  for (const s of [1, -1]) { const b = add(lid, geo('bow', () => new THREE.SphereGeometry(0.16, 12, 8)), M('rib', 0xffe066), [s * 0.15, 0.24, 0]); b.scale.set(1, 0.6, 0.55); b.rotation.z = s * 0.5; }
+  add(lid, geo('knot', () => new THREE.SphereGeometry(0.07, 10, 8)), M('rib', 0xffe066), [0, 0.2, 0]);
   group.add(lid);
   return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: big ? 1.5 : 1, big };
 }
@@ -142,10 +145,10 @@ export function makeNest(speciesIds) {
   const M = (k, c) => (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
   const group = new THREE.Group();
   const add = (geo, mat, y, sx = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.scale.set(sx, sz, 1); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
-  add(new THREE.TorusGeometry(0.6, 0.2, 9, 22), M('straw', 0xc99a4c), 0.2);
-  add(new THREE.TorusGeometry(0.55, 0.13, 8, 22), M('straw2', 0xa87c3a), 0.36);
-  add(new THREE.TorusGeometry(0.66, 0.1, 7, 22), M('straw3', 0xdcb468), 0.12);
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.46, 0.12, 20), M('straw2', 0xa87c3a));
+  add(geo('straw', () => new THREE.TorusGeometry(0.6, 0.2, 9, 22)), M('straw', 0xc99a4c), 0.2);
+  add(geo('straw2', () => new THREE.TorusGeometry(0.55, 0.13, 8, 22)), M('straw2', 0xa87c3a), 0.36);
+  add(geo('straw3', () => new THREE.TorusGeometry(0.66, 0.1, 7, 22)), M('straw3', 0xdcb468), 0.12);
+  const floor = new THREE.Mesh(geo('floor', () => new THREE.CylinderGeometry(0.5, 0.46, 0.12, 20)), M('straw2', 0xa87c3a));
   floor.position.y = 0.1; group.add(floor);
   const n = speciesIds.length;
   const eggs = speciesIds.map((sp, i) => {
