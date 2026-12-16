@@ -268,6 +268,21 @@ stuck, but has had one stretch of about six minutes with nothing new (mid-game, 
 fourth and fifth gift box). Re-measure after changing `BABY_RATE`, `STAR_STEPS`, `FREE_STAR`,
 xp per act or the wish timing.
 
+
+**Until everything is unlocked, measured 16 December 2026** (`node tools/pace.mjs 300 1`, two
+runs for the keen and casual child, one for the ignoring one; minutes of play in 5-minute
+sessions; the owner asked for the number in the README):
+
+| | keen | casual | ignoring |
+| --- | --- | --- | --- |
+| every species hatched (8) | 78–83 | 107 | 88 |
+| every gift unlocked (24) | 109–113 | 161–168 | 220 |
+| every dinosaur grown up | 133–146 | 170–180 | 168 |
+| 5-minute sessions with nothing new, of 60 | 14–16 | 26–29 | 36 |
+
+Late in the game it gets quiet: once everybody has hatched, a gift box is all that is left
+to arrive, and after the 24th the presents are parties. Ideas to make it last longer: #101.
+
 The ball is a park game (#68): after a throw the dinosaur sometimes plays on with it by itself
 (a kick, a nose push, a pounce, bouncing it on its nose, a friend joining) and then brings it back
 or leaves it. Something to watch, never something to wait for: a new throw (a flick on the ball

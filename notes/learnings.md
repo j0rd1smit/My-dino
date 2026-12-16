@@ -980,3 +980,23 @@ found what the first check could not see:
   failed in 3 of 3 runs whose first baby was a spinosaurus and in none of the others, and
   "a double tap on a dinosaur opens its close-up" opened another dinosaur's close-up, or none
   (it clicks the projected middle of the dinosaur without checking that the touch reaches it).
+
+## Review before the Christmas play-test (December 2026)
+
+Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `monkey.mjs`.
+- **A save that is only ever written by one page is an assumption, not a fact.** Two tabs, or
+  the installed app and a browser tab on Android, share the slot; each wrote its own copy every
+  20 s and an old one put a newer park back. A write id (`w`) per save, checked before every
+  write, fixed it. Treat "could not read" differently from "nothing there": the first used to
+  start a new game that wrote over the park. And anything that replaces a park keeps the old one.
+- **Multi-touch is how a toddler touches.** The double tap (#93) compared taps across the
+  fingers of one touch, so a flat-hand pat opened the close-up every time. Test gestures with
+  two fingers and a palm (CDP touch events or synthetic `PointerEvent`s with two ids), not only
+  the mouse. A feature that adds a meaning to "tap again" shifts where a mashing child ends up
+  (#100: 29% → 60% of touches in close-ups): measure it with the monkey on a fixed seed before
+  and after.
+- **The tools rot too.** `pace.mjs` still called `keep.keep` (renamed to `keep.choose` in #87)
+  and failed every frame once the park was full; 30-minute runs never got that far. A long run
+  now and then (`node tools/pace.mjs 300 1`) keeps the late game measured.
+- A claim in state.md ("the others walk out of the picture") was true on a tablet only: check
+  claims on the smallest screen the game supports (#99).
