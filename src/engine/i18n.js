@@ -85,7 +85,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
-    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', // tricks (#46, #71)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', // tricks (#46, #71, #83)
     // the far meadow (#5): who goes out, who comes home, who is found out there
     to_meadow: 'Bye bye, {name}! Off to the meadow.',
     come_home: '{name}, come home!',
@@ -193,7 +193,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
-    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', // kunstjes (#46, #71)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', // kunstjes (#46, #71, #83)
     // de wei (#5): wie gaat er naar buiten, wie komt er thuis, wie zie je daar
     to_meadow: 'Dag dag, {name}! Naar de wei.',
     come_home: '{name}, kom maar naar huis!',

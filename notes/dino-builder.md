@@ -9,8 +9,12 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
 - `?all=1&stage=0` every species in a row at true relative size; `&rot=90` turns them.
 - `?grid=1&pose=sleep` every species in a grid, all drawn the same length (orthographic):
   the quickest way to judge one pose or one change on all eight. `&cols=4 &rot=60 &ids=a,b`.
-- `&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy &t=1.3`
-  freezes a canned pose at time t (no blinking).
+- `&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp|roll|bow &t=1.3`
+  freezes a canned pose at time t (no blinking); `paw`, `situp`, `roll`, `bow` are the close-up's
+  tricks at their peak.
+- `&trick=paw|sit|roll|bow &t=1.5` plays a trick's timeline (dino/tricks.js) and freezes it at t;
+  `&paw={"ang":120}` / `&sit={"pitch":0.9}` (JSON) is merged over every species' `spec.paw` /
+  `spec.sit`: the quick way to compare versions side by side (#83).
 - `&game=1` looks from the game's camera (front, ~20° above, game grass colour);
   `&pitch=18` sets the camera elevation; `&face=1&views=50` is a close-up of the head;
   `&outfit=party,glasses,scarf` dresses them (hat, eyes, neck).
@@ -152,6 +156,56 @@ Emotes (`emotes.js`) and actor states only ever write targets, e.g. happy =
 `tailWag 1, lidL 0.6, jaw 0.35`. Emotion must read from far away: tail, eyelids, mouth,
 hops and thought bubbles carry it.
 
+## Tricks (#83)
+
+The close-up's body tricks were too small to notice ("the owner barely notices them"). Since #83
+each is **a bit over the top**, designed per species, with a start (a little bounce or a hop), a
+held peak (about 2½ s) with a ring of sparkles when it is reached, and a finish (it lets go with a
+hop; the star comes at the end). The test for every choice: *could a three-year-old tell from
+across the room, with the sound off, that this is "give a paw" and this is "sit", and that they
+are different?* Versions were compared in the real close-up camera (it sees the dinosaur nearly
+from the front, its right side a little, the head turned to the child), not only in the lab:
+the lab's side views flattered poses that the close-up hides behind a head or a frill.
+
+Pose channels (model.js), solved once per build in `_solveTricks` from the spec:
+
+- `paw` with `spec.paw = { leg, side, ang, reach, out, foot, lean, rear, sink, tuck, arm, other }`:
+  one limb (`leg`: `fore` = a front foot, `arm` = a free arm, `hind` = a hind foot) of the right
+  side (`side: -1`, the one the camera sees) goes `ang` degrees up from hanging straight down and
+  `out` radians out sideways (out is what makes it visible: straight forward it ends in front of the
+  chest, behind the head or inside the belly); `rear` tips the body up, `tuck` takes the other front
+  foot off the ground too (standing up on its hind legs), `lean` rolls the body away from the paw.
+  A free arm uses `arm: [raise, elbow, out]`.
+- `sitUp` with `spec.sit = { pitch, back, neck, head, beg, tail, slide, sink, rump }`: the body tips
+  up by `pitch` round the hips and drops until the rump touches the ground; the head stays level and
+  looks up proud; `beg` lifts the front feet (not used: it looked like a paw). The everyday `sit`
+  (watchers, sulking, the tummy rub) is unchanged and smaller.
+- `roll` with `spec.roll = { ang, wide, head, side }`: rolled over onto its back round the long axis
+  (away from the camera, so the pale belly faces the child), lifted so it rests on its back, legs
+  pedalling in the air, the head turned back by `head` so the face stays nearly upright.
+- `bow` uses existing channels (`bodyPitch` = −`spec.bow` (0.55), `tailLift`, `lookPitch`): chest
+  down, tail up high, eyes on the child.
+
+`spec.tricks` names a species' two body tricks (default `['paw', 'sit']`); spin and speak are for
+everyone. `trickFor(spec, kind)` turns a trick it does not do into the one it does instead (a paw
+for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the impossible.
+
+| species | its first trick (chest tap) | sit | why |
+|---|---|---|---|
+| T. rex | **bow** (instead of a paw) | sits up like a teddy, body upright (pitch 1.0), tail flat behind, tiny arms up | its arms are too short to see; a hind foot lifted forward disappears under the belly in the close-up (tried at 45–100°). A bow is the opposite silhouette of the sit (tail up, head down vs. head up, tail down). Rolling over was clearer still but looked like a dead T. rex with its toothy head upside down |
+| Triceratops | **paw**: stands up on its hind legs, one front foot straight up beside the frill (`ang 160, out 0.7, rear 0.6, tuck 1`) | a dog's sit: rump down, front legs straight, chest up (0.95) | on four legs a raised front foot hides behind the frill (tried 95–150°, out 0.25–1.2) |
+| Stegosaurus | **paw**: stands up tall, one front foot up (`rear 0.85`) | dog's sit (1.0) | short front legs: same as the Triceratops |
+| Brachiosaurus | **paw** on four legs: the near front leg high up and out (`ang 150, out 0.6`) | rump down, neck straight up (0.75) | its column legs are big enough without rearing; rearing a long neck leaves the picture |
+| Ankylosaurus | **roll over** (instead of a paw) | sits up like a bear, belly out (0.95) | legs far too short for a paw to show, and standing up looked like its sit; on its back with four stubby legs pedalling is unmistakable and very funny |
+| Parasaurolophus | **paw**: stands up on its hind legs (as it does to run), one arm up by the crest | sits on its haunches (0.95), tail along the ground | |
+| Velociraptor | **paw**: the feathered arm held out wide, like a wing to shake (`arm [2.0, −0.3, 1.6], rear 0.5`) | sits upright (1.0) | raised straight up the arm vanished behind the neck; out to the side the blue-tipped feathers show. A bow (tail fan up) was clearer still: an option for the owner |
+| Spinosaurus | **paw**: a big clawed hand up beside the head (`arm [2.8, 0.4, 1.2], rear 0.45`) | sits upright (0.9), sail high | arms long enough; a hind foot hid under the belly |
+
+The close-up steps back for every trick but spin (`Visit._wide`) and accounts for how much taller
+the pose is (`sitUp.tall`, `pawPose.tall`, estimated from the solved pose); at the peak it frames
+again on the pose itself (a sitting Ankylosaurus is twice as tall: its head left the top of a phone
+held sideways). Sheets: `dev/lab.html?grid=1&trick=sit&t=2.2&rot=30&pitch=15` (and `&stage=0`).
+
 ## Adding a species
 
 1. Copy the closest species in `species.js`, change the spine stations, head, limbs, extras
@@ -159,6 +213,8 @@ hops and thought bubbles carry it.
    Give it its own colour (table above) and one exaggerated signature feature.
 2. Check adult and baby in the lab, all poses (grid and game camera); run `check-geometry.mjs`.
 3. Add its name and three true, friendly facts to `i18n.js` (EN and NL).
+   Give it `spec.paw` / `spec.sit` (or another first trick in `spec.tricks`) and look at the
+   tricks in the real close-up (see "Tricks" above): the full smoke test checks they are big.
 4. Nothing else is needed: eggs, album, thumbnails and outfits pick it up automatically.
    Hats fit through `head.hatT` (where on the skull the hat sits) if the default looks off.
 

@@ -13,7 +13,7 @@
 //
 // Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
 //         place (item = its favourite decoration, which has been tidied away)   teeth (after a meal: a toothbrush)
-//         trick (item = 'paw' | 'sit' | 'spin')   wash (it is muddy: the sponge)
+//         trick (item = 'paw' | 'sit' | 'spin' | 'speak' | 'bow' | 'roll': one this species does, dino/tricks.js)   wash (it is muddy: the sponge)
 // Who fulfils them:
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
@@ -26,6 +26,7 @@
 //   wash    Visit (the sponge in the close-up scrubs the last patch of mud off: dino/mud.js)
 import { t, dinoText } from '../engine/i18n.js';
 import { favouriteOf } from './favourites.js';
+import { tricksOf, trickFor } from './tricks.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -187,7 +188,7 @@ export class Wishes {
     if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
     if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
-    if (kind === 'trick') item ??= pick(['paw', 'sit', 'spin', 'speak']);
+    if (kind === 'trick') item = item ? trickFor(actor.spec, item) : pick(tricksOf(actor.spec)); // (its own tricks: a T. rex bows, an Ankylosaurus rolls over, #83)
     if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
     const icon = kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : G.icon(item); // (a hungry one always shows its food: the empty bowl was too hard, owner #81)
     const N = actor.data.needs;

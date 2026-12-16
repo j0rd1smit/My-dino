@@ -199,7 +199,7 @@ await until('!game.visit.food && !game.visit.later', 10000); // (the bite ends, 
 check('…and done right after the last bite (the bite was not cut off)', await state('!!game.visit.brush && game.actors[0].data.needs.food > 0.5'));
 await state('(game.visit._dropBrush(false), game.hud.openPocket("play"), game.hud._use("catch"), 1)');
 check('…a trick picture while the catch ball is in the air', await state('game.visit._ballBusy() && (game.hud._use("paw"), game.visit.later?.fn === "trick" && !game.visit.trickNow)'));
-await until('game.visit.trickNow?.kind === "paw"', 10000);
+await until('game.visit.trickNow?.kind === game.visit.plays().filter((k) => k !== "catch" && k !== "brush")[0]', 10000); // (the paw, or what this species does instead: #83)
 check('…is done once the ball is back in the hand', await state('!game.visit.ball && game.visit.later === null'));
 await until('!game.visit.trickNow', 20000);
 // catch (#45): the play row has the ball; it goes to the snout and comes back, counted; any touch throws it again
@@ -263,7 +263,7 @@ await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubb
 check('…rubbing with the brush: foam, a sparkling grin, and the wish is done', await state('!game.visit.brush && game.visit.grinT > 0 && game.wishes.done === window.__wd + 1'));
 // tricks (#46): the pictures always work; a trick wish is done by its picture; a loop or a stroke down does them too
 await state('(() => { const a = game.actors[0]; game.wishes.start(a, "trick", "sit"); window.__wd = game.wishes.done; game.hud.refreshTray?.(); return 1; })()');
-check('tricks: the play pocket opens by itself, it has paw, sit, spin and speak, and the wished one beckons', await state('["paw", "sit", "spin", "speak"].every((k) => game.hud.tray.querySelector(`.item.play[data-id=${k}]`)) && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
+check('tricks: the play pocket opens by itself, it has its own tricks (paw or bow or roll, sit, spin and speak), and the wished one beckons', await state('(() => { const k = game.visit.plays().filter((x) => x !== "catch" && x !== "brush"); return k.length === 4 && k.slice(1).join() === "sit,spin,speak" && ["paw", "bow", "roll"].includes(k[0]) && k.every((x) => game.hud.tray.querySelector(`.item.play[data-id=${x}]`)); })() && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
 await state('(game.hud._use("paw"), 1)');
 await state('(game.hud._use("sit"), 1)');
 check('…another picture during a trick switches to it', await state('game.visit.trickNow?.kind === "sit"'));
@@ -284,7 +284,43 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   await until('!game.visit.trickNow', 20000);
   check('…it calls out loudly, sound waves roll out of its mouth, and the wish is done', await state('window.__calls >= 3 && game.wishes.done === window.__wd + 1'), `(${await state('window.__calls + " waves"')})`);
   await state('(game.fx.calls = window.__c0, 1)');
-  check('…a trick takes its time (paw 3.2 s of game time)', await state('new Promise((ok) => { game.visit.trick("paw"); const t0 = game.time; const i = setInterval(() => { if (!game.visit.trickNow) { clearInterval(i); ok(game.time - t0 > 2.9); } }, 50); setTimeout(() => { clearInterval(i); ok(false); }, 30000); })'));
+  check('…a trick takes its time (paw 4.4 s of game time, held long enough to be seen: #83)', await state('new Promise((ok) => { game.visit.trick("paw"); const t0 = game.time; const i = setInterval(() => { if (!game.visit.trickNow) { clearInterval(i); ok(game.time - t0 > 4); } }, 50); setTimeout(() => { clearInterval(i); ok(false); }, 30000); })'));
+  // #83: the tricks are big, every species its own. Measured on a model of every species (baby and grown-up) at the
+  // trick's peak: the paw goes up more than a leg's length, sitting drops the hips and tips the body up with the head
+  // held high; the T. rex bows (tail up, head down), the Ankylosaurus rolls onto its back
+  const big = await state(`(async () => {
+    const { DinoModel } = await import('./src/dino/model.js'), { SPECIES_IDS, SPECIES } = await import('./src/dino/species.js'), { tricksOf } = await import('./src/dino/tricks.js');
+    const bad = [], V = game.camera.position.constructor;
+    for (const id of SPECIES_IDS) for (const st of [0, 2]) {
+      const m = new DinoModel(id, { seed: 3 }, st), w = (b) => b.getWorldPosition(new V());
+      const settle = (set) => { for (const k in m.pose) m.pose[k] = 0; set(m.pose); for (let i = 0; i < 150; i++) m.update(1 / 60); m.group.updateMatrixWorld(true); };
+      settle(() => {});
+      const W = m.pawPose, L = m.legs.find((l) => l.kind === (W.leg === 'arm' ? 'fore' : W.leg) && l.side === W.side), len = L.L.reduce((x, y) => x + y, 0) * m.scale;
+      const r = { foot: w(L.footBone).y, hip: w(m.B.hips).y, head: w(m.B.head).y, tail: w(m.tail[m.tail.length - 1]).y, ch: w(m.B.chest), hp: w(m.B.hips) };
+      const tilt = (c, h) => Math.atan2(c.y - h.y, Math.hypot(c.x - h.x, c.z - h.z));
+      const kinds = tricksOf(SPECIES[id]), n = id + st;
+      if (kinds.includes('paw')) { settle((P) => { P.paw = 1; }); const up = (w(L.footBone).y - r.foot) / len; if (up < 1) bad.push(n + ' paw up ' + up.toFixed(2)); }
+      settle((P) => { P.sitUp = 1; });
+      const drop = (r.hip - w(m.B.hips).y) / r.hip, tip = tilt(w(m.B.chest), w(m.B.hips)) - tilt(r.ch, r.hp), head = w(m.B.head).y / r.head;
+      if (drop < 0.4 || tip < 0.6 || head < 0.75) bad.push(n + ' sit ' + [drop, tip, head].map((x) => x.toFixed(2)));
+      if (kinds.includes('roll')) { settle((P) => { P.roll = 1; }); const up = new V(0, 1, 0).applyQuaternion(m.inner.getWorldQuaternion(m.inner.quaternion.clone())).y; if (up > -0.5) bad.push(n + ' roll ' + up.toFixed(2)); }
+      if (kinds.includes('bow')) { settle((P) => { P.bodyPitch = -(SPECIES[id].bow ?? 0.55); P.tailLift = 1; }); const tail = (w(m.tail[m.tail.length - 1]).y - r.tail) / r.hip, hd = (r.head - w(m.B.head).y) / r.hip; if (tail < 0.4 || hd < 0.3) bad.push(n + ' bow ' + [tail, hd].map((x) => x.toFixed(2))); }
+      if (kinds.includes('paw') === (kinds.includes('bow') || kinds.includes('roll'))) bad.push(n + ' has ' + kinds);
+      m.dispose();
+    }
+    return bad.join('; ');
+  })()`);
+  check('…the tricks are big (#83): a paw goes up more than a leg\'s length, a sit drops the hips and tips the body up, head high; the T. rex bows, the Ankylosaurus rolls over', big === '', `(${big})`);
+  // a species that does another trick: its wish, its picture and the chest tap are that trick, never a paw it cannot give
+  await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); window.__spec = a.spec; a.spec = { ...a.spec, tricks: ["roll", "sit"] }; game.wishes.start(a, "trick", "paw"); window.__wd = game.wishes.done; game.hud.openPocket("play"); return 1; })()');
+  check('…a species that rolls over instead: a wish for a paw becomes its own trick, its picture is in the bubble, the play pocket has it (no paw) and it beckons',
+    await state('(() => { const a = game.actors[0], w = game.wishes.of(a); return w?.item === "roll" && w.icon === game.icon("roll") && !game.hud.tray.querySelector(".item.play[data-id=paw]") && !!game.hud.tray.querySelector(".item.play.want[data-id=roll]"); })()'),
+    `(${await state('JSON.stringify({ w: game.wishes.of(game.actors[0])?.item, row: [...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ") })')})`);
+  await state('(game.visit.tap(1), 1)');
+  await until('game.visit.trickNow?.kind === "roll"', 10000);
+  await until('!game.visit.trickNow', 20000);
+  check('…a tap on its chest rolls it over, and that is the wish done', await state('game.wishes.done === window.__wd + 1'));
+  await state('(game.actors[0].spec = window.__spec, 1)');
 }
 await state('game.hud.closeTray()');
 await state('game.hud.closeTray()');

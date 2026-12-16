@@ -709,12 +709,21 @@ that is left when the child stops: it licks it off. The brush unused for 14 s go
 2.5 s in the hand without brushing: the rubbing hand points at the dinosaur (3 times, tip
 `brush`). Food, a remedy or the ball put the brush away.
 
-**Tricks (#46, speak #71).** `TRICKS = ['paw', 'sit', 'spin', 'speak']` (visit.js) are pictures in the play row
-(drawn symbols in `icons.symbol`) → `Visit.trick(kind)`: `trickNow` {kind, t, dur}. Another
-picture during a trick switches to it at once (a picture always works); the same one is
-ignored. Paw: pose control `paw` (model.js, `RATE.paw`) lifts the right fore foot up and
-towards the camera on four-legged ones, raises the right arm on two-legged ones; a tap during
-it is the high five (pop, stars). Sit: the `sit` pose plus a proud look. Spin: the `spin`
+**Tricks (#46, speak #71, big and per species #83).** `TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow']`
+(dino/tricks.js, re-exported by visit.js) are pictures in the play row (drawn symbols in `icons.symbol`); a
+species shows its own: `tricksOf(spec)` = `spec.tricks` (default paw, sit; the T. rex bows, the
+Ankylosaurus rolls over) + spin + speak, and `trickFor(spec, kind)` maps one it does not do to the one in
+its place (`Visit.trick`, `Wishes.start`). → `Visit.trick(kind)`: `trickNow` {kind, t, dur, five, peak}.
+Another picture during a trick switches to it at once (a picture always works); the same one is
+ignored. Paw, sit, roll and bow are timelines in `trickPose(P, kind, t)` (dino/tricks.js; pure, the lab
+plays them too: `?trick=sit&t=2`): a start (a bounce or a hop), a held peak (`TRICK_TIME` 4.4–4.6 s;
+at `TRICK_PEAK` a ring of sparkles and a soft pop, and the camera frames again on the pose), and a
+finish with a hop (`a.hopY`). The poses are model channels solved per species at build time
+(`_solveTricks`: `paw` ← `spec.paw`, `sitUp` ← `spec.sit`, `roll` ← `spec.roll`; bow uses `bodyPitch`
+and `tailLift`), see dino-builder.md "Tricks". A tap during the paw is the high five (pop, stars at the
+paw, `_pawAt`; the paw comes down a little and the trick ends a second later). For every trick but spin
+the close-up steps back (`Visit._wide`, `frame()` → `_closeUp(…, tall)`) by how much taller the pose
+makes it (`model.sitUp.tall`, `model.pawPose.tall`). Spin: the `spin`
 emote, then dizzy sparkles. Speak (#71; the picture: a wide-open mouth with three sound waves):
 half a second's breath (head a little down, chest in), then the call – head up, mouth wide, tail
 up – in its own voice (`audio.voice(…, 'call')`: a short "ah" and a long, loud call with a wobble,
@@ -726,15 +735,15 @@ back (`frame()`, as for catch) and a grown-up lifts its head less and opens its 
 review saw a grown-up T. rex's head leave the picture, open jaws fill its top third and the
 waves cut off in a corner. At the end: stars, a cheer, `wishes.did(a, 'trick', kind)` or the
 free-play clock (`reward('trick', 1, 60)`), watchers cheer. The word ("Sit!" / "Zit!") is
-spoken the first 9 times (tip `trick`). Gestures (`Game._trickGesture`, on pointer up in
-visit mode, from `P.path`): a tap on the chest (part 1) is a paw; a loop anywhere (path resampled
+spoken the first 9 times (tip `trick`; "Take a bow!", "Roll over!" for the new ones). Gestures (`Game._trickGesture`, on pointer up in
+visit mode, from `P.path`): a tap on the chest (part 1) is its first trick (a paw, or its bow / roll); a loop anywhere (path resampled
 every 2.5 % of the screen height, turning > 5 rad, path > 0.3 H, box > 0.1 H both ways, no time
 limit) is a spin; a stroke starting on the dinosaur, mostly straight down (> 0.18 H, within
 1.2 s of wall-clock time) is a sit. Speak has no gesture (lead's decision on the review of #71:
 a stroke up from the chest to the head is natural petting, and it gave a loud call); it comes
 from its picture and a trick wish only. A loop that starts on the dinosaur is not a spin: the
 review found that stroking it in circles of 0.11 H already spun it, so stroking in circles is
-petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = the trick) starts with
+petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = one of its own tricks, so the bubble shows the picture of what this species does) starts with
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
 

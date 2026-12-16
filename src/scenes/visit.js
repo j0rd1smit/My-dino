@@ -8,13 +8,12 @@ import * as THREE from '../three.js';
 import { makeItemMesh, FOODS, BALL_R } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
 import { t } from '../engine/i18n.js';
+import { TRICKS, TRICK_TIME, TRICK_PEAK, tricksOf, trickFor, trickPose } from '../dino/tricks.js';
 
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
 const HEAD = ['nuzzle', 'giggle', 'achoo', 'roar', 'wave'];
-/** Tricks on a picture in the play row (#46; speak: #71). */
-export const TRICKS = ['paw', 'sit', 'spin', 'speak'];
-const TRICK_TIME = { paw: 3.2, sit: 2.6, spin: 2.4, speak: 3 };
+export { TRICKS }; // (tricks on a picture in the play row: #46, speak #71; per species and big since #83, dino/tricks.js)
 const BODY = ['giggle', 'hop', 'spin', 'cheer'];
 /** Spots the sponge soaps on a clean dinosaur before it shakes itself and the sponge goes back (#72 review). */
 const SOAPS = 4;
@@ -33,7 +32,7 @@ export class Visit {
     this.brush = null; // brushing teeth (#44): { mesh, foam, rubT, burst, idle, said, t }
     this.foam = null; // the foam round the mouth (a few white blobs)
     this.grinT = 0; // the sparkling grin after brushing
-    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin', t, dur, five }
+    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin' | 'speak' | 'roll', t, dur, five, peak }
     this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
     this.later = null; // a picture given during a short animation, done right after it (#77): { fn, arg, t }
   }
@@ -60,7 +59,13 @@ export class Visit {
   }
 
   /** Point the camera (also after the screen turned). Catch is a wider shot: the ball is the park's ball (#63). */
-  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball || this.trickNow?.kind === 'speak' ? 1.15 : 0.86, 0.2); } // (a step back for the ball, and for a call: the head goes up)
+  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball || this._wide() ? 1.15 : 0.86, 0.2, this._tall()); } // (a step back for the ball, for a call (the head goes up) and for a big trick (#83))
+
+  /** How much taller than standing the trick makes it (sitting up, a paw held high): the picture makes room (#83). */
+  _tall() { const k = this.trickNow?.kind, m = this.actor.model; return k === 'sit' ? m.sitUp.tall : k === 'paw' ? m.pawPose.tall : 1; }
+
+  /** A trick that needs room in the picture: the call (the head goes up), and the body tricks (a paw up high, sitting up, rolling over). */
+  _wide() { const k = this.trickNow?.kind; return !!k && k !== 'spin'; }
 
   _release(a) {
     a.frozen = false; a.poseHook = null; a.lookTime = 1;
@@ -92,10 +97,10 @@ export class Visit {
     if (this.brush) { this.brush.burst = 0.7; return; } // a tap with the brush: a quick scrub
     const tr = this.trickNow;
     if (tr) { // a tap during a paw is the high five; during another trick it waits
-      if (tr.kind === 'paw' && !tr.five && tr.t > 0.5) { tr.five = true; G.audio.sfx('pop'); G.fx.stars(a.centre(), 5); tr.t = Math.max(tr.t, tr.dur - 0.9); }
+      if (tr.kind === 'paw' && !tr.five && tr.t > 0.5) { tr.five = true; G.audio.sfx('pop'); G.fx.stars(this._pawAt(_v), 5); tr.t = Math.max(tr.t, tr.dur - 1.1); }
       return;
     }
-    if (part === 1 && !a.data.ouch) { if (!this._busy()) this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw (a tap is not remembered: only a picture is, #77)
+    if (part === 1 && !a.data.ouch) { if (!this._busy()) this.trick(tricksOf(a.spec)[0]); return; } // a tap on the chest, near the front feet: a paw, or the trick it does instead (a tap is not remembered: only a picture is, #77)
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -217,7 +222,7 @@ export class Visit {
     const G = this.game, out = [];
     if (G.opened('toys') && G.toysOwned.includes('ball')) out.push('catch');
     out.push('brush'); // (came with the close-up)
-    out.push(...TRICKS); // tricks on a picture: they always work (#46)
+    out.push(...tricksOf(this.actor?.spec)); // tricks on a picture: they always work (#46); each species its own (#83)
     return out;
   }
 
@@ -226,6 +231,7 @@ export class Visit {
   trick(kind) {
     const a = this.actor, G = this.game;
     if (!a || !TRICKS.includes(kind) || a.data.ouch) return false;
+    kind = trickFor(a.spec, kind); // (one it does not do: the one it does in its place, #83)
     if (this._busy()) return this._wait('trick', kind); // (the ball in the air, a bite, a remedy: right after it, #77)
     if (this.trickNow?.kind === kind) return false; // (already doing it)
     const was = this.trickNow?.kind;
@@ -236,9 +242,9 @@ export class Visit {
     this.trickNow = { kind, t: 0, dur: TRICK_TIME[kind], five: false };
     // the word goes with it, the first times ("Sit!" / "Zit!")
     if ((G.save.tips.trick ?? 0) < 9) { G._tip('trick'); G.speech.say(t('trick_' + kind)); }
-    if (kind === 'speak' || was === 'speak') this.frame(); // (the camera eases back a little: the head and its sound waves stay in the picture)
+    if (kind !== 'spin' || (was && was !== 'spin')) this.frame(); // (the camera eases back a little: the head and its sound waves, a paw up high, a dinosaur sitting up stay in the picture)
     if (kind === 'spin') a.play('spin', true);
-    else if (kind !== 'speak') a.say(kind === 'sit' ? 'purr' : 'chirp'); // (speak: a breath first, then its call: _trickStep)
+    else if (kind !== 'speak') a.say(kind === 'sit' ? 'purr' : kind === 'roll' ? 'giggle' : 'chirp'); // (speak: a breath first, then its call: _trickStep)
     return true;
   }
 
@@ -247,6 +253,12 @@ export class Visit {
     if (!tr) return;
     tr.t += dt;
     if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
+    if (!tr.peak && TRICK_PEAK[tr.kind] && tr.t > TRICK_PEAK[tr.kind]) { // the pose is there: a ring of sparkles ("look, it did it!", #83)
+      tr.peak = true;
+      G.fx.sparkle(tr.kind === 'paw' ? this._pawAt(_v) : a.centre(), 10, 0.3 + 0.2 * a.model.scale);
+      G.audio.sfx('pop', { gain: 0.35 });
+      if (G.mode === 'visit') this.frame(); // (framed again on the pose itself: a sitting Ankylosaurus is twice as tall, its head went off the top of a phone held sideways)
+    }
     if (tr.kind === 'speak') { // a breath, then a big proud call in its own voice, sound waves rolling out of its mouth (#71)
       if (!tr.called && tr.t > SPEAK_AT) { tr.called = true; G.audio.voice(a.spec.voice, a.stage, 'call', 0, a.data.seed); } // (no screen shake: loud is enough – review)
       tr.waveT = (tr.waveT ?? 0) - dt;
@@ -258,12 +270,18 @@ export class Visit {
     }
     if (tr.t < tr.dur) return;
     this.trickNow = null;
-    if (tr.kind === 'speak' && this.game.mode === 'visit') this.frame(); // (and close again)
+    if (tr.kind !== 'spin' && this.game.mode === 'visit') this.frame(); // (and close again)
     G.fx.stars(a.centre(), 3);
     a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.1);
     if (!G.wishes.did(a, 'trick', tr.kind)) a.reward('trick', 1, 60); // a wish for this trick: its star; else the free-play star clock
     for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote && Math.random() < 0.6) G.after(0.2 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); });
+  }
+
+  /** Where the paw is (the foot or hand it gives), in the world. */
+  _pawAt(out) {
+    const m = this.actor.model, P = m.pawPose, L = m.legs.find((l) => l.kind === (P.leg === 'arm' ? 'fore' : P.leg) && l.side === P.side);
+    return L ? L.footBone.getWorldPosition(out) : this.actor.centre(out);
   }
 
   /** Catch (#45): the ball goes from the hand to the snout, which bumps it back in a slow, high arc. */
@@ -687,8 +705,11 @@ export class Visit {
     const tr = this.trickNow;
     if (tr) {
       const on = Math.min(1, tr.t * 3, (tr.dur - tr.t) * 2.5);
-      if (tr.kind === 'paw') { P.paw = tr.five ? on * 0.8 : on; P.lookPitch -= 0.08 * on; P.jaw = 0.25; P.tailWag = 1; P.lidL = 0.4; } // "high five?"
-      else if (tr.kind === 'sit') { P.sit = on; P.lookPitch -= 0.2 * on; P.lidL = 0.5 * on; P.tailWag = 1; } // sits up, proud
+      if (tr.kind === 'paw' || tr.kind === 'sit' || tr.kind === 'roll' || tr.kind === 'bow') { // give a paw ("high five?"), sit up proud, roll over, bow: per species, dino/tricks.js (#83)
+        const look = P.lookPitch, hop = trickPose(P, tr.kind, tr.t, { five: tr.five, dur: tr.dur, bow: a.spec.bow });
+        P.lookPitch += look;
+        a.hopY = Math.max(a.hopY, hop * a.hopHeight);
+      }
       else if (tr.kind === 'speak') { // a breath in (head down a little, chest out), the call (head up, mouth wide), then proud
         const breath = Math.min(1, tr.t / SPEAK_AT), call = tr.t > SPEAK_AT ? Math.min(1, (tr.t - SPEAK_AT) * 6, (SPEAK_AT + 1.45 - tr.t) * 4) : 0, proud = tr.t > SPEAK_AT + 1.2 ? on : 0;
         if (call > 0) { P.lookPitch -= (a.stage === 2 ? 0.12 : 0.2) * call; P.bodyPitch = 0.06 * call; P.jaw = (a.stage === 2 ? 0.6 : 0.9) * call; P.tailLift = call; P.lidU = 0.25 * call; P.armWave = 0.5 * call; P.shake = 0.03 * call; }

@@ -1303,8 +1303,8 @@ export class Game {
 
 
   /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
-  _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28) {
-    const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
+  _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28, tall = 1) {
+    const s = a.model.scale, h = a.model.dims.height * s * tall, L = a.model.dims.length * s; // (tall: a trick makes it taller than it stands, #83)
     // (the park's own lens and the screen's shape: the camera itself may still be easing back from the binoculars)
     const W = this.world, aspect = W.view ? W.view.width / W.view.height : this.camera.aspect;
     const vf = Math.tan((W.baseFov * Math.PI) / 360), hf = vf * aspect;
@@ -1316,7 +1316,7 @@ export class Game {
     const look = new V3(a.pos.x, h - h * (1 - lookK) * (d / fit(h)), a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
     this._closeUpBand(a, h, pos, look, aspect);
-    this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK); }); // (a turned screen frames it again)
+    this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK, tall); }); // (a turned screen frames it again)
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
     // nobody may stroll through the picture: the strip between the camera and its star is kept free
     this.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
