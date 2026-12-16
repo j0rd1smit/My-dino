@@ -420,9 +420,9 @@ export class World {
     this.farMat.color.setScalar(lerp(1, 0.32, n));
   }
 
-  /** Viewport changed (or the bottom controls grew/shrank). */
-  resize(width, height, bottomInset = 0) {
-    this.view = { width, height, inset: bottomInset };
+  /** Viewport changed (or the buttons along the bottom, or the rail of tiles on the right edge, grew/shrank). */
+  resize(width, height, bottomInset = 0, rightInset = 0) {
+    this.view = { width, height, inset: bottomInset, right: rightInset };
     this._layout();
   }
 
@@ -470,8 +470,8 @@ export class World {
   }
 
   /** Pick play-area size and camera distance for the current viewport and herd. */
-  _layout() {
-    const { width, height, inset } = this.view;
+  _layout(slide = false) {
+    const { width, height, inset, right = 0 } = this.view;
     const aspect = width / height;
     // (measured with a camera of its own: the real one may be looking through the binoculars, or easing)
     const cam = (this._cam ??= new THREE.PerspectiveCamera());
@@ -503,10 +503,17 @@ export class World {
       [0, tall, -rz], [-rx * 0.7, tall, -rz * 0.7], [rx * 0.7, tall, -rz * 0.7],
     ].map((p) => new V3(...p));
     const lowY = -1 + (2 * (inset + 8)) / height;
-    const v = new V3(), v2 = new V3();
+    // The rail of tiles stands on the right edge (#92). Where the park, framed as always, would reach under
+    // it (a tablet, a laptop: there the width decides), it is framed again in the band left of the rail
+    // (`slide`): the camera slides right (it does not turn), so the park's middle lands in the band's
+    // middle (NDC `mid`), and everything that had to fit the screen's width fits the band's (half-width
+    // `half`). On a phone held sideways the height decides and the park never reached the rail: as before.
+    const sh = slide ? THREE.MathUtils.clamp(right / width, 0, 0.3) : 0, mid = -sh, half = 1 - sh;
+    const v = new V3(), v2 = new V3(), aim = new V3();
     const place = (d, look) => {
-      cam.position.set(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
-      cam.lookAt(look);
+      const s = sh * Math.tan((F.fov * Math.PI) / 360) * aspect * d;
+      cam.position.set(look.x + s, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
+      cam.lookAt(aim.set(look.x + s, look.y, look.z));
       cam.updateMatrixWorld();
     };
     // the biggest dinosaur, standing in the middle of the park, takes no more of the picture than the screen allows (#70)
@@ -519,9 +526,9 @@ export class World {
       v.set(0, 0, 0).project(cam); v2.set(0, bigH, 0).project(cam);
       if (v2.y - v.y > F.bigH * band) return false;
       v.set(-bigL / 2, 0, 0).project(cam); v2.set(bigL / 2, 0, 0).project(cam);
-      return (v2.x - v.x) / 2 <= F.bigL;
+      return (v2.x - v.x) / 2 <= F.bigL * half;
     };
-    const fits = (pts) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= 0.98 && v.y <= 0.95 && v.y >= lowY; }) && modest();
+    const fits = (pts) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x - mid) <= 0.98 * half && v.y <= 0.95 && v.y >= lowY; }) && modest();
     // the nearest camera that shows all of it
     const nearest = (pts, look) => {
       let lo = 2, hi = 90;
@@ -557,7 +564,7 @@ export class World {
     // park takes it, with a margin so that a dinosaur at the edge is still whole, and never
     // further than the scenery leaves free (trees stand beyond 9.4 m across, 6 m deep).
     place(d, look);
-    const roomy = (pts, side) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x) <= side && v.y <= 0.95 && v.y >= lowY; });
+    const roomy = (pts, side) => pts.every((p) => { v.copy(p).project(cam); return Math.abs(v.x - mid) <= side * half && v.y <= 0.95 && v.y >= lowY; });
     const capX = Math.max(this.bounds.rx, F.capX ?? Math.min(8.2, maxRx * 1.15)), capZ = Math.max(this.bounds.rz, F.capZ ?? Math.min(5.4, maxRz * 1.15));
     for (let grew = true; grew;) {
       grew = false;
@@ -566,10 +573,14 @@ export class World {
       if (rz > this.bounds.rz && roomy(ptsFor(this.bounds.rx, rz), 0.98)) { this.bounds.rz = rz; grew = true; }
     }
     place(d, look);
+    if (!slide && right > 0) { // (does its right end reach under the rail?)
+      const xr = 1 - (2 * right) / width;
+      for (let i = -6; i <= 6; i++) { const a = (i / 12) * Math.PI; v.set(Math.cos(a) * this.bounds.rx, 0, Math.sin(a) * this.bounds.rz).project(cam); if (v.x > xr) { this._layout(true); return; } }
+    }
     this.camBase.copy(cam.position);
-    this.camLook.copy(look);
+    this.camLook.copy(aim);
     // first layout snaps; later changes (tray opening, rotation, new babies) ease in via update()
-    if (!this.laidOut) { this.laidOut = true; this.camPos.copy(this.camBase); this.camLookCur.copy(look); }
+    if (!this.laidOut) { this.laidOut = true; this.camPos.copy(this.camBase); this.camLookCur.copy(aim); }
     this._clampPan();
   }
 

@@ -6,7 +6,7 @@ Static site, no build step, plain ES modules. The repo root is what GitHub Pages
 index.html            page shell: canvas, HUD root, start screen (its search / share tags: tools/make-meta.mjs)
 about/                the page for parents that search engines can read: index.html (English), nl/index.html (Dutch), three screenshots
 sitemap.xml           the pages a search engine should know (written by tools/make-meta.mjs)
-css/style.css         all styles (HUD, ledge and pockets, album, grown-ups panel, start screen)
+css/style.css         all styles (HUD: door, rail and pockets on the edges, album, grown-ups panel, start screen)
 manifest.webmanifest  PWA manifest        sw.js   offline cache (stale-while-revalidate)
 assets/               app icons (icon.svg hand-written, PNGs rendered by tools/make-icons.mjs), share.jpg (link preview)
 vendor/               three.min.js (r187, bundled with esbuild), qrcode.mjs (QR generator)
@@ -49,7 +49,7 @@ src/
     mic.js            microphone loudness → "call" event
   ui/
     icons.js          Icons: thumbnails rendered from the real 3-D models + inline SVG symbols
-    hud.js            Hud: door, ledge and pockets (#52), the can, star meter, name banner, album, grown-ups panel
+    hud.js            Hud: door, rail of tiles and pockets on the edges (#52, #92), the can, star meter, name banner, album, grown-ups panel
 dev/lab.html          dinosaur viewer for shape/animation work      dev/icon.html  icon source
 tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, make-meta.mjs, check-geometry.mjs
 ```
@@ -485,35 +485,57 @@ smaller visible side) on every resize, including `visualViewport` resizes when a
 address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not write plain
 `vmin` / `vh` in the stylesheet.
 
-## The HUD's bottom: door, ledge, pockets (#52, `src/ui/hud.js`)
+## The HUD's edges: door, rail, pockets, faces (#52, #92, `src/ui/hud.js`)
 
-One unit `--u` (on `#hud`) sizes every tile: `min(clamp(F, 11.5 vmin, 100px), (width − pads) / 6.5)`,
-so the widest room (the close-up: door + four tiles) still fits a 390 px phone. The floor `F` is 56 px,
+Everything a child presses stands on the edges; the middle is the dinosaurs' (#92). `.bar` covers the
+screen (pointer-events off, only its buttons take touches) and places three things absolutely: the
+`door` (`round door cat visit`) in the bottom left corner, the `ledge` (`.tile cat <id>`, `data-room`
+`play` for food / toys / place, `visit` for eat / play / care / dress) as a vertical **rail** on the
+right edge (`flex-direction: column`), and the `moon` in the bottom right corner under the rail (in the
+close-up there is no moon and the rail stands in the corner). At night only the sun is left, big, in
+the bottom middle. Safe areas: every edge thing adds its `env(safe-area-inset-*)` (`--sl`, `--sr`,
+`--sb`, `--st`), so a notch on either side of a phone held sideways pushes the rail or the faces in.
+
+One unit `--u` (on `#hud`) sizes every tile: `min(clamp(F, 11.5 vmin, 100px), (height − top row − pads) / 5.4)`,
+so the close-up's rail of four still fits under the buttons along the top. The floor `F` is 56 px,
 down to 50 px on a short screen (`clamp(50px, 13 % of the height, 56px)`: a phone held sideways, #61, #70).
-A hidden `.uprobe` (as wide as `--u`, always laid out) lets `bottomInset` work out the ledge's height
-when the ledge is not drawn (night, a new game before its first tile): the last measured
-ledge-to-tile ratio × the tile size now, so a turn of the phone at night is right in the morning (#65). `.bar` is a
-three-column grid: `door` (`round door cat visit`), `ledge` (`.tile cat <id>`, `data-room`
-`play` for food / toys / place, `visit` for eat / play / care / dress) and `moon`. CSS shows only
-the tiles of the room (`#hud[data-mode="visit"]`), hides the moon in the close-up and at night
-everything but the sun. A tile that has not arrived is `hidden` but still drawn as an empty
-socket (`.ledge > .tile[hidden]` beats the global `[hidden]` rule by specificity); the park's
-ledge itself is hidden until its first tile arrives (`_ledge`). `hud.cats` maps ids to buttons:
-`visit` is the door, `sleep` the moon, `water` the can (in `.layer`, placed every frame beside
-`garden.spot(thirsty)` by `_placeCan`), `call` no longer exists (the save key stays for old saves).
+A hidden `.uprobe` (as wide as `--u`, always laid out) lets `bottomInset` and `rightInset` work out
+their size when the door / rail is not drawn (night, a new game before its first tile): the last
+measured ratio to the tile size × the tile size now, so a turn of the phone at night is right in the
+morning (#65). `bottomInset` is the door's (or the moon's) height + 24; `rightInset` is the rail's
+width from the right edge + 8. `Game.resize` hands both to `world.resize`, and `_watchView` re-lays out
+when either changes. The park never reaches under the rail: `World._layout()` frames it as always, and
+if the paddock's edge would land right of the rail it runs again as `_layout(true)`, framing the park
+in the band left of the rail (the camera slides right by `right / width` of the view at the aim
+distance, so the park's middle is the band's middle, and every "fits the width" test uses the band's
+half-width). Measured: a phone held sideways with grown-ups is unchanged (the height decides); with a
+young family (a wider park) its half-width goes from 5.5 to 4.9 m; a tablet or laptop (the width
+decides) keeps its park and the camera stands about 13 % further back.
+CSS shows only the tiles of the room (`#hud[data-mode="visit"]`). A tile that has not arrived is
+`hidden` but still drawn as an empty socket (`.ledge > .tile[hidden]` beats the global `[hidden]` rule
+by specificity); the park's ledge itself is hidden until its first tile arrives (`_ledge`). `hud.cats`
+maps ids to buttons: `visit` is the door, `sleep` the moon, `water` the can (in `.layer`, placed every
+frame beside `garden.spot(thirsty)` by `_placeCan`), `call` no longer exists (the save key stays for old saves).
+An open tile leans out of the rail towards its pocket (`.tile.on`: `translateX(-8px)`). The pointing
+hand shows a rail tile from the left (`pointAt(…, side)`, `.hand.side`; from above it would cover the
+tile over it): `_pointAtBtn` for arrivals and `pointAtCat`.
 
 `openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
 `_pocketItems(id)`: the wished-for thing first, then the newest (`save.unlocked` order), then
 the rest; at most `_pocketN()` (3–5) and a `#box` item that shows the next handful (`page`).
-`_placePocket` puts it above its tile with the tip (`--tip`) at the tile's middle, clamped to
-the screen. `foldPocket()` folds; `closeTray()` folds and leaves a close-up. Folded by: the
+`.pocket` is a grid two pictures wide; `_pocketN()` is how many rows fit under the top row (three
+on any screen so far: five pictures and the box). `_placePocket` puts it left of the rail, level with
+its tile (its middle at the tile's middle, but never above the buttons along the top and never off
+the bottom), with the tip (`--tip`, a distance from the pocket's top) pointing right at the tile.
+A food taken in the hand (`setHeld`) hovers just left of the open pocket (`_placeHeld`). `foldPocket()` folds; `closeTray()` folds and leaves a close-up. Folded by: the
 same tile, a mode change, and in the park also a touch on the park (`Game._down`, unless food is
 in the hand) and 25 s idle; in the close-up a pocket stays until the close-up ends (45 s idle
 ends it). A wish elsewhere only wiggles its tile (`Game.hint`), it never folds an open pocket.
 The can hides while a pocket is open (it would cover a picture). The door keeps its face
 (`doorActor`) until somebody needs the close-up more or he touches another one, and a tap opens
 exactly that one; in the close-up it shows the park (where it goes). In the close-up `enterVisit()` (from `Game.openVisit` and `_visitTo`) fills the faces
-and calls `autoPocket()`: care for an ouch / mud / teeth wish, play for a trick or ball wish,
+(`.faces`, a column down the left edge: `Hud.update` keeps its `top` under the star meter and its
+`max-height` above the door; more faces than fit wrap into a second column) and calls `autoPocket()`: care for an ouch / mud / teeth wish, play for a trick or ball wish,
 dress for a hat wish, eat for a food wish. `wishes.js` calls `hud.wishChanged(started)` when the
 close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocket.
 `Game.openDress()` = `openVisit(the hat-wisher)` + `openPocket('dress')`; `wear` acts on
@@ -656,18 +678,22 @@ visit). Its distance comes from the length and the height, but a height above 0.
 length (a long neck) does not count: the camera comes as close as for a body of that height
 and the look point rises so the head stays where it would have been on the screen (a
 Brachiosaurus fills 1.3 × more of a landscape screen; a portrait screen is fitted on the length,
-so nothing changes there). On a short screen the name and the faces along the top could
+so nothing changes there). **Sideways (#92):** the camera and its look point slide right together by
+`hud.closeUpShift()` of the picture's width (at most 0.14), so the dinosaur stands in the middle of
+what the faces on the left and the rail with an open pocket on the right leave: a little left of the
+screen's middle, its head never beside the pictures. A pocket counts as open whether it is or not, so
+nothing jumps when one opens. On a short screen the name along the top could
 cover the face of a tall one (a T. rex on a phone held sideways): `Game._closeUpBand()` projects
-the head bone with the park's lens and, only if it is above the bottom of the faces / name
+the head bone with the park's lens and, only if it is above the bottom of the name
 (`fx.topPx()`, or the banner), raises camera and look point together until it is below (the feet
 may go behind the buttons, as in any close-up, but stay on the screen) and steps back if that is
-not enough. `openVisit` and `_visitTo` frame once more after `hud.enterVisit()`, when the faces
-are there to measure. Tablets and laptops keep their framing (#65, #67). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
+not enough. `openVisit` and `_visitTo` frame once more after `hud.enterVisit()`. (Until #92 the
+faces were a row under the name and pushed the picture down too.) Tablets and laptops keep their framing (#65, #67). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
 `Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
 close-up through `Game._endCloseUp()`.
 
 **The audience (#43).** `Game.gatherAudience(star)` (after `_closeUp`, from `openVisit`,
-`_visitTo` – a face at the top or a tap on another dinosaur) gives every other awake dinosaur `watching = star` and a
+`_visitTo` – a face on the left edge or a tap on another dinosaur) gives every other awake dinosaur `watching = star` and a
 `watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
 close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
 the star (half its length: it faces the star) projects off the picture; otherwise the spot
@@ -681,8 +707,8 @@ may be no spot out of the picture inside the park: then they sit behind it (neve
 dinosaur can play (`Visit.plays()`: only what has arrived; a play wish for it beckons with
 `want`). Food or a remedy puts the ball away; a sore dinosaur gets only the doctor's things.
 
-**Catch (#45).** `Visit.toss()`: the ball flies from "the hand" (a spot just above the tray,
-to the right, at 0.6 × the camera–snout distance, so it is between the camera and the snout
+**Catch (#45).** `Visit.toss()`: the ball flies from "the hand" (`Visit._hand`: a spot just above
+the door's height, to the right of the middle but always left of the rail and an open pocket (#92), at 0.6 × the camera–snout distance, so it is between the camera and the snout
 for any size of dinosaur) to just above the snout (`toss`, 0.85 s, low arc), is bumped
 (`_bump`: a nod up in `_pose`, a boing, the voice counts "one!" … "ten!" from the `n1`–`n10`
 keys) and comes back in a slow high arc (`back`, 1.6 s) to the hand, where it bobs (`hand`).
@@ -695,7 +721,7 @@ the same (it used to be a third of the head in the close-up, shrunk near the cam
 to fit a small mouth when carried: the owner saw it change size). So that it never fills the
 screen, catch is a wider shot (`Visit.frame()`: tight 1.15 instead of 0.86 while the ball is out)
 and the hand holds it further away (`_ballHand`: where it is at most a fifth of the screen high,
-between 0.6 and 0.85 of the way to the snout); the hand is above an open pocket, so the ball in
+between 0.6 and 0.85 of the way to the snout); the hand is beside an open pocket, never on it, so the ball in
 it can be seen and flicked. A mouth too small for it (`mouthsBall`: 0.7 × head length < `BALL_R`,
 most babies) does not carry it: it noses it home, the ball rolling on the ground in front of its
 snout (`Ball.nose`, head down in the `carry` pose); a bigger one holds it in front of its open
@@ -781,7 +807,7 @@ at the head's distance, but at least 56 px and at most 22 % of the screen's shor
 0.72 m, 40 px … 13 %); up and to the right of the head, to the left (mirrored, so the tail still
 points at the head) when the head is near the right edge; when there is no room above the head (a
 Brachiosaurus, a close-up) it slides down beside the head. The top limit is the lowest of 5 % of the height, the close-up's
-faces and name (`fx.topPx`) and the rain clouds' band while it is down (`fx.cover`, #74). Out of the
+name (`fx.topPx`; the faces too until #92) and the rain clouds' band while it is down (`fx.cover`, #74). Out of the
 picture with its dinosaur.
 So whatever the camera does (a zoom, the close-up's move, a turned screen) the bubble stays with
 its head. (Before, a frozen dinosaur's bubble was pinned in the opposite upper corner at a third of

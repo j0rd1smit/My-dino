@@ -445,14 +445,17 @@ export class Visit {
     if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; if (this.game.mode === 'visit' && !this.actor.removed) this.frame(); }
   }
 
-  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout (k: how far along). */
+  /** Where the child's hand is: low in the picture, between the camera and the snout (k: how far along; x: across the screen, -1…1). */
   _hand(out, k = 0.6, x = 0.42) {
     const cam = this.game.camera;
     const d = cam.position.distanceTo(this._snout(_v3));
-    const H = window.innerHeight || 1, hud = this.game.hud;
-    // just above the tray, or above its open pocket: what is in the hand must be seen (and the ball flicked: #68)
-    const pr = hud.open ? hud.pocket?.getBoundingClientRect() : null, top = pr?.height ? Math.min(pr.top, H - (hud.bottomInset ?? 0)) : H - (hud.bottomInset ?? 0);
-    const y = Math.min(-0.2, 1 - (2 * (top - H * 0.13)) / H);
+    const W = window.innerWidth || 1, H = window.innerHeight || 1, hud = this.game.hud;
+    // just above the door and the moon: what is in the hand must be seen (and the ball flicked: #68). The tiles and
+    // their open pocket stand on the right edge (#92): the hand stays left of them, so nothing in it hides a picture.
+    const y = Math.min(-0.2, 1 - (2 * (H - (hud.bottomInset ?? 0) - H * 0.13)) / H);
+    const pr = hud.open ? hud.pocket?.getBoundingClientRect() : null, rr = hud.ledge?.getBoundingClientRect();
+    const edge = Math.min(pr?.width ? pr.left : W, rr?.width ? rr.left : W) - Math.min(W, H) * 0.12; // (about the ball's half-width, and a little air)
+    x = Math.min(x, (2 * edge) / W - 1);
     out.set(x, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
     return out.multiplyScalar(d * k).add(cam.position);
   }

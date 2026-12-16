@@ -861,3 +861,36 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - The trampoline walk step also starts a leg again when something else takes the dinosaur over
   (a walk is given up after 14 s and its `then` dropped, by design): it tests that nobody walks
   *through* the trampoline, not that a walk is never interrupted.
+
+## Moving the menus to the edges (#92, December 2026)
+
+- **Look where the free space is, on the device that is played.** On a phone held sideways the
+  close-up's dinosaur takes the middle third; a third on each side was empty lawn, and the two rows
+  (a pocket above the ledge, faces under the name) sat exactly on the dinosaur. Height is what a
+  sideways phone lacks and width is what it has: put controls where the width is.
+- **Prototype layouts behind a flag in the real game, then compare screenshots side by side.**
+  Three layouts (`?layout=a|b|c`, a few dozen lines of CSS and a branch in `_placePocket`) were
+  screenshotted at 844×390, 740×360 and 1180×820, park and close-up, pocket open and folded, and laid
+  out on one sheet per size. Half an hour, and the weak one (a drawer along the bottom: the pictures
+  ended up far from their tile) showed at a glance. Then the flag and the losers went.
+- **Moving the faces off the top made the close-up better by itself.** `_closeUpBand` had pushed every
+  tall dinosaur down under the faces on a short screen; without them only the name counts, and the
+  head can stand higher.
+- **A vertical rail would have covered the park on a tablet.** On a phone held sideways the park is
+  never as wide as the screen (its height decides), but on a tablet it is, and its right tip went
+  under the rail. The world now frames the park in the band left of the rail by sliding the camera
+  (not turning it): every "fits the width" test uses the band. Only where it is needed: a first
+  version always slid, and a phone's park lost a tenth of its width for nothing (a family of
+  grown-ups never reached the rail). Measure before and after (`bounds`, `camBase`) for the herds
+  that matter, not only the one in the screenshot. A screen-space measurement (where
+  does the paddock's edge land, where does the rail start) found it before a screenshot did.
+- **Anything placed "above the tray" is a layout assumption.** The catch ball's hand, the food held in
+  the hand and the pointing hand all assumed a row at the bottom: the ball would have hovered on the
+  pocket's pictures, the food in the middle away from its pocket, the hand covering the tile above
+  the one it showed. When a layout changes, grep for `bottomInset`, `getBoundingClientRect` and
+  "above" in the scenes, not only in the HUD.
+- **A count read in one call and compared in the next races the game.** The "flowers can droop and
+  that is not one of the things asked" step read `wishes.asked`, then wilted the bed and compared in a
+  second call; at 8× speed a wish of its own started in between (0 → 1) and the step failed once in
+  the #92 run. Wilting never changes the count (checked five times in a row in one call each): the
+  step now reads before and after in the same call.

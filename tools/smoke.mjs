@@ -552,7 +552,17 @@ await state('(game.squabble?.cancel(), [...game.wishes.list].forEach((w) => game
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
 await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)'), 'star:', await state('game.visit.actor?.data.sp ?? null')); throw e; });
 await state('(game.closeVisit = window.__cv0, 1)');
-check('…the close-up shows both faces at the top; the one here has the ring (#52)', await state('game.hud.faces.querySelectorAll(".face").length === 2 && game.hud.faces.querySelectorAll(".face.cur").length === 1'));
+check('…the close-up shows both faces (down the left edge, #92); the one here has the ring (#52)', await state('game.hud.faces.querySelectorAll(".face").length === 2 && game.hud.faces.querySelectorAll(".face.cur").length === 1'));
+// #92: the controls stand on the edges, and with a pocket open none of them is over the dinosaur's head (seen where the close-up camera is going)
+check('…the faces are on the left edge, the tiles on the right edge, the open pocket beside them, and none of it covers the head (#92)', await state(`(() => {
+  game.hud.openPocket('play');
+  const F = game.world.camFocus, a = game.visit.actor, c = game.camera.clone(); c.fov = game.world.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(F.pos); c.lookAt(F.look); c.updateMatrixWorld();
+  const p = a.model.boneWorld('head', new (game.camera.position.constructor)()).project(c), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
+  const R = [game.hud.faces, game.hud.ledge, game.hud.pocket].map((e) => e.getBoundingClientRect()), near = (r) => x > r.left - 20 && x < r.right + 20 && y > r.top - 20 && y < r.bottom + 20;
+  const box = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round);
+  window.__lay = { head: [Math.round(x), Math.round(y)], faces: box(R[0]), rail: box(R[1]), pocket: box(R[2]) };
+  return R[0].width > 0 && R[0].right < innerWidth * 0.2 && R[1].left > innerWidth * 0.8 && R[2].width > 0 && R[2].right <= R[1].left && !R.some(near);
+})()`), await state('JSON.stringify(window.__lay)'));
 {
   const where = await state(`(() => {
     const s = game.actors[0], o = game.actors[1], v = o.pos.clone().setY(o.model.dims.height * o.model.scale * 0.5).project(game.camera);
@@ -754,8 +764,8 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // a flower bed hangs its heads: the watering can, touched on the bed, waters it
   await state('(window.__bed = game.decor.add("flowerbed", new (game.camera.position.constructor)(0.6, 0, game.world.bounds.rz * 0.35)), 1)');
   await until('window.__bed.pop > 0.95');
-  await state('(window.__asked = game.wishes.asked, 1)');
-  check('flowers can droop (and that is not one of the things asked, #73)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.wishes.asked === window.__asked'), await state('JSON.stringify({ asked: game.wishes.asked, before: window.__asked })'));
+  // (counted before and after the wilt in one go: between two calls a wish or a poop of its own can start at 8× speed)
+  check('flowers can droop (and that is not one of the things asked, #73)', await state('(window.__asked = game.wishes.asked, game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.wishes.asked === window.__asked)'), await state('JSON.stringify({ asked: game.wishes.asked, before: window.__asked })'));
   // on a phone only a flower bed gets thirsty, never the row of little flowers at the back (#73)
   check('…on a phone the flower row is never thirsty, a bed still is', await state(`(() => { const I = game.items, fl = I.flowers; I.flowers = [fl[0] ?? {}, fl[1] ?? {}, fl[2] ?? {}]; try { const wide = game.garden.targets().map((T) => T.kind); Object.defineProperty(game, 'smallScreen', { value: true, configurable: true }); const phone = game.garden.targets().map((T) => T.kind); return wide.includes('row') && wide.includes('bed') && !phone.includes('row') && phone.includes('bed'); } finally { delete game.smallScreen; I.flowers = fl; } })()`));
   await until('!game.hud.can.hidden');

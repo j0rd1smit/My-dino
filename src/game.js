@@ -170,8 +170,8 @@ export class Game {
     if (!THEMES[save.theme]) save.theme = 'valley';
     this.world.setTheme(save.theme);
     this.hud = new Hud(hudRoot, this);
-    // in the close-up the faces (and a name) sit at the top: a bubble keeps below them (#67)
-    this.fx.topPx = () => (this.mode === 'visit' && this.hud.faces.firstChild ? Math.max(this.hud.faces.getBoundingClientRect().bottom, this.hud.banner.classList.contains('hidden') ? 0 : this.hud.banner.getBoundingClientRect().bottom) + 6 : 0);
+    // in the close-up a name may show along the top: a bubble keeps below it (#67; the faces are down the left edge now, #92)
+    this.fx.topPx = () => (this.mode === 'visit' && !this.hud.banner.classList.contains('hidden') ? this.hud.banner.getBoundingClientRect().bottom + 6 : 0);
     this.resize();
     this.night = !!save.night;
     this.world.setNight(this.night, true);
@@ -324,7 +324,7 @@ export class Game {
     if (V && (V.width > V.height) !== (w > h)) this.world.resetZoom();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
-    this.world.resize(w, h, this.hud?.bottomInset ?? 0);
+    this.world.resize(w, h, this.hud?.bottomInset ?? 0, this.hud?.rightInset ?? 0);
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -341,7 +341,7 @@ export class Game {
     if (this.viewT > 0) return;
     this.viewT = 0.3;
     const V = this.world.view;
-    if (!V || V.width !== window.innerWidth || V.height !== window.innerHeight || Math.abs(V.inset - (this.hud?.bottomInset ?? 0)) > 1) this.resize();
+    if (!V || V.width !== window.innerWidth || V.height !== window.innerHeight || Math.abs(V.inset - (this.hud?.bottomInset ?? 0)) > 1 || Math.abs(V.right - (this.hud?.rightInset ?? 0)) > 1) this.resize();
   }
 
   /**
@@ -1316,6 +1316,10 @@ export class Game {
     const d = fit(Math.min(h, L * 0.6));
     const look = new V3(a.pos.x, h - h * (1 - lookK) * (d / fit(h)), a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
+    // the buttons are on the edges, and an open pocket stands left of the rail: the dinosaur stands in the middle
+    // of what is left, a little left of the screen's middle, so its head is not next to the pictures (#92)
+    const f = this.hud?.closeUpShift?.() ?? 0;
+    if (f > 0) { const back = pos.clone().sub(look), s = f * 2 * hf * back.length(); _v.set(back.z, 0, -back.x).normalize().multiplyScalar(s); pos.add(_v); look.add(_v); }
     this._closeUpBand(a, h, pos, look, aspect);
     this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK, tall); }); // (a turned screen frames it again)
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
@@ -1324,7 +1328,7 @@ export class Game {
   }
 
   /**
-   * A short screen (a phone held sideways): the name and the faces along the top hid the head of a
+   * A short screen (a phone held sideways): the name along the top (and, before #92, the faces) hid the head of a
    * tall one. What counts is its face (the head bone): a crest or a horn tip may go behind them. Where they would, the picture moves down under them (the feet may go behind the
    * buttons, as in any close-up, but stay on the screen), and steps back if that is not enough.
    * Where the head is clear, as on a tablet or a laptop, nothing changes (#65, #67).

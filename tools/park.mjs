@@ -30,8 +30,8 @@ for (const save of saves) for (const [vn, [w, h]] of Object.entries(VIEWS)) {
     let area = 0; for (let i = 0; i < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length]; area += x0 * y1 - x1 * y0; }
     area = Math.abs(area) / 2;
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const bar = document.querySelector('.bar')?.getBoundingClientRect();
-    const usable = innerWidth * (bar ? bar.top : innerHeight);
+    const bar = { top: innerHeight - (game.world.view.inset ?? 0) }; // (the buttons along the bottom: the door and the moon in the corners, #92)
+    const usable = innerWidth * bar.top;
     // how tall the first dinosaur is on screen
     const box = new THREE.Box3().setFromObject(game.actors[0].model.group);
     const c = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam));
@@ -41,7 +41,7 @@ for (const save of saves) for (const [vn, [w, h]] of Object.entries(VIEWS)) {
     svg.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99');
     svg.innerHTML = `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="black" stroke-width="3"/>`;
     document.body.appendChild(svg);
-    return { rx: +rx.toFixed(2), rz: +rz.toFixed(2), cam: cam.position.toArray().map((x) => +x.toFixed(2)), share: +(area / usable * 100).toFixed(0), wide: +((Math.max(...xs) - Math.min(...xs)) / innerWidth * 100).toFixed(0), front: +(Math.max(...ys) / (bar ? bar.top : innerHeight) * 100).toFixed(0), back: +(Math.min(...ys) / innerHeight * 100).toFixed(0), dino: +(dy / innerHeight * 100).toFixed(1) };
+    return { rx: +rx.toFixed(2), rz: +rz.toFixed(2), cam: cam.position.toArray().map((x) => +x.toFixed(2)), share: +(area / usable * 100).toFixed(0), wide: +((Math.max(...xs) - Math.min(...xs)) / innerWidth * 100).toFixed(0), front: +(Math.max(...ys) / bar.top * 100).toFixed(0), back: +(Math.min(...ys) / innerHeight * 100).toFixed(0), dino: +(dy / innerHeight * 100).toFixed(1) };
   });
   const name = `${(save.split('/').pop() || 'new').replace('.js', '')}-${vn}`;
   await page.screenshot({ path: `${out}/${name}.png` });
