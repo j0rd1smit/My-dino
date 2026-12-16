@@ -1208,6 +1208,8 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…on a tablet the park is framed as before (the steeper look is for phones only)', t.pitch < 0.4, JSON.stringify(t));
   // (camera review: upright, a Brachiosaurus's length sent the camera 45 m back and the baby was 10 × 18 px.
   // The floor wins over the size limits; the park itself must still fit the screen, which then decides)
+  await page.setViewportSize({ width: 844, height: 390 });
+  await until('game.world.view.width === 844 && game.world.view.height === 390');
   const tiny = await state(`(() => { const W = game.world, out = {};
     for (const m of [0, undefined]) { W.tune = m === undefined ? null : { minPx: m }; W.setHerd(30, 1.5, 14, 0.45);
       const c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
