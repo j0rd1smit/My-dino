@@ -1678,7 +1678,7 @@ export class Game {
 
   // ------------------------------------------------------------------ loop
   frame(now) {
-    const raw = Math.min(0.25, (now - this.last) / 1000);
+    const raw = Math.max(0, Math.min(0.25, (now - this.last) / 1000)); // (a frame's time stamp can be older than `last`, set by performance.now() at boot or on coming back to the tab: a negative step sent everybody thousands of metres away)
     this.last = now;
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)

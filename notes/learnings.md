@@ -463,3 +463,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **The pointing hand swallowed the tap it asked for.** Moved into the album's overlay (where
   `pointer-events` is on), the hand sat on the button and took the click. `.hand` now never takes
   a touch; any hint drawn over a button needs `pointer-events: none`.
+
+## A negative frame time (December 2026)
+
+- **A frame's time stamp can be older than the clock read just before it.** `frame(now)` took
+  `now - last` with `last = performance.now()` from the constructor (and from coming back to
+  the tab); headless, and on a slow first frame, the requestAnimationFrame stamp was seconds
+  older, so the step was *negative* (only the upper end was clamped). With `?fast=8` the
+  park started at game time −9 s with every dinosaur thousands of metres away in state
+  `called`; it pulled itself back within two seconds, so nothing failed until a test took a
+  photo in those seconds and got a black picture. Clamp both ends of any time step.
