@@ -130,7 +130,7 @@ export class AudioSys {
    * Dinosaur voice.
    * @param {string} type  key of VOICES
    * @param {number} stage 0 baby … 2 adult
-   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry | grr | hmpf | ow | achoo
+   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry | grr | hmpf | ow | achoo | call
    */
   voice(type, stage, kind, delay = 0, seed = 0) {
     if (!this.ready) return;
@@ -186,6 +186,11 @@ export class AudioSys {
       case 'ow': // a small whimper, never a scream
         this._vocal({ ...base, dur: 0.36, gain: 0.22, rough: 0, noise: v.noise * 0.3, vibrato: [9, 0.05], glide: [[0, 2.0], [0.35, 2.35], [1, 1.5]] }, t);
         break;
+      case 'call': { // the speak trick (#71): a short "ah" and a long, loud, proud call with a wobble in it, in its own voice
+        this._vocal({ ...base, dur: 0.16, gain: 0.42, glide: [[0, 1.1], [1, 1.55]] }, t);
+        this._vocal({ ...base, dur: (v.dur * durK + 0.15) * 1.35, gain: 0.62 * quiet, vibrato: [5.5, 0.035], glide: [[0, 1.3], [0.2, 1.75], [0.75, 1.6], [1, 1.15]] }, t + 0.2);
+        break;
+      }
       case 'achoo':
         this._vocal({ ...base, dur: 0.55, gain: 0.2, rough: 0, noise: 0.4, glide: [[0, 1.3], [1, 2.2]] }, t);
         this._noise(t + 0.8, 0.2, 2300, 0.8, 0.4, 'bandpass');

@@ -1736,7 +1736,9 @@ export class Game {
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
-    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && (this._nearBall(P) || this._pickActor(ray) !== this.visit.actor)) { this._startFlick(P, 'vball'); return; } // catch: a touch beside it throws (#45), a big flick far (#50); on it: stroking (a tap throws, Visit.tap)
+    // catch: a touch beside the dinosaur throws (#45); a swipe that starts on the ball throws it into the park (#50, #68);
+    // a touch on the dinosaur is always a stroke, also where it and the ball overlap (a tap on it throws, Visit.tap)
+    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && this._pickActor(ray) !== this.visit.actor) { this._startFlick(P, 'vball'); P.onBall = this._nearBall(P); return; }
     if (this.mode === 'visit' && this.visit.wash && !this._pickActor(ray)) { this.visit.scrub(); return; } // the sponge: a touch anywhere scrubs (#9)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
@@ -1789,7 +1791,8 @@ export class Game {
   }
 
   /** Tricks by gesture, for a child who discovers them (#46): a circle drawn anywhere is a spin,
-   *  a quick stroke down over the dinosaur is a sit. The pictures in the play row always work. */
+   *  a quick stroke down over the dinosaur is a sit. The pictures in the play row always work
+   *  (speak has no gesture: a stroke up from the chest to the head is petting – review of #71). */
   _trickGesture(P) {
     const v = this.visit, path = P.path;
     if (!v.actor || !path || path.length < 4 || v.ball || v.brush || v.wash || v.food || v.cure || v.trickNow) return false;
@@ -1828,8 +1831,8 @@ export class Game {
   /**
    * The finger that held the ball let go. The ball goes the way the finger went, further for a
    * faster flick; a tap (no flick at all) is a short throw away into the park. Every throw is
-   * fetched, so there is nothing to get right. In a close-up a tap or a small flick is catch; a big
-   * flick up the screen throws far: the close-up ends and that dinosaur runs after it.
+   * fetched, so there is nothing to get right. In a close-up a tap or a wobble is catch; a swipe,
+   * any way and any length, throws it into the park: the close-up ends and that dinosaur runs after it (#68).
    */
   _flick(P) {
     const H = window.innerHeight || 1, now = performance.now(), hist = P.hist ?? [];
@@ -1841,8 +1844,11 @@ export class Game {
     // (a long swipe counts as much as a fast one: a small child drags slowly, and that is a big throw too)
     const power = Math.max(v, len * 3.5);
     if (P.kind === 'vball') {
-      if (sy < -0.12 && (len > 0.25 || (len > 0.12 && v > 1.5)) && this.visit.actor) this._throwFromCloseUp(sx, sy, power);
-      else this.visit.toss();
+      // (#68: any way, from the ball itself, a real swipe: 0.15 of the shorter side of the screen, or half that and fast;
+      // before, only a quarter-screen flick up the screen threw, which a small child hardly ever made)
+      const m = Math.min(window.innerWidth || H, H) / H;
+      if (P.onBall && (len > 0.15 * m || (len > 0.08 * m && v > 1.5)) && this.throwFromCloseUp(sx, sy, power)) return;
+      this.visit.toss();
       return;
     }
     if (len < 0.03) { sx = rand(-0.3, 0.3); sy = -1; } // a tap: away into the park
@@ -1871,9 +1877,23 @@ export class Game {
     return [dx / n, dz / n];
   }
 
-  /** A big flick in the close-up: the close-up ends and its dinosaur fetches the ball from the park. */
+  /**
+   * A swipe with the ball in the close-up (from the hand, or the ball picture dragged out of the
+   * play row): the close-up ends and its dinosaur runs after the ball in the park (#68). Whichever
+   * way the swipe went, the ball goes away from the child, into the park (a swipe down is still
+   * a throw, not nothing); it flies high, so it is still in the air when the camera has pulled back.
+   */
+  throwFromCloseUp(sx, sy, v) {
+    // (not for a sore one: its plaster is here, and catch is refused too; not while it eats or takes its medicine)
+    const V = this.visit;
+    if (this.mode !== 'visit' || !V.actor || V.actor.data.ouch || V.food || V.cure || V._ballBusy()) return false;
+    this._throwFromCloseUp(sx, sy, v);
+    return true;
+  }
+
   _throwFromCloseUp(sx, sy, v) {
     const a = this.visit.actor;
+    sy = -Math.max(Math.abs(sy), 0.5 * Math.abs(sx), 0.02);
     this.visit._dropBall(false);
     this.hud.closeTray();
     if (this.mode !== 'play' || a.removed) return;
@@ -1884,7 +1904,7 @@ export class Game {
     b.pos.set(p.x, 1.2, p.z); b.vel.set(0, 0, 0);
     const [dx, dz] = this._screenToGround(sx, sy);
     const [speed, up] = this._throwSpeed(clamp(0.6 + 0.2 * v, 0.6, 1.05));
-    this.items.throwBall(dx, dz, speed, up, a);
+    this.items.throwBall(dx, dz, speed * 0.85, up * 1.35, a); // (higher and a little slower: it lands about as far, and can be seen flying)
     this.audio.sfx('whoosh');
   }
 

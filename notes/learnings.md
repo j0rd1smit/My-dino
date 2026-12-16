@@ -673,3 +673,89 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   row along the top existed, so on a phone held sideways a T. rex's face sat behind it. Framing
   again right after the HUD is filled, against its real rectangle, and only correcting when the
   face is covered, fixed the phone without touching the tablet's look.
+
+## The ball's sizes (#63, December 2026)
+
+- **A size that is fitted per scene is a size change the player sees.** The ball was 0.36 m on
+  the ground, `head × 0.42` (down to 0.13 m) in a mouth, and a third of the head (shrunk further
+  near the camera) in the close-up. Each choice looked right in its own screenshot; the owner,
+  watching one ball go from a kick to a mouth, saw it jump. One constant (`BALL_R`) and the scene
+  adapts instead: the camera steps back for catch, a small head noses the ball instead of
+  carrying it.
+- **In the close-up perspective does the work a size cheat did.** A 0.44 m ball in front of a
+  baby's 2.5 m close-up is 30 % of the screen; moving the hand further along the way to the
+  snout and widening the shot for catch keeps it at about a fifth, without touching its size.
+- **Swiftshader runs game time slower than wall time** (`dt` is capped at 0.05 s and frames are
+  slow), so a screenshot "1 s after the toss" catches the ball much earlier in its flight. Wait
+  for a game state (`ball.phase === 'hand'`), not for milliseconds, before a screenshot.
+
+## The trampoline as an obstacle (#69, December 2026)
+
+- **A push alone is not an obstacle.** Walking straight at the trampoline and being pushed out
+  by `(overlap) × dt × 6` each frame settles at an overlap of about speed / 6: a running dinosaur
+  sank half a metre in (measured: 0.49 m of a 0.85 m mat). Steer round it first (aim past its
+  edge), and push firmly as the last word, *after* the fence clamp, or the fence squeezes the
+  walker back in.
+- **Check the way round fits.** In a one-baby park (about 2.3 × 1.5 m) a 1.7 m trampoline can
+  close the whole depth; aiming past an edge outside the fence left a dinosaur pressing against
+  the rim until its walk timed out. When neither side has room for its body, it hops across.
+- **"It is mine" must say how.** `actor.toy` is not always cleared (a tap or a test's `stop()`
+  leaves it), so "toy === the trampoline" let a walker treat it as its own and press into it.
+  Exemptions check the state as well (`_myTurn`).
+
+## A speak trick and a picture that waits (#71, #77, December 2026)
+
+- **A sound effect drawn at the camera is a wall.** The first speak waves flew along the head's
+  direction, which in a close-up points at the camera: three arcs grew until they filled the
+  screen. Project the direction off the camera axis before using it on screen (`Fx.calls`).
+- **A queued action races the frame that frees it.** "Remembered and done right after" runs one
+  frame after the bite is swallowed; a test that checks the moment the food is gone sees
+  nothing yet. Wait for the queue to be empty (`!visit.later`), not for the busy thing to end.
+
+## Ball play (#68, December 2026)
+
+- **Lining up a dinosaur behind a ball is most of the work.** "Walk to the spot behind the
+  ball, face the way it should go" failed in every way in a small park: the spot was past the
+  fence (it pressed against it for ever), it walked round the ball and back (target, then turn,
+  then target again), the turn put the ball behind it and the kick went off its tail, and the
+  first kick direction pointed at the edge. What holds: with the nose at the ball only turn;
+  give up on a spot it is not getting closer to (0.8 s); check the ball is at the nose before
+  the kick; choose directions with room to roll (`room()`), rather on than back.
+- **"Near" for a dinosaur is the snout, not the body.** A kid triceratops' reach is over a
+  metre; "body within reach + 0.35" let it kick a ball half a metre past its nose. The friend's
+  passes and the kick checks measure from `mouthPos`.
+- **Another dinosaur's script can end yours.** A friend coming to greet ends with
+  `other.setState('idle')` on whoever it meets, unless that one is `busy`; a new long state has
+  to be in `busy`, or it is cut off by the first passer-by (seen in the first run).
+- **Give the test a handle on chance.** `game.ballChoice` fixes bring / play / friend and the
+  moves, so a smoke step tests each path in one go instead of hoping the dice fall right.
+
+
+## The ball branch's adversarial review (#63, #68, #69, #71, December 2026)
+
+- **Where a gesture starts decides what it is.** "A swipe in the close-up throws the ball" also
+  caught the child stroking the head next to a caught ball, and a small stroke threw it and
+  ended the visit. What holds: only a swipe that starts on the ball throws, a touch on the
+  dinosaur is always a stroke (it wins where they overlap), the hand is held beside the dinosaur
+  and not over it (`_overActor` casts a few rays round the ball), and a throw needs a real
+  swipe (0.15 of the shorter side, or a fast one). The dinosaur looks at the ball, so its head
+  follows the ball: checking the side again as strictly as it was chosen made the ball hop from
+  side to side, and a finger aimed at it landed where it had been. Choose generously, move only
+  when it is well over the dinosaur, and then further out on the same side.
+- **A picture dragged a little is a tap.** The drag ghost starts after 28 px, so "dropped on the
+  park throws" also threw on a wobble over the tray. Drop only counts past a real distance, and
+  never for a dinosaur that could not catch it (sore, eating, medicine, ball in the air).
+- **Every "push the target out of X" needs a clamp after it.** `goTo` pushed targets off the
+  trampoline but not back into the park, so a carry walked into the fence for 16 s, the ball
+  stayed "thrown" and was fetched again, for ever. `_reachable()` does both, and every target in
+  ball play goes through it. A timeout is not a fix either: a carry that stops getting closer
+  (1.2 s) now drops the ball where it is and is thanked as if it reached home.
+- **"Ends when X" must be checked for every X.** Ball play ended on its own close-up but kept
+  playing through another dinosaur's: `lost()` checks the game mode, not the actor.
+- **A big dinosaur's trick needs the camera.** The speak call tipped a grown-up T. rex's head
+  out of the close-up and the arcs ended up in a corner. Ease the camera back while the trick runs,
+  tilt big heads less, and draw the arcs only when the mouth is on screen. Screen shake for a
+  sound is too much.
+- **A remembered action belongs to someone.** The queued picture (#77) remembered only what to
+  do, so after a switch it fired on the next dinosaur. Keep the actor with it and forget it when
+  that dinosaur leaves.

@@ -238,7 +238,7 @@ export class Icons {
         note(0.3, 0.72, 1); note(0.66, 0.62, 1);
         g.beginPath(); g.moveTo(s * 0.375, s * 0.3); g.lineTo(s * 0.775, s * 0.2); g.lineTo(s * 0.775, s * 0.3); g.lineTo(s * 0.375, s * 0.4); g.closePath(); g.stroke(); g.fill();
       }
-      // tricks (#46): a footprint (give a paw), a dino sitting down (sit), a turning arrow (spin)
+      // tricks (#46): a footprint (give a paw), a dino sitting down (sit), a turning arrow (spin); speak (#71) below
       if (name === 'paw') {
         g.fillStyle = '#c98a4b'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = 'round';
         g.beginPath(); g.ellipse(s * 0.5, s * 0.66, s * 0.2, s * 0.17, 0, 0, 7); g.stroke(); g.fill(); // the pad
@@ -267,6 +267,20 @@ export class Icons {
         const tx = s * 0.5 + Math.cos(-Math.PI * 0.35) * s * 0.3, ty = s * 0.52 + Math.sin(-Math.PI * 0.35) * s * 0.3; // the arrow head at the end
         g.fillStyle = '#ff8a3d'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(tx - s * 0.17, ty - s * 0.06); g.lineTo(tx + s * 0.13, ty - s * 0.08); g.lineTo(tx + s * 0.02, ty + s * 0.2); g.closePath(); g.stroke(); g.fill();
+      }
+      if (name === 'speak') { // the speak trick (#71): a wide-open mouth and sound waves coming out of it
+        const mx = s * 0.33, my = s * 0.52;
+        g.lineJoin = g.lineCap = 'round';
+        g.fillStyle = '#e94b5f'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+        g.beginPath(); g.ellipse(mx, my, s * 0.22, s * 0.25, 0, 0, 7); g.stroke(); g.fill(); // the lips
+        g.fillStyle = '#5a1f2e'; g.beginPath(); g.ellipse(mx, my + s * 0.01, s * 0.15, s * 0.18, 0, 0, 7); g.fill(); // inside
+        g.save(); g.beginPath(); g.ellipse(mx, my + s * 0.01, s * 0.15, s * 0.18, 0, 0, 7); g.clip();
+        g.fillStyle = '#ff8fa3'; g.beginPath(); g.ellipse(mx, my + s * 0.17, s * 0.13, s * 0.09, 0, 0, 7); g.fill(); // the tongue
+        g.fillStyle = '#fff'; for (const x of [-0.09, -0.03, 0.03, 0.09]) { g.beginPath(); g.moveTo(mx + s * (x - 0.028), my - s * 0.2); g.lineTo(mx + s * (x + 0.028), my - s * 0.2); g.lineTo(mx + s * x, my - s * 0.1); g.closePath(); g.fill(); } // teeth
+        g.restore();
+        for (const [r, w] of [[0.33, 1], [0.46, 0.95], [0.59, 0.9]]) { // three waves, white-edged
+          for (const [lw, c] of [[s * 0.075, '#fff'], [s * 0.045, '#ff8a3d']]) { g.strokeStyle = c; g.lineWidth = lw * w; g.beginPath(); g.arc(mx, my, s * r, -0.62, 0.62); g.stroke(); }
+        }
       }
       if (name === 'meadow') { // "I could go out to play" (#59): the far meadow of the album's out cards, a sunny hill with a flower, drawn with an outline for the white bubble
         const ink = '#3a4a66';

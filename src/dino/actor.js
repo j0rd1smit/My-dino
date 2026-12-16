@@ -15,6 +15,8 @@ import { t, dinoText } from '../engine/i18n.js';
 import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { applyMud } from './mud.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
+import { mouthsBall } from '../world/items.js';
+import { startBallPlay, ballPlayStep, ballMateStep, endBallPlay } from './ballplay.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -98,7 +100,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -136,12 +138,39 @@ export class Actor {
   setState(s) { this.state = s; this.stateT = 0; }
 
   goTo(p, { run = false, arrive = 0.3, then = null, state = 'walk' } = {}) {
-    this.target = this.game.world.clamp(new V3(p.x, 0, p.z), this.radius * 0.6);
+    this.target = this._reachable(p, state);
     this.run = run; this.arriveR = arrive; this.onArrive = then;
     this.setState(state);
   }
 
   stop() { this.target = null; this.onArrive = null; this.run = false; }
+
+  /**
+   * p as a spot it can get to: inside the fence, and not on a trampoline unless it is its turn
+   * (#69). Pushed off the mat, then back inside the fence – and if that puts it on the mat again
+   * (a trampoline by the fence), the nearest spot round the mat that is inside.
+   */
+  _reachable(p, state = this.state) {
+    const W = this.game.world, m = this.radius * 0.6, t = W.clamp(new V3(p.x, 0, p.z), m);
+    for (const o of this.game.items?.tramps ?? []) {
+      if (o.gone || this._myTurn(o, state)) continue;
+      let dx = t.x - o.pos.x, dz = t.z - o.pos.z, d = Math.hypot(dx, dz);
+      const min = o.radius + this.radius * 0.7 + 0.1;
+      if (d >= min) continue;
+      if (d < 1e-3) { dx = this.pos.x - o.pos.x; dz = this.pos.z - o.pos.z; d = Math.hypot(dx, dz) || 1; }
+      const a0 = Math.atan2(dx, dz);
+      let best = null, bd = Infinity;
+      for (let i = 0; i < 24; i++) { // round the mat, nearest to where it was asked first
+        const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
+        const q = new V3(o.pos.x + Math.sin(a) * min, 0, o.pos.z + Math.cos(a) * min);
+        const off = W.clamp(q.clone(), m).distanceTo(q);
+        if (off < 0.02) { best = q; break; }
+        if (off < bd) { bd = off; best = q; }
+      }
+      t.copy(W.clamp(best, m));
+    }
+    return t;
+  }
 
   play(name, force = false) {
     if (!EMOTES[name]) return;
@@ -387,6 +416,59 @@ export class Actor {
     }
   }
 
+  /** Is it this one's turn on the trampoline (on its way to it, bouncing, hopping off)? Then it is no obstacle to it (#69). */
+  _myTurn(o, state = this.state) { return this.toy === o && (state === 'tobounce' || state === 'bounce' || state === 'hopoff'); }
+
+  /**
+   * How high it is while it hops on or off the trampoline (#69): d = how far from the middle it is;
+   * on the mat (d ≤ inner) it stands on top, beyond the rim on the grass, and in between it jumps.
+   */
+  _onTramp(tr, d, inner) {
+    const out = tr.radius + this.radius * 0.8 + 0.15, k = clamp((out - d) / Math.max(0.1, out - inner), 0, 1);
+    return tr.top * k + Math.sin(Math.PI * k) * this.hopHeight * 0.8;
+  }
+
+  /**
+   * The way to walk to (dx, dz) (dist away), round the trampoline if it stands in the way and it
+   * is not this one's turn (#69): aim past its edge on the side the walker is already on.
+   */
+  _steer(dx, dz, dist) {
+    let best = null, ba = Infinity;
+    const ux = dx / dist, uz = dz / dist, B = this.game.world.bounds;
+    const brx = Math.max(0.5, B.rx - this.radius * 0.5), brz = Math.max(0.5, B.rz - this.radius * 0.5);
+    const inPark = (x, z) => ((this.pos.x + x) ** 2) / (brx * brx) + ((this.pos.z + z) ** 2) / (brz * brz) <= 1;
+    for (const o of this.game.items.tramps) {
+      if (o.gone || this._myTurn(o) || this.crossing === o) continue;
+      const R = o.radius + this.radius * 0.7 + 0.25;
+      const cx = o.pos.x - this.pos.x, cz = o.pos.z - this.pos.z;
+      const along = cx * ux + cz * uz;
+      if (along <= 0 || along >= dist) continue; // behind it, or its middle is beyond where it is going
+      let px = cx - ux * along, pz = cz - uz * along; // from the straight way to its middle
+      const off = Math.hypot(px, pz);
+      if (off >= R) continue;
+      if (off < 1e-3) { px = uz; pz = -ux; } else { px /= off; pz /= off; }
+      if (along >= ba) continue;
+      // round it on the side it is on; if the park's edge is in the way there, the other side;
+      // a small park may have no way round at all: then it hops across the mat (boing!)
+      const a1 = [cx - px * R * 1.1, cz - pz * R * 1.1], a2 = [cx + px * R * 1.1, cz + pz * R * 1.1];
+      const w = R * 1.1 + this.radius * 0.6; // (room for its whole body between the trampoline and the fence)
+      const aim = inPark(cx - px * w, cz - pz * w) ? a1 : inPark(cx + px * w, cz + pz * w) ? a2 : null;
+      if (aim) { ba = along; best = aim; } else if (!o.user && along < R + 0.6) { this.crossing = o; this.crossBoing = false; }
+    }
+    return best;
+  }
+
+  /** Hopping across the trampoline because there is no way round it (a small park): up, over the mat, down. */
+  _cross() {
+    const X = this.crossing, G = this.game;
+    if (!X) return;
+    const d = this.distTo(X.pos), out = X.radius + this.radius * 0.8 + 0.15;
+    const away = (this.pos.x - X.pos.x) * Math.sin(this.heading) + (this.pos.z - X.pos.z) * Math.cos(this.heading) > 0;
+    if (X.gone || !this.target || this.frozen || this.asleep || d > out + 1.2 || (d > out && away)) { this.crossing = null; return; }
+    this.hopY = Math.max(this.hopY, this._onTramp(X, d, X.radius * 0.5));
+    if (!this.crossBoing && d < X.radius * 0.45) { this.crossBoing = true; X.bounce(0.5); G.audio.sfx('boing', { gain: 0.6 }); }
+  }
+
   /** Standing in somebody's way? (Friends should not idle on top of each other.) */
   _crowded() {
     for (const o of this.game.actors) {
@@ -412,6 +494,7 @@ export class Actor {
       }
       for (const o of G.obstacles ?? []) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius);
       for (const o of G.decor?.list ?? []) if (o.solid) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.solid);
+      for (const o of G.items.tramps) if (!o.gone) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius - this.radius * 0.7);
       const Z = G.zone;
       if (Z) { // not into the camera's view of a close-up
         const ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez || 1;
@@ -576,6 +659,8 @@ export class Actor {
     const mood = (D.needs.food + D.needs.fun + D.needs.love) / 3;
     P.tailWag = mood > 0.75 ? 0.25 : 0;
 
+    if (this.bp && this.state !== 'ballplay') endBallPlay(this); // (petted, called, put to bed … in the middle of a game with the ball: #68)
+    if (this.mate && this.state !== 'ballmate') { this.mate = null; this.mateSpot = null; }
     if (!this.frozen) this._behave(dt);
     this.poseHook?.(P, dt); // a scene that holds this dinosaur (close-up visit) poses it here
     if (D.ouch && !this.asleep) { // feeling sorry for itself (emotes still play on top)
@@ -718,7 +803,7 @@ export class Actor {
         break;
       case 'play': {
         const b = this.toy;
-        if (!b || b.gone || G.night) { this.stop(); this.setState('idle'); this.idleFor = 0.5; this.playKicks = 0; break; }
+        if (!b || b.gone || G.night || (b.claimedBy && b.claimedBy !== this)) { this.stop(); this.setState('idle'); this.idleFor = 0.5; this.playKicks = 0; break; } // (somebody's game with it: #68)
         this.target = b.pos.clone(); this.target.y = 0;
         this.lookTarget = b.pos; this.lookTime = 0.5;
         P.tailWag = 1;
@@ -743,16 +828,28 @@ export class Actor {
         P.tailWag = 1;
         // (not out of the air the moment it leaves the hand: it has to fly first)
         if (b.age > 0.8 && this.distTo(b.pos) < this.reach + b.radius + 0.3 && b.pos.y < Math.max(this.model.dims.height * this.model.scale * 0.8, b.radius + 0.25)) { // (lying or rolling: a baby gets it too)
-          b.carrier = this; b.claimedBy = null;
-          this._carryHome(b, 'ball');
+          // straight back with it, or first a game of its own (#68: ballplay.js)
+          if (!startBallPlay(this, b)) { b.carrier = this; b.claimedBy = null; this._carryHome(b, 'ball'); }
         }
         break;
       }
+      case 'ballplay': ballPlayStep(this, dt, P); break;
+      case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
         P.tailWag = 1;
-        if (this.state === 'carry') { P.lookPitch = -0.16; P.jaw = 0.3; P.tailLift = 0.7; }
-        if (!t || t.gone || G.night || this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
+        if (this.state === 'tobounce' && t && !t.gone) this.hopY = this._onTramp(t, this.distTo(t.pos), 0.45); // (it hops up onto the mat, not through the rim: #69)
+        if (this.state === 'carry') {
+          if (t?.type === 'ball' && !mouthsBall(this)) { P.headDown = 0.55; P.lookPitch = 0.12; P.tailLift = 0.8; } // a small head noses the ball home (#63)
+          else { P.lookPitch = -0.16; P.jaw = t?.type === 'ball' ? 0.55 : 0.3; P.tailLift = 0.7; }
+        }
+        if (!t || t.gone || G.night) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; break; }
+        if (this.state === 'carry' && this.target) { // can't get home (somebody stands there, the fence, a trampoline): "here you are" from here
+          const d = this.distTo(this.target), S = this.carryS ??= { best: 1e9, at: 0 };
+          if (this.stateT < 0.1) { S.best = 1e9; S.at = this.stateT; }
+          if (d < S.best - 0.05 || this.emote) { S.best = Math.min(S.best, d); S.at = this.stateT; } // (not while a cheer holds it still)
+          if (this.stateT - S.at > 1.2 || this.stateT > 16) { const cb = this.onArrive; this.stop(); if (cb) cb(); else { this.toy = null; this.setState('idle'); } break; }
+        } else if (this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
         break;
       }
       case 'bounce': {
@@ -776,10 +873,24 @@ export class Actor {
             D.needs.fun = Math.min(1, D.needs.fun + 0.3);
             if (!G.wishes.did(this, 'play', 'trampoline')) this.reward('play', 1, 36);
             this.cool.tramp = 14;
-            tr.user = null; this.toy = null;
-            this.goTo(this._freeSpot(), { run: true, then: () => { this.faceCamera(); this.play('cheer'); this.setState('idle'); this.idleFor = 2; } });
+            tr.user = null;
+            // hop off over the rim (walking off would be walking through it: #69), towards a free spot
+            const spot = this._freeSpot(), dx = spot.x - tr.pos.x, dz = spot.z - tr.pos.z, l = Math.hypot(dx, dz) || 1;
+            const R = tr.radius + this.radius * 0.8 + 0.15;
+            this.hopFrom = tr.pos.clone();
+            this.goTo(new V3(tr.pos.x + (dx / l) * R, 0, tr.pos.z + (dz / l) * R), { run: true, arrive: 0.12, state: 'hopoff', then: () => {
+              this.toy = null; this.hopFrom = null;
+              this.goTo(spot, { run: true, then: () => { this.faceCamera(); this.play('cheer'); this.setState('idle'); this.idleFor = 2; } });
+            } });
           }
         }
+        break;
+      }
+      case 'hopoff': { // jumping off the trampoline over its rim (#69)
+        const tr = this.toy;
+        if (!tr || tr.gone || !this.hopFrom || this.stateT > 3) { this.stop(); this.toy = null; this.hopFrom = null; this.setState('idle'); this.idleFor = 0.5; break; }
+        this.hopY = this._onTramp(tr, Math.hypot(this.pos.x - this.hopFrom.x, this.pos.z - this.hopFrom.z), 0);
+        P.tailLift = 0.8; P.armWave = 0.6; P.tailWag = 1;
         break;
       }
       case 'chase': {
@@ -825,16 +936,18 @@ export class Actor {
   _move(dt) {
     const G = this.game;
     let want = 0, turnTo = null;
+    if (this.crossing) this._cross();
     const moving = this.target && !this.emote && !['eat', 'pet', 'sleep', 'drowsy', 'sit', 'refuse'].includes(this.state);
     const slow = (this.state === 'tobed' ? 0.7 : 1) * (this.data.ouch ? 0.62 : 1);
     if (moving) {
       const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > this.arriveR) {
-        turnTo = Math.atan2(dx, dz);
+        const round = this._steer(dx, dz, dist);
+        turnTo = round ? Math.atan2(round[0], round[1]) : Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
         want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball') {
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }
@@ -885,12 +998,6 @@ export class Actor {
       const d = Math.hypot(dx, dz), min = this.radius * 0.6 + o.solid;
       if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
     }
-    for (const o of G.items.tramps) { // walk round the trampoline unless it is your turn
-      if (this.toy === o || o.gone) continue;
-      const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
-      const d = Math.hypot(dx, dz), min = this.radius * 0.7 + o.radius;
-      if (d < min && d > 1e-4) { const push = (min - d) * Math.min(1, dt * 6); this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push; }
-    }
     // a close-up is going on: keep out of the strip between the camera and its star
     const Z = G.zone;
     if (Z && Z.owner !== this && !this.asleep && !this.frozen) {
@@ -906,6 +1013,16 @@ export class Actor {
     }
     // stay inside the paddock; glide (not jump) back in if we start outside it
     if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5); this.pos.lerp(c, Math.min(1, dt * 5)); }
+    for (const o of G.items.tramps) { // the trampoline is in the way, unless it is your turn on it (#69; after the fence: the trampoline wins)
+      if (o.gone || this._myTurn(o) || this.crossing === o || this.asleep) continue;
+      let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
+      const min = this.radius * 0.7 + o.radius;
+      if (d >= min) continue;
+      if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
+      // (firmly: a soft push let a running dinosaur sink half a metre into it before it was pushed out)
+      const push = Math.min(min - d, Math.max(dt * 4, (min - d) * Math.min(1, dt * 14)));
+      this.pos.x += (dx / d) * push; this.pos.z += (dz / d) * push;
+    }
     this.model.pose.speed = this.speed;
     this.model.pose.turn = this.turnRate;
   }

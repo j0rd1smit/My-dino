@@ -5,15 +5,16 @@
 // its spoon of syrup here, and a muddy one its wash with the sponge. Nothing can go wrong and it
 // ends by itself.
 import * as THREE from '../three.js';
-import { makeItemMesh, FOODS } from '../world/items.js';
+import { makeItemMesh, FOODS, BALL_R } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
 import { t } from '../engine/i18n.js';
 
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
 const HEAD = ['nuzzle', 'giggle', 'achoo', 'roar', 'wave'];
-/** Tricks on a picture in the play row (#46). */
-export const TRICKS = ['paw', 'sit', 'spin'];
+/** Tricks on a picture in the play row (#46; speak: #71). */
+export const TRICKS = ['paw', 'sit', 'spin', 'speak'];
+const TRICK_TIME = { paw: 3.2, sit: 2.6, spin: 2.4, speak: 3 };
 const BODY = ['giggle', 'hop', 'spin', 'cheer'];
 /** Spots the sponge soaps on a clean dinosaur before it shakes itself and the sponge goes back (#72 review). */
 const SOAPS = 4;
@@ -34,6 +35,7 @@ export class Visit {
     this.grinT = 0; // the sparkling grin after brushing
     this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin', t, dur, five }
     this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
+    this.later = null; // a picture given during a short animation, done right after it (#77): { fn, arg, t }
   }
 
   get active() { return !!this.actor; }
@@ -57,8 +59,8 @@ export class Visit {
     else actor.play('wave', true); // hello!
   }
 
-  /** Point the camera (also after the screen turned). */
-  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, 0.86, 0.2); }
+  /** Point the camera (also after the screen turned). Catch is a wider shot: the ball is the park's ball (#63). */
+  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball || this.trickNow?.kind === 'speak' ? 1.15 : 0.86, 0.2); } // (a step back for the ball, and for a call: the head goes up)
 
   _release(a) {
     a.frozen = false; a.poseHook = null; a.lookTime = 1;
@@ -71,6 +73,7 @@ export class Visit {
     this.grinT = 0;
     this.trickNow = null;
     this._dropSponge(false);
+    this.later = null;
   }
 
   close() {
@@ -92,7 +95,7 @@ export class Visit {
       if (tr.kind === 'paw' && !tr.five && tr.t > 0.5) { tr.five = true; G.audio.sfx('pop'); G.fx.stars(a.centre(), 5); tr.t = Math.max(tr.t, tr.dur - 0.9); }
       return;
     }
-    if (part === 1 && !a.data.ouch) { this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw
+    if (part === 1 && !a.data.ouch) { if (!this._busy()) this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw (a tap is not remembered: only a picture is, #77)
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -137,9 +140,10 @@ export class Visit {
   /** Hand this food straight to the mouth. */
   feed(type) {
     const a = this.actor, G = this.game;
-    if (!a || !FOODS[type] || this.cure || this._ballBusy()) return;
+    if (!a || !FOODS[type]) return;
+    if (this.cure || this._ballBusy() || (this.food && this.food.phase !== 'fly')) { this._wait('feed', type); return; } // (after the bite, the ball, the remedy: #77)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
-    if (this.food) { if (this.food.phase !== 'fly') return; this._dropFood(false); }
+    if (this.food) this._dropFood(false); // (still flying: changed its mind, this one then)
     this.rubT = 0;
     const mesh = makeItemMesh(type);
     const cam = G.camera;
@@ -155,9 +159,10 @@ export class Visit {
   /** A plaster for a bump, a spoon of syrup for the sniffles: straight from the child's hand. */
   treat(kind) {
     const a = this.actor, G = this.game;
-    if (!a || !CARE_ITEMS.includes(kind) || this.food || this._ballBusy()) return;
+    if (!a || !CARE_ITEMS.includes(kind)) return;
+    if (this.food || this._ballBusy() || this.cure?.phase === 'sip') { this._wait('treat', kind); return; } // (#77)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
-    if (this.cure) { if (this.cure.phase === 'sip') return; this._dropCure(false); } // changed its mind: the other thing, then
+    if (this.cure) this._dropCure(false); // changed its mind: the other thing, then
     this.rubT = 0;
     const mesh = makeItemMesh(kind === 'medicine' ? 'spoon' : 'plaster');
     mesh.castShadow = false;
@@ -220,17 +225,20 @@ export class Visit {
   /** Give a paw, sit, spin: the picture in the play row (or a gesture) asks, and it always works. */
   trick(kind) {
     const a = this.actor, G = this.game;
-    if (!a || !TRICKS.includes(kind) || a.data.ouch || this.food || this.cure || this._ballBusy()) return false;
+    if (!a || !TRICKS.includes(kind) || a.data.ouch) return false;
+    if (this._busy()) return this._wait('trick', kind); // (the ball in the air, a bite, a remedy: right after it, #77)
     if (this.trickNow?.kind === kind) return false; // (already doing it)
+    const was = this.trickNow?.kind;
     this.trickNow = null; // another picture: that one now (a picture always works)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
     this.rubT = 0;
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
-    this.trickNow = { kind, t: 0, dur: kind === 'paw' ? 3.2 : kind === 'sit' ? 2.6 : 2.4, five: false };
+    this.trickNow = { kind, t: 0, dur: TRICK_TIME[kind], five: false };
     // the word goes with it, the first times ("Sit!" / "Zit!")
     if ((G.save.tips.trick ?? 0) < 9) { G._tip('trick'); G.speech.say(t('trick_' + kind)); }
+    if (kind === 'speak' || was === 'speak') this.frame(); // (the camera eases back a little: the head and its sound waves stay in the picture)
     if (kind === 'spin') a.play('spin', true);
-    else a.say(kind === 'sit' ? 'purr' : 'chirp');
+    else if (kind !== 'speak') a.say(kind === 'sit' ? 'purr' : 'chirp'); // (speak: a breath first, then its call: _trickStep)
     return true;
   }
 
@@ -239,8 +247,18 @@ export class Visit {
     if (!tr) return;
     tr.t += dt;
     if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
+    if (tr.kind === 'speak') { // a breath, then a big proud call in its own voice, sound waves rolling out of its mouth (#71)
+      if (!tr.called && tr.t > SPEAK_AT) { tr.called = true; G.audio.voice(a.spec.voice, a.stage, 'call', 0, a.data.seed); } // (no screen shake: loud is enough – review)
+      tr.waveT = (tr.waveT ?? 0) - dt;
+      if (tr.called && tr.t < SPEAK_AT + 1.4 && tr.waveT < 0) { // (only from a mouth well inside the picture, so the waves stay in it)
+        tr.waveT = 0.22;
+        const m = a.mouthPos(_v), p = _v2.copy(m).project(G.camera);
+        if (Math.abs(p.x) < 0.75 && Math.abs(p.y) < 0.7) G.fx.calls(m, _v2.set(Math.sin(a.heading), 0.3, Math.cos(a.heading)), 0.1 + 0.22 * a.model.dims.headLen * a.model.scale);
+      }
+    }
     if (tr.t < tr.dur) return;
     this.trickNow = null;
+    if (tr.kind === 'speak' && this.game.mode === 'visit') this.frame(); // (and close again)
     G.fx.stars(a.centre(), 3);
     a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.1);
@@ -251,18 +269,19 @@ export class Visit {
   /** Catch (#45): the ball goes from the hand to the snout, which bumps it back in a slow, high arc. */
   toss() {
     const a = this.actor, G = this.game;
-    if (!a || this.food || this.cure || a.data.ouch) return false;
-    this._dropBrush(false); this._dropSponge(false);
+    if (!a || a.data.ouch) return false;
     let b = this.ball;
-    if (b && b.phase !== 'hand') return false; // still in the air: it is coming
+    if (this.food || this.cure || (b && b.phase !== 'hand')) return this._wait('toss'); // (still in the air: once it is back in the hand, #77)
+    this._dropBrush(false); this._dropSponge(false);
     if (!b) {
       const mesh = makeItemMesh('ball');
       mesh.castShadow = false;
       G.scene.add(mesh);
-      b = this.ball = { mesh, phase: 'hand', t: 0, n: 0, idle: 0, size: Math.min(0.3, Math.max(0.1, a.model.dims.headLen * a.model.scale * 0.32)) }; // a radius
-      this._hand(mesh.position); mesh.scale.setScalar(0.01);
+      b = this.ball = { mesh, phase: 'hand', t: 0, n: 0, idle: 0, size: BALL_R }; // the park's ball, the park's size (#63)
+      this.frame(); // (a step back, so the ball has room)
+      this._ballHand(mesh.position); mesh.scale.setScalar(0.01);
     }
-    b.phase = 'toss'; b.t = 0; b.idle = 0; b.from = b.mesh.position.clone();
+    b.phase = 'toss'; b.t = 0; b.idle = 0; b.from = b.mesh.position.clone(); b.at = null;
     this.rubT = 0;
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
     a.lookTarget = b.mesh.position; a.lookTime = 1e9;
@@ -274,7 +293,8 @@ export class Visit {
   /** The toothbrush from the play row: it is in the child's hand; rubbing the dinosaur brushes. */
   takeBrush() {
     const a = this.actor, G = this.game;
-    if (!a || this.food || this.cure || a.data.ouch || this._ballBusy()) return false;
+    if (!a || a.data.ouch) return false;
+    if (this._busy()) return this._wait('takeBrush'); // (#77)
     this._dropBall(false); this._dropSponge(false); this.trickNow = null;
     if (this.brush) { this.brush.burst = 0.9; return true; } // tapped again: a quick scrub
     const mesh = makeItemMesh('toothbrush');
@@ -384,22 +404,74 @@ export class Visit {
   /** The ball is flying (a tap waits for it). */
   _ballBusy() { return !!this.ball && this.ball.phase !== 'hand'; }
 
+  /** A short animation is running: the catch ball in the air, food flying or being eaten, a remedy on its way. */
+  _busy() { return !!this.food || !!this.cure || this._ballBusy(); }
+
+  /**
+   * A picture given during a short animation is not lost and does not cut it off (owner, #57 →
+   * #77): it is remembered (the last one counts) and done the moment the animation is over.
+   * A little nod says "yes, in a moment".
+   */
+  _wait(fn, arg = null) {
+    this.later = { fn, arg, t: 0, actor: this.actor };
+    this.game.audio.sfx('tap', { gain: 0.35 });
+    return false;
+  }
+
   _dropBall(puff = true) {
     const b = this.ball;
     if (!b) return;
     if (puff) this.game.fx.puff(b.mesh.position, 4, 0xffffff, 0.5);
     this.game.scene.remove(b.mesh);
     this.ball = null;
-    if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; }
+    if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; if (this.game.mode === 'visit' && !this.actor.removed) this.frame(); }
   }
 
-  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout. */
-  _hand(out) {
+  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout (k: how far along). */
+  _hand(out, k = 0.6, x = 0.42) {
     const cam = this.game.camera;
     const d = cam.position.distanceTo(this._snout(_v3));
-    const H = window.innerHeight || 1, y = Math.min(-0.2, -1 + (2 * ((this.game.hud.bottomInset ?? 0) + H * 0.14)) / H); // just above the tray
-    out.set(0.42, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
-    return out.multiplyScalar(d * 0.6).add(cam.position);
+    const H = window.innerHeight || 1, hud = this.game.hud;
+    // just above the tray, or above its open pocket: what is in the hand must be seen (and the ball flicked: #68)
+    const pr = hud.open ? hud.pocket?.getBoundingClientRect() : null, top = pr?.height ? Math.min(pr.top, H - (hud.bottomInset ?? 0)) : H - (hud.bottomInset ?? 0);
+    const y = Math.min(-0.2, 1 - (2 * (top - H * 0.13)) / H);
+    out.set(x, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
+    return out.multiplyScalar(d * k).add(cam.position);
+  }
+
+  /**
+   * Where the catch ball waits in the hand. It is the park's ball at the park's size (#63), so
+   * instead of shrinking it near the camera (it grew and shrank as it flew) the hand holds it far
+   * enough away that it is at most about a fifth of the screen high (a baby's close-up is tight).
+   */
+  _ballHand(out) {
+    const cam = this.game.camera, d = cam.position.distanceTo(this._snout(_v3)) || 1;
+    const far = (2 * BALL_R) / (2 * Math.tan((cam.fov * Math.PI) / 360) * 0.2); // the distance where it is a fifth of the screen high
+    const k = Math.min(0.85, Math.max(0.6, far / d)), b = this.ball;
+    // (beside the dinosaur on the screen, not over its head: a touch on the dinosaur strokes it, a swipe from the ball
+    // throws it away – they must not be the same spot. Looked at again now and then: the pocket and the shot move.
+    // It stays on its side unless the dinosaur is really under it (it looks at the ball, so its head follows it:
+    // a side that is checked as strictly as it was chosen makes the ball hop from side to side), and then it moves
+    // further out on the same side first.)
+    if (b && (b.hx == null || (++b.hc % 30 === 0 && this._overActor(this._hand(out, k, b.hx), 0.5)))) {
+      b.hc = 0;
+      const s = Math.sign(b.hx ?? 1), xs = b.hx == null ? [0.42, 0.62, -0.42, -0.62, 0.8, -0.8] : [0.62 * s, 0.8 * s, -0.62 * s, -0.8 * s];
+      b.hx = xs.find((x) => !this._overActor(this._hand(out, k, x))) ?? b.hx ?? 0.62;
+    }
+    return this._hand(out, k, b?.hx ?? 0.42);
+  }
+
+  /** Would the ball at p be drawn over (or right beside) the visited dinosaur? (s < 1: only well over it) */
+  _overActor(p, s = 1) {
+    const G = this.game, cam = G.camera, W = window.innerWidth || 1, H = window.innerHeight || 1;
+    const c = _v3.copy(p).project(cam), cx = (c.x * 0.5 + 0.5) * W, cy = (-c.y * 0.5 + 0.5) * H;
+    const r = (BALL_R / (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(p))) * H * (s < 1 ? s : 1.2) + (s < 1 ? 0 : 0.02 * H);
+    if (cx - r < 0 || cx + r > W) return true; // (off the screen is no good either)
+    for (let i = 0; i <= 8; i++) {
+      const ang = (i / 8) * Math.PI * 2, rr = i === 8 ? 0 : r;
+      if (G._pickActor(G._ray(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr)) === this.actor) return true;
+    }
+    return false;
   }
 
   /** The snout bumped the ball: count it out loud, and every fifth is a little party. */
@@ -429,11 +501,11 @@ export class Visit {
     const m = b.mesh;
     if (b.phase === 'toss' || b.phase === 'back') {
       const T = b.phase === 'toss' ? 0.85 : 1.6;
-      const to = b.phase === 'toss' ? this._snout(_w) : this._hand(_w);
+      const to = b.phase === 'toss' ? this._snout(_w) : this._ballHand(_w);
       const k = Math.min(1, b.t / T), h = b.from.distanceTo(to) * (b.phase === 'toss' ? 0.25 : 0.6); // the way back: slow and high
       m.position.lerpVectors(b.from, to, k);
       m.position.y += 4 * h * k * (1 - k);
-      m.scale.setScalar(this._ballSize(m.position) * Math.min(1, 0.2 + b.t * 3));
+      m.scale.setScalar(b.size * (b.n || b.phase === 'back' ? 1 : Math.min(1, 0.2 + b.t * 3))); // (it pops out of the box the first time, then it is just the ball)
       m.rotation.x += dt * (b.phase === 'toss' ? 6 : -4); m.rotation.z += dt * 2;
       if (k >= 1) {
         b.from = m.position.clone(); b.t = 0;
@@ -441,26 +513,21 @@ export class Visit {
         else { b.phase = 'hand'; a.lookTarget = m.position; a.lookTime = 1e9; }
       }
     } else { // in the hand: it bobs, waiting for the next tap; left alone, it goes back in the box
-      this._hand(m.position);
-      m.position.y += Math.sin(b.t * 3) * 0.03;
+      b.at ??= m.position.clone();
+      b.at.lerp(this._ballHand(_w), Math.min(1, dt * 10)); // (a pocket that opens or folds moves the hand: it glides along)
+      m.position.copy(b.at); m.position.y += Math.sin(b.t * 3) * 0.03;
       m.rotation.y += dt;
-      m.scale.setScalar(this._ballSize(m.position));
+      m.scale.setScalar(b.size);
       b.idle += dt;
       if (b.idle > 12) this._dropBall(true);
     }
   }
 
-  /** Near the camera the ball is drawn a little smaller, so it never fills the screen. */
-  _ballSize(p) {
-    const cam = this.game.camera.position, d = cam.distanceTo(this._snout(_v3)) || 1;
-    return this.ball.size * Math.min(1, 0.35 + 0.65 * cam.distanceTo(p) / d);
-  }
-
-  /** Just above the end of the snout: where a nose bumps a ball. */
+  /** Just above the end of the snout: where a nose bumps a ball (the ball's middle, so it sits on the nose, not in it). */
   _snout(out) {
     const a = this.actor;
     a.mouthPos(out);
-    out.y += a.model.dims.headLen * a.model.scale * 0.35;
+    out.y += a.model.dims.headLen * a.model.scale * 0.15 + BALL_R;
     return out;
   }
 
@@ -475,7 +542,8 @@ export class Visit {
    */
   sponge() {
     const a = this.actor, G = this.game;
-    if (!a || !(a.mud || G.opened('wash')) || this.food || this.cure || this._ballBusy()) return false;
+    if (!a || !(a.mud || G.opened('wash'))) return false;
+    if (this._busy()) return this._wait('sponge'); // (#77)
     if (this.wash) { this._dropSponge(true); return false; }
     this._dropBall(false); this._dropBrush(false); this.trickNow = null;
     const mesh = makeItemMesh('sponge');
@@ -621,6 +689,13 @@ export class Visit {
       const on = Math.min(1, tr.t * 3, (tr.dur - tr.t) * 2.5);
       if (tr.kind === 'paw') { P.paw = tr.five ? on * 0.8 : on; P.lookPitch -= 0.08 * on; P.jaw = 0.25; P.tailWag = 1; P.lidL = 0.4; } // "high five?"
       else if (tr.kind === 'sit') { P.sit = on; P.lookPitch -= 0.2 * on; P.lidL = 0.5 * on; P.tailWag = 1; } // sits up, proud
+      else if (tr.kind === 'speak') { // a breath in (head down a little, chest out), the call (head up, mouth wide), then proud
+        const breath = Math.min(1, tr.t / SPEAK_AT), call = tr.t > SPEAK_AT ? Math.min(1, (tr.t - SPEAK_AT) * 6, (SPEAK_AT + 1.45 - tr.t) * 4) : 0, proud = tr.t > SPEAK_AT + 1.2 ? on : 0;
+        if (call > 0) { P.lookPitch -= (a.stage === 2 ? 0.12 : 0.2) * call; P.bodyPitch = 0.06 * call; P.jaw = (a.stage === 2 ? 0.6 : 0.9) * call; P.tailLift = call; P.lidU = 0.25 * call; P.armWave = 0.5 * call; P.shake = 0.03 * call; }
+        else if (!proud) { P.lookPitch += 0.12 * breath * on; P.squash = 0.06 * breath; P.jaw = 0.1; }
+        if (proud > 0 && call < 0.5) { P.lookPitch -= 0.22 * proud; P.lidL = 0.55 * proud; P.jaw = 0.12; P.bodyPitch = 0.05 * proud; }
+        P.tailWag = 1;
+      }
       else if (tr.t > 1) { const d = on * Math.min(1, (tr.t - 1) * 3); P.headTilt = 0.32 * d * Math.sin(tr.t * 7); P.bodyRoll = 0.12 * d * Math.sin(tr.t * 7 + 1); P.lidU = 0.45 * d; } // dizzy
     }
     const br = this.brush;
@@ -667,7 +742,7 @@ export class Visit {
   update(dt) {
     const a = this.actor, G = this.game;
     if (!a) return;
-    if (a.removed) { this._dropBall(false); this._dropBrush(false); this._dropSponge(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
+    if (a.removed) { this._dropBall(false); this._dropBrush(false); this._dropSponge(false); this.later = null; this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
       if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
@@ -684,6 +759,10 @@ export class Visit {
     this._brushStep(dt);
     this._trickStep(dt);
     this._spongeStep(dt);
+    const L = this.later;
+    if (L && (L.t += dt) > 8) this.later = null; // (something kept it busy a long while: never mind)
+    else if (L && L.actor !== this.actor) this.later = null; // (never for another dinosaur)
+    else if (L && !this._busy()) { this.later = null; this[L.fn](L.arg); }
 
     const f = this.food;
     if (!f) return;
@@ -726,4 +805,6 @@ export class Visit {
   }
 }
 
+/** Seconds into the speak trick when the call comes (after the breath). */
+const SPEAK_AT = 0.5;
 const _v = new V3(), _w = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion(), _v4 = new V3(), _v5 = new V3(), _v6 = new V3(), _m4 = new THREE.Matrix4();

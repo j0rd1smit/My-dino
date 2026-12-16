@@ -185,6 +185,15 @@ export const FOODS = {
 };
 export const FOOD_IDS = Object.keys(FOODS);
 export const THROWN_FRICTION = 1.6; // (0.7 made the throws so slow that the dinosaur caught the ball after 0.7 m)
+/**
+ * The ball's one size (#63): on the ground, kicked, carried, pushed, in the close-up's catch it is
+ * always this radius (it used to shrink in a small mouth and grow back on the ground).
+ */
+export const BALL_R = 0.22;
+/** Touches reach the ball this far from its middle (bigger than the ball: a toddler's finger). */
+const BALL_PICK = 0.64;
+/** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
+export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
 export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick'];
 export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
@@ -238,7 +247,7 @@ class Food {
 class Ball {
   constructor(items, pos) {
     this.items = items; this.type = 'ball';
-    this.radius = 0.36;
+    this.radius = BALL_R;
     this.pos = pos.clone(); this.pos.y = 3.5;
     this.vel = new V3(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); // (lands about where it was put: the front, to be thrown)
     this.mesh = makeItemMesh('ball');
@@ -246,24 +255,80 @@ class Ball {
     this.gone = false; this.age = 0; this.idle = 0;
     // fetch (#50): thrown = it flew from the child's flick and somebody should bring it back
     this.thrown = false; this.claimedBy = null; this.carrier = null; this.waitT = 0;
+    this.puppet = null; // { by, fn }: a dinosaur playing with it holds it there (#68)
     items.game.scene.add(this.mesh);
   }
 
   /** Thrown by the child: it flies, bounces and rolls a long way, and a dinosaur fetches it. */
   throw(dx, dz, speed, up) {
     this.vel.set(dx * speed, up, dz * speed);
-    this.thrown = true; this.claimedBy = null; this.carrier = null; this.idle = 0; this.waitT = 0; this.age = 0;
+    this.thrown = true; this.claimedBy = null; this.carrier = null; this.puppet = null; this.idle = 0; this.waitT = 0; this.age = 0;
   }
 
   /** Brought back: it is put down at the child's feet and stays there a while, ready for the next throw. */
   drop(a) {
     this.carrier = null; this.thrown = false; this.claimedBy = null;
-    a.mouthPos(this.pos); this.pos.y = Math.max(this.pos.y, this.radius);
+    this.pos.y = Math.max(this.pos.y, this.radius); // (where it was held: in the mouth, or in front of the nose)
     // a little push towards the child: towards the camera, not where it happens to face (it may still be turning round)
     const c = a.game.camera.position, dx = c.x - this.pos.x, dz = c.z - this.pos.z, l = Math.hypot(dx, dz) || 1;
     this.vel.set(dx / l * 1.2, 1.5, dz / l * 1.2);
-    this.mesh.scale.setScalar(this.radius);
     this.idle = 0; this.waitT = 15;
+  }
+
+  /**
+   * The trampoline (#69): a ball that comes down on the mat bounces up again (boing!), one that
+   * rolls into it bounces off the rim.
+   */
+  _tramp(t) {
+    if (t.gone || !t.landed) return;
+    let dx = this.pos.x - t.pos.x, dz = this.pos.z - t.pos.z, d = Math.hypot(dx, dz);
+    const R = t.radius + this.radius * 0.5;
+    if (d >= R) return;
+    if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+    const nx = dx / d, nz = dz / d, top = t.top + this.radius;
+    if (this.pos.y > top - 0.12 && d < t.radius) { // on the mat: up it goes again, and a little outwards, so it does not stay for ever
+      if (this.pos.y < top) {
+        this.pos.y = top;
+        if (this.vel.y < 0) {
+          this.vel.y = Math.max(3.2, -this.vel.y * 0.85);
+          this.vel.x += nx * 0.7; this.vel.z += nz * 0.7;
+          t.bounce(0.45); this.items.game.audio.sfx('boing', { gain: 0.6 });
+        }
+      }
+      return;
+    }
+    if (this.pos.y > top) return; // flying over it
+    this.pos.x = t.pos.x + nx * R; this.pos.z = t.pos.z + nz * R; // against the rim: bounce off
+    const vn = this.vel.x * nx + this.vel.z * nz;
+    if (vn < 0) { this.vel.x -= 1.6 * vn * nx; this.vel.z -= 1.6 * vn * nz; }
+  }
+
+  /**
+   * Come to rest in the gap between the trampoline and the fence, where no dinosaur fits (review
+   * of #68): it rolls on, round the trampoline, towards the middle of the park.
+   */
+  _gap(t) {
+    if (t.gone || !t.landed || this.pos.y > this.radius + 0.02 || Math.hypot(this.vel.x, this.vel.z) > 0.25) return;
+    const dx = this.pos.x - t.pos.x, dz = this.pos.z - t.pos.z, d = Math.hypot(dx, dz);
+    if (d > t.radius + this.radius + 0.9 || d < 1e-3) return;
+    const B = this.items.game.world.bounds, k = (p) => (p.x / B.rx) ** 2 + (p.z / B.rz) ** 2;
+    if (k(this.pos) < k(t.pos)) return; // (on the open side of it: that is fine)
+    let tx = -dz / d, tz = dx / d; // along the rim, the way that leads towards the middle
+    if (tx * -this.pos.x + tz * -this.pos.z < 0) { tx = -tx; tz = -tz; }
+    this.vel.x = tx * 1.6 - (this.pos.x / (Math.hypot(this.pos.x, this.pos.z) || 1)) * 0.6;
+    this.vel.z = tz * 1.6 - (this.pos.z / (Math.hypot(this.pos.x, this.pos.z) || 1)) * 0.6;
+  }
+
+  /** Pushed along by this dinosaur's nose: on the ground just in front of its snout, rolling as it goes. */
+  nose(a) {
+    const m = a.mouthPos(_v), f = this.radius * 0.95;
+    const x = m.x + Math.sin(a.heading) * f, z = m.z + Math.cos(a.heading) * f;
+    const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
+    if (d > 1e-4 && d < 1) this.mesh.rotateOnWorldAxis(_w.set(dz, 0, -dx).normalize(), d / this.radius);
+    this.pos.set(x, this.radius, z);
+    this.items.game.world.clamp(this.pos, this.radius); // (not through the fence: the snout may be past it for a moment)
+    this.vel.set(0, 0, 0);
+    this.mesh.position.copy(this.pos);
   }
 
   kick(dx, dz, speed, up) {
@@ -274,16 +339,23 @@ class Ball {
   update(dt) {
     const g = this.items.game, w = g.world;
     this.age += dt; this.waitT -= dt;
-    if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
+    const c = this.claimedBy;
+    if (c && (c.removed || c.toy !== this || (c.state !== 'fetchball' && c.state !== 'ballplay'))) this.claimedBy = null;
+    // played with (#68, dino/ballplay.js): on a nose, or nosed along the grass – the game says where it is
+    const pp = this.puppet;
+    if (pp && (pp.by.removed || pp.by.state !== 'ballplay' || this.claimedBy !== pp.by || pp.by.frozen)) this.puppet = null;
+    else if (pp) { pp.fn(this); this.mesh.position.copy(this.pos); return; }
     if (this.carrier) {
       const a = this.carrier;
-      if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.vel.set(0, 0, 0); this.mesh.scale.setScalar(this.radius); }
-      else { // held in the mouth
+      if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.vel.set(0, 0, 0); }
+      else if (mouthsBall(a)) { // held in the mouth: in front of the open jaw, never shrunk to fit (#63)
         a.mouthPos(this.pos);
-        const r = Math.min(this.radius, Math.max(0.13, a.model.dims.headLen * a.model.scale * 0.42));
-        this.pos.y -= r * 0.4;
+        this.pos.x += Math.sin(a.heading) * this.radius * 0.45; this.pos.z += Math.cos(a.heading) * this.radius * 0.45;
+        this.pos.y = Math.max(this.radius, this.pos.y - this.radius * 0.35);
         this.mesh.position.copy(this.pos);
-        this.mesh.scale.setScalar(r);
+        return;
+      } else { // too big for this mouth: it rolls along the ground in front of the nose (#63)
+        this.nose(a);
         return;
       }
     }
@@ -297,6 +369,7 @@ class Ball {
       const f = Math.exp(-dt * (this.thrown ? THROWN_FRICTION : 1.4)); // a thrown ball rolls on a while (Game._throwSpeed counts on this)
       this.vel.x *= f; this.vel.z *= f;
     }
+    for (const t of this.items.tramps) { this._tramp(t); this._gap(t); } // (it does not roll through the trampoline either: #69)
     // bounce off the edge of the play area
     const rx = w.bounds.rx - this.radius, rz = w.bounds.rz - this.radius;
     const k = (this.pos.x * this.pos.x) / (rx * rx) + (this.pos.z * this.pos.z) / (rz * rz);
@@ -680,7 +753,7 @@ export class Items {
     b.throw(dx, dz, speed, up);
     G.wishes.brought('ball'); // the child brought it into play: a wish for the ball can be fulfilled
     if (!fetcher) {
-      const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav']; // (a little gesture is no reason not to run)
+      const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'tobounce', 'bounce', 'hopoff', 'carry', 'tiff', 'fav']; // (not off the trampoline through its rim: #69) // (a little gesture is no reason not to run)
       const free = G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !BLOCKED.includes(a.state));
       const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ball'; });
       fetcher = wish ?? free.reduce((m, a) => (!m || a.distTo(b.pos) < m.distTo(b.pos) ? a : m), null);
@@ -718,7 +791,7 @@ export class Items {
     w.clamp(p, 0.8);
     if (this.balls.length) { // only one ball: throw the existing one back in
       const b = this.balls[0];
-      b.carrier = null; b.thrown = false; b.claimedBy = null; b.mesh.scale.setScalar(b.radius);
+      b.carrier = null; b.thrown = false; b.claimedBy = null; b.puppet = null;
       b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); b.age = 0; b.idle = 0;
     } else this.balls.push(new Ball(this, p));
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.2, 0.9));
@@ -761,7 +834,7 @@ export class Items {
 
   findToy(actor) {
     const b = this.balls[0];
-    if (b && !b.gone && b.idle < 12 && !b.thrown && !b.carrier && b.waitT <= 0) return b;
+    if (b && !b.gone && b.idle < 12 && !b.thrown && !b.carrier && !b.claimedBy && b.waitT <= 0) return b;
     void actor;
     return null;
   }
@@ -777,7 +850,7 @@ export class Items {
       if (d2 < r * r && t < bt) { bt = t; best = { kind, item }; }
     };
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
-    for (const b of this.balls) if (!b.gone && !b.carrier) test(b, b.radius * 1.5 + 0.1, 'ball');
+    for (const b of this.balls) if (!b.gone && !b.carrier) test(b, BALL_PICK, 'ball');
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
@@ -815,5 +888,5 @@ export class Items {
   }
 }
 
-const _v = new V3();
+const _v = new V3(), _w = new V3();
 const DRY = new THREE.Color(0xa08a66); // what a thirsty flower's colours fade towards

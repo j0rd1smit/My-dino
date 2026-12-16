@@ -15,7 +15,7 @@ import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js'
 import { isPhone, canFullscreen } from '../engine/screen.js';
 
 /** The picture of each game in the close-up's play row. */
-const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
+const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 
@@ -466,7 +466,8 @@ export class Hud {
     if (cat === 'play') {
       const plays = G.visit.plays().filter((id) => id !== 'brush');
       const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' && !w.hidden ? 'catch' : null;
-      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play' });
+      // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
+      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch' });
     }
     if (cat === 'care') {
       // clean & heal: the sponge (once washing has come it stays, muddy or not: #72), the toothbrush, and the doctor's things for an ouch
@@ -583,7 +584,7 @@ export class Hud {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId };
+      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId, hist: [] };
       pop(btn);
     });
     btn.addEventListener('pointermove', (e) => {
@@ -594,6 +595,7 @@ export class Hud {
         if (st.ghost) this.layer.append(st.ghost);
       }
       if (st.ghost) st.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -70%)`;
+      st.hist.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (st.hist.length > 12) st.hist.shift();
     });
     const end = (e, cancelled) => {
       if (!st || e.pointerId !== st.id) return;
@@ -601,6 +603,14 @@ export class Hud {
       s.ghost?.remove();
       if (cancelled) return;
       const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
+      // the ball picture dragged out over the close-up, a real way (not a wobble on the tray), and let go: thrown (#68)
+      const H = window.innerHeight || 1, sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
+      if (overPark && id === 'catch' && this.open === 'play' && Math.hypot(sx, sy) > 0.12) {
+        const now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
+        const v = Math.hypot(e.clientX - h.x, e.clientY - h.y) / Math.max(0.03, (now - h.t) / 1000) / H;
+        if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
+      }
+      if (id === 'catch' && this.open === 'play') { this._use(id); return; } // (else: a toss, as a tap – or nothing, for a sore one)
       if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
       else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };

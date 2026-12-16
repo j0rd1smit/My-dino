@@ -47,7 +47,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | play | ball / stick / bubbles | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
-| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
+| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star, and goes back by itself after four spots) | the mud dries and drops off (about 3 min) |
@@ -265,6 +265,16 @@ stuck, but has had one stretch of about six minutes with nothing new (mid-game, 
 fourth and fifth gift box). Re-measure after changing `BABY_RATE`, `STAR_STEPS`, `FREE_STAR`,
 xp per act or the wish timing.
 
+The ball is a park game (#68): after a throw the dinosaur sometimes plays on with it by itself
+(a kick, a nose push, a pounce, bouncing it on its nose, a friend joining) and then brings it back
+or leaves it. Something to watch, never something to wait for: a new throw (a flick on the ball
+while it lies or rolls; not while a small head noses it home) ends the game at once. What it pays:
+the player one play star at its first move (36 s cool-down per dinosaur; with a ball wish the
+wish pays instead, and the bring-back can then add a free-play star), a friend who joins its
+own play star. All of it goes through the park-wide free-play clock below, so throwing again
+and again earns no more than other free play (review: 3.5 minutes of nonstop throwing, 6–7
+stars, the same as the clock allows).
+
 Free play (tapping, petting, the ball, bubbles) keeps earning a star now and then, so a child
 who ignores every bubble still gets presents, but **at most one star per 30 s for the whole
 park** (`FREE_STAR`). Before that clock (measured the same day) free play paid as much as
@@ -458,8 +468,8 @@ How it plays (decisions the issue left open, each easy to turn back):
 The close-up is where he is alone with one dinosaur, and the others sit at the side and watch
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
-meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
-down over it, a circle drawn anywhere), **washing** a muddy dinosaur with a sponge (#9).
+meal (#44), **tricks on a picture** – paw, sit, spin, speak (#46, #71; also a tap on the chest, a stroke
+down over it, a circle drawn anywhere; speak by its picture only), **washing** a muddy dinosaur with a sponge (#9).
 And a **camera** (#19): a photo of the dinosaur in the close-up goes on its album card (design.md). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 

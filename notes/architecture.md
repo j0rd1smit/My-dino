@@ -646,8 +646,18 @@ keys) and comes back in a slow high arc (`back`, 1.6 s) to the hand, where it bo
 While it is in the hand **any touch anywhere** throws it again (checked first in the pointer
 code); left alone 12 s it goes back in the box. Every fifth bounce: hearts, a cheer, and a
 play wish for the ball is done (catch counts as bringing it), else the free-play star clock.
-The ball's radius is a third of the head and shrinks a little near the camera, so it never
-fills the screen. A tap that lands while it flies does nothing (it is coming).
+**One ball, one size (#63).** The catch ball is the park's ball at the park's size (`BALL_R` in
+items.js, 0.22 m): on the ground, kicked, thrown, carried, dropped and in the close-up it is
+the same (it used to be a third of the head in the close-up, shrunk near the camera, and shrunk
+to fit a small mouth when carried: the owner saw it change size). So that it never fills the
+screen, catch is a wider shot (`Visit.frame()`: tight 1.15 instead of 0.86 while the ball is out)
+and the hand holds it further away (`_ballHand`: where it is at most a fifth of the screen high,
+between 0.6 and 0.85 of the way to the snout); the hand is above an open pocket, so the ball in
+it can be seen and flicked. A mouth too small for it (`mouthsBall`: 0.7 × head length < `BALL_R`,
+most babies) does not carry it: it noses it home, the ball rolling on the ground in front of its
+snout (`Ball.nose`, head down in the `carry` pose); a bigger one holds it in front of its open
+jaw. Touches reach it 0.64 m from its middle (`BALL_PICK`), as before the ball got smaller. A tap
+that lands while it flies does nothing (it is coming).
 
 **Brushing teeth (#44).** Wish kind `teeth` (bubble: the toothbrush): `Wishes._next` picks it
 1 time in 5 when the chosen dinosaur ate a meal he gave it in the last 90 s (`actor.ateAt`, set
@@ -666,19 +676,30 @@ that is left when the child stops: it licks it off. The brush unused for 14 s go
 2.5 s in the hand without brushing: the rubbing hand points at the dinosaur (3 times, tip
 `brush`). Food, a remedy or the ball put the brush away.
 
-**Tricks (#46).** `TRICKS = ['paw', 'sit', 'spin']` (visit.js) are pictures in the play row
+**Tricks (#46, speak #71).** `TRICKS = ['paw', 'sit', 'spin', 'speak']` (visit.js) are pictures in the play row
 (drawn symbols in `icons.symbol`) → `Visit.trick(kind)`: `trickNow` {kind, t, dur}. Another
 picture during a trick switches to it at once (a picture always works); the same one is
 ignored. Paw: pose control `paw` (model.js, `RATE.paw`) lifts the right fore foot up and
 towards the camera on four-legged ones, raises the right arm on two-legged ones; a tap during
 it is the high five (pop, stars). Sit: the `sit` pose plus a proud look. Spin: the `spin`
-emote, then dizzy sparkles. At the end: stars, a cheer, `wishes.did(a, 'trick', kind)` or the
+emote, then dizzy sparkles. Speak (#71; the picture: a wide-open mouth with three sound waves):
+half a second's breath (head a little down, chest in), then the call – head up, mouth wide, tail
+up – in its own voice (`audio.voice(…, 'call')`: a short "ah" and a long, loud call with a wobble,
+pitched by species, stage and seed like every sound it makes; no screen shake), sound waves
+rolling out of the mouth (`Fx.calls`: an arc turned the way the head points on the screen,
+moving across the picture, never towards the camera, where it grew to fill the screen; only
+from a mouth well inside the picture), and a proud look to end. For the call the camera eases
+back (`frame()`, as for catch) and a grown-up lifts its head less and opens its jaws less: the
+review saw a grown-up T. rex's head leave the picture, open jaws fill its top third and the
+waves cut off in a corner. At the end: stars, a cheer, `wishes.did(a, 'trick', kind)` or the
 free-play clock (`reward('trick', 1, 60)`), watchers cheer. The word ("Sit!" / "Zit!") is
 spoken the first 9 times (tip `trick`). Gestures (`Game._trickGesture`, on pointer up in
 visit mode, from `P.path`): a tap on the chest (part 1) is a paw; a loop anywhere (path resampled
 every 2.5 % of the screen height, turning > 5 rad, path > 0.3 H, box > 0.1 H both ways, no time
 limit) is a spin; a stroke starting on the dinosaur, mostly straight down (> 0.18 H, within
-1.2 s of wall-clock time) is a sit. A loop that starts on the dinosaur is not a spin: the
+1.2 s of wall-clock time) is a sit. Speak has no gesture (lead's decision on the review of #71:
+a stroke up from the chest to the head is natural petting, and it gave a loud call); it comes
+from its picture and a trick wish only. A loop that starts on the dinosaur is not a spin: the
 review found that stroking it in circles of 0.11 H already spun it, so stroking in circles is
 petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = the trick) starts with
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
@@ -715,6 +736,17 @@ its head. (Before, a frozen dinosaur's bubble was pinned in the opposite upper c
 the screen: "frozen" also meant growing up, walking through the gate, the meadow; and the owner
 read the corner as a bubble left behind.)
 
+**A picture waits for a short animation (#77).** The catch ball in the air, food flying or being
+eaten, a remedy on its way (`Visit._busy()`) are not cut off, and a picture given meanwhile is not
+lost (owner on #57: "not interrupt, maybe just schedule it for after the animation"): `trick`,
+`toss`, `takeBrush`, `sponge`, `feed` and `treat` call `_wait(fn, arg)`, which remembers the last
+one (`visit.later`, with a soft tap so he hears it was taken) and `update` does it the frame the
+animation is over (forgotten after 8 s, when its dinosaur leaves or is gone, or at the end of the
+close-up; never done for another dinosaur). A
+picture during a trick still switches to it at once (a picture always works), and a second food
+while the first is still flying replaces it, as before. Gestures and taps are not remembered (a
+tap on the chest during a bite does nothing, it does not queue a paw).
+
 ## Toys (`src/world/items.js`)
 
 `TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in game.js). Each toy that
@@ -723,6 +755,23 @@ dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampolin
 `chase` (bubble), `fetch` → `carry` (stick), `tobounce` → `bounce` (trampoline), `play`
 (ball). A toy claims its user (`claimedBy` / `user` / `carrier`) and lets go by itself when
 the actor's `toy` or state no longer matches, so a tap or a call never leaves a toy stuck.
+
+**The trampoline is in the way (#69).** Only the one whose turn it is (`Actor._myTurn`: its `toy`
+and state `tobounce`, `bounce` or `hopoff`) may be on it. Everybody else: `goTo` moves a target
+out of it and back inside the fence (`Actor._reachable`: a trampoline by the fence can leave the
+pushed-out spot outside the park, and then the nearest spot round the mat that is inside – review
+of #68: a carry home pressed against the fence for 16 s in 5 of 30 fetches), `_freeSpot` keeps away from it, `_steer` (in `_move`) aims past its edge when it lies
+between a walker and its target (on the side the walker is on; the other side if the fence is in
+the way there), and a firm push after the park's clamp (so the fence cannot squeeze a dinosaur
+into it) keeps it out. A small park can leave no way round at all: then the walker hops across
+the mat (`crossing`, `_cross`: up over the rim, a boing in the middle, down the other side). The
+bouncer hops up onto the mat (`tobounce` raises `hopY` near the rim, `_onTramp`) and at the end
+hops off over the rim (`hopoff`) instead of walking through it. The ball bounces on the mat and
+off the rim (`Ball._tramp`); one that comes to rest in the gap between the trampoline and the fence,
+where nobody fits, rolls on round it towards the middle (`Ball._gap`). A new throw does not take
+a dinosaur off the mat (`tobounce`, `bounce` and `hopoff` are not free for fetching). (A soft push alone let a running dinosaur sink half a metre in, and
+the bouncer used to walk off through the rim; a `toy` that was never cleared made a walker think
+the trampoline was its own and press into it for ever: hence `_myTurn` checks the state too.)
 
 **Fetch with the ball (#50).** A touch on the ball no longer kicks it: `Game._startFlick` keeps
 the finger's last moves and `Game._flick` throws on release. Power = max(speed at the end of
@@ -740,16 +789,64 @@ bouncing it back. `Items.throwBall` picks the fetcher (given; else one that wish
 ball; else the nearest that is not eating, sleeping, carrying, squabbling … – a little gesture
 does not count) and marks a ball wish as brought. `Actor._goFetchBall` → state `fetchball`
 (the target follows the rolling ball; not picked up in its first 0.8 s, and low enough for a
-baby to reach) → `_carryHome` (shared with the stick) → `Ball.drop` at the front (pushed towards the camera, not
+baby to reach) → `_carryHome` (shared with the stick; one that stops getting closer for 1.2 s –
+somebody on the spot, the fence – says "here you are" where it stands: the same drop, cheer and
+reward) → `Ball.drop` at the front (pushed towards the camera, not
 where the dinosaur faces: one still turning round sent it back into the park), 15 s left alone
 by the dribblers (`waitT`; its `idle` clock only starts after that, or the dribblers never
 took it and it vanished 90 s later). Nobody fetched it in 25 s: it is just a ball again. A fresh
 ball from the tray lands near the front.
-In the close-up a big flick up the screen (longer than a quarter screen, or an eighth and
-fast) is not catch but `_throwFromCloseUp` – only for a touch that starts beside the dinosaur:
-one on it strokes it (a tap on it throws the catch ball), or stroking upward threw the ball
-and ended the close-up: the close-up ends, the park ball starts in front of
-the dinosaur, and that dinosaur runs after it (owner's choice: "if it is feasible, yes").
+In the close-up a swipe that starts on the ball in the hand (#68: the ball is a park game) is
+not catch but `_throwFromCloseUp`: any way, at least 0.15 of the shorter side of the screen (or
+half that and fast). Only from the ball (`_nearBall`, 0.14 of the screen round it) and never
+from the dinosaur: a touch on the dinosaur is always a stroke, also where it and the ball
+overlap; a touch beside it (not on the ball) is a toss, as is a short swipe from the ball. The
+hand holds the ball beside the dinosaur on the screen, not over its head (`Visit._ballHand`
+tries spots left and right above the pocket and takes the first whose ball the dinosaur's hit
+spheres do not touch; looked at again every 30 frames, and moved only when the dinosaur is
+well under it, further out on the same side first: it looks at the ball, so its head follows,
+and a strict re-check made the ball hop sides under the finger). Review of #68: with the ball beside
+the head, a 0.1-screen stroke on the head ended the close-up. Before #68 only a quarter-screen
+flick up the screen threw, which a small child hardly ever made. The ball picture in the play
+row can also be dragged out over the close-up (let go over the picture, not on the tray, after
+more than 0.12 of the screen; a wobble or a let-go on the tray is a toss). Never for a sore
+dinosaur (its plaster is in this close-up; catch is refused too) or while it eats, takes its
+medicine or the ball is in the air (`Game.throwFromCloseUp` returns false). Whichever way the
+swipe went the ball goes away from the child, into the park (a swipe down is a throw too, not
+nothing), higher and a little slower than a park throw (up × 1.35, speed × 0.85: about as far),
+so it is still in the air when the camera has pulled back. The close-up ends, the park ball
+starts in front of the dinosaur, and that dinosaur runs after it (owner's choice: "if it is
+feasible, yes").
+
+**Ball play (#68, `src/dino/ballplay.js`).** Caught up with the ball, the fetcher brings it
+straight back half the time (`PLAY_ON`); otherwise `startBallPlay` puts it in state
+`ballplay` with a plan `actor.bp`: two or three of `kick` (line up behind the ball, kick it
+somewhere with room, run after it: its own chase), `nose` (walk round it, then nose it along
+the grass with the head down: `Ball.puppet` holds it in front of the snout via `Ball.nose`),
+`pounce` (stop a little way off, crouch with a wiggle, leap: the nose lands on it and it
+squirts off to one side) and `juggle` (bounced on the nose three times, the last bump sends
+it off), with now and then (35 %) a `friend`: the nearest free dinosaur (idle, walk or sit; no
+wish, no close-up, no keep question) gets state `ballmate` (`actor.mate`), goes to a spot a few
+metres off on the far side, and they kick it to each other 3–5 times (pass speed from the
+distance: it rolls about speed / 1.4 m), then the friend cheers, gets a heart and a play star
+and goes back to what it was doing. After the moves: bring it back (65 %: `_carryHome`, as
+the plain fetch) or leave it lying with a happy hop and trot off. The ball stays claimed by
+the player (`claimedBy`: the dribblers' `findToy` and their `play` state leave it alone; the
+claim drops the moment the player is in any other state). A move that cannot get going is given
+up after 12 s (the passing game after 20 s), and the whole game goes to its end after 40 s; a new
+throw (`Ball.throw` clears the claim), the night, any close-up (its own, `frozen`, or another
+dinosaur's: `game.mode`/`game.zone`, or it played on in the picture – review), a stroke, a call
+or bedtime end it (`Actor.update`: `bp` without state `ballplay` → `endBallPlay`). Every target
+it walks to goes through `Actor._reachable` (inside the fence, off the trampoline), as `goTo`
+does. `ballplay` and `ballmate` count as busy (a dinosaur on its way to
+greet it must not set it to idle). A first move pays a play star (cool-down 36 s, unless a
+wish pays); the friend gets its own (see game-loop.md for what that adds up to). Lining up is the fiddly part, and shaped it: `lineUp` with the nose already at the
+ball only turns (else it walked round the ball and back for ever), a spot it cannot reach (the
+edge, somebody in the way) is given up after 0.8 s without getting closer, `there()` checks
+the ball really is at the nose before a kick (else the kick goes from where it stands), the
+directions are chosen with room to roll (`room()`: in a one-baby park 3 m deep there is not
+much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`, `'play'`,
+`'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
 
 ## Squabbles and small ouches (`src/dino/care.js`)
 

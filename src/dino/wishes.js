@@ -189,7 +189,7 @@ export class Wishes {
     if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
     if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
-    if (kind === 'trick') item ??= pick(['paw', 'sit', 'spin']);
+    if (kind === 'trick') item ??= pick(['paw', 'sit', 'spin', 'speak']);
     // a species he has fed right a few times asks with an empty bowl: he knows what it eats (a wrong try shows the food again)
     const hidden = kind === 'food' && (G.save.know?.[actor.data.sp] ?? 0) >= KNOW_AFTER;
     if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
