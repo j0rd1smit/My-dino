@@ -186,6 +186,17 @@ check('a visit opens', await state('(game.hud._cat("visit"), game.mode)') === 'v
 await state('(game.actors[0].data.needs.food = 0.2, window.__xp = game.actors[0].data.xp, game.visit.feed(game.actors[0].spec.likes[0]))');
 await until('!game.visit.food && game.actors[0].data.needs.food > 0.5');
 check('hand-feeding fills the tummy', await state('game.actors[0].data.xp > window.__xp'));
+// a picture given during a short animation waits for it and is done right after (#77): the brush during a bite, a trick while the ball flies
+await state('(game.actors[0].data.needs.food = 0.2, game.visit.feed(game.actors[0].spec.likes[0]), 1)');
+await until('game.visit.food?.phase === "bite"', 10000);
+check('a picture during a short animation is remembered, not lost (#77): the toothbrush while it eats', await state('(game.visit.takeBrush(), game.visit.later?.fn === "takeBrush" && !game.visit.brush && game.visit.food?.phase === "bite")'));
+await until('!game.visit.food && !game.visit.later', 10000); // (the bite ends, the next frame takes the brush)
+check('…and done right after the last bite (the bite was not cut off)', await state('!!game.visit.brush && game.actors[0].data.needs.food > 0.5'));
+await state('(game.visit._dropBrush(false), game.hud.openPocket("play"), game.hud._use("catch"), 1)');
+check('…a trick picture while the catch ball is in the air', await state('game.visit._ballBusy() && (game.hud._use("paw"), game.visit.later?.fn === "trick" && !game.visit.trickNow)'));
+await until('game.visit.trickNow?.kind === "paw"', 10000);
+check('…is done once the ball is back in the hand', await state('!game.visit.ball && game.visit.later === null'));
+await until('!game.visit.trickNow', 20000);
 // catch (#45): the play row has the ball; it goes to the snout and comes back, counted; any touch throws it again
 check('the close-up has a play pocket with the ball', await state('(game.hud.openPocket("play"), game.visit.plays().includes("catch") && !!game.hud.tray.querySelector(".item.play[data-id=catch]"))'));
 await state('(game.hud._use("catch"), 1)');

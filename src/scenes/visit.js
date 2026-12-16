@@ -33,6 +33,7 @@ export class Visit {
     this.grinT = 0; // the sparkling grin after brushing
     this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin', t, dur, five }
     this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
+    this.later = null; // a picture given during a short animation, done right after it (#77): { fn, arg, t }
   }
 
   get active() { return !!this.actor; }
@@ -70,6 +71,7 @@ export class Visit {
     this.grinT = 0;
     this.trickNow = null;
     this._dropSponge(false);
+    this.later = null;
   }
 
   close() {
@@ -136,9 +138,10 @@ export class Visit {
   /** Hand this food straight to the mouth. */
   feed(type) {
     const a = this.actor, G = this.game;
-    if (!a || !FOODS[type] || this.cure || this._ballBusy()) return;
+    if (!a || !FOODS[type]) return;
+    if (this.cure || this._ballBusy() || (this.food && this.food.phase !== 'fly')) { this._wait('feed', type); return; } // (after the bite, the ball, the remedy: #77)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
-    if (this.food) { if (this.food.phase !== 'fly') return; this._dropFood(false); }
+    if (this.food) this._dropFood(false); // (still flying: changed its mind, this one then)
     this.rubT = 0;
     const mesh = makeItemMesh(type);
     const cam = G.camera;
@@ -154,9 +157,10 @@ export class Visit {
   /** A plaster for a bump, a spoon of syrup for the sniffles: straight from the child's hand. */
   treat(kind) {
     const a = this.actor, G = this.game;
-    if (!a || !CARE_ITEMS.includes(kind) || this.food || this._ballBusy()) return;
+    if (!a || !CARE_ITEMS.includes(kind)) return;
+    if (this.food || this._ballBusy() || this.cure?.phase === 'sip') { this._wait('treat', kind); return; } // (#77)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
-    if (this.cure) { if (this.cure.phase === 'sip') return; this._dropCure(false); } // changed its mind: the other thing, then
+    if (this.cure) this._dropCure(false); // changed its mind: the other thing, then
     this.rubT = 0;
     const mesh = makeItemMesh(kind === 'medicine' ? 'spoon' : 'plaster');
     mesh.castShadow = false;
@@ -219,7 +223,8 @@ export class Visit {
   /** Give a paw, sit, spin: the picture in the play row (or a gesture) asks, and it always works. */
   trick(kind) {
     const a = this.actor, G = this.game;
-    if (!a || !TRICKS.includes(kind) || a.data.ouch || this.food || this.cure || this._ballBusy()) return false;
+    if (!a || !TRICKS.includes(kind) || a.data.ouch) return false;
+    if (this._busy()) return this._wait('trick', kind); // (the ball in the air, a bite, a remedy: right after it, #77)
     if (this.trickNow?.kind === kind) return false; // (already doing it)
     this.trickNow = null; // another picture: that one now (a picture always works)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
@@ -255,10 +260,10 @@ export class Visit {
   /** Catch (#45): the ball goes from the hand to the snout, which bumps it back in a slow, high arc. */
   toss() {
     const a = this.actor, G = this.game;
-    if (!a || this.food || this.cure || a.data.ouch) return false;
-    this._dropBrush(false); this._dropSponge(false);
+    if (!a || a.data.ouch) return false;
     let b = this.ball;
-    if (b && b.phase !== 'hand') return false; // still in the air: it is coming
+    if (this.food || this.cure || (b && b.phase !== 'hand')) return this._wait('toss'); // (still in the air: once it is back in the hand, #77)
+    this._dropBrush(false); this._dropSponge(false);
     if (!b) {
       const mesh = makeItemMesh('ball');
       mesh.castShadow = false;
@@ -279,7 +284,8 @@ export class Visit {
   /** The toothbrush from the play row: it is in the child's hand; rubbing the dinosaur brushes. */
   takeBrush() {
     const a = this.actor, G = this.game;
-    if (!a || this.food || this.cure || a.data.ouch || this._ballBusy()) return false;
+    if (!a || a.data.ouch) return false;
+    if (this._busy()) return this._wait('takeBrush'); // (#77)
     this._dropBall(false); this._dropSponge(false); this.trickNow = null;
     if (this.brush) { this.brush.burst = 0.9; return true; } // tapped again: a quick scrub
     const mesh = makeItemMesh('toothbrush');
@@ -390,6 +396,20 @@ export class Visit {
   /** The ball is flying (a tap waits for it). */
   _ballBusy() { return !!this.ball && this.ball.phase !== 'hand'; }
 
+  /** A short animation is running: the catch ball in the air, food flying or being eaten, a remedy on its way. */
+  _busy() { return !!this.food || !!this.cure || this._ballBusy(); }
+
+  /**
+   * A picture given during a short animation is not lost and does not cut it off (owner, #57 →
+   * #77): it is remembered (the last one counts) and done the moment the animation is over.
+   * A little nod says "yes, in a moment".
+   */
+  _wait(fn, arg = null) {
+    this.later = { fn, arg, t: 0 };
+    this.game.audio.sfx('tap', { gain: 0.35 });
+    return false;
+  }
+
   _dropBall(puff = true) {
     const b = this.ball;
     if (!b) return;
@@ -487,7 +507,8 @@ export class Visit {
    */
   sponge() {
     const a = this.actor, G = this.game;
-    if (!a?.mud || this.food || this.cure || this._ballBusy()) return false;
+    if (!a?.mud) return false;
+    if (this._busy()) return this._wait('sponge'); // (#77)
     if (this.wash) { this._dropSponge(true); return false; }
     this._dropBall(false); this._dropBrush(false); this.trickNow = null;
     const mesh = makeItemMesh('sponge');
@@ -683,6 +704,9 @@ export class Visit {
     this._brushStep(dt);
     this._trickStep(dt);
     this._spongeStep(dt);
+    const L = this.later;
+    if (L && (L.t += dt) > 8) this.later = null; // (something kept it busy a long while: never mind)
+    else if (L && !this._busy()) { this.later = null; this[L.fn](L.arg); }
 
     const f = this.food;
     if (!f) return;

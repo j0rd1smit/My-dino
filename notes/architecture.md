@@ -578,6 +578,15 @@ petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
 
+**A picture waits for a short animation (#77).** The catch ball in the air, food flying or being
+eaten, a remedy on its way (`Visit._busy()`) are not cut off, and a picture given meanwhile is not
+lost (owner on #57: "not interrupt, maybe just schedule it for after the animation"): `trick`,
+`toss`, `takeBrush`, `sponge`, `feed` and `treat` call `_wait(fn, arg)`, which remembers the last
+one (`visit.later`, with a soft tap so he hears it was taken) and `update` does it the frame the
+animation is over (forgotten after 8 s, on another dinosaur or the end of the close-up). A
+picture during a trick still switches to it at once (a picture always works), and a second food
+while the first is still flying replaces it, as before. Gestures and taps are not remembered.
+
 **Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
 to the upper corner of the screen on the side away from its head, about a third of the screen
 high (`Fx.update`): with the camera that close, sliding it a metre beside the head still put
