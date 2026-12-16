@@ -511,3 +511,16 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **A smoke test that asserts on sizes needs margins it controls**: the storage-full step grew
   the save by more than the one photo freed, so the save rightly did not fit. Grow it by less
   than what you free.
+- **Game-time waits in smoke steps are short in wall time.** With `?fast=8`, "idle for 4 s" is
+  half a second; under load (other agents on the machine) a dinosaur walked in front of the nest
+  before the touch landed. And a wall-time rule (one photo per 1.6 s) was tested with a second
+  tap after a wait and a check: under load that took longer than 1.6 s. Set the clock the rule
+  reads (`game.photoAt`) right before the step instead of hoping it is fast.
+- **A step can block its own next step.** The decoration test drags a nest to the middle, then
+  looks for another nest to drag, but excluded the one in the middle; when the other two stood
+  right behind it (a touch goes to the nearest), no nest could ever be touched. Print *why* a
+  search found nothing (what the game picks at that spot) before adding waits.
+- **Clear what the game may choose by itself before a step that wants one outcome.** The
+  close-up button goes to whoever has a wish, an ouch or a squabble first; with the baby wishing,
+  the close-up was the baby's and "the other one sits and watches" could never come true. End
+  wishes, ouches and squabbles in the step, and log who the game chose when a wait runs out.

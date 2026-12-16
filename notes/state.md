@@ -88,7 +88,7 @@ without them, a saved file brings them along, "start over" removes them.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (168 steps), old
+Checked by machine on every push: the code loads, a full play-through works (171 steps), old
 saves still open, English and Dutch are complete, the tags for search engines and link
 previews are up to date. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.

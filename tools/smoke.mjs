@@ -343,24 +343,28 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
 { // drag one nest to the middle of the park, then another one onto the toy box
   // A touch goes to whatever is in front: a ball, a waiting present, a dinosaur. So look for a
   // spot on a nest that the game itself would give to that nest (and wait if there is none yet).
-  const freeNest = async () => {
+  // (any: the one already in the middle may be taken too, as the last choice: the others can stand right behind it, seen under load)
+  const freeNest = async (any = false) => {
     for (let n = 0; n < 60; n++) {
       const hit = await state(`(() => {
-        for (const it of game.decor.list.filter((d) => d.id === 'nest' && Math.hypot(d.u, d.v) > 0.7)) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
+        const far = (d) => Math.hypot(d.u, d.v) > 0.7;
+        for (const it of game.decor.list.filter((d) => d.id === 'nest' && (${any} || far(d))).sort((a, b) => far(b) - far(a))) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
           const p = it.pos.clone().setY(0.4).project(game.camera);
           const x = (p.x * 0.5 + 0.5) * innerWidth + ox, y = (-p.y * 0.5 + 0.5) * innerHeight + oy;
           if (x < 20 || x > innerWidth - 20 || y < 70 || y > innerHeight - 150) continue;
           const ray = game._ray(x, y);
           if (game.items.pick(ray) || (game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81) || game._pickActor(ray)) continue;
-          if (game.decor.pick(ray) === it) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 4; } return [x, y, it.u, it.v]; } // (and nobody walks in front of it before the touch lands)
+          if (game.decor.pick(ray) === it) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 30; } return [x, y, it.u, it.v]; } // (and nobody walks in front of it before the touch lands: 30 s of game time, 4 was half a second with ?fast=8 and too short under load)
         }
         return null; })()`);
       if (hit) return hit;
       // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge)
-      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; }); })()`);
+      // (and a present that landed in front of the nests moves to a front corner: seen under load, when the play so far had earned one)
+      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; });
+        const P = game.present; if (P) { P.pos.set(B.rx * 0.85, 0, Math.sign(game.camera.position.z) * B.rz * 0.85); P.prop.group.position.x = P.pos.x; P.prop.group.position.z = P.pos.z; } })()`);
       await page.waitForTimeout(200);
     }
-    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: !!game.present, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
+    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: game.present ? [+game.present.pos.x.toFixed(2), +game.present.pos.z.toFixed(2), +ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)).toFixed(2)] : null, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
     throw new Error('no nest can be touched: something stands in front of every one of them ' + why);
   };
   // (aim only once the camera stands still: it glides back from a zoom or a close-up)
@@ -377,7 +381,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   // (a dinosaur may walk in front between finding the nest and touching it: then try again)
   let x2, y2;
   for (let tries = 0; tries < 4; tries++) {
-    [x2, y2] = await freeNest();
+    [x2, y2] = await freeNest(true);
     await page.mouse.move(x2, y2); await page.mouse.down();
     await page.mouse.move(x2 + 40, y2 + 60, { steps: 4 });
     if (await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false)) break;
@@ -445,9 +449,10 @@ check('the close-up button shows a face after a night', await state('!game.hud.c
 await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => a.growing)', 60000); // (no close-up during a grow-up show)
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
-await state('(game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
+// (no wish, ouch or squabble that would give the close-up to the other one, or keep it out of the audience: seen under load)
+await state('(game.squabble?.cancel(), [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.actors.forEach((a) => { a.data.ouch = false; }), game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
-await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)')); throw e; });
+await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)'), 'star:', await state('game.visit.actor?.data.sp ?? null')); throw e; });
 await state('(game.closeVisit = window.__cv0, 1)');
 check('…the close-up shows both faces at the top; the one here has the ring (#52)', await state('game.hud.faces.querySelectorAll(".face").length === 2 && game.hud.faces.querySelectorAll(".face.cur").length === 1'));
 {
@@ -860,12 +865,13 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.mode === "visit" && getComputedStyle(game.hud.camBtn).display !== "none" && !game.hud.camBtn.getAnimations().some((a) => a.playState === "running" && a.animationName === "arrive")', 10000);
   check('…in the close-up the camera is there (beckoning: never pressed yet), and the album book too', await state('game.hud.camBtn.classList.contains("fresh") && getComputedStyle(game.hud.albumBtn).display !== "none"'));
   const press = async (sel) => page.mouse.click(...await state(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`)); // (a beckoning button never stands still for page.click)
-  await state('(() => { window.__prints = 0; const o = game.hud.photoTaken.bind(game.hud); game.hud.photoTaken = (s) => { window.__prints++; window.__shot = s; return o(s); }; })()');
+  await state('(() => { window.__prints = 0; const o = game.hud.photoTaken.bind(game.hud); game.hud.photoTaken = (s, d) => { window.__prints++; window.__shot = s; return o(s, d); }; })()');
   await press('.round.camera');
   await until('window.__prints === 1', 10000);
   const shot = '(async () => { (await import("./src/engine/photos.js")).flushPhotos(); /* (written a moment after the click: here at once) */ return JSON.stringify((() => { const s = JSON.parse(localStorage.getItem("my-dino-photos") || "null"); const p = s?.p?.["1"]; return { kept: Object.keys(s?.p ?? {}), sp: p?.sp, kb: p ? Math.round(p.src.length / 1024) : 0, jpeg: !!p?.src.startsWith("data:image/jpeg;base64,"), print: !!document.querySelector(".print"), soft: game.hud.flashEl.classList.contains("soft") }; })()); })()';
   const got = JSON.parse(await state(shot));
   check('…a tap takes a photo of that dinosaur: a soft flash, the print flies to the album, and the photo is kept (a JPEG of a few dozen KB)', got.kept.join() === '1' && got.sp === 'trex' && got.jpeg && got.kb > 3 && got.kb < 150 && got.print && got.soft, JSON.stringify(got));
+  await state('(game.photoAt = performance.now(), 1)'); // (the first photo "just now": the wait for it and the check above can take longer than the 1.6 s under load, CPU=4)
   await press('.round.camera');
   await page.waitForTimeout(300);
   check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
