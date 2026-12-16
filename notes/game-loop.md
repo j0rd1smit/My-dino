@@ -50,9 +50,9 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
-| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star | the mud dries and drops off (about 3 min) |
+| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star, and goes back by itself after four spots) | the mud dries and drops off (about 3 min) |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
-| thirsty plant | droopy flowers (a bed, or the poop-flower row) and a watering can beside them (#52) | taps the can, or the flowers: they stand up, a star | after 1½ min a rain cloud passes and waters them (no star) |
+| thirsty plant (not one of the things asked, #73) | droopy flowers (a bed, or the poop-flower row; on a phone only a bed) and a watering can beside them (#52) | taps the can, or the flowers: they stand up, a star | after 1½ min a shower comes and waters them (no star) |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
 | favourite place | its favourite thing (the pond, the tall tree …) | puts that decoration in the park | it forgets |
 
@@ -238,6 +238,25 @@ Within the noise of two runs. Time never stood still for any child. A family sta
 the park's size for the first 20 minutes or so, so session change-overs only start to move
 dinosaurs late in these runs; the parade the review found (a complete family of 8) is outside
 them (a smoke step and the review's script cover it: one hello and one goodbye now).
+**Watering no longer counts as asked (#73), measured 16 December 2026** (`node tools/pace.mjs
+30 2`, before and after, same machine, busy with other runs; two runs per child):
+
+| | keen before → after | casual before → after | ignoring before → after |
+| --- | --- | --- | --- |
+| second dinosaur | 2.2–2.4 → 2.5–2.8 | 2.7–2.9 → 2.7–3.6 | 4.1–5.3 → 4.0–5.0 |
+| third dinosaur | 9.0–9.9 → 10.0–11.5 | 11.5–14.0 → 10.9–11.0 | 12.7–16.0 → 11.9–14.6 |
+| fourth dinosaur | 19.7–20.3 → 18.4–23.3 | 22.2–27.1 → 22.1–22.7 | 23.7–26.7 → 25.3–27.6 |
+| gift boxes in 30 min | 9 → 9 | 6–7 → 7 | 6 → 6 |
+| longest stretch with nothing new | 3.7–4.3 → 3.8–4.7 | 5.6–6.4 → 6.3–7.7 | 5.5–6.6 → 5.5–6.9 |
+
+Within the noise of two runs: freeing the "asked" place did not make the game measurably
+quicker (the casual child's third and fourth dinosaur came a little sooner and more evenly; the
+keen child, who waters at once, is unchanged). So #58's guess that watering cost the keen child
+2–4 minutes is not borne out by this bot. With `ROOM=3` (a phone's park) the same: fourth
+dinosaur 17.9–28.2 before, 17.6–27.9 after. (The phone's "no thirsty flower row" is not in
+these numbers: the bot plays on a desktop-sized page. In the after runs the sponge arriving,
+#72, still counted as an event, so their "longest stretch" may be a little flattered; pace.mjs
+no longer counts it.)
 
 So: the two dinosaurs meet in the first or second short session; each later baby takes
 longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
@@ -296,7 +315,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | second gift box | a hat → the **dress-up** button | | 7 min |
 | third gift box | a decoration → the **place** button | | 10 min |
 | the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52) | things that need two | |
-| after his fourth wish | poop; **thirsty flowers** (a bed or the flower row); with the close-up also **rain showers** (a puddle: mud → a wash) | something new once the basics sit; each comes now and then, never two care tasks over the limit | |
+| after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | more toys, hats, decorations, the other places | | |

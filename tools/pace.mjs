@@ -54,7 +54,7 @@ function installBot(P, minutes, session) {
     if (B.t >= nextSession) { nextSession += session * 60; newSession(); }
     const S = G.save;
     // ---- what has happened so far
-    for (const k of Object.keys(S.open)) mark('button: ' + k);
+    for (const k of Object.keys(S.open)) if (k !== 'wash') mark('button: ' + k); // (wash is no button: the sponge just stays in the close-up from the first mud on, #72)
     if (S.stars > 0 || S.rewards > 0) mark('first star');
     for (let i = 1; i <= S.rewards; i++) mark('gift box ' + i);
     // (counted in the save: from the fourth or fifth on, some of the family is out in the far meadow, #5)

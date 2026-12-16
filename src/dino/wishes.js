@@ -73,10 +73,14 @@ export class Wishes {
   /** How many things may be asked at once. */
   get max() { return this.game.actors.filter((a) => !a.removed).length <= 1 ? 1 : 2; }
 
-  /** Things asked right now: wishes, and a squabble or an ouch each count as one. */
+  /**
+   * Things asked right now: wishes, and a squabble, an ouch or a pile each count as one.
+   * Thirsty flowers do not (owner on #58: "water does not count as asked", #73): the can stands
+   * beside them and the rain waters them anyway, so they never hold a wish back.
+   */
   get asked() {
     const G = this.game;
-    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length + G.items.poops.filter((p) => p.phase === 'sit').length + (G.garden?.asked ?? 0); // (a thirsty flower bed too: world/garden.js)
+    return this.list.length + (G.squabble ? 1 : 0) + G.actors.filter((a) => a.data.ouch).length + G.items.poops.filter((p) => p.phase === 'sit').length;
   }
 
   /** May this kind of wish be asked yet? (The bar grows with the child: see Game.opened.) */

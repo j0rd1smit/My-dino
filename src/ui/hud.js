@@ -462,10 +462,10 @@ export class Hud {
       for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play' });
     }
     if (cat === 'care') {
-      // clean & heal: the sponge for a muddy one, the toothbrush, and the doctor's things for an ouch
+      // clean & heal: the sponge (once washing has come it stays, muddy or not: #72), the toothbrush, and the doctor's things for an ouch
       const need = a?.needsCare;
       if (need) for (const c of CARE_ITEMS) add(c, I.item(c), { want: c === need, cls: 'care' });
-      if (a?.mud) add('sponge', I.item('sponge'), { want: w?.kind === 'wash' });
+      if (a?.mud || G.opened('wash')) add('sponge', I.item('sponge'), { want: w?.kind === 'wash' });
       add('brush', I.item('toothbrush'), { want: w?.kind === 'teeth' });
     }
     if (cat === 'dress') {
@@ -630,6 +630,9 @@ export class Hud {
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
     return true;
   }
+
+  /** Is the hand showing something now? */
+  get pointing() { return !!this.hand?.classList.contains('show'); }
 
   pointAtCat(cat) {
     const b = this.cats[cat];

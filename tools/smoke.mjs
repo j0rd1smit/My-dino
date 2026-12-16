@@ -591,9 +591,12 @@ check('…and both snacks are eaten', await state('game.items.foods.filter((f) =
 // nobody waters them, then the next shower does (no star).
 await until('game.mode === "play" && game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 await state('(game.items.clear(), game.actors.forEach((a) => { a.cool.fav = 1e9; }), 1)');
-check('a rain shower comes over', await state('game.weather.start("test")') && await state('!!game.weather.cloud.visible && game.world.gloomTarget === 1'));
+check('a rain shower comes over', await state('game.weather.start("test")') && await state('!game.weather.band.hidden && game.world.gloomTarget === 1'));
+// (#74: not one low cloud over the park any more: clouds across the top of the screen, rain over the whole picture)
+await until('game.weather.raining && game.weather.shower.t > 1.5', 30000);
+check('…it rains over the whole picture, under clouds across the top of the screen (#74)', await state(`(() => { const W = game.weather, p = W.rain.geometry.attributes.position, v = new (game.camera.position.constructor)(), q = [0, 0, 0, 0]; let on = 0; for (let i = 0; i < W.n; i++) { v.fromBufferAttribute(p, i).project(game.camera); if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) { on++; q[(v.x > 0 ? 1 : 0) + (v.y > 0 ? 2 : 0)]++; } } const r = W.band.getBoundingClientRect(); window.__rain = { on, n: W.n, q, band: [r.left, r.right, r.height] }; return W.rain.visible && on > W.n * 0.5 && q.every((k) => k > on * 0.08) && W.band.classList.contains('on') && r.left <= 0 && r.right >= innerWidth && r.height > innerHeight * 0.08; })()`), await state('JSON.stringify(window.__rain)'));
 await until('game.weather.puddles.length > 0 && game.weather.puddles[0].pop > 0.85', 90000);
-check('…and leaves a puddle on the lawn', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x))'));
+check('…and leaves a puddle on the lawn, in the colours of the place (#74)', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x) && p.obj.userData.theme === game.world.themeId)'));
 // (one goes and wallows when it is next at a loose end: no waiting for its turn here)
 await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 20000).catch(() => {});
 // (nobody went by itself yet: the dice and its other plans decide when; send the nearest one, the wallow is what is checked)
@@ -602,7 +605,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   const muddy = await state('game.actors.findIndex((a) => !!a.mud)');
   check('a dinosaur rolls in it and comes out muddy (and not unhappy)', await state(`(() => { const a = game.actors[${muddy}]; return a.mud.on.length >= 4 && a.model.mudObjs.filter(Boolean).length === a.mud.on.length && !a.data.ouch; })()`), `(${await state(`game.actors[${muddy}].data.sp`)})`);
   await until('!game.weather.shower', 90000);
-  check('…the cloud moves on, the sun comes back', await state('!game.weather.cloud.visible && game.world.gloomTarget === 0'));
+  check('…the clouds move on, the sun comes back', await state('game.weather.band.hidden && !game.weather.rain.visible && game.world.gloomTarget === 0'));
   // it wishes for a wash: the close-up has the sponge, and touches scrub the patches off
   await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
   await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
@@ -615,6 +618,17 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // touches anywhere scrub, one patch after another (the next waits its turn)
   await until(`(() => { const a = game.actors[${muddy}]; if (a.mud) game.visit.scrub(); return !a.mud; })()`, 120000);
   check('…rubbing washes it clean: a star and growth', await state(`!game.actors[${muddy}].mud && game.actors[${muddy}].model.mudObjs.length === 0 && !game.wishes.of(game.actors[${muddy}]) && game.save.stars > window.__st && game.actors[${muddy}].data.xp > window.__xp && !game.visit.wash`), `(stars +${await state('game.save.stars - window.__st')})`);
+  // no shower starts in a close-up (owner on #58)
+  check('…no shower starts in a close-up', await state('game.mode === "visit" && game.weather.start("test") === false && !game.weather.shower'));
+  // washing has come: the sponge stays in the close-up, muddy or not (#72); on a clean one it soaps: bubbles, a wiggle, no star
+  await state('(game.hud.open !== "care" && game.hud.openPocket("care"), 1)');
+  check('…the sponge stays in the close-up once washing has come (#72)', await state(`game.save.open.wash === true && !game.actors[${muddy}].mud && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`));
+  await state('(window.__st = game.save.stars, window.__xp = game.visit.actor.data.xp, window.__soaps = game.visit.soaps ?? 0, game.visit.sponge(), 1)');
+  await until('(game.visit.wash?.phase === "hand" && game.visit.scrub(), (game.visit.soaps ?? 0) > window.__soaps)', 30000);
+  check('…on a clean dinosaur it makes bubbles and a happy wiggle, and no star', await state(`!game.visit.actor.mud && game.save.stars === window.__st && game.visit.actor.data.xp === window.__xp && !!game.visit.wash`), await state('JSON.stringify({ stars: game.save.stars - window.__st, xp: game.visit.actor.data.xp - window.__xp, wash: game.visit.wash?.phase ?? null })'));
+  // (he keeps touching: after a few spots it shakes the foam off and the sponge goes back, so his touches are strokes again – review of #72)
+  await until('(game.visit.wash?.phase === "hand" && game.visit.scrub(), !game.visit.wash)', 30000);
+  check('…after a few spots it shakes itself and the sponge goes back by itself', await state(`!game.visit.wash && game.visit.soaps - window.__soaps === 4 && game.save.stars === window.__st && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`), await state('JSON.stringify({ soaps: game.visit.soaps - window.__soaps, wash: !!game.visit.wash })'));
   await state('(game.hud.closeTray(), game.mode === "visit" && game.closeVisit(), 1)');
   await until('game.mode === "play"');
 }
@@ -622,7 +636,10 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // a flower bed hangs its heads: the watering can, touched on the bed, waters it
   await state('(window.__bed = game.decor.add("flowerbed", new (game.camera.position.constructor)(0.6, 0, game.world.bounds.rz * 0.35)), 1)');
   await until('window.__bed.pop > 0.95');
-  check('flowers can droop (and that counts as asking for something)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.garden.asked === 1'));
+  await state('(window.__asked = game.wishes.asked, 1)');
+  check('flowers can droop (and that is not one of the things asked, #73)', await state('game.garden.wilt({ kind: "bed", it: window.__bed }) && window.__bed.obj.userData.droop === 1 && game.wishes.asked === window.__asked'), await state('JSON.stringify({ asked: game.wishes.asked, before: window.__asked })'));
+  // on a phone only a flower bed gets thirsty, never the row of little flowers at the back (#73)
+  check('…on a phone the flower row is never thirsty, a bed still is', await state(`(() => { const I = game.items, fl = I.flowers; I.flowers = [fl[0] ?? {}, fl[1] ?? {}, fl[2] ?? {}]; try { const wide = game.garden.targets().map((T) => T.kind); Object.defineProperty(game, 'smallScreen', { value: true, configurable: true }); const phone = game.garden.targets().map((T) => T.kind); return wide.includes('row') && wide.includes('bed') && !phone.includes('row') && phone.includes('bed'); } finally { delete game.smallScreen; I.flowers = fl; } })()`));
   await until('!game.hud.can.hidden');
   check('…the watering can stands beside the flowers (#52)', true);
   // (it pops in from nothing: a touch in its first moments finds nothing to hit; CI was that quick)
@@ -641,6 +658,24 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   check('…they stand up again', await state('window.__bed.obj.userData.droop === 0 && game.garden.waterings === 1 && game.save.stars === window.__st'));
   await until('!game.weather.shower', 90000);
   await state('(game.decor.remove(window.__bed), game._decorChanged?.(), game.weather.clear(), 1)');
+}
+{
+  // a shower that is already running goes on in a close-up, raining in its picture too (owner on #58, #74)
+  await until('game.mode === "play" && !game.weather.shower && game.actors.some((a) => !a.asleep && !a.busy)');
+  check('a running shower…', await state('game.weather.start("test")'));
+  await until('game.weather.raining');
+  // (the shower is held in its rain while the close-up opens and two seconds go by: on a slow machine it could end first – review of #74)
+  await state('(game.openVisit(game.actors.find((a) => !a.asleep && !a.busy)), 1)');
+  await until('(game.weather.shower.t = Math.min(game.weather.shower.t, 2), game.mode === "visit")');
+  await state('(window.__t0 = game.time, 1)');
+  await until('(game.weather.shower.t = Math.min(game.weather.shower.t, 4), game.time > window.__t0 + 2)', 30000);
+  check('…goes on in a close-up, with the rain in front of it', await state(`game.mode === 'visit' && !!game.weather.shower && game.weather.rain.visible && !game.weather.band.hidden && (() => { const W = game.weather, p = W.rain.geometry.attributes.position, v = new (game.camera.position.constructor)(); let on = 0; for (let i = 0; i < W.n; i++) { v.fromBufferAttribute(p, i).project(game.camera); if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) on++; } return on > W.n * 0.4; })()`), await state('JSON.stringify({ mode: game.mode, ph: game.weather.shower?.phase ?? null, t: game.weather.shower?.t ?? null })'));
+  // the puddle goes with the place: slush in the snow
+  await state('(game.weather.puddles.length || game.weather._puddle(), game.world.setTheme("snow"), 1)');
+  await until('game.weather.puddles.length > 0 && game.weather.puddles.every((p) => p.obj.userData.theme === "snow" && !!p.obj.parent)', 10000);
+  check('…a puddle in another place turns into that place\'s puddle (#74)', true);
+  await state('(game.world.setTheme(game.save.theme), game.closeVisit(), game.weather.clear(), 1)');
+  await until('game.mode === "play" && game.weather.puddles.length === 0');
 }
 
 // album and grown-ups panel build without errors
@@ -666,6 +701,37 @@ await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+
+// a wish is always seen, rain or not (review of #74): on a tablet a Brachiosaurus' bubble used to vanish behind the
+// rain clouds at the top of the screen. While they hang there, every bubble keeps below them, in the park and in a close-up.
+{
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const three = { v: 4, wishes: 9, intro: 9, open: { food: true, visit: true, toys: true }, settings: { ouch: false, poop: false },
+    dinos: [['triceratops', 30], ['brachiosaurus', 40], ['ankylosaurus', 10]].map(([sp, xp], i) => ({ id: i + 1, sp, seed: i + 3, xp, in: true })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(three))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started && game.actors.length === 3');
+  await state('(game.persist = () => {}, game.wishes.off = true, game.weather.rainT = 1e9, game.garden.dryT = 1e9, 1)');
+  await until('game.mode === "play" && game.actors.every((a) => !a.busy && !a.script)');
+  // (each bubble: the top of its circle and its bottom on the screen, against the bottom of the cloud band)
+  const seen = (only) => `(() => { const cam = game.camera, e = cam.matrixWorld.elements, up = new (cam.position.constructor)(e[4], e[5], e[6]), band = game.weather.band.getBoundingClientRect().bottom;
+    const px = (v) => [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
+    const bs = game.fx.bubbles.filter((b) => b.age > 0.4 && (!${only} || b.actor === game.visit.actor)).map((b) => { const s = b.s.scale.y, t = px(b.s.position.clone().addScaledVector(up, s * 0.46).project(cam)), o = px(b.s.position.clone().addScaledVector(up, -s * 0.5).project(cam));
+      return { sp: b.actor.data.sp, top: Math.round(t[1]), bottom: Math.round(o[1]), x: Math.round(t[0]) }; });
+    window.__seen = { band: Math.round(band), mode: game.mode, bs };
+    return bs.length === (${only} ? 1 : 3) && bs.every((b) => b.top >= band - 1 && b.bottom - b.top > 20 && b.bottom <= innerHeight && b.x > 0 && b.x < innerWidth); })()`;
+  await state('(() => { for (const a of game.actors) { const w = game.wishes.start(a, "food"); if (w) { w.ttl = 1e9; w.actT = 1e9; } } return game.weather.start("test"); })()');
+  await until('game.weather.raining && game.weather.slide === 1 && game.fx.bubbles.length === 3', 60000);
+  await state('(game.weather.shower.t = 0, 1)'); // (the shower holds while this is looked at)
+  check('a wish is always seen: in a shower every bubble keeps below the clouds, a Brachiosaurus\' too (review of #74)', await state(seen(false)), await state('JSON.stringify(window.__seen)'));
+  await state('(game.weather.shower.t = 0, game.openVisit(game.actors.find((a) => a.data.sp === "brachiosaurus")), 1)');
+  await until('(game.weather.shower && (game.weather.shower.t = Math.min(game.weather.shower.t, 2)), game.mode === "visit" && game.weather.lift > 0.95)', 60000);
+  await until('(game.weather.shower.t = Math.min(game.weather.shower.t, 2), game.fx.bubbles.length === 3 && game.fx.bubbles.every((b) => b.age > 0.4))', 20000);
+  check('…and in its close-up', await state(seen(true)), await state('JSON.stringify(window.__seen)'));
+  await state('(game.closeVisit(), game.weather.clear(), 1)');
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
 
 // an old park (format 3) with a grown-up from before favourite things existed, and an unopened gift box:
 // the box is still there, and once it has been opened the grown-up gets the thing it never had

@@ -47,7 +47,8 @@ for (const file of files) {
   }
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
   // a park from before version 4 had every button from the start: it keeps them, and never gets an empty first gift
-  if (v < 4) check(OPEN_KEYS.every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
+  // (the buttons there were then; `wash`, the sponge kept in the close-up, came later, #72, and arrives with the first mud)
+  if (v < 4) check(OPEN_KEYS.filter((k) => k !== 'wash').every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
   const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
   check(same(decorIds(old.decor), decorIds(now.decor)), at(`decorations changed: had ${decorIds(old.decor)}, has ${decorIds(now.decor)}`));
   check(now.decor.every((d) => Number.isFinite(d.u) && Number.isFinite(d.v) && Math.hypot(d.u, d.v) <= 3), at('a decoration has no proper place'));

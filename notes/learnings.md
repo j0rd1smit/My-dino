@@ -338,6 +338,53 @@ side.
   `hud.closeTray()` (it closes the close-up synchronously). A check of "not in state X" after
   an `until` races any state the game can also pick by itself.
 
+## Weather that fills the sky (#72–#74, December 2026)
+
+- **"Fill the sky" is a screen thing, not a world thing.** A cloud in the 3-D world is either
+  above the picture (a phone held sideways, camera 2 m up) or in front of the trees (upright, the
+  trees fill the top). A band of clouds drawn in the page (a DOM element between the canvas and
+  the HUD) fills the top of every screen shape and never needs placing. It costs next to
+  nothing, not nothing: two composited layers of (screen + 900 px) × its height, about 15 MB of
+  layer memory on a 2× tablet (the review corrected "costs nothing").
+- **Rain that fills the picture falls in the camera's view**, not in a box over the park. A
+  first try spawned drops at random depths along the top edge of the view: they fill the top
+  and leave the bottom of the screen dry, because a drop far away hits the ground while it is
+  still high in the picture; only near drops reach the bottom. Now every drop falls down a
+  column that stands on a spot of the picture (chosen mostly low on the screen) and starts
+  where the column leaves the top; born again on the ground *or out of the picture* (so a
+  close-up refills itself). Also: depth range from the camera's distance to its subject, count
+  from the screen's width, a size cap in the shader. Measure it (drops per sixth of the screen),
+  a screenshot hides a dry half among the grass.
+- **One path, one gradient for a row of puffs.** A radial gradient per puff (lighter middle)
+  made the cloud band a string of grey balls, the same "soap bubbles" as the first rain cloud.
+  All the circles of a row in one path, filled once with a vertical gradient, read as one cloud.
+- **A seeded `x * 16807 % (2^31 − 1)` generator with a small seed** gives near-zero numbers for
+  its first few draws: every puff came out the same size. Seed it with a big number.
+- **Anything that covers the top of the screen covers the thought bubbles.** The first band
+  (a fifth to a quarter of the screen) hid a Brachiosaurus' wish completely on a tablet for 21 s
+  of every shower: tall dinosaurs' bubbles live up there. A wish must always be seen, so the
+  band is shallower, hangs higher in a close-up, and tells the bubbles where its edge is
+  (`fx.cover`). For that it slides on its own clock instead of a CSS transition: code cannot
+  cheaply ask where a transition is. The review measured bubble tops against the band's bottom
+  edge in pixels; the smoke test now does the same.
+- **A tool you hand him must end itself.** The sponge on a clean dinosaur only left after 12 s
+  without a touch, so a child who keeps touching (they do) could never stroke again, and a
+  cuddle wish went by. The toothbrush already ended itself; now the sponge does too, after
+  four spots.
+- **A quarter of a minute of heavy drawing must not lower quality for the day.** The adaptive
+  quality check is permanent; a shower's blended drops (about one extra screen of pixels) could
+  tip a tablet just above 40 fps under it. The check now skips showers, and fewer drops are
+  drawn on sharp screens.
+- **A frame's time can be from before the last one.** `Game.frame` took `now − last` from the
+  animation loop's timestamp, and `last` is also set from `performance.now()` at start-up and
+  on coming back to the tab. After a long task the frame's timestamp was older: a step of about
+  −2.6 s (×8 at `?fast=8`) made every eased value run away (the camera at 1e147, then NaN and
+  a "computeBoundingSphere … NaN" page error) for several seconds of play. A new smoke step
+  measured bubbles at that moment and saw them all on one spot. dt is now never below 0.
+- **"Not counted as asked" is one line, but check where the count is used.** `Wishes.asked`
+  gates new wishes *and* the garden's own start (`asked < max`); both had to go, and the smoke
+  step that asserted the old rule.
+
 ## Four adversarial reviews at once, and a merge of two helpers (December 2026)
 
 The owner asked for parallel work and regular adversarial reviews. Two helpers built #5 and

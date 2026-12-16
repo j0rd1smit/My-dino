@@ -61,6 +61,9 @@ export const THEMES = {
 };
 export const THEME_IDS = Object.keys(THEMES);
 
+/** The sky under a rain shower (world/weather.js, #74): the day colours go this way with `gloom`. */
+const GLOOM = { top: new THREE.Color(0x7f8a99), bottom: new THREE.Color(0xb7c0cb), fog: new THREE.Color(0xc3cad3) };
+
 const SKY_VERT = `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const SKY_FRAG = `
 uniform vec3 top; uniform vec3 bottom; varying vec3 vDir;
@@ -399,20 +402,21 @@ export class World {
 
   _applyLight() {
     const n = this.night, D = this.dayCol, N = this.nightCol;
-    this.skyMat.uniforms.top.value.copy(D.top).lerp(N.top, n);
-    this.skyMat.uniforms.bottom.value.copy(D.bottom).lerp(N.bottom, n);
-    this.scene.fog.color.copy(D.fog).lerp(N.fog, n);
+    const g = this.gloom * (1 - n); // (a shower greys the day sky, #74; it never rains at night)
+    this.skyMat.uniforms.top.value.copy(D.top).lerp(N.top, n).lerp(GLOOM.top, g * 0.75);
+    this.skyMat.uniforms.bottom.value.copy(D.bottom).lerp(N.bottom, n).lerp(GLOOM.bottom, g * 0.7);
+    this.scene.fog.color.copy(D.fog).lerp(N.fog, n).lerp(GLOOM.fog, g * 0.6);
     this.hemi.color.copy(D.hemiSky).lerp(N.hemiSky, n);
     this.hemi.groundColor.copy(D.hemiGround).lerp(N.hemiGround, n);
     this.hemi.intensity = lerp(1.5, 1.7, n);
     this.sun.color.copy(D.sun).lerp(N.sun, n);
     this.sun.intensity = lerp(2.5, 1.5, n) * (1 - 0.45 * this.gloom); // (gloom: a rain cloud overhead, world/weather.js)
     this.hemi.intensity *= 1 - 0.12 * this.gloom;
-    this.sunSprite.material.opacity = 1 - n;
+    this.sunSprite.material.opacity = (1 - n) * (1 - 0.85 * this.gloom);
     this.moon.material.opacity = n;
     this.stars.material.opacity = n * 0.95;
     this.fireflies.material.opacity = n * 0.95;
-    for (const c of this.clouds) c.material.opacity = lerp(0.9, 0.25, n);
+    for (const c of this.clouds) { c.material.opacity = lerp(0.9, 0.25, n); c.material.color.setScalar(1 - 0.35 * g); }
     this.farMat.color.setScalar(lerp(1, 0.32, n));
   }
 

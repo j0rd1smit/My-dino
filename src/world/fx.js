@@ -123,9 +123,14 @@ export class Fx {
     this.rings = [];
     this.bubbles = [];
     this.badges = [];
+    /** How much of the screen's height, from the top, something covers (the rain clouds' band, weather.js): no thought bubble goes there. */
+    this.cover = 0;
     textures();
     this.ringGeo = new THREE.PlaneGeometry(1, 1); this.ringGeo.rotateX(-Math.PI / 2);
   }
+
+  /** Highest a thought bubble's top edge may be now (screen units, 1 = the top edge). */
+  get bubbleTop() { return Math.min(BUBBLE_TOP, 1 - 2 * this.cover); }
 
   _sprite(tex) {
     let s = this.pool.pop();
@@ -270,7 +275,8 @@ export class Fx {
       if (b.actor.frozen) { // in a close-up the head fills the screen: the bubble sits in the upper corner on the other side
         const cam = this.camera, hx = _w.copy(top).project(cam).x, side = hx > 0 ? -1 : 1;
         const d = cam.position.distanceTo(top) * 0.6;
-        _w.set(side * 0.66, 0.42 + Math.sin(b.age * 2) * 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
+        const cy = Math.min(0.42, this.bubbleTop - 0.34); // (under the rain clouds' band, while it is down: #74 review)
+        _w.set(side * 0.66, cy + Math.sin(b.age * 2) * 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
         b.s.position.copy(cam.position).addScaledVector(_w, d);
         b.s.scale.setScalar(2 * d * Math.tan((cam.fov * Math.PI) / 360) * 0.3 * pop); // about a third of the screen's height
         continue;
@@ -281,12 +287,12 @@ export class Fx {
       // No room above a very tall head (the overview does not step back for a Brachiosaurus's
       // bubble, world.js `_layout`): the bubble slides down and sits beside the head instead,
       // on the side where the screen has room.
-      const hi = _w.copy(b.s.position).setY(b.s.position.y + 0.5).project(this.camera).y;
-      if (hi > BUBBLE_TOP) {
+      const hi = _w.copy(b.s.position).setY(b.s.position.y + 0.5).project(this.camera).y, lim = this.bubbleTop;
+      if (hi > lim) {
         const side = 1 - 2 * THREE.MathUtils.smoothstep(_w.x, 0.45, 0.7);
         const perM = hi - _w.copy(b.s.position).setY(b.s.position.y - 0.5).project(this.camera).y; // screen height of 1 m there
         if (perM > 1e-3) {
-          const drop = Math.min(1.5, (hi - BUBBLE_TOP) / perM), e = this.camera.matrixWorld.elements;
+          const drop = Math.min(lim < BUBBLE_TOP ? 4 : 1.5, (hi - lim) / perM), e = this.camera.matrixWorld.elements;
           const dx = (side * (0.35 + 0.55 * drop) - 0.35) * Math.min(1, drop * 2); // along the screen's right
           b.s.position.y -= drop;
           b.s.position.x += e[0] * dx; b.s.position.z += e[2] * dx;
@@ -297,5 +303,5 @@ export class Fx {
 }
 
 const _v = new V3(), _w = new V3();
-/** Highest a thought bubble's top edge may be on the screen (1 = top edge). */
+/** Highest a thought bubble's top edge may be on the screen (1 = top edge); lower while rain clouds hang over the top (`cover`). */
 const BUBBLE_TOP = 0.9;
