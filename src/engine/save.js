@@ -20,8 +20,11 @@ import { SPECIES } from '../dino/species.js';
 const KEY = 'my-dino-save-v1';
 const BACKUP = 'my-dino-save-backup';
 export const SAVE_VERSION = 4;
-/** Buttons that arrive one at a time in a new game (notes/game-loop.md, "When things arrive"). */
-export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'];
+/**
+ * Buttons that arrive one at a time in a new game (notes/game-loop.md, "When things arrive").
+ * `wash`: the sponge, which stays in the close-up's care pocket once a dinosaur has been muddy (#72).
+ */
+export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call', 'wash'];
 
 /** MIGRATIONS[n] turns a version-n save (plain parsed JSON, not yet sanitized) into version n + 1. */
 export const MIGRATIONS = {

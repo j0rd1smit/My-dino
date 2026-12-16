@@ -3,8 +3,10 @@
 // flanks, thighs, back and tail. It is happy and a bit funny about it – never sad, never "dirty".
 //
 //  - After a while it may wish for a wash (wish kind `wash`, the sponge: dino/wishes.js).
-//  - In the close-up the tray then has the sponge (scenes/visit.js): every rub or touch scrubs
-//    a patch away with foam; the last one is a sparkle, a shake and a star.
+//  - In the close-up the tray has the sponge (scenes/visit.js): every rub or touch scrubs a
+//    patch away with foam; the last one is a sparkle, a shake and a star. Once a dinosaur has
+//    been muddy (save.open.wash) the sponge stays in the close-up for good, muddy or not (#72):
+//    on a clean one it makes bubbles and a happy wiggle (no star).
 //  - Nobody washes it: the mud dries and drops off by itself after about three minutes (and
 //    everybody wakes up clean in the morning).
 // Nothing of this is saved: a reload and it is clean.
@@ -66,19 +68,37 @@ export class Mud {
     const G = this.game, n = Math.min(PATCHES, actor.model.built.anchors.mud?.length ?? 0);
     if (!n || actor.removed) return false;
     actor.mud = { on: Array.from({ length: n }, (_, i) => i), n0: n, age: 0, asked: false, dripT: 1 };
+    if (!G.save.open.wash) { G.save.open.wash = true; G.persistSoon?.(); } // washing has come: the sponge stays in the close-up from now on (#72)
     applyMud(actor.model, actor.mud.on);
     G.fx.burst('crumb', actor.centre(), 8, { speed: 1.4, up: 2, gravity: -8, life: 0.7, size: 0.13, colors: MUD });
     G.hud?.refreshVisit?.();
     return true;
   }
 
-  /** World position of a patch (and, in n, which way it faces). */
+  /** World position of a patch (and, in n, which way it faces); a clean spot too (the sponge on a clean dinosaur, #72). */
   patchPos(actor, i, out = new V3(), n = null) {
     const m = actor.model.mudObjs?.[i];
-    if (!m) return actor.centre(out);
-    m.getWorldPosition(out);
-    if (n) n.set(0, 1, 0).applyQuaternion(m.getWorldQuaternion(_q));
+    if (m) {
+      m.getWorldPosition(out);
+      if (n) n.set(0, 1, 0).applyQuaternion(m.getWorldQuaternion(_q));
+      return out;
+    }
+    const A = actor.model.built.anchors.mud?.[i], bone = A && actor.model.bones[A.bone];
+    if (!bone) { if (n) n.set(0, 0, 1); return actor.centre(out); }
+    bone.updateWorldMatrix(true, false);
+    out.copy(A.pos).applyMatrix4(bone.matrixWorld);
+    if (n) n.copy(A.n).applyQuaternion(bone.getWorldQuaternion(_q)).normalize();
     return out;
+  }
+
+  /** A spot to soap on a clean dinosaur (#72): one that faces the camera, not the last one again. */
+  cleanSpot(actor, last = -1) {
+    const n = Math.min(PATCHES, actor.model.built.anchors.mud?.length ?? 0), cam = this.game.camera.position, ok = [];
+    for (let i = 0; i < n; i++) {
+      const p = this.patchPos(actor, i, _v, _n);
+      if (i !== last && _n.dot(_w.subVectors(cam, p).normalize()) > 0.2) ok.push(i);
+    }
+    return ok.length ? ok[Math.floor(Math.random() * ok.length)] : n ? Math.floor(Math.random() * n) : -1;
   }
 
   /** The patch the child sees best (facing the camera, and near `near` if given). */

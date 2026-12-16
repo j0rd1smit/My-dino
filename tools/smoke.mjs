@@ -604,6 +604,12 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // touches anywhere scrub, one patch after another (the next waits its turn)
   await until(`(() => { const a = game.actors[${muddy}]; if (a.mud) game.visit.scrub(); return !a.mud; })()`, 120000);
   check('…rubbing washes it clean: a star and growth', await state(`!game.actors[${muddy}].mud && game.actors[${muddy}].model.mudObjs.length === 0 && !game.wishes.of(game.actors[${muddy}]) && game.save.stars > window.__st && game.actors[${muddy}].data.xp > window.__xp && !game.visit.wash`), `(stars +${await state('game.save.stars - window.__st')})`);
+  // washing has come: the sponge stays in the close-up, muddy or not (#72); on a clean one it soaps: bubbles, a wiggle, no star
+  await state('(game.hud.open !== "care" && game.hud.openPocket("care"), 1)');
+  check('…the sponge stays in the close-up once washing has come (#72)', await state(`game.save.open.wash === true && !game.actors[${muddy}].mud && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`));
+  await state('(window.__st = game.save.stars, window.__xp = game.visit.actor.data.xp, window.__soaps = game.visit.soaps ?? 0, game.visit.sponge(), 1)');
+  await until('(game.visit.wash?.phase === "hand" && game.visit.scrub(), (game.visit.soaps ?? 0) > window.__soaps)', 30000);
+  check('…on a clean dinosaur it makes bubbles and a happy wiggle, and no star', await state(`!game.visit.actor.mud && game.save.stars === window.__st && game.visit.actor.data.xp === window.__xp && !!game.visit.wash`), await state('JSON.stringify({ stars: game.save.stars - window.__st, xp: game.visit.actor.data.xp - window.__xp, wash: game.visit.wash?.phase ?? null })'));
   await state('(game.hud.closeTray(), game.mode === "visit" && game.closeVisit(), 1)');
   await until('game.mode === "play"');
 }

@@ -702,7 +702,8 @@ pointing hand shows the first two piles after 5 s (`save.tips.poop`).
 ## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10)
 
 Three small directors, stepped after `favourites.update` in `Game.step`. **Nothing of them is
-saved**: a reload is a dry, clean, watered park (no save field, no migration).
+saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, below), an
+`OPEN_KEYS` entry, so it needs no migration.
 
 - **`Weather`** (`game.weather`). `rainT` counts play time (×`careK`, capped at 6) only while a
   shower may start (`_can`: play mode, day, no reward, no grow show) and once `save.wishes >= 4`
@@ -741,15 +742,20 @@ saved**: a reload is a dry, clean, watered park (no save field, no migration).
   the patches drop off one by one in the last quarter of `MUD_TIME` (180 s); a night's sleep
   cleans everybody; the clock stops while the dinosaur is in the close-up. `clean` quietly ends
   a `wash` wish.
-- **The sponge** (`Visit.sponge`, `Visit.scrub`, `_spongeStep`). The visit tray puts the
-  sponge first while `visit.actor.mud` (redrawn when the close-up switches dinosaur, `Game._visitTo`) (class `want` when it is the wish). `sponge()` puts it
+- **The sponge** (`Visit.sponge`, `Visit.scrub`, `_spongeStep`). The close-up's care pocket
+  has the sponge while `visit.actor.mud` **or once washing has come** (`save.open.wash`, set by
+  `Mud.dirty` the first time any dinosaur gets muddy; `?open=1` sets it too): owner on #72, "once
+  unlocked I prefer it always available", like the toothbrush (redrawn when the close-up switches dinosaur, `Game._visitTo`) (class `want` when it is the wish). `sponge()` puts it
   in the hand (`visit.wash = { mesh, phase: hand | go | scrub | back, i, queued }`); after that
   a tap or rub on the dinosaur (`Visit.tap` / `rubbing`) or a touch anywhere in the close-up
   (`Game._down`) calls `scrub()`: the sponge flies to the next patch and rubs round for 0.55 s
   with foam, the patch goes, and a touch meanwhile queues the next one. The last patch:
   `_washed` (sparkle, shake, "All clean!", `wishes.did(a, 'wash')` or else
   `a.reward('wash', 2, 60)`). Left 12 s, it goes back in the tray; food, treats and the ball
-  put it away.
+  put it away. **On a clean dinosaur** (or a spot that is clean already) a scrub soaps one of
+  the `anchors.mud` spots that faces the camera (`Mud.cleanSpot`; `Mud.patchPos` gives a clean
+  spot's place from its bone): foam, then `_soaped`: soap bubbles, now and then a giggle or a
+  shake, no star and no growth (nothing was asked; `visit.soaps` counts them for tests).
 - **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
   `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
   picks a flower bed decoration or, with three or more flowers and not on a phone

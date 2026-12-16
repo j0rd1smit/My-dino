@@ -50,7 +50,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
-| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star | the mud dries and drops off (about 3 min) |
+| muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star) | the mud dries and drops off (about 3 min) |
 | poop | — (it lies there) | taps it: a shovel carries it to the flower row at the back, a flower grows, a star | a dung beetle rolls it away |
 | thirsty plant (not one of the things asked, #73) | droopy flowers (a bed, or the poop-flower row; on a phone only a bed) and a watering can beside them (#52) | taps the can, or the flowers: they stand up, a star | after 1½ min a shower comes and waters them (no star) |
 | outfit | a hat, glasses or neck piece it is not wearing | dresses it in exactly that piece | it forgets |
@@ -226,7 +226,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | second gift box | a hat → the **dress-up** button | | 7 min |
 | third gift box | a decoration → the **place** button | | 10 min |
 | the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52) | things that need two | |
-| after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
+| after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | more toys, hats, decorations, the other places | | |
