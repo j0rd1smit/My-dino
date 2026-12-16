@@ -585,6 +585,19 @@ dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampolin
 (ball). A toy claims its user (`claimedBy` / `user` / `carrier`) and lets go by itself when
 the actor's `toy` or state no longer matches, so a tap or a call never leaves a toy stuck.
 
+**The trampoline is in the way (#69).** Only the one whose turn it is (`Actor._myTurn`: its `toy`
+and state `tobounce`, `bounce` or `hopoff`) may be on it. Everybody else: `goTo` moves a target
+out of it, `_freeSpot` keeps away from it, `_steer` (in `_move`) aims past its edge when it lies
+between a walker and its target (on the side the walker is on; the other side if the fence is in
+the way there), and a firm push after the park's clamp (so the fence cannot squeeze a dinosaur
+into it) keeps it out. A small park can leave no way round at all: then the walker hops across
+the mat (`crossing`, `_cross`: up over the rim, a boing in the middle, down the other side). The
+bouncer hops up onto the mat (`tobounce` raises `hopY` near the rim, `_onTramp`) and at the end
+hops off over the rim (`hopoff`) instead of walking through it. The ball bounces on the mat and
+off the rim (`Ball._tramp`). (A soft push alone let a running dinosaur sink half a metre in, and
+the bouncer used to walk off through the rim; a `toy` that was never cleared made a walker think
+the trampoline was its own and press into it for ever: hence `_myTurn` checks the state too.)
+
 **Fetch with the ball (#50).** A touch on the ball no longer kicks it: `Game._startFlick` keeps
 the finger's last moves and `Game._flick` throws on release. Power = max(speed at the end of
 the flick in screens/s, 3.5 × its length in screens): a small child drags slowly, and a long

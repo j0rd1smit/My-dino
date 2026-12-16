@@ -274,6 +274,34 @@ class Ball {
     this.idle = 0; this.waitT = 15;
   }
 
+  /**
+   * The trampoline (#69): a ball that comes down on the mat bounces up again (boing!), one that
+   * rolls into it bounces off the rim.
+   */
+  _tramp(t) {
+    if (t.gone || !t.landed) return;
+    let dx = this.pos.x - t.pos.x, dz = this.pos.z - t.pos.z, d = Math.hypot(dx, dz);
+    const R = t.radius + this.radius * 0.5;
+    if (d >= R) return;
+    if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+    const nx = dx / d, nz = dz / d, top = t.top + this.radius;
+    if (this.pos.y > top - 0.12 && d < t.radius) { // on the mat: up it goes again, and a little outwards, so it does not stay for ever
+      if (this.pos.y < top) {
+        this.pos.y = top;
+        if (this.vel.y < 0) {
+          this.vel.y = Math.max(3.2, -this.vel.y * 0.85);
+          this.vel.x += nx * 0.7; this.vel.z += nz * 0.7;
+          t.bounce(0.45); this.items.game.audio.sfx('boing', { gain: 0.6 });
+        }
+      }
+      return;
+    }
+    if (this.pos.y > top) return; // flying over it
+    this.pos.x = t.pos.x + nx * R; this.pos.z = t.pos.z + nz * R; // against the rim: bounce off
+    const vn = this.vel.x * nx + this.vel.z * nz;
+    if (vn < 0) { this.vel.x -= 1.6 * vn * nx; this.vel.z -= 1.6 * vn * nz; }
+  }
+
   /** Pushed along by this dinosaur's nose: on the ground just in front of its snout, rolling as it goes. */
   nose(a) {
     const m = a.mouthPos(_v), f = this.radius * 0.95;
@@ -318,6 +346,7 @@ class Ball {
       const f = Math.exp(-dt * (this.thrown ? THROWN_FRICTION : 1.4)); // a thrown ball rolls on a while (Game._throwSpeed counts on this)
       this.vel.x *= f; this.vel.z *= f;
     }
+    for (const t of this.items.tramps) this._tramp(t); // (it does not roll through the trampoline either: #69)
     // bounce off the edge of the play area
     const rx = w.bounds.rx - this.radius, rz = w.bounds.rz - this.radius;
     const k = (this.pos.x * this.pos.x) / (rx * rx) + (this.pos.z * this.pos.z) / (rz * rz);

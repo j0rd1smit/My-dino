@@ -311,9 +311,22 @@ await state('game.hud.closeTray()');
 
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }, 100), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
 // new toys: trampoline and fetching stick (they come out of gift boxes)
-await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
+await state('(window.__tst = [], window.__tsi = setInterval(() => { const s = game.actors[0].state; if (window.__tst.at(-1) !== s) window.__tst.push(s); }, 30), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
 await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
 check('the trampoline is bounced on', true);
+await until('(game.actors[0].cool.tramp ?? 0) > 0 && game.actors[0].state !== "hopoff"', 15000);
+await state('(clearInterval(window.__tsi), 1)');
+check('…and it hops off over the rim, not walking through it (#69)', await state('window.__tst.join(" ").includes("bounce hopoff")'), `(${await state('window.__tst.join(" ")')})`);
+{ // walking across the park, the trampoline is in the way: round it, never through it (#69)
+  // (round it where there is room; a small park may leave none: then it hops across the mat, never walks through it)
+  const across = await state(`new Promise((ok) => { const a = game.actors[0], t = game.items.tramps[0], V = a.pos.constructor; a.cool.tramp = 1e9; let deep = 0, legs = 0, hops = 0;
+    const leg = () => { const s = legs % 2 ? 1 : -1; a.goTo(new V(t.pos.x - s * 2.6, 0, t.pos.z + 0.05), { run: legs > 0, then: () => { a.setState('idle'); a.idleFor = 1e9; if (++legs < 3) leg(); else { clearInterval(i); ok({ legs, deep, hops }); } } }); };
+    a.stop(); a.pos.set(t.pos.x + 2.6, 0, t.pos.z); a.setState('idle'); a.idleFor = 1e9; leg();
+    const i = setInterval(() => { const into = t.radius + a.radius * 0.7 - a.distTo(t.pos); if (into > 0.05) { if (a.hopY > 0.05) hops++; else deep = Math.max(deep, into); } }, 20);
+    setTimeout(() => { clearInterval(i); ok({ legs, deep, hops }); }, 20000); })`);
+  check('…and to everybody else it is in the way: walking across, round it or hopping over it (#69)', across.legs === 3 && across.deep === 0, `(${JSON.stringify(across)}: legs walked of 3, metres walked into it, samples hopping over it)`);
+  await state('(game.actors[0].cool.tramp = 0, 1)');
+}
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');
 await until('game.items.sticks[0]?.home === true'); // (carrying takes a blink at test speed: only the result is checked)
 check('the stick is fetched and brought back', await state('!game.items.sticks[0].carrier && (game.actors[0].cool.play ?? 0) > 0'));

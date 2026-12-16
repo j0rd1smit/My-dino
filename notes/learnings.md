@@ -465,3 +465,17 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **Swiftshader runs game time slower than wall time** (`dt` is capped at 0.05 s and frames are
   slow), so a screenshot "1 s after the toss" catches the ball much earlier in its flight. Wait
   for a game state (`ball.phase === 'hand'`), not for milliseconds, before a screenshot.
+
+## The trampoline as an obstacle (#69, December 2026)
+
+- **A push alone is not an obstacle.** Walking straight at the trampoline and being pushed out
+  by `(overlap) × dt × 6` each frame settles at an overlap of about speed / 6: a running dinosaur
+  sank half a metre in (measured: 0.49 m of a 0.85 m mat). Steer round it first (aim past its
+  edge), and push firmly as the last word, *after* the fence clamp, or the fence squeezes the
+  walker back in.
+- **Check the way round fits.** In a one-baby park (about 2.3 × 1.5 m) a 1.7 m trampoline can
+  close the whole depth; aiming past an edge outside the fence left a dinosaur pressing against
+  the rim until its walk timed out. When neither side has room for its body, it hops across.
+- **"It is mine" must say how.** `actor.toy` is not always cleared (a tap or a test's `stop()`
+  leaves it), so "toy === the trampoline" let a walker treat it as its own and press into it.
+  Exemptions check the state as well (`_myTurn`).
