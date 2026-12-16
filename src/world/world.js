@@ -458,7 +458,7 @@ export class World {
       // a phone held sideways looks down a little more: more lawn per centimetre of screen, and the dinosaurs stand
       // less tall in it (upright the park is deep already: a steeper look only pushed the camera back, review of #70)
       // (and only for a herd with big ones in it: a lone baby is seen from as low as on a tablet)
-      pitch: T.pitch ?? lerp(0.36, 0.32, t) + 0.3 * ph * t * THREE.MathUtils.clamp(((this.herd?.tall ?? 1.2) - 1) / 1.5, 0, 1),
+      pitch: T.pitch ?? lerp(0.36, 0.32, t) + 0.3 * ph * t * THREE.MathUtils.clamp(((this.herd?.tall ?? 1.2) - 1.2) / 0.8, 0, 1),
       // (upright the width is short: a long neck or tail at 30 % of 390 px sent everybody 40 m away; 45 % there)
       bigH: T.bigH ?? lerp(1, 0.24, ph), bigL: T.bigL ?? lerp(1, lerp(0.45, 0.3, t), ph),
       // and however big the others are, the smallest stays a dinosaur he can see: at least this many pixels tall

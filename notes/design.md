@@ -102,7 +102,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   bigger in the picture than on a tablet, looks down a little more (more lawn per centimetre),
   and the park takes all the lawn the trees leave: room for three and a thrown ball. The smallest
   ones stay easy to touch (their touch area does not shrink below about 44 px) and easy to see
-  (the camera never steps back so far that the smallest is under about 36 px tall). Held upright
+  (the camera stops stepping back for a very long one where the smallest would get too small to see). Held upright
   the camera does not look down more, and a long neck may take a bit more of the narrow width.
   Tablets and laptops look as before (a screen counts as a phone by its short side: a 600 px
   tablet or a very short laptop window gets a little of the phone framing). The buttons may be 50 px on a phone held sideways (#61).

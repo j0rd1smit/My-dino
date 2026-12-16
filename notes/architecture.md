@@ -537,14 +537,17 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
      top, its length at most 30 % of the width sideways, 45 % upright (`bigH`, `bigL`; part of
      `fits()`, so the camera steps back until it holds). A park of three grown-ups used to take 36 %
      (height, sideways) and 44 % (length, upright); a tablet with four is at 23 % / 27 %, so a phone
-     now shows the tablet's picture, smaller. **A floor wins over both**: the smallest dinosaur stays
-     at least `minPx` (36 px on a phone) tall in the middle of the park (`herd.small`). The review
+     now shows the tablet's picture, smaller. **A floor wins over both**: the camera does not step back for
+     the biggest beyond where the smallest (`herd.small`) would be under `minPx` (36 px on a phone) tall
+     in the middle of the park. The floor does not win over the park itself (all of it must be in the
+     picture) or the tallest head at the back rim: those can still decide (a 14 m long grown-up and a
+     baby: 5 px without the floor, 22–31 px with it, where the park's width then decides). The review
      found an adult Brachiosaurus and T. rex with a baby upright sent the camera 45 m back and left the
      baby 23 × 18 px (10 × 18 at 360 × 640); with the floor and the 45 % it is about 30 × 32 px and the
      big ones about 135 px.
   2. **Sideways it looks down more**: pitch + 0.3 rad × `t` (sideways only: upright the park is deep
      already and a steeper look only pushed the camera back) × how big the herd is (0 for a herd no
-     taller than 1 m: a lone baby is seen as on a tablet). More lawn per centimetre of a short screen,
+     taller than 1.2 m, all of it from 2 m: a lone baby is seen as on a tablet). More lawn per centimetre of a short screen,
      and the dinosaurs stand less tall in it.
   3. **The park takes all the lawn the scenery leaves** (caps 8.2 × 5.4 m, as on a big screen; it
      stopped at 115 % of the phone's standard park).

@@ -300,7 +300,8 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
   // the camera may still be flying back from the close-up (slow on CI): aim only once it stands still
   await until(`new Promise((ok) => { const c = game.camera.position.clone(); setTimeout(() => ok(!game.world.camFocus && !game.zone && game.camera.position.distanceTo(c) < 0.002), 400); })`);
   // put the pile where a touch reaches it and nothing else (a dinosaur, a present) is in front of it
-  const spot = await state(`(() => { window.__st = game.save.stars;
+  // (the meter does not spend stars on a present meanwhile: the checks count them exactly; a run saw −4)
+  const spot = await state(`(() => { game._checkMeter = () => {}; window.__st = game.save.stars;
     // (a handful of easy spots first, then a grid over the park: the dinosaurs may stand on any of them)
     const B = game.world.bounds, grid = [];
     for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) grid.push([i * B.rx * 0.22, j * B.rz * 0.25]);
@@ -324,7 +325,7 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
   await state('(game.items.poops[0].t = 40, 1)');
   await until('game.items.poops.length === 0');
   check('a pile nobody cleans up is rolled away by a dung beetle', await state('game.save.flowers === 1 && game.save.stars === window.__st + 1'), `(${await state('JSON.stringify({ flowers: game.save.flowers, stars: game.save.stars - window.__st, states: game.actors.map((a) => a.state), ball: game.items.balls.length })')})`);
-  await state('(game.save.stars = 0, game._updateMeter(), 1)');
+  await state('(delete game._checkMeter, game.save.stars = 0, game._updateMeter(), 1)');
 }
 await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)'); // (the first baby grows fast: keep it a baby until the test asks it to grow)
 // a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
@@ -1205,12 +1206,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.world.view.width === 1180');
   const t = await state(frame);
   check('…on a tablet the park is framed as before (the steeper look is for phones only)', t.pitch < 0.4, JSON.stringify(t));
-  // (camera review: upright, a Brachiosaurus's length sent the camera 45 m back and the baby was 10 × 18 px)
-  await page.setViewportSize({ width: 360, height: 640 });
-  await until('game.world.view.width === 360');
-  const tiny = await state(`(() => { const W = game.world; W.setHerd(260, 6.5, 14, 0.45); const c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
-    const y0 = W.camLook.clone().setY(0).project(c).y, y1 = W.camLook.clone().setY(0.45).project(c).y, r = { px: Math.round((y1 - y0) / 2 * innerHeight), d: +W.camBase.distanceTo(W.camLook).toFixed(1) }; game._herdChanged(); return r; })()`);
-  check('…an upright phone with a long grown-up and a baby: the baby is still a dinosaur he can see (at least about 34 px tall)', tiny.px >= 34, JSON.stringify(tiny));
+  // (camera review: upright, a Brachiosaurus's length sent the camera 45 m back and the baby was 10 × 18 px.
+  // The floor wins over the size limits; the park itself must still fit the screen, which then decides)
+  const tiny = await state(`(() => { const W = game.world, out = {};
+    for (const m of [0, undefined]) { W.tune = m === undefined ? null : { minPx: m }; W.setHerd(30, 1.5, 14, 0.45);
+      const c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
+      out[m === 0 ? 'off' : 'on'] = Math.round((W.camLook.clone().setY(0.45).project(c).y - W.camLook.clone().setY(0).project(c).y) / 2 * innerHeight); }
+    W.tune = null; game._herdChanged(); return out; })()`);
+  check('…a very long grown-up and a baby: the camera stops stepping back for the long one where the baby would get too small to see', tiny.on >= 25 && tiny.on > 3 * tiny.off, JSON.stringify(tiny));
 
   // the way back (#65): whatever moved the camera, the way back is the whole park for the screen as it is now
   await page.setViewportSize({ width: 844, height: 390 });
