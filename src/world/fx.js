@@ -235,17 +235,22 @@ export class Fx {
    */
   bubble(actor, icon, time = 3.5) {
     for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2);
-    const tex = draw(160, (g, s) => {
+    // side 1: the little tail circles go down to the left (the bubble is right of the head); -1: to the right.
+    // Only the tail moves: mirroring the whole texture mirrored the picture in it too (#82)
+    const paint = (g, s, side) => {
+      const x = (u) => (side < 0 ? 1 - u : u) * s;
+      g.clearRect(0, 0, s, s);
       g.fillStyle = '#fff'; g.strokeStyle = 'rgba(40,60,90,0.35)'; g.lineWidth = 4;
       g.beginPath(); g.arc(s * 0.5, s * 0.42, s * 0.38, 0, 7); g.fill(); g.stroke();
-      g.beginPath(); g.arc(s * 0.3, s * 0.86, s * 0.075, 0, 7); g.fill(); g.stroke();
-      g.beginPath(); g.arc(s * 0.2, s * 0.96, s * 0.035, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.arc(x(0.3), s * 0.86, s * 0.075, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.arc(x(0.2), s * 0.96, s * 0.035, 0, 7); g.fill(); g.stroke();
       if (icon) g.drawImage(icon, s * 0.22, s * 0.14, s * 0.56, s * 0.56);
-    });
+    };
+    const tex = draw(160, (g, s) => paint(g, s, 1));
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
     s.renderOrder = 30;
     this.scene.add(s);
-    const b = { s, actor, age: 0, time, tex };
+    const b = { s, actor, age: 0, time, tex, paint, drawn: 1 };
     this.bubbles.push(b);
     return b;
   }
@@ -294,8 +299,20 @@ export class Fx {
       if (!at) { b.s.visible = false; continue; }
       b.s.visible = true;
       const S = THREE.MathUtils.clamp(0.72 * at.perM, 40, 0.13 * short);
-      const x = THREE.MathUtils.clamp(at.x + Math.sin(b.age * 23) * 0.02 * S, S / 2, W - S / 2);
-      const y = Math.max(topY + S / 2, at.y - 0.62 * S + Math.sin(b.age * 3) * 0.05 * S);
+      const above = at.y - 0.62 * S, y = Math.max(topY + S / 2, above + Math.sin(b.age * 3) * 0.05 * S);
+      // no room above the head (a close-up on a short screen): like a bubble, it slides down and sits
+      // beside the head, not on its eyes (#82); on the other side from its bubble, else on the side with room.
+      // (Aside as soon as it comes down at all: by the time it would touch the head it is half its size aside)
+      const drop = Math.max(0, topY + S / 2 - above);
+      let x = at.x;
+      if (drop > 0) {
+        const m = b.actor.model, clear = 0.5 * S + 0.4 * m.dims.headLen * m.scale * at.perM, bub = this.bubbles.find((o) => o.actor === b.actor && o.side);
+        let side = bub ? -bub.side : (b.side ?? (at.x > W * 0.5 ? -1 : 1));
+        if ((side > 0 ? W - S / 2 - at.x : at.x - S / 2) < clear && (side > 0 ? at.x - S / 2 : W - S / 2 - at.x) >= clear) side = -side; // (no room there: the other side)
+        b.side = side;
+        x += side * Math.min(drop * 4.2, clear);
+      }
+      x = THREE.MathUtils.clamp(x + Math.sin(b.age * 23) * 0.02 * S, S / 2, W - S / 2);
       this._put(b.s, x, y, at, W, H);
       b.s.scale.setScalar((S / at.perM) * k * (1 + 0.06 * Math.sin(b.age * 9)));
     }
@@ -323,8 +340,8 @@ export class Fx {
       y = Math.min(y, H - S / 2);
       this._put(b.s, x, y, at, W, H);
       b.s.scale.setScalar((S / at.perM) * pop);
-      const flip = b.side < 0 ? -1 : 1;
-      if (b.tex.repeat.x !== flip) { b.tex.repeat.x = flip; b.tex.offset.x = flip < 0 ? 1 : 0; }
+      const side = b.side < 0 ? -1 : 1;
+      if (b.drawn !== side) { b.drawn = side; const cv = b.tex.image; b.paint(cv.getContext('2d'), cv.width, side); b.tex.needsUpdate = true; } // (the tail to the other side; the picture stays the right way round)
     }
   }
 

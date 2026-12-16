@@ -1301,6 +1301,18 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 844, height: 390 }); await until('game.world.view.width === 844');
   check('turning the phone upright and back: a zoom ends, the camera goes to the park\'s own view for the screen', z0 > 1.2 && await state('game.world.zoom === 1 && game.world.pan.length() === 0 && !game.world.camFocus'), `(zoom was ${z0.toFixed(2)})${zWhy}`);
   await noPresent();
+  { // the binoculars, turned with the phone, aim again: from the new standpoint, with the field of view for the new shape (#82)
+    // (the glass may not hold on to a find or drift meanwhile: lookout.on off while the screen turns; the aim is set by resize())
+    const aim = '(() => { const W = game.world, B = W.binoc, d = W.camLook.clone().sub(W.camBase); return B && { fov: +B.fov.toFixed(1), pitch: +B.pitch.toFixed(2), want: +Math.atan2(d.y, Math.hypot(d.x, d.z)).toFixed(2) }; })()';
+    const opened = await state('(game.openLook(), game.lookout.on = false, game.world.binoc.pitch = -0.7, game.mode)');
+    await page.setViewportSize({ width: 390, height: 844 }); await until('game.world.view.width === 390');
+    const up = await state(aim);
+    await state('(game.world.binoc.pitch = -0.7, 1)');
+    await page.setViewportSize({ width: 844, height: 390 }); await until('game.world.view.width === 844');
+    const side = await state(aim);
+    await state('(game.lookout.on = true, game.closeLook(), 1)');
+    check('the binoculars turned with the phone aim again for the new shape: wider upright, from the new standpoint (#82)', opened === 'look' && up?.fov === 24 && Math.abs(up.pitch - up.want) < 0.05 && side?.fov === 13 && Math.abs(side.pitch - side.want) < 0.05, JSON.stringify({ opened, up, side }));
+  }
   const a0 = await state('(() => { const a = game.actors.find((x) => !x.asleep); game.select(a, false); return game.openVisit(a) && game.mode === "visit"; })()');
   if (!a0) console.log('   (the close-up did not open: ' + await state('JSON.stringify({ mode: game.mode, p: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow })') + ')');
   const fo = await state('JSON.stringify(game.world.camFocus?.pos ?? null)');
@@ -1336,6 +1348,32 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const end = await state(bub);
   check('in a close-up the wish bubble stays beside the head, while the camera moves and after (#67)', mid && end && mid.d < 0.45 * mid.short && end.d < 0.45 * end.short && end.size <= 0.25 * end.short && end.size >= 50, JSON.stringify({ mid, end }));
   await state('game.closeVisit()');
+  { // a badge (the cross cloud of a squabble; the heart over one he kept is hidden in a close-up by Keep) in the T. rex's close-up on a short screen: beside its head, not on its eyes (#82)
+    await noPresent();
+    // (the tallest one awake: its head is the one that comes under the faces; who is in the park by now depends on the presents
+    // opened so far, and the night a few steps back may still have some asleep)
+    await until('game.actors.some((x) => !x.asleep && !x.removed && x.stage === 2)', 30000);
+    const opened = await state('(() => { const a = game.actors.filter((x) => !x.asleep && !x.removed).reduce((m, x) => (x.model.dims.height * x.model.scale > m.model.dims.height * m.model.scale ? x : m)); game.wishes.list.forEach((w) => game.wishes._end(w, false, true)); game.select(a, false); const ok = game.openVisit(a) && game.visit.actor === a; game.fx.badge(a, "cloud", 1e6); return ok && a.data.sp; })()');
+    await until('game.mode === "visit" && game.world.camPos.distanceTo(game.world.camFocus.pos) < 0.05', 20000);
+    await page.waitForTimeout(300); // (a few frames for the badge to be placed where the camera now is)
+    const bd = await state(`(() => { const a = game.visit.actor, b = game.fx.badges.find((x) => x.actor === a && x.kind === 'cloud'), W = innerWidth, H = innerHeight; if (!b) return null;
+      const px = (v) => { const p = v.clone().project(game.camera); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H]; }, [hx, hy] = px(a.model.boneWorld('head', a.pos.clone())), [ax, ay] = px(a.bubbleAnchor()), [bx, by] = px(b.s.position);
+      const S = b.s.scale.x * H / (2 * game.camera.position.distanceTo(b.s.position) * Math.tan(game.camera.fov * Math.PI / 360));
+      return { head: [Math.round(hx), Math.round(hy)], above: [Math.round(ax), Math.round(ay)], badge: [Math.round(bx), Math.round(by)], size: Math.round(S), top: Math.round(game.fx.topPx()) }; })()`);
+    // (on neither the head bone nor the point just above the head, where the badge hangs when there is room: so it is above the head, or beside it)
+    const clear = (p) => Math.abs(bd.badge[0] - p[0]) > bd.size * 0.5 || Math.abs(bd.badge[1] - p[1]) > bd.size * 0.5;
+    check('…a badge in a close-up on a short screen sits beside the head, not on its eyes (#82)', opened && bd && clear(bd.head) && clear(bd.above), JSON.stringify({ sp: opened, ...bd }));
+    await state('(game.fx.clearBadge(game.visit.actor, "cloud"), game.closeVisit(), 1)');
+  }
+  { // a bubble on the left of a head (the head near the right edge): the tail is drawn on the other side, the picture in it is not mirrored (#82)
+    await until('!game.world.camFocus', 10000);
+    await state(`(() => { const a = game.actors.find((x) => !x.asleep); window.__ba = a; a.stop(); a.setState('idle'); a.idleFor = 30; a.frozen = true; a.pos.set(game.world.bounds.rx * 0.8, 0, 0); window.__bb = game.fx.bubble(a, game.icon('meadow'), 30); })()`);
+    const ok = await until('window.__bb.drawn === -1', 5000).then(() => true, () => false);
+    const bb = await state(`(() => { const b = window.__bb, cv = b.tex.image, g = cv.getContext('2d'), s = cv.width, A = (u, v) => g.getImageData(Math.round(u * s), Math.round(v * s), 1, 1).data[3];
+      return { drawn: b.drawn, repeat: b.tex.repeat.x, tailRight: A(0.7, 0.86), tailLeft: A(0.3, 0.86) }; })()`);
+    await state('(game.fx.clearBubble(window.__ba), window.__ba.frozen = false, 1)'); // (it stood still for the check)
+    check('…a bubble left of a head: the tail on the other side, the picture the right way round (#82)', ok && bb.repeat === 1 && bb.tailRight > 200 && bb.tailLeft === 0, JSON.stringify(bb));
+  }
 
   // a present on its way or waiting is the thing to do: no close-up meanwhile, and one never lands in a close-up (#66)
   await state('(game.save.stars = game.starsNeeded, game._checkMeter(), 1)');
@@ -1351,6 +1389,16 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('game.closeVisit()');
   await until('game.present', 10000);
   check('…and lands when he is back in the park', await state('game.mode === "play" && !!game.present'));
+  { // growing up does not wait for a present (he may leave it for ever); a box in the show's picture hops aside (#82)
+    await until('game.present.prop.landed', 10000);
+    const grower = await state(`(() => { const a = game.actors.find((x) => x.stage < 2 && !x.asleep) ?? game.actors.find((x) => !x.asleep), P = game.present.pos; a.stop(); a.setState('idle'); a.idleFor = 30;
+      if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.pos.set(P.x, 0, P.z - 2.2); a.data.xp = Math.max(a.data.xp, a.stage < 1 ? 20 : 80); if (a.stage >= 2) a.stage = 1; a.growing = true; game._grow(a); return a.data.sp; })()`);
+    await until('game.growShow', 10000);
+    const zone = await state(`(() => { const Z = game.zone, P = game.present; if (!Z || !P) return { zone: !!Z, present: !!P }; const p = P.pos, ex = Z.b.x - Z.a.x, ez = Z.b.z - Z.a.z, el = ex * ex + ez * ez;
+      const u = Math.max(0, Math.min(1, ((p.x - Z.a.x) * ex + (p.z - Z.a.z) * ez) / el)); return { d: +Math.hypot(p.x - Z.a.x - ex * u, p.z - Z.a.z - ez * u).toFixed(2), r: +Z.r.toFixed(2), box: [+P.prop.group.position.x.toFixed(2), +P.prop.group.position.z.toFixed(2)], at: [+p.x.toFixed(2), +p.z.toFixed(2)] }; })()`);
+    check('a growing-up show while a present waits: the box hops out of the picture\'s way and keeps waiting (#82)', zone.d >= zone.r + 0.55 && zone.box[0] === zone.at[0] && zone.box[1] === zone.at[1], JSON.stringify({ grower, ...zone }));
+    await until('!game.growShow', 30000);
+  }
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 

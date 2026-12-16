@@ -550,6 +550,22 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where
   `canFullscreen()` is false) and `#start .full` from `main.js`; both swap the `full` / `unfull`
   icon on `fullscreenchange`.
+- **Four lines for "a phone", on purpose (#82).** Each answers another question, so they are not one rule:
+  - `screen.isPhone()`: the *device's screen* (`screen.width/height`) under 560 px and a coarse
+    pointer. It decides what only a hand-held touch device should get: the turn-the-phone picture
+    held upright (#84) and full screen sideways on the first tap. The screen, not the window: a
+    narrow laptop window or a desktop browser's device emulation without touch must never be told
+    to turn; a mouse cannot turn a screen.
+  - `World._frame()` `ph`: the *window's* short side, a ramp from 620 px (0) to 420 px (1). It is how
+    big things are drawn, which only depends on the pixels there are, whatever the device: a short
+    laptop window has the same "tiny dinosaurs in a big field" problem, so it gets a little of the
+    phone framing. A ramp, not a line, so that a window being resized never jumps.
+  - `World._layout()` `small` (< 520 px) and `Game.parkRoom` / `smallScreen` (< 560 px): the window's
+    short side again, for how much park and how many dinosaurs fit.
+  Unifying them was weighed and left: moving `ph` to 560 would change the framing of every
+  560–620 px window (short laptops, small tablets) that is measured in the #70 notes, and moving
+  `isPhone` to the window would show the turn picture on desktops. A 600 px tablet is no phone to
+  `isPhone` and gets a little (`ph` 0.1) of the phone framing: intended.
 - **Phones (#70, December 2026).** `_frame()` gives the framing for the screen; `ph` = how much of a
   phone it is (1 below a short side of 420 px, 0 from 620 px: tablets and laptops are framed as
   before). On a phone:
@@ -616,7 +632,7 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   | growing-up show | `_endCloseUp()` at its end; if a reward scene took over, that scene's end; else `_cameraOwner` |
   | reward scene (egg, gift) | `RewardScene._finish`: focus off + `resetZoom()` |
   | binoculars | `closeLook()`: `binoc = null`, the camera eases from the standpoint (`camBase`) to the overview; the zoom was reset when they were picked up |
-  | rotation, window resize, address bar, full screen on / off | `Game.resize()`: `_layout()` for the new shape, `reframe()` for a close-up or reward, a zoom ends when upright ↔ sideways flips |
+  | rotation, window resize, address bar, full screen on / off | `Game.resize()`: `_layout()` for the new shape, `reframe()` for a close-up or reward, a zoom ends when upright ↔ sideways flips; so does the binoculars' aim (`Lookout.aimAhead()`: yaw 0, the pitch from the new standpoint, the fov for the new shape, #82) |
   | a resize nobody reported (iOS reports a rotation late; the ledge comes back after the night or the binoculars with another height) | `Game._watchView()` (every 0.3 s of real time): the view or the bottom inset differs from what the park was laid out for → `resize()` |
 
 - Input: `Game._pinch()` watches the two active pointers each frame; `wheel` zooms towards
@@ -653,11 +669,15 @@ the head bone with the park's lens and, only if it is above the bottom of the fa
 may go behind the buttons, as in any close-up, but stay on the screen) and steps back if that is
 not enough. `openVisit` and `_visitTo` frame once more after `hud.enterVisit()`, when the faces
 are there to measure. Tablets and laptops keep their framing (#65, #67). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
-`Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
+`Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. A present waiting in the
+park (only a growing-up show can start while one waits: the close-up door stays shut, #66, and
+growing up must not wait for a box he may ignore for ever) hops out of the capsule
+(`Game._presentAside()`, called by `_closeUp`: a puff, a little hop to the nearest side, the other
+side if the fence is in the way; the nest's obstacle shares its position and moves with it, #82). Always leave a
 close-up through `Game._endCloseUp()`.
 
-**The audience (#43).** `Game.gatherAudience(star)` (after `_closeUp`, from `openVisit`,
-`_visitTo` – a face at the top or a tap on another dinosaur) gives every other awake dinosaur `watching = star` and a
+**The audience (#43).** `Game.gatherAudience(star)` (after the last `_closeUp`, from `openVisit`,
+`_visitTo` – a face at the top or a tap on another dinosaur; after their second `frame()`, #82) gives every other awake dinosaur `watching = star` and a
 `watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
 close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
 the star (half its length: it faces the star) projects off the picture; otherwise the spot
@@ -768,9 +788,14 @@ instead of the portrait. The grown-ups' panel lists them (`.photos .shot`), a cl
 bubble and badge in screen pixels first (`_onScreen`: where the head is and how many pixels a metre is
 there) and only then puts the sprite into the world at the head's depth (`_put`). A bubble is 1.05 m
 at the head's distance, but at least 56 px and at most 22 % of the screen's short side (a badge:
-0.72 m, 40 px … 13 %); up and to the right of the head, to the left (mirrored, so the tail still
-points at the head) when the head is near the right edge; when there is no room above the head (a
-Brachiosaurus, a close-up) it slides down beside the head. The top limit is the lowest of 5 % of the height, the close-up's
+0.72 m, 40 px … 13 %); up and to the right of the head, to the left when the head is near the right
+edge (the bubble's canvas is drawn again with its tail on the other side, so it still points at the
+head; it used to be mirrored with `tex.repeat.x = -1`, which mirrored the picture in it too, #82);
+when there is no room above the head (a Brachiosaurus, a close-up) it slides down beside the head. So
+does a badge (#82: a heart sat on a T. rex's eyes in a close-up on a phone held sideways): it slides
+sideways by up to half its size plus 0.4 × the head's length (4.2 px aside per pixel it comes down, so
+it is half its size aside before it can touch the head), on the other side from that dinosaur's
+bubble, else on the side with room. The top limit is the lowest of 5 % of the height, the close-up's
 faces and name (`fx.topPx`) and the rain clouds' band while it is down (`fx.cover`, #74). Out of the
 picture with its dinosaur.
 So whatever the camera does (a zoom, the close-up's move, a turned screen) the bubble stays with
@@ -1166,7 +1191,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   at the overview standpoint (`camBase`), points it along yaw / pitch and eases
   `camera.fov` to `binoc.fov`; without it the fov eases back to `World.baseFov` (set in
   `_layout`). Yaw 0 = straight into the park (−Z), pitch = elevation.
-- `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`. `update` finds the target nearest the
+- `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`; `aimAhead()` is the opening aim (also after a turn of the phone, from `Game.resize`, #82). `update` finds the target nearest the
   middle that **can be seen** (`_targets()` = `Sights.all()` + every actor + `meadow.targets()`), counts how long
   it stays there (`aim`, `aimT`), calls `_found` after `FIND_TIME`, holds on to it (`aimAt`)
   when no finger steers, and after `DRIFT_AFTER` seconds of no steering drifts at
