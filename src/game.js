@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
-import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION } from './world/items.js';
+import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor } from './dino/actor.js';
@@ -1747,7 +1747,8 @@ export class Game {
     }
     // catch: a touch beside the dinosaur throws (#45); a swipe that starts on the ball throws it into the park (#50, #68);
     // a touch on the dinosaur is always a stroke, also where it and the ball overlap (a tap on it throws, Visit.tap)
-    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && this._pickActor(ray) !== this.visit.actor) { this._startFlick(P, 'vball'); P.onBall = this._nearBall(P); return; }
+    // (… except on the ball itself: it is drawn in front, and in a tight close-up there may be no spot beside the dinosaur for it)
+    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && (this._onBallDisc(P) || this._pickActor(ray) !== this.visit.actor)) { this._startFlick(P, 'vball'); P.onBall = this._nearBall(P); return; }
     if (this.mode === 'visit' && this.visit.wash && !this._pickActor(ray)) { this.visit.scrub(); return; } // the sponge: a touch anywhere scrubs (#9)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
@@ -1833,6 +1834,15 @@ export class Game {
     if (!m) return false;
     const p = _v.copy(m.position).project(this.camera), H = window.innerHeight || 1;
     return Math.hypot((p.x * 0.5 + 0.5) * window.innerWidth - P.x, (-p.y * 0.5 + 0.5) * H - P.y) < 0.14 * H;
+  }
+
+  /** Is this touch on the ball in the hand as it is drawn (its own disc, at least 24 px across each way)? */
+  _onBallDisc(P) {
+    const m = this.visit.ball?.mesh;
+    if (!m) return false;
+    const cam = this.camera, H = window.innerHeight || 1, p = _v.copy(m.position).project(cam);
+    const r = Math.max(24, (BALL_R / (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(m.position))) * H * 1.1);
+    return Math.hypot((p.x * 0.5 + 0.5) * window.innerWidth - P.x, (-p.y * 0.5 + 0.5) * H - P.y) < r;
   }
 
   _startFlick(P, kind) { P.kind = kind; P.x0 = P.x; P.y0 = P.y; P.hist = [{ x: P.x, y: P.y, t: performance.now() }]; }

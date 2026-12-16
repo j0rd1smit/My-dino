@@ -776,3 +776,8 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   opens the gate.
 - **A full-screen request uses up the tap.** `requestFullscreen()` consumes the user activation;
   start the sound and the voice first, then ask for full screen.
+- **A placement rule that may find no place needs a fallback in the input rule too.** The ball in
+  the close-up's hand looks for a spot beside the dinosaur; in a tight close-up of a wide baby
+  (an ankylosaurus at 2.5 m) every spot was "over" it (hit spheres are inflated by 0.12 m), so the
+  ball sat on the body and the "body wins" rule turned every swipe from it into a stroke. Now a
+  touch on the ball's own drawn disc is the ball (it is drawn in front); the body wins only around it.
