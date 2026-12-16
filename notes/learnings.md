@@ -507,3 +507,32 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **Give the test a handle on chance.** `game.ballChoice` fixes bring / play / friend and the
   moves, so a smoke step tests each path in one go instead of hoping the dice fall right.
 
+
+## The ball branch's adversarial review (#63, #68, #69, #71, December 2026)
+
+- **Where a gesture starts decides what it is.** "A swipe in the close-up throws the ball" also
+  caught the child stroking the head next to a caught ball, and a small stroke threw it and
+  ended the visit. What holds: only a swipe that starts on the ball throws, a touch on the
+  dinosaur is always a stroke (it wins where they overlap), the hand is held beside the dinosaur
+  and not over it (`_overActor` casts a few rays round the ball), and a throw needs a real
+  swipe (0.15 of the shorter side, or a fast one). The dinosaur looks at the ball, so its head
+  follows the ball: checking the side again as strictly as it was chosen made the ball hop from
+  side to side, and a finger aimed at it landed where it had been. Choose generously, move only
+  when it is well over the dinosaur, and then further out on the same side.
+- **A picture dragged a little is a tap.** The drag ghost starts after 28 px, so "dropped on the
+  park throws" also threw on a wobble over the tray. Drop only counts past a real distance, and
+  never for a dinosaur that could not catch it (sore, eating, medicine, ball in the air).
+- **Every "push the target out of X" needs a clamp after it.** `goTo` pushed targets off the
+  trampoline but not back into the park, so a carry walked into the fence for 16 s, the ball
+  stayed "thrown" and was fetched again, for ever. `_reachable()` does both, and every target in
+  ball play goes through it. A timeout is not a fix either: a carry that stops getting closer
+  (1.2 s) now drops the ball where it is and is thanked as if it reached home.
+- **"Ends when X" must be checked for every X.** Ball play ended on its own close-up but kept
+  playing through another dinosaur's: `lost()` checks the game mode, not the actor.
+- **A big dinosaur's trick needs the camera.** The speak call tipped a grown-up T. rex's head
+  out of the close-up and the arcs ended up in a corner. Ease the camera back while the trick runs,
+  tilt big heads less, and draw the arcs only when the mouth is on screen. Screen shake for a
+  sound is too much.
+- **A remembered action belongs to someone.** The queued picture (#77) remembered only what to
+  do, so after a switch it fired on the next dinosaur. Keep the actor with it and forget it when
+  that dinosaur leaves.

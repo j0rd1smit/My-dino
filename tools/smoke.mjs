@@ -266,7 +266,7 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   const down = Array.from({ length: 8 }, (_, i) => [0.5, 0.3 + i * 0.04]);
   const rub = Array.from({ length: 30 }, (_, i) => [0.5 + (i % 2 ? 0.05 : -0.05), 0.5 + 0.005 * i]);
   const up = [...down].reverse();
-  check('…a circle drawn anywhere is a spin, a stroke down over it a sit, up over it a speak (#71); a rub, a stroke elsewhere or circles stroked on it neither', await g(loop, false) === 'spin' && await g(down, true) === 'sit' && await g(up, true) === 'speak' && await g(rub, true) === null && await g(down, false) === null && await g(up, false) === null && await g(loop, true) === null);
+  check('…a circle drawn anywhere is a spin, a stroke down over it a sit; a stroke up over it is petting, not a trick (speak has no gesture, #71); a rub, a stroke elsewhere or circles stroked on it neither', await g(loop, false) === 'spin' && await g(down, true) === 'sit' && await g(up, true) === null && await g(rub, true) === null && await g(down, false) === null && await g(up, false) === null && await g(loop, true) === null);
   // speak (#71): its picture makes it call out (its own voice, sound waves), and a wish for it is done that way
   await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "trick", "speak"); window.__wd = game.wishes.done; window.__calls = 0; window.__c0 ??= game.fx.calls; game.fx.calls = function (...x) { window.__calls++; return window.__c0.apply(this, x); }; return 1; })()');
   check('…speak: a mouth with sound waves in the play pocket, and it beckons for its wish', await state('!!game.hud.tray.querySelector(".item.play.want[data-id=speak]")'));

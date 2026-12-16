@@ -138,20 +138,39 @@ export class Actor {
   setState(s) { this.state = s; this.stateT = 0; }
 
   goTo(p, { run = false, arrive = 0.3, then = null, state = 'walk' } = {}) {
-    this.target = this.game.world.clamp(new V3(p.x, 0, p.z), this.radius * 0.6);
-    for (const o of this.game.items?.tramps ?? []) { // (not onto the trampoline unless it is its turn: #69)
-      if (o.gone || this._myTurn(o, state)) continue;
-      let dx = this.target.x - o.pos.x, dz = this.target.z - o.pos.z, d = Math.hypot(dx, dz);
-      const min = o.radius + this.radius * 0.7 + 0.1;
-      if (d >= min) continue;
-      if (d < 1e-3) { dx = this.pos.x - o.pos.x; dz = this.pos.z - o.pos.z; d = Math.hypot(dx, dz) || 1; }
-      this.target.x = o.pos.x + (dx / d) * min; this.target.z = o.pos.z + (dz / d) * min;
-    }
+    this.target = this._reachable(p, state);
     this.run = run; this.arriveR = arrive; this.onArrive = then;
     this.setState(state);
   }
 
   stop() { this.target = null; this.onArrive = null; this.run = false; }
+
+  /**
+   * p as a spot it can get to: inside the fence, and not on a trampoline unless it is its turn
+   * (#69). Pushed off the mat, then back inside the fence – and if that puts it on the mat again
+   * (a trampoline by the fence), the nearest spot round the mat that is inside.
+   */
+  _reachable(p, state = this.state) {
+    const W = this.game.world, m = this.radius * 0.6, t = W.clamp(new V3(p.x, 0, p.z), m);
+    for (const o of this.game.items?.tramps ?? []) {
+      if (o.gone || this._myTurn(o, state)) continue;
+      let dx = t.x - o.pos.x, dz = t.z - o.pos.z, d = Math.hypot(dx, dz);
+      const min = o.radius + this.radius * 0.7 + 0.1;
+      if (d >= min) continue;
+      if (d < 1e-3) { dx = this.pos.x - o.pos.x; dz = this.pos.z - o.pos.z; d = Math.hypot(dx, dz) || 1; }
+      const a0 = Math.atan2(dx, dz);
+      let best = null, bd = Infinity;
+      for (let i = 0; i < 24; i++) { // round the mat, nearest to where it was asked first
+        const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
+        const q = new V3(o.pos.x + Math.sin(a) * min, 0, o.pos.z + Math.cos(a) * min);
+        const off = W.clamp(q.clone(), m).distanceTo(q);
+        if (off < 0.02) { best = q; break; }
+        if (off < bd) { bd = off; best = q; }
+      }
+      t.copy(W.clamp(best, m));
+    }
+    return t;
+  }
 
   play(name, force = false) {
     if (!EMOTES[name]) return;
@@ -823,7 +842,13 @@ export class Actor {
           if (t?.type === 'ball' && !mouthsBall(this)) { P.headDown = 0.55; P.lookPitch = 0.12; P.tailLift = 0.8; } // a small head noses the ball home (#63)
           else { P.lookPitch = -0.16; P.jaw = t?.type === 'ball' ? 0.55 : 0.3; P.tailLift = 0.7; }
         }
-        if (!t || t.gone || G.night || this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
+        if (!t || t.gone || G.night) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; break; }
+        if (this.state === 'carry' && this.target) { // can't get home (somebody stands there, the fence, a trampoline): "here you are" from here
+          const d = this.distTo(this.target), S = this.carryS ??= { best: 1e9, at: 0 };
+          if (this.stateT < 0.1) { S.best = 1e9; S.at = this.stateT; }
+          if (d < S.best - 0.05 || this.emote) { S.best = Math.min(S.best, d); S.at = this.stateT; } // (not while a cheer holds it still)
+          if (this.stateT - S.at > 1.2 || this.stateT > 16) { const cb = this.onArrive; this.stop(); if (cb) cb(); else { this.toy = null; this.setState('idle'); } break; }
+        } else if (this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
         break;
       }
       case 'bounce': {

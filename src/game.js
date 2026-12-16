@@ -1486,7 +1486,9 @@ export class Game {
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
     }
-    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && (this._nearBall(P) || this._pickActor(ray) !== this.visit.actor)) { this._startFlick(P, 'vball'); return; } // catch: a touch beside it throws (#45), a big flick far (#50); on it: stroking (a tap throws, Visit.tap)
+    // catch: a touch beside the dinosaur throws (#45); a swipe that starts on the ball throws it into the park (#50, #68);
+    // a touch on the dinosaur is always a stroke, also where it and the ball overlap (a tap on it throws, Visit.tap)
+    if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && this._pickActor(ray) !== this.visit.actor) { this._startFlick(P, 'vball'); P.onBall = this._nearBall(P); return; }
     if (this.mode === 'visit' && this.visit.wash && !this._pickActor(ray)) { this.visit.scrub(); return; } // the sponge: a touch anywhere scrubs (#9)
     const a = this._pickActor(ray);
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
@@ -1539,8 +1541,8 @@ export class Game {
   }
 
   /** Tricks by gesture, for a child who discovers them (#46): a circle drawn anywhere is a spin,
-   *  a quick stroke down over the dinosaur is a sit, a quick stroke up over it a speak (#71).
-   *  The pictures in the play row always work. */
+   *  a quick stroke down over the dinosaur is a sit. The pictures in the play row always work
+   *  (speak has no gesture: a stroke up from the chest to the head is petting – review of #71). */
   _trickGesture(P) {
     const v = this.visit, path = P.path;
     if (!v.actor || !path || path.length < 4 || v.ball || v.brush || v.wash || v.food || v.cure || v.trickNow) return false;
@@ -1560,9 +1562,8 @@ export class Game {
     // (not from the dinosaur itself: stroking it in circles is petting – review, December 2026)
     const onIt = P.kind === 'dino' && P.actor === v.actor;
     if (!onIt && Math.abs(turn) > 5 && len > 0.3 * H && x1 - x0 > 0.1 * H && y1 - y0 > 0.1 * H) return v.trick('spin');
-    const a = path[0], b = path[path.length - 1], dy = b.y - a.y, straight = Math.abs(dy) > 0.18 * H && Math.abs(b.x - a.x) < 0.6 * Math.abs(dy) && len < 1.4 * Math.abs(dy) && secs < 1.2;
-    if (onIt && straight && dy > 0) return v.trick('sit');
-    if (onIt && straight && dy < 0) return v.trick('speak'); // a stroke up over it: "speak up!" (#71)
+    const a = path[0], b = path[path.length - 1], dy = b.y - a.y;
+    if (P.kind === 'dino' && P.actor === v.actor && dy > 0.18 * H && Math.abs(b.x - a.x) < 0.6 * dy && len < 1.4 * dy && secs < 1.2) return v.trick('sit');
     return false;
   }
 
@@ -1593,8 +1594,11 @@ export class Game {
     // (a long swipe counts as much as a fast one: a small child drags slowly, and that is a big throw too)
     const power = Math.max(v, len * 3.5);
     if (P.kind === 'vball') {
-      if ((len > 0.1 || (len > 0.06 && v > 1.2)) && this.visit.actor) this._throwFromCloseUp(sx, sy, power); // (#68: it was only a long flick up, which a small child hardly ever made)
-      else this.visit.toss();
+      // (#68: any way, from the ball itself, a real swipe: 0.15 of the shorter side of the screen, or half that and fast;
+      // before, only a quarter-screen flick up the screen threw, which a small child hardly ever made)
+      const m = Math.min(window.innerWidth || H, H) / H;
+      if (P.onBall && (len > 0.15 * m || (len > 0.08 * m && v > 1.5)) && this.throwFromCloseUp(sx, sy, power)) return;
+      this.visit.toss();
       return;
     }
     if (len < 0.03) { sx = rand(-0.3, 0.3); sy = -1; } // a tap: away into the park
@@ -1630,7 +1634,9 @@ export class Game {
    * a throw, not nothing); it flies high, so it is still in the air when the camera has pulled back.
    */
   throwFromCloseUp(sx, sy, v) {
-    if (this.mode !== 'visit' || !this.visit.actor) return false;
+    // (not for a sore one: its plaster is here, and catch is refused too; not while it eats or takes its medicine)
+    const V = this.visit;
+    if (this.mode !== 'visit' || !V.actor || V.actor.data.ouch || V.food || V.cure || V._ballBusy()) return false;
     this._throwFromCloseUp(sx, sy, v);
     return true;
   }

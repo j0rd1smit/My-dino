@@ -207,8 +207,12 @@ xp per act or the wish timing.
 The ball is a park game (#68): after a throw the dinosaur sometimes plays on with it by itself
 (a kick, a nose push, a pounce, bouncing it on its nose, a friend joining) and then brings it back
 or leaves it. Something to watch, never something to wait for: a new throw (a flick on the ball
-wherever it lies) ends the game at once, and playing pays no more than the fetch (one play star,
-36 s cool-down, under the free-play clock below).
+while it lies or rolls; not while a small head noses it home) ends the game at once. What it pays:
+the player one play star at its first move (36 s cool-down per dinosaur; with a ball wish the
+wish pays instead, and the bring-back can then add a free-play star), a friend who joins its
+own play star. All of it goes through the park-wide free-play clock below, so throwing again
+and again earns no more than other free play (review: 3.5 minutes of nonstop throwing, 6–7
+stars, the same as the clock allows).
 
 Free play (tapping, petting, the ball, bubbles) keeps earning a star now and then, so a child
 who ignores every bubble still gets presents, but **at most one star per 30 s for the whole
@@ -342,7 +346,7 @@ The close-up is where he is alone with one dinosaur, and the others sit at the s
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
 meal (#44), **tricks on a picture** – paw, sit, spin, speak (#46, #71; also a tap on the chest, a stroke
-down over it, a circle drawn anywhere, a stroke up over it), **washing** a muddy dinosaur with a sponge (#9).
+down over it, a circle drawn anywhere; speak by its picture only), **washing** a muddy dinosaur with a sponge (#9).
 Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 

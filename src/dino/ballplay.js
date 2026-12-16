@@ -3,7 +3,8 @@
 // on its own for a while first – a kick and its own chase, a nose push across the grass, a
 // pounce, bouncing it on its nose, or a friend joins and they kick it to and fro – and then
 // it brings it back, or leaves it lying and trots off. Something to watch, nothing to do:
-// a new throw, a tap, the night or a close-up simply end it.
+// a new throw, a stroke or a call, the night, or any close-up (its own or another dinosaur's)
+// end it.
 //
 // The player is in state 'ballplay' (actor.bp is its plan), a friend in state 'ballmate'
 // (actor.mate = the player). The ball stays claimed by the player (ball.claimedBy), so the
@@ -29,7 +30,7 @@ const MOVES = ['kick', 'nose', 'pounce', 'juggle'];
  */
 export function startBallPlay(a, b) {
   const G = a.game, force = G.ballChoice;
-  if (force === 'bring' || G.night || a.data.ouch) return false;
+  if (force === 'bring' || G.night || a.data.ouch || G.mode !== 'play' || G.zone) return false;
   if (!force && Math.random() >= PLAY_ON) return false;
   const n = force ? 2 : Math.random() < 0.5 ? 2 : 3;
   let moves = [];
@@ -50,17 +51,17 @@ export function startBallPlay(a, b) {
   return true;
 }
 
-/** The ball and its player are still together? (A new throw, a close-up, a tap, the night end it.) */
+/** The ball and its player are still together? (A new throw, any close-up – its own or another's –, the night end it.) */
 function lost(a) {
   const b = a.toy, G = a.game;
-  return !a.bp || !b || b.gone || b.claimedBy !== a || b.carrier || G.night || a.frozen;
+  return !a.bp || !b || b.gone || b.claimedBy !== a || b.carrier || G.night || a.frozen || G.mode !== 'play' || !!G.zone;
 }
 
 /** On to the next move (or the end). */
 function next(a) {
   const P = a.bp, b = a.toy;
   b.puppet = null;
-  P.i++; P.t = 0;
+  P.i++; P.t = 0; P.mt = 0;
   const m = P.moves[P.i];
   if (m === 'friend' && !callFriend(a)) { next(a); return; } // (nobody free: the next thing)
   P.move = m ?? 'end';
@@ -105,11 +106,12 @@ function kickDir(a, b) {
   return new V3(-b.pos.x / l, 0, -b.pos.z / l); // (towards the middle)
 }
 
-/** How far it can go from p the way of dir before the edge of the park (0.6 m in from it; up to 4 m). */
+/** How far it can go from p the way of dir before the edge of the park (0.6 m in from it) or a trampoline (up to 4 m). */
 function room(G, p, dir) {
   for (let d = 0.25; d <= 4; d += 0.25) {
     _r.set(p.x + dir.x * d, 0, p.z + dir.z * d);
     if (G.world.clamp(_t.copy(_r), 0.6).distanceTo(_r) > 0.01) return d - 0.25;
+    for (const t of G.items.tramps) if (!t.gone && Math.hypot(_r.x - t.pos.x, _r.z - t.pos.z) < t.radius + 0.3) return d - 0.25; // (the trampoline is an edge too)
   }
   return 4;
 }
@@ -144,7 +146,7 @@ function lineUp(a, p, dir, near = 0.35, keep = false) {
   if (now - S.last > 0.3) { S.best = 1e9; S.at = now; } // (a new line-up)
   S.last = now;
   if (d < S.best - 0.05) { S.best = d; S.at = now; }
-  if (!atBall && d > near && now - S.at < 0.8) { a.target = (a.bpSpot ??= new V3()).copy(p); a.arriveR = 0.12; a.run = d > 1.2; return false; }
+  if (!atBall && d > near && now - S.at < 0.8) { a.target = (a.bpSpot ??= new V3()).copy(a._reachable(p)); a.arriveR = 0.12; a.run = d > 1.2; return false; }
   a.target = null;
   a.faceTo = face;
   return Math.abs(angDiff(face, a.heading)) < 0.45;
@@ -176,7 +178,7 @@ function reAim(a, b, P) {
 
 /** Run after the rolling ball until it has (nearly) stopped and the nose is at it. */
 function chase(a, b) {
-  a.target = (a.bpSpot ??= new V3()).set(b.pos.x, 0, b.pos.z); a.arriveR = a.reach * 0.6; a.run = true;
+  a.target = (a.bpSpot ??= new V3()).copy(a._reachable(b.pos)); a.arriveR = a.reach * 0.6; a.run = true;
   const sp = Math.hypot(b.vel.x, b.vel.z);
   return sp < 1.1 && b.pos.y < b.radius + 0.4 && a.distTo(b.pos) < a.reach + b.radius + 0.35;
 }
@@ -197,10 +199,12 @@ function kick(a, b, dir, speed, up) {
 export function ballPlayStep(a, dt, Pose) {
   const G = a.game, b = a.toy, P = a.bp;
   if (lost(a)) { quit(a); return; }
-  P.t += dt; P.total += dt;
+  P.t += dt; P.total += dt; P.mt = (P.mt ?? 0) + dt;
   Pose.tailWag = 1;
   a.lookTarget = b.pos; a.lookTime = 0.5;
   if (P.total > 40 && P.move !== 'end') { P.i = P.moves.length - 1; P.mate && dropMate(a, false); next(a); return; } // (enough: on to the end)
+  // (every move ends: one that cannot get going – the ball somewhere awkward – is given up after 12 s, the passing game after 20 s)
+  if (P.move !== 'end' && P.mt > (P.move === 'friend' ? 20 : 12)) { b.puppet = null; P.mate && dropMate(a, P.passes > 0); next(a); return; }
   switch (P.move) {
     case 'kick': // a kick, and off it runs after it: its own chase
       if (P.phase === 'line') { if (reAim(a, b, P) || (lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P))) { kick(a, b, P.dir, rand(3.2, 4.6), rand(2.2, 3.6)); P.phase = 'chase'; P.t = 0; } }
@@ -215,7 +219,7 @@ export function ballPlayStep(a, dt, Pose) {
         const off = a.reach + b.radius + 0.55, spot = _v.set(b.pos.x - P.dir.x * off, 0, b.pos.z - P.dir.z * off);
         const far = l - off;
         if (Math.abs(far) < 0.35 || P.t > 5) { a.target = null; a.faceTo = Math.atan2(P.dir.x, P.dir.z); if (Math.abs(angDiff(a.faceTo, a.heading)) < 0.35) { P.phase = 'crouch'; P.t = 0; } }
-        else { a.target = (a.bpSpot ??= new V3()).copy(spot); a.arriveR = 0.12; a.run = far > 1.2; }
+        else { a.target = (a.bpSpot ??= new V3()).copy(a._reachable(spot)); a.arriveR = 0.12; a.run = far > 1.2; }
       } else if (P.phase === 'crouch') {
         Pose.crouch = 1; Pose.tailLift = 0.8; Pose.wiggle = 0.6; Pose.lookPitch = 0.1;
         if (P.t > 0.9) { P.phase = 'jump'; P.t = 0; a.play('pounce', true); a.say('happy'); }
@@ -239,7 +243,7 @@ export function ballPlayStep(a, dt, Pose) {
           const L = Math.min(room(G, b.pos, P.dir) - 0.2, rand(1.8, 3.2)); // (a small park: a short push)
           if (L < 0.8) { P.phase = 'push'; P.t = 9; } // (no room that way after all: just the nudge)
           else {
-            a.target = a.pos.clone().addScaledVector(P.dir, L).setY(0); a.arriveR = 0.3; a.run = false;
+            a.target = a._reachable(a.pos.clone().addScaledVector(P.dir, L)); a.arriveR = 0.3; a.run = false;
             b.puppet = { by: a, fn: (ball) => { // (onto the nose in a moment, not in one jump)
               const from = _t.copy(ball.pos);
               ball.nose(a); G.world.clamp(ball.pos, ball.radius);
@@ -291,7 +295,7 @@ export function ballPlayStep(a, dt, Pose) {
       break;
     case 'end':
       if (P.phase === 'fetch') { // back to the ball, pick it up (or nose it), off home with it
-        a.target = new V3(b.pos.x, 0, b.pos.z); a.arriveR = a.reach * 0.5; a.run = true;
+        a.target = a._reachable(b.pos); a.arriveR = a.reach * 0.5; a.run = true;
         if (Math.hypot(b.vel.x, b.vel.z) < 1.5 && a.distTo(b.pos) < a.reach + b.radius + 0.3 && b.pos.y < b.radius + 0.4) {
           a.bp = null; b.puppet = null; b.carrier = a; b.claimedBy = null;
           a._carryHome(b, 'ball');
@@ -337,6 +341,7 @@ function quit(a) {
 /** Somebody free nearby comes running to play too. Returns false if nobody is. */
 function callFriend(a) {
   const G = a.game, b = a.toy;
+  if (G.mode !== 'play' || G.zone) return false;
   const free = G.actors.filter((o) => o !== a && !o.removed && !o.asleep && !o.frozen && !o.script && !o.watching && !o.walk && !o.data.ouch
     && !G.wishes.of(o) && !G.keep?.asks?.(o) && !o.emote && ['idle', 'walk', 'sit'].includes(o.state) && o.distTo(b.pos) < 9);
   if (!free.length) return false;
@@ -353,7 +358,7 @@ function callFriend(a) {
   let spot = null, bs = -1e9;
   for (let k = 0; k < 12; k++) {
     const ang = (k / 12) * TAU, ux = Math.sin(ang), uz = Math.cos(ang);
-    const p = G.world.clamp(new V3(b.pos.x + ux * R, 0, b.pos.z + uz * R), f.radius + 0.3);
+    const p = f._reachable(G.world.clamp(new V3(b.pos.x + ux * R, 0, b.pos.z + uz * R), f.radius + 0.3)); // (not on the trampoline either)
     const s = p.distanceTo(b.pos) + 0.6 * (ux * dx + uz * dz) / l;
     if (s > bs) { bs = s; spot = p; }
   }
@@ -374,7 +379,7 @@ function passing(a, dt, Pose) {
   const K = P.kicker, R = K === a ? f : a;
   if (P.kicked) { // the ball rolls to the other one: it stops it, and it is its turn
     const sp = Math.hypot(b.vel.x, b.vel.z);
-    if (R === a) { if (sp < 1.2) { a.target = (a.bpSpot ??= new V3()).set(b.pos.x, 0, b.pos.z); a.arriveR = a.reach * 0.6; a.run = true; } else a.target = null; } // (it goes to meet a ball that stops short)
+    if (R === a) { if (sp < 1.2) { a.target = (a.bpSpot ??= new V3()).copy(a._reachable(b.pos)); a.arriveR = a.reach * 0.6; a.run = true; } else a.target = null; } // (it goes to meet a ball that stops short)
     if ((P.t > 0.5 && noseAt(R, b, 0.5)) || (sp < 0.3 && P.t > 0.8) || P.t > 5) {
       if (noseAt(R, b, 0.6)) { b.vel.multiplyScalar(0.15); R.play('hop'); G.fx.hearts(R.bubbleAnchor(), 1); }
       P.kicker = R; P.kicked = false; P.t = 0;
@@ -421,7 +426,7 @@ export function ballMateStep(f, dt, Pose) {
   // waiting for the ball: on its spot (it moves a little to meet a ball that stops short)
   const sp = Math.hypot(b.vel.x, b.vel.z);
   const goal = P.phase === 'pass' && P.kicked && P.kicker === a && sp < 1.2 && f.distTo(b.pos) < 4 ? b.pos : f.mateSpot; // (it goes to meet a ball that stops short)
-  if (f.distTo(goal) > 0.35) { f.target = new V3(goal.x, 0, goal.z); f.arriveR = 0.25; f.run = f.distTo(goal) > 1.5; }
+  if (f.distTo(goal) > 0.35) { f.target = f._reachable(goal); f.arriveR = 0.25; f.run = f.distTo(goal) > 1.5; }
   else { f.target = null; f.facePoint(b.pos); }
   void dt;
 }

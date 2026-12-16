@@ -58,7 +58,7 @@ export class Visit {
   }
 
   /** Point the camera (also after the screen turned). Catch is a wider shot: the ball is the park's ball (#63). */
-  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball ? 1.15 : 0.86, 0.2); }
+  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball || this.trickNow?.kind === 'speak' ? 1.15 : 0.86, 0.2); } // (a step back for the ball, and for a call: the head goes up)
 
   _release(a) {
     a.frozen = false; a.poseHook = null; a.lookTime = 1;
@@ -93,7 +93,7 @@ export class Visit {
       if (tr.kind === 'paw' && !tr.five && tr.t > 0.5) { tr.five = true; G.audio.sfx('pop'); G.fx.stars(a.centre(), 5); tr.t = Math.max(tr.t, tr.dur - 0.9); }
       return;
     }
-    if (part === 1 && !a.data.ouch) { this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw
+    if (part === 1 && !a.data.ouch) { if (!this._busy()) this.trick('paw'); return; } // a tap on the chest, near the front feet: a paw (a tap is not remembered: only a picture is, #77)
     if (a.emote && a.emoteT < 0.3) return; // let a reaction begin before the next one
     if (a.data.ouch) { // no tricks today: a touch is a comfort
       a.play('nuzzle', true);
@@ -226,6 +226,7 @@ export class Visit {
     if (!a || !TRICKS.includes(kind) || a.data.ouch) return false;
     if (this._busy()) return this._wait('trick', kind); // (the ball in the air, a bite, a remedy: right after it, #77)
     if (this.trickNow?.kind === kind) return false; // (already doing it)
+    const was = this.trickNow?.kind;
     this.trickNow = null; // another picture: that one now (a picture always works)
     this._dropBall(false); this._dropBrush(false); this._dropSponge(false);
     this.rubT = 0;
@@ -233,6 +234,7 @@ export class Visit {
     this.trickNow = { kind, t: 0, dur: TRICK_TIME[kind], five: false };
     // the word goes with it, the first times ("Sit!" / "Zit!")
     if ((G.save.tips.trick ?? 0) < 9) { G._tip('trick'); G.speech.say(t('trick_' + kind)); }
+    if (kind === 'speak' || was === 'speak') this.frame(); // (the camera eases back a little: the head and its sound waves stay in the picture)
     if (kind === 'spin') a.play('spin', true);
     else if (kind !== 'speak') a.say(kind === 'sit' ? 'purr' : 'chirp'); // (speak: a breath first, then its call: _trickStep)
     return true;
@@ -244,12 +246,17 @@ export class Visit {
     tr.t += dt;
     if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
     if (tr.kind === 'speak') { // a breath, then a big proud call in its own voice, sound waves rolling out of its mouth (#71)
-      if (!tr.called && tr.t > SPEAK_AT) { tr.called = true; G.audio.voice(a.spec.voice, a.stage, 'call', 0, a.data.seed); if (a.stage === 2) G.world.shake = Math.max(G.world.shake, 0.25); }
+      if (!tr.called && tr.t > SPEAK_AT) { tr.called = true; G.audio.voice(a.spec.voice, a.stage, 'call', 0, a.data.seed); } // (no screen shake: loud is enough – review)
       tr.waveT = (tr.waveT ?? 0) - dt;
-      if (tr.called && tr.t < SPEAK_AT + 1.4 && tr.waveT < 0) { tr.waveT = 0.22; G.fx.calls(a.mouthPos(_v), _v2.set(Math.sin(a.heading), 0.55, Math.cos(a.heading)), 0.14 + 0.4 * a.model.dims.headLen * a.model.scale); }
+      if (tr.called && tr.t < SPEAK_AT + 1.4 && tr.waveT < 0) { // (only from a mouth well inside the picture, so the waves stay in it)
+        tr.waveT = 0.22;
+        const m = a.mouthPos(_v), p = _v2.copy(m).project(G.camera);
+        if (Math.abs(p.x) < 0.75 && Math.abs(p.y) < 0.7) G.fx.calls(m, _v2.set(Math.sin(a.heading), 0.3, Math.cos(a.heading)), 0.1 + 0.22 * a.model.dims.headLen * a.model.scale);
+      }
     }
     if (tr.t < tr.dur) return;
     this.trickNow = null;
+    if (tr.kind === 'speak' && this.game.mode === 'visit') this.frame(); // (and close again)
     G.fx.stars(a.centre(), 3);
     a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.1);
@@ -405,7 +412,7 @@ export class Visit {
    * A little nod says "yes, in a moment".
    */
   _wait(fn, arg = null) {
-    this.later = { fn, arg, t: 0 };
+    this.later = { fn, arg, t: 0, actor: this.actor };
     this.game.audio.sfx('tap', { gain: 0.35 });
     return false;
   }
@@ -420,14 +427,14 @@ export class Visit {
   }
 
   /** Where the child's hand is: low in the middle of the picture, between the camera and the snout (k: how far along). */
-  _hand(out, k = 0.6) {
+  _hand(out, k = 0.6, x = 0.42) {
     const cam = this.game.camera;
     const d = cam.position.distanceTo(this._snout(_v3));
     const H = window.innerHeight || 1, hud = this.game.hud;
     // just above the tray, or above its open pocket: what is in the hand must be seen (and the ball flicked: #68)
     const pr = hud.open ? hud.pocket?.getBoundingClientRect() : null, top = pr?.height ? Math.min(pr.top, H - (hud.bottomInset ?? 0)) : H - (hud.bottomInset ?? 0);
     const y = Math.min(-0.2, 1 - (2 * (top - H * 0.13)) / H);
-    out.set(0.42, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
+    out.set(x, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
     return out.multiplyScalar(d * k).add(cam.position);
   }
 
@@ -439,7 +446,31 @@ export class Visit {
   _ballHand(out) {
     const cam = this.game.camera, d = cam.position.distanceTo(this._snout(_v3)) || 1;
     const far = (2 * BALL_R) / (2 * Math.tan((cam.fov * Math.PI) / 360) * 0.2); // the distance where it is a fifth of the screen high
-    return this._hand(out, Math.min(0.85, Math.max(0.6, far / d)));
+    const k = Math.min(0.85, Math.max(0.6, far / d)), b = this.ball;
+    // (beside the dinosaur on the screen, not over its head: a touch on the dinosaur strokes it, a swipe from the ball
+    // throws it away – they must not be the same spot. Looked at again now and then: the pocket and the shot move.
+    // It stays on its side unless the dinosaur is really under it (it looks at the ball, so its head follows it:
+    // a side that is checked as strictly as it was chosen makes the ball hop from side to side), and then it moves
+    // further out on the same side first.)
+    if (b && (b.hx == null || (++b.hc % 30 === 0 && this._overActor(this._hand(out, k, b.hx), 0.5)))) {
+      b.hc = 0;
+      const s = Math.sign(b.hx ?? 1), xs = b.hx == null ? [0.42, 0.62, -0.42, -0.62, 0.8, -0.8] : [0.62 * s, 0.8 * s, -0.62 * s, -0.8 * s];
+      b.hx = xs.find((x) => !this._overActor(this._hand(out, k, x))) ?? b.hx ?? 0.62;
+    }
+    return this._hand(out, k, b?.hx ?? 0.42);
+  }
+
+  /** Would the ball at p be drawn over (or right beside) the visited dinosaur? (s < 1: only well over it) */
+  _overActor(p, s = 1) {
+    const G = this.game, cam = G.camera, W = window.innerWidth || 1, H = window.innerHeight || 1;
+    const c = _v3.copy(p).project(cam), cx = (c.x * 0.5 + 0.5) * W, cy = (-c.y * 0.5 + 0.5) * H;
+    const r = (BALL_R / (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(p))) * H * (s < 1 ? s : 1.2) + (s < 1 ? 0 : 0.02 * H);
+    if (cx - r < 0 || cx + r > W) return true; // (off the screen is no good either)
+    for (let i = 0; i <= 8; i++) {
+      const ang = (i / 8) * Math.PI * 2, rr = i === 8 ? 0 : r;
+      if (G._pickActor(G._ray(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr)) === this.actor) return true;
+    }
+    return false;
   }
 
   /** The snout bumped the ball: count it out loud, and every fifth is a little party. */
@@ -636,7 +667,7 @@ export class Visit {
       else if (tr.kind === 'sit') { P.sit = on; P.lookPitch -= 0.2 * on; P.lidL = 0.5 * on; P.tailWag = 1; } // sits up, proud
       else if (tr.kind === 'speak') { // a breath in (head down a little, chest out), the call (head up, mouth wide), then proud
         const breath = Math.min(1, tr.t / SPEAK_AT), call = tr.t > SPEAK_AT ? Math.min(1, (tr.t - SPEAK_AT) * 6, (SPEAK_AT + 1.45 - tr.t) * 4) : 0, proud = tr.t > SPEAK_AT + 1.2 ? on : 0;
-        if (call > 0) { P.lookPitch -= 0.24 * call; P.bodyPitch = 0.06 * call; P.jaw = 0.9 * call; P.tailLift = call; P.lidU = 0.25 * call; P.armWave = 0.5 * call; P.shake = 0.06 * call; }
+        if (call > 0) { P.lookPitch -= (a.stage === 2 ? 0.12 : 0.2) * call; P.bodyPitch = 0.06 * call; P.jaw = (a.stage === 2 ? 0.6 : 0.9) * call; P.tailLift = call; P.lidU = 0.25 * call; P.armWave = 0.5 * call; P.shake = 0.03 * call; }
         else if (!proud) { P.lookPitch += 0.12 * breath * on; P.squash = 0.06 * breath; P.jaw = 0.1; }
         if (proud > 0 && call < 0.5) { P.lookPitch -= 0.22 * proud; P.lidL = 0.55 * proud; P.jaw = 0.12; P.bodyPitch = 0.05 * proud; }
         P.tailWag = 1;
@@ -687,7 +718,7 @@ export class Visit {
   update(dt) {
     const a = this.actor, G = this.game;
     if (!a) return;
-    if (a.removed) { this._dropBall(false); this._dropBrush(false); this._dropSponge(false); this.actor = null; this._dropFood(false); this._dropCure(false); return; }
+    if (a.removed) { this._dropBall(false); this._dropBrush(false); this._dropSponge(false); this.later = null; this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
       if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
@@ -706,6 +737,7 @@ export class Visit {
     this._spongeStep(dt);
     const L = this.later;
     if (L && (L.t += dt) > 8) this.later = null; // (something kept it busy a long while: never mind)
+    else if (L && L.actor !== this.actor) this.later = null; // (never for another dinosaur)
     else if (L && !this._busy()) { this.later = null; this[L.fn](L.arg); }
 
     const f = this.food;

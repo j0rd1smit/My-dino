@@ -401,7 +401,7 @@ export class Hud {
     if (cat === 'play') {
       const plays = G.visit.plays().filter((id) => id !== 'brush');
       const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' && !w.hidden ? 'catch' : null;
-      // (the ball picture can be dragged out and let go like a throw: off into the park, #68)
+      // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
       for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch' });
     }
     if (cat === 'care') {
@@ -538,12 +538,14 @@ export class Hud {
       s.ghost?.remove();
       if (cancelled) return;
       const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
-      if (s.ghost && id === 'catch' && this.open === 'play') { // the ball picture let go of above the close-up: thrown (#68)
-        const H = window.innerHeight || 1, now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
+      // the ball picture dragged out over the close-up, a real way (not a wobble on the tray), and let go: thrown (#68)
+      const H = window.innerHeight || 1, sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
+      if (overPark && id === 'catch' && this.open === 'play' && Math.hypot(sx, sy) > 0.12) {
+        const now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
         const v = Math.hypot(e.clientX - h.x, e.clientY - h.y) / Math.max(0.03, (now - h.t) / 1000) / H;
-        const sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
         if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
       }
+      if (id === 'catch' && this.open === 'play') { this._use(id); return; } // (else: a toss, as a tap – or nothing, for a sore one)
       if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
       else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };

@@ -303,6 +303,22 @@ class Ball {
     if (vn < 0) { this.vel.x -= 1.6 * vn * nx; this.vel.z -= 1.6 * vn * nz; }
   }
 
+  /**
+   * Come to rest in the gap between the trampoline and the fence, where no dinosaur fits (review
+   * of #68): it rolls on, round the trampoline, towards the middle of the park.
+   */
+  _gap(t) {
+    if (t.gone || !t.landed || this.pos.y > this.radius + 0.02 || Math.hypot(this.vel.x, this.vel.z) > 0.25) return;
+    const dx = this.pos.x - t.pos.x, dz = this.pos.z - t.pos.z, d = Math.hypot(dx, dz);
+    if (d > t.radius + this.radius + 0.9 || d < 1e-3) return;
+    const B = this.items.game.world.bounds, k = (p) => (p.x / B.rx) ** 2 + (p.z / B.rz) ** 2;
+    if (k(this.pos) < k(t.pos)) return; // (on the open side of it: that is fine)
+    let tx = -dz / d, tz = dx / d; // along the rim, the way that leads towards the middle
+    if (tx * -this.pos.x + tz * -this.pos.z < 0) { tx = -tx; tz = -tz; }
+    this.vel.x = tx * 1.6 - (this.pos.x / (Math.hypot(this.pos.x, this.pos.z) || 1)) * 0.6;
+    this.vel.z = tz * 1.6 - (this.pos.z / (Math.hypot(this.pos.x, this.pos.z) || 1)) * 0.6;
+  }
+
   /** Pushed along by this dinosaur's nose: on the ground just in front of its snout, rolling as it goes. */
   nose(a) {
     const m = a.mouthPos(_v), f = this.radius * 0.95;
@@ -310,6 +326,7 @@ class Ball {
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
     if (d > 1e-4 && d < 1) this.mesh.rotateOnWorldAxis(_w.set(dz, 0, -dx).normalize(), d / this.radius);
     this.pos.set(x, this.radius, z);
+    this.items.game.world.clamp(this.pos, this.radius); // (not through the fence: the snout may be past it for a moment)
     this.vel.set(0, 0, 0);
     this.mesh.position.copy(this.pos);
   }
@@ -352,7 +369,7 @@ class Ball {
       const f = Math.exp(-dt * (this.thrown ? THROWN_FRICTION : 1.4)); // a thrown ball rolls on a while (Game._throwSpeed counts on this)
       this.vel.x *= f; this.vel.z *= f;
     }
-    for (const t of this.items.tramps) this._tramp(t); // (it does not roll through the trampoline either: #69)
+    for (const t of this.items.tramps) { this._tramp(t); this._gap(t); } // (it does not roll through the trampoline either: #69)
     // bounce off the edge of the play area
     const rx = w.bounds.rx - this.radius, rz = w.bounds.rz - this.radius;
     const k = (this.pos.x * this.pos.x) / (rx * rx) + (this.pos.z * this.pos.z) / (rz * rz);
@@ -736,7 +753,7 @@ export class Items {
     b.throw(dx, dz, speed, up);
     G.wishes.brought('ball'); // the child brought it into play: a wish for the ball can be fulfilled
     if (!fetcher) {
-      const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav']; // (a little gesture is no reason not to run)
+      const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'tobounce', 'bounce', 'hopoff', 'carry', 'tiff', 'fav']; // (not off the trampoline through its rim: #69) // (a little gesture is no reason not to run)
       const free = G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !BLOCKED.includes(a.state));
       const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ball'; });
       fetcher = wish ?? free.reduce((m, a) => (!m || a.distTo(b.pos) < m.distTo(b.pos) ? a : m), null);
