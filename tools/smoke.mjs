@@ -916,6 +916,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   })()`);
   check('…storage full: the save is still written (the photo made way, and is still shown this visit); a new photo does not take the last room', full.had && full.wrote && full.stored && full.shown && !full.slot && full.second, JSON.stringify(full));
   await state('import("./src/engine/photos.js").then((m) => (m.clearPhotos(), 1))');
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
 // bedtime (#62): the moon answers a sleepy wish, but its star comes when it wakes up, in the morning; at night nothing
 // lands that would wake the park (a gift box, a nest, a growing-up show): a full meter and a grown baby wait for the sun
 {
