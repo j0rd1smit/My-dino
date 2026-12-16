@@ -580,9 +580,12 @@ check('…and both snacks are eaten', await state('game.items.foods.filter((f) =
 // nobody waters them, then the next shower does (no star).
 await until('game.mode === "play" && game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 await state('(game.items.clear(), game.actors.forEach((a) => { a.cool.fav = 1e9; }), 1)');
-check('a rain shower comes over', await state('game.weather.start("test")') && await state('!!game.weather.cloud.visible && game.world.gloomTarget === 1'));
+check('a rain shower comes over', await state('game.weather.start("test")') && await state('!game.weather.band.hidden && game.world.gloomTarget === 1'));
+// (#74: not one low cloud over the park any more: clouds across the top of the screen, rain over the whole picture)
+await until('game.weather.raining && game.weather.shower.t > 1.5', 30000);
+check('…it rains over the whole picture, under clouds across the top of the screen (#74)', await state(`(() => { const W = game.weather, p = W.rain.geometry.attributes.position, v = new (game.camera.position.constructor)(), q = [0, 0, 0, 0]; let on = 0; for (let i = 0; i < W.n; i++) { v.fromBufferAttribute(p, i).project(game.camera); if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) { on++; q[(v.x > 0 ? 1 : 0) + (v.y > 0 ? 2 : 0)]++; } } const r = W.band.getBoundingClientRect(); window.__rain = { on, n: W.n, q, band: [r.left, r.right, r.height] }; return W.rain.visible && on > W.n * 0.5 && q.every((k) => k > on * 0.08) && W.band.classList.contains('on') && r.left <= 0 && r.right >= innerWidth && r.height > innerHeight * 0.08; })()`), await state('JSON.stringify(window.__rain)'));
 await until('game.weather.puddles.length > 0 && game.weather.puddles[0].pop > 0.85', 90000);
-check('…and leaves a puddle on the lawn', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x))'));
+check('…and leaves a puddle on the lawn, in the colours of the place (#74)', await state('game.weather.puddles.every((p) => !!p.obj.parent && Number.isFinite(p.pos.x) && p.obj.userData.theme === game.world.themeId)'));
 // (one goes and wallows when it is next at a loose end: no waiting for its turn here)
 await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 20000).catch(() => {});
 // (nobody went by itself yet: the dice and its other plans decide when; send the nearest one, the wallow is what is checked)
@@ -591,7 +594,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   const muddy = await state('game.actors.findIndex((a) => !!a.mud)');
   check('a dinosaur rolls in it and comes out muddy (and not unhappy)', await state(`(() => { const a = game.actors[${muddy}]; return a.mud.on.length >= 4 && a.model.mudObjs.filter(Boolean).length === a.mud.on.length && !a.data.ouch; })()`), `(${await state(`game.actors[${muddy}].data.sp`)})`);
   await until('!game.weather.shower', 90000);
-  check('…the cloud moves on, the sun comes back', await state('!game.weather.cloud.visible && game.world.gloomTarget === 0'));
+  check('…the clouds move on, the sun comes back', await state('game.weather.band.hidden && !game.weather.rain.visible && game.world.gloomTarget === 0'));
   // it wishes for a wash: the close-up has the sponge, and touches scrub the patches off
   await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
   await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
@@ -604,6 +607,8 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // touches anywhere scrub, one patch after another (the next waits its turn)
   await until(`(() => { const a = game.actors[${muddy}]; if (a.mud) game.visit.scrub(); return !a.mud; })()`, 120000);
   check('…rubbing washes it clean: a star and growth', await state(`!game.actors[${muddy}].mud && game.actors[${muddy}].model.mudObjs.length === 0 && !game.wishes.of(game.actors[${muddy}]) && game.save.stars > window.__st && game.actors[${muddy}].data.xp > window.__xp && !game.visit.wash`), `(stars +${await state('game.save.stars - window.__st')})`);
+  // no shower starts in a close-up (owner on #58)
+  check('…no shower starts in a close-up', await state('game.mode === "visit" && game.weather.start("test") === false && !game.weather.shower'));
   // washing has come: the sponge stays in the close-up, muddy or not (#72); on a clean one it soaps: bubbles, a wiggle, no star
   await state('(game.hud.open !== "care" && game.hud.openPocket("care"), 1)');
   check('…the sponge stays in the close-up once washing has come (#72)', await state(`game.save.open.wash === true && !game.actors[${muddy}].mud && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`));
@@ -639,6 +644,23 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   check('…they stand up again', await state('window.__bed.obj.userData.droop === 0 && game.garden.waterings === 1 && game.save.stars === window.__st'));
   await until('!game.weather.shower', 90000);
   await state('(game.decor.remove(window.__bed), game._decorChanged?.(), game.weather.clear(), 1)');
+}
+{
+  // a shower that is already running goes on in a close-up, raining in its picture too (owner on #58, #74)
+  await until('game.mode === "play" && !game.weather.shower && game.actors.some((a) => !a.asleep && !a.busy)');
+  check('a running shower…', await state('game.weather.start("test")'));
+  await until('game.weather.raining');
+  await state('(game.openVisit(game.actors.find((a) => !a.asleep && !a.busy)), 1)');
+  await until('game.mode === "visit"');
+  const t0 = await state('game.weather.shower.t');
+  await until(`!game.weather.shower || game.weather.shower.t > ${t0} + 2`, 30000);
+  check('…goes on in a close-up, with the rain in front of it', await state(`game.mode === 'visit' && !!game.weather.shower && game.weather.rain.visible && !game.weather.band.hidden && (() => { const W = game.weather, p = W.rain.geometry.attributes.position, v = new (game.camera.position.constructor)(); let on = 0; for (let i = 0; i < W.n; i++) { v.fromBufferAttribute(p, i).project(game.camera); if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) on++; } return on > W.n * 0.4; })()`), await state('JSON.stringify({ mode: game.mode, ph: game.weather.shower?.phase ?? null, t: game.weather.shower?.t ?? null })'));
+  // the puddle goes with the place: slush in the snow
+  await state('(game.weather.puddles.length || game.weather._puddle(), game.world.setTheme("snow"), 1)');
+  await until('game.weather.puddles.length > 0 && game.weather.puddles.every((p) => p.obj.userData.theme === "snow" && !!p.obj.parent)', 10000);
+  check('…a puddle in another place turns into that place\'s puddle (#74)', true);
+  await state('(game.world.setTheme(game.save.theme), game.closeVisit(), game.weather.clear(), 1)');
+  await until('game.mode === "play" && game.weather.puddles.length === 0');
 }
 
 // album and grown-ups panel build without errors

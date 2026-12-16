@@ -197,6 +197,26 @@ runs per child, so partly noise. Still inside the targets (second dinosaur in th
 session, something new within about six minutes), but the casual child's margin is gone.
 How often the toothbrush is asked for is one of the owner's questions in #57.
 
+**Watering no longer counts as asked (#73), measured 16 December 2026** (`node tools/pace.mjs
+30 2`, before and after, same machine, busy with other runs; two runs per child):
+
+| | keen before → after | casual before → after | ignoring before → after |
+| --- | --- | --- | --- |
+| second dinosaur | 2.2–2.4 → 2.5–2.8 | 2.7–2.9 → 2.7–3.6 | 4.1–5.3 → 4.0–5.0 |
+| third dinosaur | 9.0–9.9 → 10.0–11.5 | 11.5–14.0 → 10.9–11.0 | 12.7–16.0 → 11.9–14.6 |
+| fourth dinosaur | 19.7–20.3 → 18.4–23.3 | 22.2–27.1 → 22.1–22.7 | 23.7–26.7 → 25.3–27.6 |
+| gift boxes in 30 min | 9 → 9 | 6–7 → 7 | 6 → 6 |
+| longest stretch with nothing new | 3.7–4.3 → 3.8–4.7 | 5.6–6.4 → 6.3–7.7 | 5.5–6.6 → 5.5–6.9 |
+
+Within the noise of two runs: freeing the "asked" place did not make the game measurably
+quicker (the casual child's third and fourth dinosaur came a little sooner and more evenly; the
+keen child, who waters at once, is unchanged). So #58's guess that watering cost the keen child
+2–4 minutes is not borne out by this bot. With `ROOM=3` (a phone's park) the same: fourth
+dinosaur 17.9–28.2 before, 17.6–27.9 after. (The phone's "no thirsty flower row" is not in
+these numbers: the bot plays on a desktop-sized page. In the after runs the sponge arriving,
+#72, still counted as an event, so their "longest stretch" may be a little flattered; pace.mjs
+no longer counts it.)
+
 So: the two dinosaurs meet in the first or second short session; each later baby takes
 longer (2 → 6 → 10 minutes for a keen child), as the owner asked. A child who answers wishes
 gets something new in every 4-minute stretch; a child who ignores every bubble is never

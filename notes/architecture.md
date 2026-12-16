@@ -32,7 +32,7 @@ src/
     fx.js             pooled sprite particles, ground ripples, thought bubbles
     items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
-    weather.js        rain showers: the cloud, the rain, puddles, the rainbow (#9, #10)
+    weather.js        rain showers: the cloud band, rain over the picture, puddles in the place's colours, the rainbow (#9, #10, #74)
     garden.js         thirsty flowers (a bed or the poop-flower row) and the watering can (#10)
     beds.js           a straw bed per dinosaur at night
     sights.js         things to find with the binoculars: the catalogue (SIGHTS), their models, where they stand
@@ -699,34 +699,61 @@ flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ign
 turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
 pointing hand shows the first two piles after 5 s (`save.tips.poop`).
 
-## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10)
+## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10, #72–#74)
 
 Three small directors, stepped after `favourites.update` in `Game.step`. **Nothing of them is
 saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, below), an
 `OPEN_KEYS` entry, so it needs no migration.
 
 - **`Weather`** (`game.weather`). `rainT` counts play time (×`careK`, capped at 6) only while a
-  shower may start (`_can`: play mode, day, no reward, no grow show) and once `save.wishes >= 4`
-  and the close-up is open: the first after 160–280 s, then every 5–8 min (`EVERY`). The
-  garden also calls `start('thirst')` when flowers have drooped 90 s. A shower: the cloud
-  (one sprite with one canvas picture: overlapping see-through sprites showed every circle's
-  edge) drifts in for 3 s, rains 15 s (`RAIN`), drifts off 3½ s. Its height and size come from
-  the overview camera (`camBase`, `baseFov`): its middle a quarter from the top of the screen
-  but above the tallest head – never higher than its middle at 3/4 up the screen, so a
-  Brachiosaurus may have its head in the cloud (review: it went off the top) – a third of the
-  screen high, at most 60% of its width. Any shower (a thirsty one too) resets `rainT`, and
-  `_puddle` keeps the best of its 12 spots even if all are poor (starting at −1 left none and
-  crashed: the review's "reading 'x' of null"). (On a phone held sideways the park camera is only 2 m up: a fixed height put
-  the cloud above the picture.) The rain is one `Points` of 240 streaks (`fxTexture('drop')`),
-  recycled at the ground, plus a ripple ring every 0.16 s; `world.gloomTarget = 1` dims the sun
-  by 45% (eased in `World.update`). After 3 s of rain `garden.rained()`, after 4 s `_puddle()`:
-  one puddle (two with three or more dinosaurs), a `makeDecor('mud')` scaled to the longest
-  dinosaur, at `items.clearSpot`. A puddle looks like a decoration to the favourites code
-  (`{ id: 'puddle', puddle: true, obj, pos, user, pop, …, rolled: Set }`) but lives in
-  `weather.puddles`, not in `decor.list` (not saved, not draggable). It dries after 170 s
-  (`PUDDLE_TIME`) or at night, never while somebody is in it. When the rain stops: sunshine, a
-  hop or two, and a rainbow far behind the park for 14 s (or the owned rainbow decoration
-  sparkles).
+  shower may start (`_can`: play mode – so never in a close-up, the binoculars or a present –,
+  day, no reward, no grow show) and once `save.wishes >= 4` and the close-up is open: the first
+  after 160–280 s, then every 5–8 min (`EVERY`). The garden also calls `start('thirst')` when
+  flowers have drooped 90 s (also only through `_can`). A shower that is running is never
+  paused: it goes on in a close-up, a present, a grow show (owner on #58); bedtime sends it off.
+  Phases: clouds in 3 s (`IN`), rain 15 s (`RAIN`), clouds out 3½ s (`OUT`).
+  **The sky (#74).** Until #74 one cloud sprite hung over the back half of the park, sized
+  from the overview camera; the owner found it "strange so low … just fill the sky". Now:
+  - a **cloud band**, a DOM element (`div.rainsky`, inserted just before `#hud`: in front of the
+    canvas, behind every button, `pointer-events: none`). Two rows (`i.back`, `i.front`), each a
+    `repeat-x` background of one seamless canvas tile (`bandTile`: all puffs of a row are one
+    path filled with one vertical gradient, painted three times across the tile edge). Height
+    `clamp(96px, 20vmin + 6vh, 230px)`: about 130 px on an upright phone, 100 px sideways, 210 px
+    on a tablet. CSS slides it down (`.on`, 3 s transition) and up; `Weather` drifts the rows
+    sideways with `translateX` every frame (by the tile width measured at `_band(true)`), and
+    hides it in the binoculars (`.look`). A DOM band fills the top on every screen shape, which
+    a 3-D cloud could not: on an upright phone the trees fill the top of the picture;
+  - **rain over the whole picture**: one `Points` of up to 1300 drops (`DROPS`), `drawRange`
+    as many as the screen is wide (`_fit`: 470 × aspect, at least 500; in a close-up 60% of that, the dinosaur is right there). Every drop falls down
+    its own **column in the camera's view** (`_drop`): a random spot of the picture, chosen
+    more often low on the screen (`ny = −1 + 2.05·u³`), stands on the ground where its ray meets
+    it (or, sky or too far, at a depth between `near` = 0.35 × and `far` = 1.5 × + 4 m the
+    camera's distance to what it looks at); the drop starts where that column leaves the top of
+    the picture (solved in view space) and is born again when it reaches the ground or leaves the
+    picture (projected by hand per drop, one matrix per frame). So the rain covers the picture
+    from top to bottom from any camera, a close-up included. Spots chosen evenly left the
+    bottom of the screen nearly dry (12 of 583 drops in the bottom quarter, smoke test): every
+    column passes the top, only near ones reach the bottom. Measured with ×³: the bottom sixth
+    of the screen gets a third to a half of the top sixth's drops. `size` 0.6 with attenuation,
+    clamped in the shader to 6% of the screen height (`onBeforeCompile`), so a drop just in
+    front of the lens is not a smear. Hidden in the binoculars;
+  - **grey**: `world.gloomTarget = 1` dims the sun by 45% and (World `_applyLight`, `GLOOM`)
+    turns the sky dome and fog grey, fades the sun sprite and greys the far clouds.
+  The dinosaurs look up at a point high above the park (`weather.sky`). Ripple rings on the
+  lawn every 0.12 s. Any shower (a thirsty one too) resets `rainT`, and `_puddle` keeps the best
+  of its 12 spots even if all are poor (starting at −1 left none and crashed: the review's
+  "reading 'x' of null"). After 3 s of rain `garden.rained()`, after 4 s `_puddle()`:
+  one puddle (two with three or more dinosaurs), scaled to the longest dinosaur, at
+  `items.clearSpot`. **The puddle matches the place** (#74, `makePuddle(theme)` in decor.js):
+  the Ankylosaurus' mud-puddle shape and bubbles in the place's colours (valley brown mud,
+  beach dark wet sand with a bank, snow dark slush in a ring of snow, desert red clay; the middle
+  is always darker than the ground, so the brown mud on the dinosaurs still makes sense). When
+  the place changes, `_puddleStep` swaps the mesh. A puddle looks like a decoration to the
+  favourites code (`{ id: 'puddle', puddle: true, obj, pos, user, pop, …, rolled: Set, theme }`)
+  but lives in `weather.puddles`, not in `decor.list` (not saved, not draggable). It dries after
+  170 s (`PUDDLE_TIME`) or at night, never while somebody is in it. When the rain stops:
+  sunshine, a hop or two, and a rainbow far behind the park for 14 s (or the owned rainbow
+  decoration sparkles).
 - **Wallowing** (`Favourites._puddle`, tried first in `Favourites.go`): a dinosaur that is not
   muddy and has no wish, ouch or script goes to the nearest grown puddle it has not rolled in
   yet and does the Ankylosaurus' `ACTS.mud`; when that act ends, `G.mud.dirty(actor)` (also

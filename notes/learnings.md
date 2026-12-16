@@ -338,6 +338,30 @@ side.
   `hud.closeTray()` (it closes the close-up synchronously). A check of "not in state X" after
   an `until` races any state the game can also pick by itself.
 
+## Weather that fills the sky (#72–#74, December 2026)
+
+- **"Fill the sky" is a screen thing, not a world thing.** A cloud in the 3-D world is either
+  above the picture (a phone held sideways, camera 2 m up) or in front of the trees (upright, the
+  trees fill the top). A band of clouds drawn in the page (a DOM element between the canvas and
+  the HUD) fills the top of every screen shape, never needs placing, and costs nothing to draw.
+- **Rain that fills the picture falls in the camera's view**, not in a box over the park. A
+  first try spawned drops at random depths along the top edge of the view: they fill the top
+  and leave the bottom of the screen dry, because a drop far away hits the ground while it is
+  still high in the picture; only near drops reach the bottom. Now every drop falls down a
+  column that stands on a spot of the picture (chosen mostly low on the screen) and starts
+  where the column leaves the top; born again on the ground *or out of the picture* (so a
+  close-up refills itself). Also: depth range from the camera's distance to its subject, count
+  from the screen's width, a size cap in the shader. Measure it (drops per sixth of the screen),
+  a screenshot hides a dry half among the grass.
+- **One path, one gradient for a row of puffs.** A radial gradient per puff (lighter middle)
+  made the cloud band a string of grey balls, the same "soap bubbles" as the first rain cloud.
+  All the circles of a row in one path, filled once with a vertical gradient, read as one cloud.
+- **A seeded `x * 16807 % (2^31 − 1)` generator with a small seed** gives near-zero numbers for
+  its first few draws: every puff came out the same size. Seed it with a big number.
+- **"Not counted as asked" is one line, but check where the count is used.** `Wishes.asked`
+  gates new wishes *and* the garden's own start (`asked < max`); both had to go, and the smoke
+  step that asserted the old rule.
+
 ## Four adversarial reviews at once, and a merge of two helpers (December 2026)
 
 The owner asked for parallel work and regular adversarial reviews. Two helpers built #5 and

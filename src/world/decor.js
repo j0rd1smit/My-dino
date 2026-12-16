@@ -390,6 +390,37 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
 const INSIDE = 0.76;
 const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log']);
 
+/**
+ * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
+ * and bubbles, so it is always the same "puddle" to him), in the colours of the place: brown mud
+ * in the valley, dark wet sand on the beach, slush in a ring of snow, red clay in the desert.
+ * The middle stays darker than the ground so the dinosaurs' brown mud splotches make sense.
+ */
+const PUDDLE = {
+  valley: { rim: 0x6b4a2c, mud: 0x8a6238, wet: 0xa87c4a, shine: 0xc79a62, splash: 0x8a6238 },
+  beach: { rim: 0xc9a86a, mud: 0x8f7448, wet: 0x7d8f8a, shine: 0xb9d6d8, splash: 0xb08f58, bank: 0xe3cc92 },
+  snow: { rim: 0xc6d4df, mud: 0x6a5a4c, wet: 0x7d8796, shine: 0xc4dcef, splash: 0xffffff, bank: 0xf4f8fb },
+  desert: { rim: 0x9a5a34, mud: 0xa4603a, wet: 0xbf7a4c, shine: 0xe0a874, splash: 0xa4603a },
+};
+export function makePuddle(theme = 'valley') {
+  const P = PUDDLE[theme] ?? PUDDLE.valley, g = new THREE.Group();
+  const rim = col(P.rim), mud = col(P.mud), wet = col(P.wet), shine = col(P.shine), splash = col(P.splash);
+  soup(g, (b) => {
+    const w = (a) => 0.1 * Math.sin(a * 3 + 0.5) + 0.06 * Math.sin(a * 5 + 2);
+    mound(b, [[1.25, 0], [1.16, 0.035], [0.72, 0.05], [0.34, 0.055]], 24, (i) => [rim, mud, wet, shine, shine][i], w, 0.72);
+    for (const [x, z, r] of [[1.3, 0.56, 0.13], [-1.38, 0.3, 0.1], [-1.0, -0.74, 0.09], [0.98, -0.72, 0.08]]) b.add(ICO, M4([x, 0.012, z], [r, 0.025, r * 0.8]), () => splash); // splashes round it
+    if (P.bank) { // a soft bank round it: heaped snow, dry sand
+      const bank = col(P.bank);
+      for (let k = 0; k < 9; k++) { const a = k * 0.72 + 0.3, r = 1.22 + 0.06 * Math.sin(k * 2.1); b.add(ICO, M4([Math.cos(a) * r, 0.02, Math.sin(a) * r * 0.72], [0.2 + 0.05 * Math.sin(k * 1.7), 0.07, 0.15], [0, -a, 0]), () => bank); }
+    }
+    for (const [x, z, r] of [[0.3, 0.2, 0.09], [-0.36, -0.12, 0.07], [0.02, -0.3, 0.055]]) b.add(ICO, M4([x, 0.05, z], [r, r * 0.7, r]), (v) => (v.y > 0.4 ? shine : wet)); // bubbles
+  }, wetMat).castShadow = false;
+  g.userData.low = true;
+  g.userData.id = 'puddle';
+  g.userData.theme = theme;
+  return g;
+}
+
 export function makeDecor(id) {
   const g = BUILD[id]?.() ?? new THREE.Group();
   g.userData.id = id;
