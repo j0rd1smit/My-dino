@@ -12,7 +12,7 @@ import * as THREE from '../three.js';
 import { GeoBuf, col } from './props.js';
 import { Actor } from '../dino/actor.js';
 import { ridgeAt, ridgeZ } from './sights.js';
-import { MEADOW_AT, gateDeg, gateDir, GATE_SHORE } from './world.js';
+import { MEADOW_AT, gateDeg, gatePath } from './world.js';
 
 const V3 = THREE.Vector3;
 const clamp = THREE.MathUtils.clamp;
@@ -90,7 +90,7 @@ export class Gate {
     this.open = 0; this.openT = 0; // how far the doors are open (0 … 1), and how long they stay open
     // (always there, #88: it used to pop up the first time the family outgrew the park, and came "out of nowhere")
     game.scene.add(this.group);
-    this.pos = new V3(); this.out = new V3(); this.side = new V3(); this.away = new V3(); this.reach = 9.5;
+    this.pos = new V3(); this.out = new V3(); this.side = new V3(); this.away = new V3(); this.bend = null; this.end = new V3(); this.path = [];
     this.deg = gateDeg(window.innerWidth, window.innerHeight); // (fixed for the session, like the park's size: a turned tablet does not move the gate)
     this.layout();
   }
@@ -104,17 +104,32 @@ export class Gate {
     this.side.set(-this.out.z, 0, this.out.x);
     this.group.position.copy(this.pos);
     this.group.rotation.set(0, Math.atan2(-this.out.z, this.out.x), 0);
-    // the path beyond it, where the scenery leaves room (world.js gateDir, #89): away from the middle, not into the sea
-    const d = gateDir(this.deg);
-    this.away.set(d.x, 0, d.z);
-    this.reach = d.z < 0 ? Math.min(9.5, Math.max(4, (this.pos.z - GATE_SHORE) / -d.z)) : 9.5;
+    // the walk beyond it, on the way the scenery leaves open (world.js gatePath, #89): out of the gate, onto the
+    // way, round its turn if it has one, out of sight (not into the sea)
+    const S = this.at(1.7), P = gatePath(this.deg, S);
+    this.bend = P.bend ? new V3(P.bend.x, 0, P.bend.z) : null;
+    this.end.set(P.end.x, 0, P.end.z);
+    this.away.subVectors(this.end, this.bend ?? S).normalize(); // (the way it goes at the end; a walk home starts facing back along it)
+    // the way a walker goes, for those that keep off it (sights.js, decor.js): inside the gate → outside → (bend) → end
+    this.path = [this.at(-1.3), S, ...(this.bend ? [this.bend] : []), this.end.clone()];
   }
 
   /** A point on the path through the gate: k metres out of the park (negative: inside). */
   at(k, out = new V3()) { return out.copy(this.pos).addScaledVector(this.out, k); }
 
-  /** Out of sight beyond the gate, where a walk out ends and a walk home starts: along the path, k metres at most. */
-  far(k, out = new V3()) { return out.copy(this.pos).addScaledVector(this.away, Math.min(k, this.reach)); }
+  /** Out of sight beyond the gate, where a walk out ends and a walk home starts. */
+  far(out = new V3()) { return out.copy(this.end); }
+
+  /** How far the point (x, z) is from the way a walker goes through the gate (m, on the ground); `near` gets the nearest point of it. */
+  pathDist(x, z, near = null) {
+    let best = Infinity;
+    for (let i = 0; i + 1 < this.path.length; i++) {
+      const a = this.path[i], b = this.path[i + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / L2, 0, 1), d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
+      if (d < best) { best = d; near?.set(a.x + dx * t, 0, a.z + dz * t); }
+    }
+    return best;
+  }
 
   /** Somebody is walking through: the doors swing open (and stay open a moment). */
   knock() { this.openT = 2.2; }

@@ -1044,10 +1044,24 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // the gate is always there (#88: it used to pop up the first time the family outgrew the park), and the way out
   // beyond it is clear (#89: a dinosaur walked out through rocks, and on the beach into the sea)
   check('…it stands there whatever the size of the family (#88)', await state('game.gate.group.visible && !!game.gate.group.parent && game.gate.group.scale.y === 1'), await state('JSON.stringify({ dinos: game.save.dinos.length, room: game.parkRoom })'));
-  const path = await state(`(() => { const G = game.gate, a = G.at(1.7), b = G.far(9.5), d = b.clone().sub(a), L = d.length(); d.normalize();
-    const hit = game.world.occluders.filter((o) => ['rock', 'bush', 'fern'].includes(o.kind)).filter((o) => { const t = Math.max(0, Math.min(L, (o.x - a.x) * d.x + (o.z - a.z) * d.z)); return Math.hypot(o.x - a.x - d.x * t, o.z - a.z - d.z * t) < 0.6 + o.r * 0.5; });
-    return { hit: hit.map((o) => [o.kind, +o.x.toFixed(1), +o.z.toFixed(1)]), end: [+b.x.toFixed(1), +b.z.toFixed(1)], len: +L.toFixed(1) }; })()`);
-  check('…the path out beyond it is clear of rocks and bushes, and ends before the shore (#89)', !path.hit.length && path.end[1] >= -10.01 && path.len > 3, JSON.stringify(path));
+  // (#89, review: in every place, not only the beach – the turn to the side, the rocks, bushes and trees, the perches
+  // of the sights, the turtle's stretch, the end out of sight before the shore; each place is built in the page, no reload)
+  const way = await state(`import('./src/world/world.js').then(({ THEME_IDS, GATE_SHORE }) => { const G = game, W = G.world, gate = G.gate, S = G.sights, was = W.themeId, V = gate.end.constructor, out = {};
+    const seen = (p) => [0.3, 1.6].some((y) => { const q = new V(p.x, y, p.z), s = q.clone().project(G.camera); return Math.abs(s.x) < 1 && Math.abs(s.y) < 1 && !W.blocked(G.camera.position, q); });
+    for (const id of THEME_IDS) {
+      W.setTheme(id); S.update(0);
+      const bad = [], P = gate.path;
+      for (let i = 1; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], n = new V(a.z - b.z, 0, b.x - a.x).normalize();
+        for (const k of [-1, 0, 1]) for (const y of [0.25, 0.8, 1.4]) if (W.blocked(a.clone().addScaledVector(n, k).setY(y), b.clone().addScaledVector(n, k).setY(y))) bad.push('scenery ' + i + ' ' + k + ' ' + y); }
+      for (const R of S.rim) if (R.on && gate.pathDist(R.pos.x, R.pos.z) < S.perch[R.id].r + 1.5) bad.push('perch ' + R.id);
+      const tu = S._rimPoint(S.turtleTo, 1.75, new V()); // (the end of the turtle's stretch nearest the gate)
+      if (!W.theme.snowfall && gate.pathDist(tu.x, tu.z) < 1.9) bad.push('turtle');
+      if (gate.end.z < GATE_SHORE - 0.01 || seen(gate.end)) bad.push('end ' + gate.end.x.toFixed(1) + ' ' + gate.end.z.toFixed(1));
+      out[id] = bad;
+    }
+    W.setTheme(was); S.update(0);
+    return out; })`);
+  check('…the way out beyond it is clear in every place: no rock, bush or tree, perch or turtle on it, and it ends out of sight before the shore (#89)', Object.values(way).every((b) => !b.length), JSON.stringify(way));
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 

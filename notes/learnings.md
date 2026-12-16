@@ -934,3 +934,44 @@ starts from rest and peaks at 0.37 × w × distance, never overshooting (world.j
 the camera's own target position (`world.camPos`), not `camera.position`: that has the idle drift
 mixed in. And in a test script, check that the close-up actually opened: `openVisit` quietly
 returns false while a present waits.
+
+## The way out of the gate, everywhere (#89 second look, December 2026)
+
+The first fix for #89 cleared the random scatter along a line from the middle of the park and
+was checked on the beach on two screens. A probe that walked the widest grown-up out (and one
+home) in 4 places × 6 screens (844×390, 1024×768, 1180×820, 1728×1000, 768×1024, 390×844) ×
+a one-baby and a full park, and ray-cast its body against *everything* (the scenery's
+occluders, the perches mesh, the gate, decorations, the moving turtle by distance, the water),
+found what the first check could not see:
+
+- **The scatter is not all that stands there.** The sights' perches (the ammonite boulder at
+  147°, the dead tree at 127°, the snail's log) stand 2.5–3 m behind the fence and move ±18° to
+  be seen: on every screen one of them was on the way, in small parks always. The turtle walked
+  48°…132°, right across a gate at 115°/129°. A child can put a decoration up to 30 % beyond the
+  rim, also in the gate. Everything that stands near the rim must know the gate's way
+  (`gate.path`, `gate.pathDist`), not only the scenery.
+- **A line through the middle is not the walk.** The gate stands on the rim of an ellipse whose
+  shape changes with the family and the screen; the walk ran parallel to the cleared line, up
+  to 1.5 m beside it at the end (a fern). Now the walk closes in on the line (`gatePath`).
+- **Capping the walk at the shore left it ending in plain sight.** On a screen held upright the
+  shortened walk ended (and a walk home started) on the sand in the picture: it vanished there.
+  The way now turns to the side (158°) where it would go further back than z = −7.5, and the
+  probe checks that both ends are out of sight. Check what a fix does to the thing next to it.
+- **A tree is not only its trunk.** A conifer's lowest tier hangs at 0.8–2.5 m, at a
+  dinosaur's back: the tree rule now measures how far a tree reaches below 2 m.
+- **Probe with a body, not a point.** Rays at four heights and five offsets across the body's
+  width (`dims.bodyR × scale × 1.3`; the collision `radius` is twice that and reports posts
+  the body does not touch), between samples of the real walk (`game._goOut`, `game.step`).
+  Meshes that move must be tested at the time of the sample (`matrixWorld` is only updated by
+  a render). The gate's lanes (±0.45 m) made the widest grown-up brush a post: through the
+  gate itself it now keeps a third of its lane.
+- In a small park the rim is short: the perches nearest the way choose their spot first, and
+  only those that must may go further than ±18°, so the others stay where they always were.
+- The smoke step for this rebuilds every place in the page (`world.setTheme`, `sights.update(0)`)
+  and ray-casts the way: four places in well under a second, no page loads.
+- Two full-suite steps failed here that have nothing to do with the gate (seen on the commit
+  before too, with the same baby forced: `game.rewards.eggs.forEach((e) => e.sp = …)` right
+  after "egg choice appears" makes a run repeatable): "fetch: a big flick in the close-up…"
+  failed in 3 of 3 runs whose first baby was a spinosaurus and in none of the others, and
+  "a double tap on a dinosaur opens its close-up" opened another dinosaur's close-up, or none
+  (it clicks the projected middle of the dinosaur without checking that the touch reaches it).

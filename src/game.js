@@ -191,7 +191,7 @@ export class Game {
     this._fitPark(); // 3 to 5 in the park, the rest of the family in the far meadow (#5)
     for (const d of save.dinos) if (d.in !== false) this._spawn(d);
     this.gate = new Gate(this); // the way out to the meadow …
-    this.world.onBounds = () => { this.decor.layout(); this.gate.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
+    this.world.onBounds = () => { this.gate.layout(); this.decor.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
     this.meadow = new Meadow(this); // … and the meadow on the far hill, where the binoculars find them
     this.decor.load(save.decor.filter((d) => this.decorOwned.includes(d.id)));
     if (this.night) { // everybody is already tucked up in their own bed
@@ -336,8 +336,8 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0, this.hud?.rightInset ?? 0);
     if (turned && this.world.binoc) this.lookout.aimAhead(); // (binoculars up: aimed again from the new standpoint, for the new shape, #82)
-    this.decor?.layout();
     this.gate?.layout();
+    this.decor?.layout(); // (after the gate: a decoration keeps off the way through it)
     if (this.beds?.on) this.beds.layout();
     if (this.world.camFocus) this.world.reframe?.();
     this.hud?.layoutGlass();
@@ -393,8 +393,8 @@ export class Game {
     }
     for (const x of sizes.sort((p, q) => q - p).slice(0, this.parkRoom)) area += x;
     this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall, !!this.started); // (eases once the game runs, #90)
-    this.decor?.layout();
     this.gate?.layout();
+    this.decor?.layout(); // (after the gate: a decoration keeps off the way through it)
     if (this.beds?.on) this.beds.layout();
   }
 
@@ -539,7 +539,7 @@ export class Game {
     const a = new Actor(this, d);
     a.frozen = true;
     a.walk = 'in'; a.leg = 1; a.legT = 0; a.lane = 0.45;
-    this.gate.far(9, a.pos).addScaledVector(this.gate.side, a.lane);
+    this.gate.far(a.pos).addScaledVector(this._pathSide(), a.lane);
     a.heading = Math.atan2(-this.gate.away.x, -this.gate.away.z);
     a._place(); a.model.snap();
     this.walkers.push(a);
@@ -547,19 +547,29 @@ export class Game {
     this._leg(a);
   }
 
-  /** The next stretch of a walk through the gate. */
+  /** Sideways to the walk beyond the gate (the lanes: out on one side, in on the other). */
+  _pathSide() { const w = this.gate.away; return _side.set(-w.z, 0, w.x); }
+
+  /**
+   * The next stretch of a walk through the gate. Beyond the gate it keeps to the way that the scenery
+   * leaves open (world.js gatePath, #89), which can turn (`gate.bend`): `via` is where it goes after
+   * its target.
+   */
   _leg(a) {
     const G = this.gate, p = new V3();
-    a.legT = 0; a.onArrive = null;
+    a.legT = 0; a.onArrive = null; a.via = null;
+    const lane = (q) => q.addScaledVector(this._pathSide(), a.lane);
     if (a.walk === 'out') {
-      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else G.far(9.5, p);
+      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else if (G.bend) { lane(p.copy(G.bend)); a.via = lane(G.far()); } else lane(G.far(p));
       a.run = a.leg === 3;
     } else {
       if (a.leg === 1) G.at(1.7, p); else if (a.leg === 2) G.at(-1.3, p);
       else p.copy(a._freeSpot(true)); // in: somewhere at the front, where he can see it is home
       a.run = a.leg < 3;
+      // (from beyond the bend: to it first; one that turned round before it goes straight back to the gate)
+      if (a.leg === 1 && G.bend && a.pos.distanceTo(p) > G.bend.distanceTo(p) + 0.3) { a.via = p.clone().addScaledVector(G.side, a.lane / 3); lane(p.copy(G.bend)); }
     }
-    if (a.leg < 3 || a.walk === 'out') p.addScaledVector(G.side, a.lane);
+    if (!a.via && a.leg < 3) p.addScaledVector(G.side, a.lane / 3); // (through the gate nearly in the middle: the widest grown-up brushed a post on its lane)
     a.target = p; a.arriveR = 0.3;
     a.setState('walk');
   }
@@ -571,7 +581,8 @@ export class Game {
       if (a.legT > 1.5 && !a.emote) { a.leg = 1; this._leg(a); }
     } else if (!a.target || a.legT > 25) { // (a stretch that takes far too long: it is there anyway)
       if (a.target) { a.pos.copy(a.target); a.target = null; }
-      if (a.leg < 3) { a.leg++; this._leg(a); } else this._walkDone(a);
+      if (a.via) { a.target = a.via; a.via = null; a.arriveR = 0.3; a.setState('walk'); } // (round the bend)
+      else if (a.leg < 3) { a.leg++; this._leg(a); } else this._walkDone(a);
     }
     if (a.walk && a.pos.distanceTo(this.gate.pos) < 3.2) this.gate.knock();
     if (!a.removed) a.update(dt);
@@ -2159,5 +2170,5 @@ export class Game {
   }
 }
 
-const _v = new V3();
+const _v = new V3(), _side = new V3();
 const _ndc = new THREE.Vector2();
