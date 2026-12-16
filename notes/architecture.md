@@ -416,8 +416,12 @@ address bar slides in or out. All CSS sizes use `calc(N * var(--vmin))`; do not 
 
 ## The HUD's bottom: door, ledge, pockets (#52, `src/ui/hud.js`)
 
-One unit `--u` (on `#hud`) sizes every tile: `min(clamp(56px, 11.5 vmin, 100px), (width − pads) / 6.5)`,
-so the widest room (the close-up: door + four tiles) still fits a 390 px phone. `.bar` is a
+One unit `--u` (on `#hud`) sizes every tile: `min(clamp(F, 11.5 vmin, 100px), (width − pads) / 6.5)`,
+so the widest room (the close-up: door + four tiles) still fits a 390 px phone. The floor `F` is 56 px,
+down to 50 px on a short screen (`clamp(50px, 13 % of the height, 56px)`: a phone held sideways, #61, #70).
+A hidden `.uprobe` (as wide as `--u`, always laid out) lets `bottomInset` work out the ledge's height
+when the ledge is not drawn (night, a new game before its first tile): the last measured
+ledge-to-tile ratio × the tile size now, so a turn of the phone at night is right in the morning (#65). `.bar` is a
 three-column grid: `door` (`round door cat visit`), `ledge` (`.tile cat <id>`, `data-room`
 `play` for food / toys / place, `visit` for eat / play / care / dress) and `moon`. CSS shows only
 the tiles of the room (`#hud[data-mode="visit"]`), hides the moon in the close-up and at night
@@ -447,6 +451,9 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
 ## Camera: overview, zoom, close-ups (`src/world/world.js`)
 
 - `_layout()` fits the whole paddock for the current screen and herd → `camBase` / `camLook`.
+  It measures with a camera of its own (`world._cam`): the real one may be easing, or looking
+  through the binoculars with a narrow lens; the real one only gets the new aspect, and its fov
+  eases to `baseFov` in `update()`.
   The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
   0.36–1.15 of the largest park). Then, in this order (#41, #26, December 2026):
   1. **Aim.** The camera's aim point is tried from the back to the front of the park, and the
@@ -460,7 +467,28 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
      top: up to 8.2 × 5.4 m, which the scenery leaves free (trees beyond 9.4 × 6.2 m).
   Measured (`node tools/park.mjs out save.js`, 1728×1000 / 1180×820 / 844×390 / 390×844, two
   dinosaurs): the park went from 23 / 24 / 11 / 18 % of the screen above the buttons to
-  30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger. The bottom inset is the
+  30 / 28 / 26 / 35 %, and the dinosaurs are drawn 10–25 % larger.
+- **Phones (#70, December 2026).** `_frame()` gives the framing for the screen; `ph` = how much of a
+  phone it is (1 below a short side of 420 px, 0 from 620 px: tablets and laptops are framed as
+  before). On a phone:
+  1. **The biggest dinosaur may take only so much of the picture**: standing in the middle of the
+     park, its height (capped at `TALL_CAP`) at most 24 % of the room between the buttons and the
+     top, its length at most 30 % of the width (`bigH`, `bigL`; part of `fits()`, so the camera
+     steps back until it holds). A park of three grown-ups used to take 36 % (height, sideways) and
+     44 % (length, upright); a tablet with four is at 23 % / 27 %, so a phone now shows the tablet's
+     picture, smaller. A lone baby is small and changes nothing (the camera still comes close).
+  2. **It looks down more**: pitch + 0.3 rad (≈ 0.62 instead of 0.32). More lawn per centimetre of a
+     short screen, and the dinosaurs stand less tall in it.
+  3. **The park takes all the lawn the scenery leaves** (caps 8.2 × 5.4 m, as on a big screen; it
+     stopped at 115 % of the phone's standard park).
+  4. **When the dinosaurs' size decides the distance**, many aims come equally near; the one that
+     puts the front of the park lowest (just above the buttons) wins, so there is less empty lawn
+     in front on an upright phone.
+  Measured (`shoot.mjs` in the #70 report: trex, triceratops kid, stegosaurus; 844×390 / 390×844 /
+  360×640): the park 6.2 × 3.3 m → 8.2 × 3.4 m sideways and 3.8 × 5.5 → 5.2 × 5.5 m upright; floor
+  per footprint 2.2 → 2.9 / 3.0; the adults 160 → 120 px tall sideways (of 390), 165 → 110 px long
+  upright (of 390); the smallest still 53–65 px. `_pickActor` makes every hit ball at least 22 px
+  in radius on the screen, so a small one on a phone is as easy to touch as before. The bottom inset is the
   door / ledge height only (a pocket does not change it), so opening a pocket never resizes the park.
 - **How much height counts.** The frame must hold the ground of the paddock and, at the back
   rim, the tallest head plus room for a thought bubble (`tall`). That room is only given up to
@@ -474,8 +502,26 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   of the look point, only non-zero when zoomed in; `_clampPan`). `zoomBy(factor, ground)`
   keeps the pinched spot in place, `panBy`, `panToward` (follow), `resetZoom`.
   `_overview()` turns both into a camera position (closer also means a lower angle).
-- `world.focus(pos, look)` overrides everything for scripted close-ups (dress-up, growing,
-  reward scenes); `focus(null)` returns to the (zoomed) overview.
+- `world.focus(pos, look, reframe)` overrides everything for scripted close-ups (the close-up,
+  growing, reward scenes); `reframe()` works it out again when the screen changes shape
+  (`Game.resize`); `focus(null)` returns to the overview. Close-ups take the lens and the screen's
+  shape from `world.baseFov` / `world.view`, not from the camera (which may still be easing).
+- **Who has the camera, and the way back (#65).** Owners: the close-up (`mode === 'visit'`), the
+  growing-up show (`growShow`), the reward scene (`rewards.active`), the binoculars (`world.binoc`,
+  their own path in `World.update`). `Game._cameraOwner()` (every step): a `camFocus` that none of
+  the first three owns is undone (`_endCloseUp`). Every way back lands on the park's own view for
+  the screen as it is now, never on an old zoom:
+
+  | moves the camera | how it comes back |
+  | --- | --- |
+  | pinch / wheel zoom, two-finger pan | stays while he plays (that is his); reset by a present, the night, the binoculars, every close-up's end, and a turn between upright and sideways |
+  | close-up (door, a tap on a sore or muddy one, a face at the top, dress-up) | the door, 45 s idle, a fetch flick, the night, any mode change → `_endCloseUp()` = focus off + `resetZoom()` |
+  | growing-up show | `_endCloseUp()` at its end; if a reward scene took over, that scene's end; else `_cameraOwner` |
+  | reward scene (egg, gift) | `RewardScene._finish`: focus off + `resetZoom()` |
+  | binoculars | `closeLook()`: `binoc = null`, the camera eases from the standpoint (`camBase`) to the overview; the zoom was reset when they were picked up |
+  | rotation, window resize, address bar, full screen on / off | `Game.resize()`: `_layout()` for the new shape, `reframe()` for a close-up or reward, a zoom ends when upright ↔ sideways flips |
+  | a resize nobody reported (iOS reports a rotation late; the ledge comes back after the night or the binoculars with another height) | `Game._watchView()` (every 0.3 s of real time): the view or the bottom inset differs from what the park was laid out for → `resize()` |
+
 - Input: `Game._pinch()` watches the two active pointers each frame; `wheel` zooms towards
   the cursor; `Game._zoomFollowStep` keeps somebody in view while zoomed in.
 
@@ -503,7 +549,13 @@ visit). Its distance comes from the length and the height, but a height above 0.
 length (a long neck) does not count: the camera comes as close as for a body of that height
 and the look point rises so the head stays where it would have been on the screen (a
 Brachiosaurus fills 1.3 × more of a landscape screen; a portrait screen is fitted on the length,
-so nothing changes there). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
+so nothing changes there). On a short screen the name and the faces along the top could
+cover the face of a tall one (a T. rex on a phone held sideways): `Game._closeUpBand()` projects
+the head bone with the park's lens and, only if it is above the bottom of the faces / name
+(`fx.topPx()`, or the banner), raises camera and look point together until it is below (the feet
+may go behind the buttons, as in any close-up, but stay on the screen) and steps back if that is
+not enough. `openVisit` and `_visitTo` frame once more after `hud.enterVisit()`, when the faces
+are there to measure. Tablets and laptops keep their framing (#65, #67). It also sets `game.zone` (a capsule from the actor to the camera on the ground):
 `Actor._move` pushes everybody else out of it and `_freeSpot` avoids it. Always leave a
 close-up through `Game._endCloseUp()`.
 

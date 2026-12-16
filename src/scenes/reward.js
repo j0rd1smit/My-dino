@@ -215,11 +215,12 @@ export class RewardScene {
 
   /** Aim the camera at the stage so that `width` metres fit on screen. */
   _camera(width, lookY = 0.6) {
-    const cam = this.game.camera;
-    const hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
-    const vf = (cam.fov * Math.PI) / 360;
+    // (the park's own lens and the screen's shape; a turned screen frames the stage again: #65)
+    const W = this.game.world, fov = W.baseFov, aspect = W.view ? W.view.width / W.view.height : this.game.camera.aspect;
+    const hf = Math.atan(Math.tan((fov * Math.PI) / 360) * aspect);
+    const vf = (fov * Math.PI) / 360;
     const d = Math.max((width / 2) / Math.tan(hf), 1.5 / Math.tan(vf), 3.2);
-    this.game.world.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z));
+    W.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z), () => { if (this.active) this._camera(width, lookY); });
   }
 
   /**
@@ -515,7 +516,7 @@ export class RewardScene {
     this.eggs = [];
     if (this.nest) { G.scene.remove(this.nest.group); this.nest.dispose(); this.nest = null; }
     this.active = false; this.phase = null;
-    G.world.focus(null);
+    G.world.focus(null); G.world.resetZoom(); // (back to the whole park: #65)
     for (const a of G.actors) if (a.state === 'idle' && a.idleFor > 20) { a.idleFor = a.stateT + 0.4 + Math.random(); a.lookTime = 1; }
     G.rewardDone(this.kind);
   }

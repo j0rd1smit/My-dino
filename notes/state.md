@@ -23,7 +23,8 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Night: everybody walks to its own bed | yes | moon / sun button |
 | Squabbles that end with friends; a bump or the sniffles to make better | yes | mostly **about something**: a snack drops between two that eat the same thing and both want it. A touch makes peace (a star for helping); **giving a second snack** is the clever way (a star, and both eat). Left alone they make up, and the snack is eaten without a star. Grown-ups can switch squabbles off |
 | Binoculars: 14 things to find | yes | **easy**: Pteranodon in the sky, giant dragonfly, volcano (valley, desert), the moon (night), a turtle plodding behind the park · **medium**: long-necks walking over the far hill, the Pteranodon nest with a chick on the tall rock, Archaeopteryx on a dead tree, a lizard on a stone, a plesiosaur coming up for air (beach only) · **hard**: a snail on a log, an ammonite in a boulder, a little mammal that looks out of its burrow now and then (more often at night), a shooting star (night). Something a tree, a decoration or a dinosaur hides is not found. What he has found is remembered in the save (no page shows it yet). The snow has no turtle, lizard or snail |
-| The park fills the screen | yes | the camera aims so the park reaches from just above the buttons to the trees, and the park takes whatever lawn is left at the sides (a wide screen) or in front (a phone held upright). It still grows with the family |
+| The park fills the screen | yes | the camera aims so the park reaches from just above the buttons to the trees, and the park takes whatever lawn is left at the sides (a wide screen) or in front (a phone held upright). It still grows with the family. **On a phone** (#70) the dinosaurs are no bigger in the picture than on a tablet: the camera steps back and looks down a little more, and the park takes all the lawn the trees leave, so three grown-ups have room to play and to chase a ball; the smallest stay easy to touch. Tablets and laptops look as before. The view always comes back to the whole park after a zoom, a close-up, a reward, growing up, the binoculars or turning the phone (#65) |
+| Phones: full screen, sideways | yes | on a phone the tap on the start screen asks for full screen held sideways (#70). Where the browser allows it (Chrome on Android) the picture turns and the browser bars are gone; where it does not (an iPhone) the game is laid out for the phone as it is held, upright too. Never a "turn your phone" message. A grown-ups' switch turns it off |
 | A park that never gets crowded | yes | the park holds **3 on a phone, 4 on a tablet, 5 on a big screen**; the rest of the family grazes in the far meadow (on the long-necks' hill, seen through the binoculars: there it waves, its name shows and the voice says "There is Rex, in the meadow!"). The newest baby is always in. One too many after a hatch or a call-in: **he chooses who stays** (#59): the ones that may go come a few steps towards him with a sunny-hill bubble (the first times the voice asks "Who stays with you?" and a hand taps one); a tap (or a stroke, or food) keeps one: hearts, a hop, its name, a little heart over it. When only as many bubbles are left as must go, those wave (the kept ones wave back) and walk out through a gate at the side (towards the back on a screen held upright, so it is in the picture; the gate is only there when the family is bigger than the park). If he does not choose, after about 20 s the one who has been in longest goes. Never at night, in a close-up, under the album or in a reward: it waits for the park. Each morning the ones out come in and others go out by themselves. The album shows who is out (a sunny hill on the card); a tap on that card calls it home and he chooses who goes out. At night the ones out are asleep: their cards show a night sky, a moon and z z z, and a tap only gets a sleepy yawn (they can be called in the morning). Only the ones in the park have wishes, squabbles, bumps and poop |
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes; a new piece is put on a dinosaur at once. A tap on a piece puts it on; a tap on one it already wears shows it off (it never takes it off: only the "nothing" button does). The dinosaurs' binoculars come with his own binoculars, not as a second gift |
 | 4 places, 16 decorations to put anywhere | yes | most come out of gift boxes; eight are the dinosaurs' favourite things (next row) |
@@ -71,7 +72,7 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, moving
+Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), moving
 the save to another device (link, QR code or file), starting over, version.
 
 The language can also be switched **on the start screen**: two small flags (British, Dutch) in
@@ -87,7 +88,7 @@ feature must add a migration, never break an old park.
 
 ## Checked, and not checked
 
-Checked by machine on every push: the code loads, a full play-through works (153 steps), old
+Checked by machine on every push: the code loads, a full play-through works (171 steps), old
 saves still open, English and Dutch are complete, the tags for search engines and link
 previews are up to date. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.

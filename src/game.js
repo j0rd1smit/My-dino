@@ -245,16 +245,44 @@ export class Game {
     }
   }
 
+  /**
+   * The screen changed (a rotation, a window, the address bar, the buttons' height). The park's
+   * own view is worked out again for the new shape, and whatever has the camera right now (a
+   * close-up, a reward) frames itself again; a turn between upright and sideways also ends a
+   * zoom, so the way back is always the whole park (#65; the list of ways in and out: architecture.md, "Camera").
+   */
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = window.innerWidth, h = window.innerHeight, V = this.world.view;
+    if (V && (V.width > V.height) !== (w > h)) this.world.resetZoom();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0);
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
-    this.visit?.frame();
+    if (this.world.camFocus) this.world.reframe?.();
     this.hud?.layoutGlass();
+  }
+
+  /**
+   * A resize the browser did not tell us about (iOS reports a rotation late, the ledge comes back
+   * after the night or the binoculars with a new height): checked a few times a second.
+   */
+  _watchView(raw) {
+    this.viewT = (this.viewT ?? 0) - raw;
+    if (this.viewT > 0) return;
+    this.viewT = 0.3;
+    const V = this.world.view;
+    if (!V || V.width !== window.innerWidth || V.height !== window.innerHeight || Math.abs(V.inset - (this.hud?.bottomInset ?? 0)) > 1) this.resize();
+  }
+
+  /**
+   * Who has the camera: the close-up (mode visit), the growing-up show, the reward scene. When none
+   * of them does, the camera is on the park (a close-up whose owner ended some other way is undone).
+   */
+  _cameraOwner() {
+    if (!this.world.camFocus || this.mode === 'visit' || this.growShow || this.rewards.active) return;
+    this._endCloseUp();
   }
 
   // ------------------------------------------------------------ dinosaurs
@@ -272,13 +300,14 @@ export class Game {
    * through the gate counts too: while two swap places the park (and the camera) stays put.
    */
   _herdChanged() {
-    let area = 6, tall = 1;
+    let area = 6, tall = 1, long = 1;
     for (const a of [...this.actors, ...(this.walkers ?? [])]) {
       const s = a.model.scale, L = a.model.dims.length * s;
       area += 2.0 * L * L;
       tall = Math.max(tall, a.model.dims.height * s);
+      long = Math.max(long, L);
     }
-    this.world.setHerd(area, tall);
+    this.world.setHerd(area, tall, long);
     this.decor?.layout();
     this.gate?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -1127,8 +1156,9 @@ export class Game {
   /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
   _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28) {
     const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
-    const cam = this.camera;
-    const vf = Math.tan((cam.fov * Math.PI) / 360), hf = vf * cam.aspect;
+    // (the park's own lens and the screen's shape: the camera itself may still be easing back from the binoculars)
+    const W = this.world, aspect = W.view ? W.view.width / W.view.height : this.camera.aspect;
+    const vf = Math.tan((W.baseFov * Math.PI) / 360), hf = vf * aspect;
     // A long neck does not count in full: fitted to its whole height a Brachiosaurus stood far
     // away, a thin pole in an empty picture. The camera comes closer and the look point goes up,
     // so the head stays where it was on the screen; for everybody else nothing changes.
@@ -1136,14 +1166,39 @@ export class Game {
     const d = fit(Math.min(h, L * 0.6));
     const look = new V3(a.pos.x, h - h * (1 - lookK) * (d / fit(h)), a.pos.z);
     const pos = new V3(a.pos.x + d * 0.12, look.y + d * 0.26, a.pos.z + d);
-    this.world.focus(pos, look);
+    this._closeUpBand(a, h, pos, look, aspect);
+    this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK); }); // (a turned screen frames it again)
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
     // nobody may stroll through the picture: the strip between the camera and its star is kept free
     this.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
   }
 
+  /**
+   * A short screen (a phone held sideways): the name and the faces along the top hid the head of a
+   * tall one. What counts is its face (the head bone): a crest or a horn tip may go behind them. Where they would, the picture moves down under them (the feet may go behind the
+   * buttons, as in any close-up, but stay on the screen), and steps back if that is not enough.
+   * Where the head is clear, as on a tablet or a laptop, nothing changes (#65, #67).
+   */
+  _closeUpBand(a, h, pos, look, aspect) {
+    const W = this.world, H = W.view?.height || window.innerHeight, banner = this.hud?.banner;
+    const px = Math.max(this.fx.topPx?.() ?? 0, banner && !banner.classList.contains('hidden') ? banner.getBoundingClientRect().bottom + 6 : 0);
+    if (!px) return;
+    const top = px / H + 0.02, c = (this._bandCam ??= new THREE.PerspectiveCamera());
+    c.fov = W.baseFov; c.aspect = aspect; c.updateProjectionMatrix();
+    const head = a.model.boneWorld('head', new V3()), feet = new V3(a.pos.x, 0, a.pos.z), back = pos.clone().sub(look);
+    const y = (p) => { c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); return (1 - _v.copy(p).project(c).y) / 2; }; // (fraction of the height, from the top)
+    for (let i = 1; i <= 12; i++) {
+      const hy = y(head), fy = y(feet);
+      if (hy >= top) return;
+      const span = 2 * pos.distanceTo(look) * Math.tan((W.baseFov * Math.PI) / 360); // (metres across the height, at the look point)
+      const dy = Math.min(top - hy, 0.98 - fy) * span;
+      if (dy > 1e-3) { look.y += dy; pos.y += dy; } // (the camera goes up a little: the picture moves down)
+      if (y(head) < top) pos.copy(look).add(back.clone().multiplyScalar(1 + 0.08 * i)); // (still under the faces: a step back)
+    }
+  }
+
   /** Back from a close-up to the park view. */
-  _endCloseUp() { this.zone = null; this.world.focus(null); this.dismissAudience(); }
+  _endCloseUp() { this.zone = null; this.world.focus(null); this.world.resetZoom(); this.dismissAudience(); } // (back to the whole park, never to an old zoom: #65)
 
   /**
    * One-on-one time (#43): the others walk out of the close-up's picture, sit down and watch
@@ -1242,6 +1297,7 @@ export class Game {
     this.visit.open(a);
     this.gatherAudience(a);
     this.hud.enterVisit(); // (its face on the door, the others' faces, the pocket of its wish)
+    this.visit.frame(); // (again, now that the faces along the top are there: the head goes below them)
     return true;
   }
 
@@ -1259,6 +1315,7 @@ export class Game {
     this.visit.open(a);
     this.gatherAudience(a);
     this.hud.enterVisit(); // (the faces, the door, and the pocket of this one's wish)
+    this.visit.frame(); // (with the faces there, below them)
   }
 
   closeVisit() {
@@ -1361,6 +1418,8 @@ export class Game {
   /** The dinosaur under a ray (and in this.pickPart which part of it: 0 hips, 1 chest, 2 head). */
   _pickActor(ray) {
     let best = null, bt = Infinity;
+    // (a ball is at least 22 px across the screen's height each way: on a phone the dinosaurs are drawn small, the finger is not, #70)
+    const perPx = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / (window.innerHeight || 1);
     for (const a of this.actors) {
       const spheres = a.model.hitSpheres();
       for (let i = 0; i < spheres.length; i++) {
@@ -1368,7 +1427,7 @@ export class Game {
         _v.set(s.x, s.y, s.z).sub(ray.origin);
         const tt = _v.dot(ray.direction);
         if (tt < 0) continue;
-        const d2 = _v.lengthSq() - tt * tt, r = s.r * 1.15 + 0.12;
+        const d2 = _v.lengthSq() - tt * tt, r = Math.max(s.r * 1.15 + 0.12, 22 * perPx * tt);
         if (d2 < r * r && tt < bt) { bt = tt; best = a; this.pickPart = i; }
       }
     }
@@ -1693,6 +1752,7 @@ export class Game {
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
     for (let i = 0; i < this.fast; i++) this.step(dt);
+    this._watchView(raw);
     this.renderer.render(this.scene, this.camera);
 
     // adaptive quality: keep it smooth on older tablets
@@ -1770,6 +1830,7 @@ export class Game {
         }
       }
     }
+    this._cameraOwner();
     this.world.update(dt);
     this.fx.update(dt);
 

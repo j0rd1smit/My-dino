@@ -11,6 +11,7 @@ import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
+import { isPhone, canFullscreen } from '../engine/screen.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
@@ -99,6 +100,7 @@ export class Hud {
     this.tray = this.pocket = el('div', 'pocket hidden'); // (tray: the old name, kept for the tests and the scenes)
     this.page = 0;
     this.faces = el('div', 'faces'); // in the close-up: who else can come (a tap on a face)
+    this.uprobe = el('div', 'uprobe'); // as wide as one tile (--u), drawn or not: see bottomInset
     // the watering can stands beside the drooping flowers, in the park itself (world/garden.js)
     this.cats.water = this.can = el('button', 'canbtn hidden');
     onPress(this.can, () => game.waterHere());
@@ -112,7 +114,7 @@ export class Hud {
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
     this.layer.append(this.can);
-    root.append(this.glass, this.top, this.faces, this.bar, this.pocket, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
+    root.append(this.uprobe, this.glass, this.top, this.faces, this.bar, this.pocket, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
     this._labels();
   }
 
@@ -129,9 +131,12 @@ export class Hud {
 
   /** Height (px) the bottom controls cover, so the camera keeps the park above them. */
   get bottomInset() {
-    // (at night only the sun shows: keep the day's value, or the park slides under the ledge in the morning – review of #52)
+    // At night only the sun shows (and a new game's ledge waits for its first tile): then the height is
+    // worked out from the tile size, which follows the screen – keeping the day's value parked the
+    // camera behind the ledge after a turn of the phone at night (review of #52, #65).
     const h = Math.max(this.ledge.getBoundingClientRect().height, this.door.getBoundingClientRect().height);
-    if (h > 0 && this.root.dataset.night !== '1') this._inset = h + 24;
+    const u = this.uprobe.getBoundingClientRect().width;
+    if (h > 0 && this.root.dataset.night !== '1') { this._inset = h + 24; if (u > 0) this._insetK = h / u; } else if (u > 0) this._inset = (this._insetK ?? 1.28) * u + 24;
     return this._inset ?? 112;
   }
 
@@ -914,6 +919,10 @@ export class Hud {
     row(t('ouch'), toggle('ouch', () => { G.applySettings(); if (S.ouch === false) G.calmDown(); }));
     body.append(el('p', 'note', t('ouch_hint')));
     row(t('poop'), toggle('poop', () => { G.applySettings(); if (S.poop === false) G.items.clearPoops(); }));
+    if (canFullscreen() && isPhone()) { // (#70: only where it does something)
+      row(t('sideways'), toggle('sideways', () => G.applySettings()));
+      body.append(el('p', 'note', t('sideways_hint')));
+    }
     if (document.documentElement.requestFullscreen) {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }

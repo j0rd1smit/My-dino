@@ -86,13 +86,37 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.
   Why: the old single bar of categories with trays that replaced it had grown to eight
   buttons and three kinds of "back" (review in December 2026, sketches approved).
+- **Phones: the same picture, smaller; sideways where the browser lets us (#70, December 2026).**
+  The owner: "the dinos are relatively too big for my screen, so there was too little room on the
+  field … maybe we can force landscape mode on phones?" On a phone the park of three grown-ups
+  filled the screen (36 % of the height sideways, 44 % of the width upright; a tablet with four is
+  at about 23 % / 27 %). Now on a phone the camera steps back until the biggest dinosaur is no
+  bigger in the picture than on a tablet, looks down a little more (more lawn per centimetre),
+  and the park takes all the lawn the trees leave: room for three and a thrown ball. The smallest
+  ones stay easy to touch (their touch area does not shrink below about 44 px). Tablets and
+  laptops look as before. The buttons may be 50 px on a phone held sideways (#61).
+  **Held upright.** A web page can only lock the screen's orientation in full screen, and only
+  some browsers allow either: Chrome on Android does, an iPhone does neither (Safari has no full
+  screen for a page and no lock; the home-screen app ignores the manifest's orientation). So:
+  on a phone, the tap on the start screen (the tap that starts the sound anyway) asks for full
+  screen held sideways. Where that works the picture turns, he turns the phone, and the
+  browser's bars that a small hand taps by mistake are gone. Where it does not, nothing happens
+  and the game is laid out for the phone as it is held: an upright park that is deeper than wide,
+  seen a little more from above. **No "please turn your phone" screen**: he cannot read it, and a
+  game that stops until the phone is turned is a broken game for him; a parent who sees a
+  sideways picture turns the phone without being told. Leaving full screen (the system's back
+  gesture) is the parent's choice: the game does not ask again until the next start. A switch in
+  the grown-ups panel ("Phone: full screen, sideways", only shown on a phone whose browser can go
+  full screen) turns it off.
 - **A present is the thing to do (#66).** A gift box or nest never lands in a close-up (it waits
   and drops in when he is back in the park), and while one flies in or waits unopened the
   close-up door steps aside. Before, a box could land right between the camera and the dinosaur
   of a close-up, where it could not be opened.
 - **Bubbles stay with their dinosaur (#67).** A thought bubble or a badge is always beside its
   dinosaur's head on the screen, whatever the camera does; never smaller than a picture a child
-  can make out on a phone, never more than about a fifth of the screen in a close-up.
+  can make out on a phone, never more than about a fifth of the screen in a close-up. And the
+  close-up never puts its dinosaur's face behind the name and faces along the top (a short
+  screen): the picture moves down under them.
 - **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
   exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
   binoculars have night sights. Corrected after the menu review, December 2026.)
@@ -102,7 +126,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 
 ## Toddler-UX rules
 
-- Touch targets ≥ 64 px on tablets, ≥ 50 px on phones (owner on #61: smaller is fine on a phone "as long as there is enough room for the game view"; the park comes first there, #70); generous hit areas on 3-D things (spheres, not exact meshes).
+- Touch targets ≥ 64 px on tablets, ≥ 50 px on phones (owner on #61: smaller is fine on a phone "as long as there is enough room for the game view"; the park comes first there, #70); generous hit areas on 3-D things (spheres, not exact meshes, and never smaller than about 44 px on the screen).
 - One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
@@ -202,7 +226,9 @@ over. Decisions that came out of it:
   pinch only starts when the fingers really move apart or together, so two hands patting two
   dinosaurs do not zoom. A zoomed-in view goes along with the dinosaur touched last, and if
   nobody is in the picture for a few seconds it drifts to the nearest one: a toddler cannot
-  get lost in an empty corner. Presents and bedtime bring back the overview.
+  get lost in an empty corner. Presents and bedtime bring back the overview, and so does the
+  end of every close-up, reward or growing-up show, and turning the phone (#65): the way back is
+  always the whole park as it fits the screen now.
 - **Everybody has a bed.** "They fall asleep just where they stand." At night a straw bed
   pops up for each dinosaur – as big as its owner, cushion in its owner's colour, the same
   place every night – and each one yawns, walks to its own bed and lies down there. In the

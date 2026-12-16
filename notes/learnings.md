@@ -450,3 +450,54 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
+
+## Phones, the camera's way back, bubbles and presents (#65, #66, #67, #70, December 2026)
+
+- **"Too big on a phone" was a framing rule, not a model size.** The paddock grows with the herd in
+  metres, the camera fits the paddock: so a park of three (a phone's park) was a small field seen from
+  close, and on a short screen the fixed head room and the buttons took the rest. Measuring the
+  biggest dinosaur's share of the picture (height of the band between the buttons and the top,
+  length of the width) on five screens made it a number: 36 % / 44 % on phones, 23 % / 27 % on a
+  tablet. The fix is a limit in the camera's own `fits()` test, not a new size table: the camera
+  steps back until the limit holds and the park takes the lawn that frees up.
+- **When a new constraint decides the distance, the old tie-breaker no longer breaks ties.** The
+  aim-point search picked "the nearest camera"; once the dinosaurs' size fixed the distance, every
+  aim was equally near and the first one won, which left empty lawn in front. A second criterion
+  (the park lowest on the screen) only for near-equal candidates fixed it.
+- **A steeper look is the cheap way to more field on a short screen**: the ground's depth projects
+  with sin(pitch), a standing dinosaur with cos(pitch). 0.62 rad on a phone, 0.32 on a tablet. Much
+  steeper (1.0+) shows backs instead of faces: tried and dropped (screenshots in the #70 report).
+- **Measure with your own camera.** `_layout()` used to move the real camera to test distances and
+  set its fov, which jumped the binoculars' narrow lens back to wide on a resize. A scratch camera
+  (`world._cam`) costs nothing.
+- **A flag that means something else is not a mode.** The bubble's "pin it in a corner" rule keyed
+  on `actor.frozen`, which also means growing up, the gate and the meadow, and the corner looked
+  like a bubble left behind. Place screen things in screen space (project the head, clamp the size
+  in pixels, put the sprite back at the head's depth): it follows any camera, and there is no
+  special case left.
+- **A resize can come without an event, and an element can be hidden when you measure it.** iOS
+  reports a rotation late, the ledge is `display: none` at night and comes back with another height.
+  A cheap watch (every 0.3 s: is the view what the park was laid out for?) beats adding one more
+  event listener, and a hidden probe as wide as the tile unit (`.uprobe`) gives a height to work
+  from when the ledge is not drawn.
+- **One rule for the camera's way back.** Four owners (close-up, growing up, reward, binoculars) set
+  and cleared the camera; each way back was right on its own, and the gaps were between them (a
+  close-up ending on an old zoom, a growing-up show that ended in another mode). `_cameraOwner()`
+  undoes any close-up nobody owns, and every end resets the zoom.
+- **Logic on a DOM animation's callback must re-check the world.** The present's landing ran when
+  the CSS flight ended, 1.7 s of wall time after the meter, whatever the child did meanwhile: it
+  landed in front of a close-up's camera. `_presentArrived` asks "are we in the park?" and
+  otherwise leaves it in the save, where `_checkMeter` picks it up on the way back.
+- **Full screen and orientation lock are a gift, not a rule.** Only Chrome on Android grants both
+  (from a tap); an iPhone grants neither. Build the upright layout first, then ask for sideways
+  where it is free: nothing may depend on the lock having worked.
+- **A new gate breaks old smoke steps that rode past it.** With "no close-up while a present waits"
+  (#66), four full-suite steps that opened a close-up failed only when the play before them had
+  happened to earn a present (timing: green in one run, red in the next). Putting a present aside
+  in a test must put aside its place in the save too (`game.save.pending`), or `_checkMeter` lands
+  it a second time as soon as the park is back, and that one stands in front of the next step's
+  target. The suite keeps it in `window.__gift` and gives it back where the presents are tested.
+- **Measure the HUD you frame for, after it is drawn.** The close-up was framed before the faces
+  row along the top existed, so on a phone held sideways a T. rex's face sat behind it. Framing
+  again right after the HUD is filled, against its real rectangle, and only correcting when the
+  face is covered, fixed the phone without touching the tablet's look.
