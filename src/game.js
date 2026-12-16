@@ -592,7 +592,7 @@ export class Game {
    */
   _grow(actor) {
     if (actor.removed) return;
-    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.mode !== 'play' || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
+    if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.presentFlying || this.mode !== 'play' || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
     const st = stageForXp(actor.data.xp);
     if (st <= actor.stage) { actor.growing = false; return; }
     actor.stop(); actor.setState('idle'); actor.idleFor = 9;
@@ -742,7 +742,16 @@ export class Game {
     const p = _v.copy(pos).setY(0.5).project(this.camera);
     this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight,
       () => this._updateMeter(),
-      () => { this.presentFlying = false; this._landPresent(pending, true, pos); });
+      () => this._presentArrived(pending, pos));
+  }
+
+  /**
+   * The present has flown into the park. It only lands in the park itself: a close-up (or anything
+   * else) in the meantime and it waits in the save, and lands from the sky on the way back (#66).
+   */
+  _presentArrived(pending, pos) {
+    this.presentFlying = false;
+    if (this.mode === 'play' && !this.rewards.active && !this.growShow) this._landPresent(pending, true, pos);
   }
 
   /** Put the waiting present into the park (fresh = it just flew in; otherwise it was saved from last time). */
@@ -1226,7 +1235,8 @@ export class Game {
 
   openVisit(a = null) {
     a = a && !a.asleep && !a.removed ? a : this.visitCandidate();
-    if (!a || this.growShow || this.rewards.active || this.mode === 'visit') return false;
+    // a present on its way or waiting in the park is the thing to do now: no close-up until it is opened (#66)
+    if (!a || this.growShow || this.rewards.active || this.mode === 'visit' || this.present || this.presentFlying) return false;
     this.setMode('visit');
     this._tip('visit');
     this.visit.open(a);
@@ -1262,7 +1272,7 @@ export class Game {
   /** Pick up the binoculars: the view narrows, a finger looks around (scenes/lookout.js). */
   openLook() {
     if (this.mode === 'visit') this.hud.closeTray(); // from a close-up: back to the park first (the button did nothing there)
-    if (!this.started || this.mode !== 'play' || this.rewards.active || this.growShow) return false;
+    if (!this.started || this.mode !== 'play' || this.rewards.active || this.growShow || this.presentFlying) return false;
     this.hud.closeTray();
     this.world.resetZoom();
     this.select(null);

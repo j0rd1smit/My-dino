@@ -295,6 +295,9 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
 }
 await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)'); // (the first baby grows fast: keep it a baby until the test asks it to grow)
 // a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
+// (a present the play so far has earned is put aside meanwhile: while one waits there is no close-up, #66; it is followed below)
+await until('!game.presentFlying', 10000);
+await state('(window.__present = game.present, game.present = null, 1)');
 check('a bump asks for a plaster', await state('(game.actors[0].hurt("bump"), game.actors[0].needsCare)') === 'plaster' && await state('game.visitCandidate() === game.actors[0] && game.hud.cats.visit.classList.contains("want")'));
 await state('(game.hud._cat("visit"), 1)');
 check('…the visit has plaster and medicine ready', await state('game.mode === "visit" && game.hud.tray.querySelectorAll(".item.care").length') === 2);
@@ -305,6 +308,7 @@ await state('game.visit.treat("plaster")');
 await until('!game.actors[0].data.ouch');
 check('…a plaster makes it better', await state('game.actors[0].data.plaster > 0 && game.actors[0].data.xp > window.__xp && !!game.actors[0].model.careObj && game.hud.tray.querySelectorAll(".item.care").length === 0'));
 await state('game.hud.closeTray()');
+await state('(game.present = game.present ?? window.__present ?? null, window.__present = null, 1)');
 
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }, 100), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
 // new toys: trampoline and fetching stick (they come out of gift boxes)
@@ -445,6 +449,7 @@ check('the close-up button shows a face after a night', await state('!game.hud.c
 await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => a.growing)', 60000); // (no close-up during a grow-up show)
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
+await until('!game.presentFlying', 20000); await state('(window.__present = game.present, game.present = null, 1)'); // (a present waiting is put aside: no close-up while one waits, #66)
 await state('(game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
 await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)')); throw e; });
@@ -596,6 +601,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
   await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
   check('…and wishes for a wash (the sponge in its bubble)', await state(`game.wishes.of(game.actors[${muddy}])?.kind === 'wash' && game.wishes.of(game.actors[${muddy}]).icon === game.icon('sponge')`));
+  await until('!game.presentFlying', 20000); await state('(game.present = null, 1)'); // (no close-up while a present waits, #66: not what this checks)
   await state(`(game.select(game.actors[${muddy}], true), game.hud._cat('visit'), 1)`);
   await until(`game.mode === 'visit' && game.visit.actor === game.actors[${muddy}] && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`);
   const [sx, sy] = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="sponge"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);

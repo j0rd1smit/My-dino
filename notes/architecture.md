@@ -109,6 +109,13 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead.
 - At most one present stands in the park (`game.present`, `save.pending`); a nest that is
   due waits until the gift box has been opened, and the other way round.
+- **A present only lands in the park, and while one flies or waits there is no close-up (#66).**
+  `hud.flyPresent`'s landing calls `Game._presentArrived(pending, pos)`: in `play` (no reward, no
+  growing) it lands; anywhere else it stays in `save.pending` and `_checkMeter()` drops it from the sky
+  on the way back. `openVisit()` refuses while `present || presentFlying` (so a tap on a sore or
+  muddy one is an ordinary tap then), `openLook()` and `_grow()` wait while one flies, and the door
+  gets class `away` (scaled to nothing, still in its grid cell so the ledge does not move;
+  `Hud.update` notices the change) until the present has been opened.
 - One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
   far meadow" below.
 

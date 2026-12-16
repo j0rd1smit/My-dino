@@ -39,6 +39,9 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 - A **wish fulfilled** is a star and growth for that dinosaur. Free play (tapping, stroking,
   the ball) also earns a star now and then: at most one every 30 s for the whole park.
 - Food poured on the ground is still eaten, but earns no star.
+- A present (gift box or nest) only ever lands in the park: one that comes during a close-up waits
+  and drops in when he is back. While one is on its way or waits unopened, the close-up door steps
+  aside: the present is the thing to do (#66).
 - A full star meter turns into a **gift box** (24 things in a fixed order: binoculars (his own, and a pair the dinosaurs can wear), hats, toys,
   decorations, places). 3, 5, 7, 9 … 20 stars.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.

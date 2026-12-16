@@ -91,6 +91,9 @@ svg { width: 100%; height: 100%; display: block; }
 .door > canvas { width: 100%; height: 100%; border-radius: 50%; }
 .door > svg { width: 78%; height: 78%; }
 #hud[data-mode="visit"] .door { --c: #bfe6ff; }
+/* a present to open: the door steps aside (it keeps its place, nothing else moves) and pops back afterwards (#66) */
+.door { transition: transform .25s, opacity .25s, visibility 0s; }
+.bar > .door.away { transform: scale(0); opacity: 0; animation: none; visibility: hidden; pointer-events: none !important; transition: transform .25s, opacity .25s, visibility 0s .25s; }
 .moon { --btn: var(--u); --c: #33407e; border-color: #fff7e6; box-shadow: 0 6px 0 #1d2550, 0 10px 18px #0005; }
 .moon > svg { width: 64%; height: 64%; }
 /* "wanted": one accent for everything that beckons (sun yellow) */

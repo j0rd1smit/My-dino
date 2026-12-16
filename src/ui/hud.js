@@ -259,6 +259,8 @@ export class Hud {
     }
     a ??= G.actors.find((x) => !x.removed);
     b.hidden = !G.actors.length || !G.opened('visit');
+    // a present on its way or waiting in the park: the door steps aside until it is opened (#66; it keeps its place on the bar)
+    b.classList.toggle('away', G.mode !== 'visit' && !!(G.present || G.presentFlying));
     if (!a) return;
     const wv = G.wishes?.of(a), need = G.visit?.actor ? null : a.needsCare ?? (wv?.kind === 'wash' ? 'sponge' : wv?.kind === 'teeth' ? 'toothbrush' : wv?.kind === 'trick' ? wv.item : wv?.kind === 'outfit' ? 'outfit' : null); // an ouch, a wash, a toothbrush, a trick or a hat: the door shows what helps, and beckons
     b.classList.toggle('want', !!need);
@@ -649,6 +651,8 @@ export class Hud {
     if (this._canOn() === this.can.classList.contains('hidden')) this.refreshWater();
     if (!this.can.hidden) this._placeCan();
     if ((this._doorT = (this._doorT ?? 0) + dt) > 1) { this._doorT = 0; if (this.game.mode === 'play') this.refreshVisit(); } // (a need can come without an event)
+    const away = this.game.mode !== 'visit' && !!(this.game.present || this.game.presentFlying);
+    if (away !== this.door.classList.contains('away')) this.refreshVisit(); // (a present flies in, or has been opened: #66)
     if (this.faces.firstChild) { // the faces sit below whatever the top row holds (a long name banner on an upright phone)
       const r = this.banner.classList.contains('hidden') ? this.meter.getBoundingClientRect() : this.banner.getBoundingClientRect();
       const top = Math.round(Math.max(r.bottom, this.meter.getBoundingClientRect().bottom) + 8);

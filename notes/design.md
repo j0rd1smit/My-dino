@@ -86,6 +86,10 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.
   Why: the old single bar of categories with trays that replaced it had grown to eight
   buttons and three kinds of "back" (review in December 2026, sketches approved).
+- **A present is the thing to do (#66).** A gift box or nest never lands in a close-up (it waits
+  and drops in when he is back in the park), and while one flies in or waits unopened the
+  close-up door steps aside. Before, a box could land right between the camera and the dinosaur
+  of a close-up, where it could not be opened.
 - **Bubbles stay with their dinosaur (#67).** A thought bubble or a badge is always beside its
   dinosaur's head on the screen, whatever the camera does; never smaller than a picture a child
   can make out on a phone, never more than about a fifth of the screen in a close-up.
