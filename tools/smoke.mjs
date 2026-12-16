@@ -840,6 +840,48 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 
+// the camera in the close-up (#19): a tap takes a photo of the dinosaur there; it flies into the album, where it fills
+// that dinosaur's card; one at a time; it survives a reload; grown-ups find it in their panel
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const three = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'cowboy'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [['trex', 60, 'cowboy'], ['triceratops', 30, null], ['stegosaurus', 10, null]].map(([x, xp, hat], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i, outfit: { hat, eyes: null, neck: null } })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(three))}), localStorage.removeItem('my-dino-photos'), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, 1)');
+  check('the camera is not in the park', await state('getComputedStyle(game.hud.camBtn).display === "none"'));
+  await state('(game.openVisit(game.actors.find((a) => a.data.sp === "trex")), 1)');
+  await until('game.mode === "visit" && getComputedStyle(game.hud.camBtn).display !== "none" && !game.hud.camBtn.getAnimations().some((a) => a.playState === "running" && a.animationName === "arrive")', 10000);
+  check('…in the close-up the camera is there (beckoning: never pressed yet), and the album book too', await state('game.hud.camBtn.classList.contains("fresh") && getComputedStyle(game.hud.albumBtn).display !== "none"'));
+  const press = async (sel) => page.mouse.click(...await state(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`)); // (a beckoning button never stands still for page.click)
+  await state('(() => { window.__prints = 0; const o = game.hud.photoTaken.bind(game.hud); game.hud.photoTaken = (s) => { window.__prints++; window.__shot = s; return o(s); }; })()');
+  await press('.round.camera');
+  await until('window.__prints === 1', 10000);
+  const shot = 'JSON.stringify((() => { const s = JSON.parse(localStorage.getItem("my-dino-photos") || "null"); const p = s?.p?.["1"]; return { kept: Object.keys(s?.p ?? {}), sp: p?.sp, kb: p ? Math.round(p.src.length / 1024) : 0, jpeg: !!p?.src.startsWith("data:image/jpeg;base64,"), print: !!document.querySelector(".print"), soft: game.hud.flashEl.classList.contains("soft") }; })())';
+  const got = JSON.parse(await state(shot));
+  check('…a tap takes a photo of that dinosaur: a soft flash, the print flies to the album, and the photo is kept (a JPEG of a few dozen KB)', got.kept.join() === '1' && got.sp === 'trex' && got.jpeg && got.kb > 3 && got.kb < 150 && got.print && got.soft, JSON.stringify(got));
+  await press('.round.camera');
+  await page.waitForTimeout(300);
+  check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
+  await press('.round.album');
+  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  check('…the album opens over the close-up, and the photo fills the T. rex card', await state('game.mode === "visit" && game.hud.albumOpen && document.querySelectorAll(".overlay .card.photo").length === 1 && document.querySelector(".overlay .card.photo").dataset.sp === "trex" && document.querySelector(".overlay .card.photo img").src === window.__shot'));
+  await state('(game.hud.closeOverlay(), game.closeVisit(), game.persist(), 1)');
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.hud.openAlbum(), 1)');
+  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  check('…the photo survives a reload', await state('document.querySelector(".overlay .card.photo")?.dataset.sp === "trex"'));
+  await state('(game.hud.openParents(), 1)');
+  check('…grown-ups find it in their panel (a tap saves or shares it)', await state('document.querySelectorAll(".photos .shot img").length === 1'));
+  await state('(game.hud.closeOverlay(), 1)');
+  check('…a photo of a dinosaur that is not in this park (a park from elsewhere) is never shown', await state('import("./src/engine/photos.js").then((m) => m.photoOf({ id: 1, sp: "triceratops" }) === null && m.photoOf({ id: 1, sp: "trex" })?.startsWith("data:image/jpeg"))'));
+  await state('(localStorage.removeItem("my-dino-photos"), 1)');
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
 // the start screen (no autostart): the page for parents opens, closes, and does not start the game
 await page.goto(base + '/' + query.replace('autostart=1&', ''), { waitUntil: 'load' });
 await until('window.game && !document.getElementById("about").hidden');

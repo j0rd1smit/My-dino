@@ -274,6 +274,7 @@ export class AudioSys {
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
+      case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft
       case 'rain': // a soft hiss and a pitter-patter (played over and over while it rains: world/weather.js)
         this._noise(t, 0.5, 2600, 0.4, 0.035 * g, 'bandpass');
         for (let i = 0; i < 5; i++) { const f = rand(1500, 3200); this._tone(t + rand(0, 0.4), f, f * 0.6, 0.025, rand(0.015, 0.035) * g); }

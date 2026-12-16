@@ -20,6 +20,7 @@ import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
 import { storeSave, OPEN_KEYS } from './engine/save.js';
+import { storePhoto, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
@@ -1256,6 +1257,55 @@ export class Game {
     this.ringT = 3;
     this._endCloseUp();
     if (this.mode === 'visit') { this.setMode('play'); this._checkMeter(); }
+  }
+
+  /**
+   * The camera in the close-up (#19): "Cheese!", it looks into the lens, click, a soft flash, and
+   * the photo flies into the album, where it is on this dinosaur's card from now on (one each: a
+   * new one replaces it). One at a time, and never more than one flash in 1.6 s. No star: a
+   * button that pays would be pressed for ever.
+   */
+  takePhoto() {
+    const a = this.visit.actor, now = performance.now();
+    if (this.mode !== 'visit' || !a || a.removed || now - (this.photoAt ?? -1e9) < 1600) return false;
+    this.photoAt = now;
+    this._tip('photo');
+    this.hud.refreshCamera();
+    if ((this.save.tips.photo ?? 0) <= 6) this.speech.say(t('cheese'));
+    a.lookTarget = this.camera.position; a.lookTime = 1e9; // (into the lens: that is what the close-up does anyway, unless a ball or a brush holds its eyes)
+    this.after(0.45, () => {
+      if (this.mode !== 'visit' || this.visit.actor !== a) return; // (the close-up ended or moved on: no photo of somebody else)
+      const src = this._snap(a);
+      this.audio.sfx('shutter');
+      this.hud.photoTaken(src);
+      if (!src) return;
+      storePhoto(a.data, src);
+      a.play('giggle', true);
+    });
+    return true;
+  }
+
+  /** What is on the screen right now, as a square JPEG around this dinosaur (no thought bubbles: they are not in the picture). */
+  _snap(a) {
+    try {
+      const hide = this.fx.bubbles.filter((b) => b.s.visible);
+      for (const b of hide) b.s.visible = false;
+      this.renderer.render(this.scene, this.camera); // (read straight after drawing: the canvas keeps no copy of its own)
+      for (const b of hide) b.s.visible = true;
+      const src = this.renderer.domElement, W = src.width, H = src.height;
+      if (!W || !H) return null;
+      // a square round the dinosaur, from a bit above its head to a bit below its feet (the close-up leaves lawn under it for the ledge)
+      const px = (v) => { v.project(this.camera); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; };
+      const h = a.model.dims.height * a.model.scale;
+      const [, top] = px(a.pos.clone().setY(h * 1.08)), [, foot] = px(a.pos.clone()), [cx] = px(a.centre());
+      const S = Math.round(clamp(Math.abs(foot - top) * 1.4, Math.min(W, H) * 0.5, Math.min(W, H)));
+      const x = clamp(cx - S / 2, 0, W - S), y = clamp((top + foot) / 2 - S / 2, 0, H - S);
+      const n = Math.min(PHOTO_SIZE, S);
+      const c = document.createElement('canvas'); c.width = c.height = n;
+      c.getContext('2d').drawImage(src, x, y, S, S, 0, 0, n, n);
+      const url = c.toDataURL('image/jpeg', 0.8);
+      return url.startsWith('data:image/jpeg') ? url : null;
+    } catch (e) { console.warn('photo failed', e); return null; }
   }
 
   // ------------------------------------------------------------ binoculars

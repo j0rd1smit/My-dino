@@ -24,6 +24,9 @@ const STR = {
     copied: 'Copied!',
     save_file: 'Save to file',
     load_file: 'Load from file',
+    photos: 'Photos',
+    photos_hint: 'Taken with the camera in the close-up (one per dinosaur; a new one replaces the old one). Tap a photo to save or share it.',
+    transfer_photos: 'The link and the code carry the dinosaurs but not the photos; a saved file carries both.',
     loaded: 'Loaded!',
     bad_file: 'That file could not be read.',
     import_q: 'Open the park from this link? The park on this device will be replaced.',
@@ -86,6 +89,7 @@ const STR = {
     // the far meadow (#5): who goes out, who comes home, who is found out there
     to_meadow: 'Bye bye, {name}! Off to the meadow.',
     come_home: '{name}, come home!',
+    cheese: 'Cheese!',
     who_stays: 'Who stays with you?', // (#59: the park is full, a tap keeps one)
     back_home: '{name} is home!',
     in_meadow: 'There is {name}, in the meadow!',
@@ -126,6 +130,9 @@ const STR = {
     copied: 'Gekopieerd!',
     save_file: 'Opslaan als bestand',
     load_file: 'Bestand laden',
+    photos: "Foto's",
+    photos_hint: "Gemaakt met het fototoestel in de close-up (één per dinosaurus; een nieuwe vervangt de oude). Tik op een foto om hem te bewaren of te delen.",
+    transfer_photos: "De link en de code nemen de dinosaurussen mee, maar niet de foto's; een opgeslagen bestand neemt allebei mee.",
     loaded: 'Geladen!',
     bad_file: 'Dat bestand kon niet worden gelezen.',
     import_q: 'Het park uit deze link openen? Het park op dit apparaat wordt vervangen.',
@@ -188,6 +195,7 @@ const STR = {
     // de wei (#5): wie gaat er naar buiten, wie komt er thuis, wie zie je daar
     to_meadow: 'Dag dag, {name}! Naar de wei.',
     come_home: '{name}, kom maar naar huis!',
+    cheese: 'Zeg eens kaas!',
     who_stays: 'Wie blijft er bij jou?',
     back_home: '{name} is weer thuis!',
     in_meadow: 'Daar is {name}, in de wei!',

@@ -11,6 +11,7 @@ import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
+import { photoOf, loadPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
@@ -23,6 +24,20 @@ function onPress(node, fn) {
   const go = (e) => { const now = performance.now(); if (now - last < 250) return; last = now; pop(node); fn(e); };
   node.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); go(e); });
   node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+}
+
+/** A grown-up saves or shares a photo: the share sheet where there is one (phones, tablets), else a download. */
+async function sharePhoto(src, name, title) {
+  const bin = atob(src.slice(src.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: 'image/jpeg' });
+  try {
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; } // (the grown-up closed the share sheet)
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 function copyCanvas(src, cls = '') {
@@ -71,8 +86,11 @@ export class Hud {
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
     this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
     this._bindGear();
+    // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
+    this.camBtn = el('button', 'round small camera', svgIcon('camera'));
+    onPress(this.camBtn, () => game.takePhoto());
     const right = el('div', 'right');
-    right.append(this.lookBtn, this.albumBtn, this.gearBtn);
+    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- bottom
@@ -122,6 +140,7 @@ export class Hud {
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
     this.lookBtn.setAttribute('aria-label', t('a_look'));
+    this.camBtn.setAttribute('aria-label', t('a_photo'));
     this.lookExit.setAttribute('aria-label', t('a_look'));
     this.gearBtn.setAttribute('aria-label', t('parents'));
     this.meter.setAttribute('aria-label', t('a_stars'));
@@ -197,6 +216,44 @@ export class Hud {
     this._ledge();
     this.refreshVisit();
     this.refreshWater();
+    this.refreshCamera();
+  }
+
+  /** The camera comes with the album (before that a photo would have nowhere to go), and beckons until it has been pressed once. */
+  refreshCamera() {
+    const G = this.game;
+    this.camBtn.hidden = !G.opened('album');
+    this.camBtn.classList.toggle('fresh', !(G.save.tips.photo > 0));
+  }
+
+  /**
+   * A photo has just been taken (src: its data URL, null if it failed): a soft flash, and the
+   * picture pops up like a print and flies into the album book.
+   */
+  photoTaken(src) {
+    const f = this.flashEl;
+    f.classList.remove('go', 'soft'); void f.offsetWidth; f.classList.add('go', 'soft');
+    if (!src) return;
+    const p = el('div', 'print');
+    const img = new Image(); img.src = src; img.alt = '';
+    p.append(img);
+    this.layer.append(p);
+    const done = () => { if (!p.isConnected) return; p.remove(); pop(this.albumBtn); this.game.audio.sfx('pop', { gain: 0.6 }); };
+    setTimeout(done, 3000); // (safety net: a hidden tab never finishes its animations)
+    if (!p.animate) return;
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    const r = this.albumBtn.getBoundingClientRect();
+    const dx = r.width ? r.left + r.width / 2 - W / 2 : W * 0.4, dy = r.width ? r.top + r.height / 2 - H * 0.46 : -H * 0.4;
+    const at = (x, y, s, deg) => `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${s}) rotate(${deg}deg)`;
+    const a = p.animate([
+      { transform: at(0, 0, 0.55, 0), opacity: 0 },
+      { transform: at(0, 0, 1.06, -5), opacity: 1, offset: 0.1 },
+      { transform: at(0, 0, 1, -4), opacity: 1, offset: 0.16 },
+      { transform: at(0, 0, 1, -4), opacity: 1, offset: 0.62 },
+      { transform: at(dx * 0.5, dy * 0.5 - H * 0.06, 0.55, 6), opacity: 1, offset: 0.8 },
+      { transform: at(dx, dy, 0.12, 12), opacity: 0.9 },
+    ], { duration: 2200, easing: 'ease-in-out' });
+    a.onfinish = done; a.oncancel = done;
   }
 
   /** The park's ledge is not there at all until its first tile arrives (three empty sockets would only puzzle). */
@@ -663,7 +720,7 @@ export class Hud {
   // ---------------------------------------------------------------- album
   openAlbum() {
     const G = this.game;
-    this.closeTray();
+    if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
     this.albumIdle = 0;
     this.albumCalled = false; // (one dinosaur called home per album: a hand on all the cards is not a parade)
@@ -699,7 +756,9 @@ export class Hud {
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
-      jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
+      const photo = d && photoOf(d); // (#19: the photo he took in the close-up fills the card; one each)
+      if (photo) { card.classList.add('photo'); const img = new Image(); img.src = photo; img.alt = ''; img.draggable = false; pic.append(img); }
+      else jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
       if (d) {
         const row = el('span', 'likes');
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
@@ -954,8 +1013,23 @@ export class Hud {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }
 
+    // the photos he took (#19): a tap saves or shares one (the share sheet on a phone or tablet, a download elsewhere)
+    const shots = G.save.dinos.map((d) => [d, photoOf(d)]).filter(([, src]) => src);
+    if (shots.length) {
+      body.append(el('h3', '', t('photos')), el('p', 'note', t('photos_hint')));
+      const row = el('div', 'photos');
+      for (const [d, src] of shots) {
+        const b = el('button', 'shot');
+        const img = new Image(); img.src = src; img.alt = dinoText(d.sp).name;
+        b.append(img, el('span', '', dinoText(d.sp).name));
+        b.addEventListener('click', () => sharePhoto(src, `my-dino-${d.sp}.jpg`, dinoText(d.sp).name));
+        row.append(b);
+      }
+      body.append(row);
+    }
+
     // transfer
-    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint')));
+    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint') + (shots.length ? ' ' + t('transfer_photos') : '')));
     const qrBox = el('div', 'qr');
     const actions = el('div', 'actions');
     body.append(qrBox, actions);
@@ -978,7 +1052,7 @@ export class Hud {
       try { await navigator.clipboard.writeText(link); copyB.textContent = t('copied'); } catch { window.prompt(t('copy_link'), link); }
     });
     const saveB = btn(t('save_file'), () => {
-      const blob = new Blob([JSON.stringify(G.save)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...G.save, photos: loadPhotos() })], { type: 'application/json' }); // (the file carries the photos, #19; the link cannot)
       const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'my-dino.json';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -991,10 +1065,12 @@ export class Hud {
       try {
         const txt = (await f.text()).trim();
         const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
-        const data = m ? await decodeSave(m[1]) : sanitize(migrate(JSON.parse(txt)));
+        const raw = m ? null : JSON.parse(txt);
+        const data = m ? await decodeSave(m[1]) : sanitize(migrate(raw));
         if (!data.dinos.length) throw new Error('empty');
         G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out
         storeSave(data);
+        setPhotos(raw?.photos); // (its own photos, or none: the ones here belonged to the park it replaces)
         loadB.textContent = t('loaded');
         setTimeout(() => location.reload(), 500);
       } catch { loadB.textContent = t('bad_file'); }
@@ -1006,7 +1082,7 @@ export class Hud {
     const resetRow = el('div', 'actions');
     const resetB = btn(t('reset'), () => {
       resetRow.innerHTML = '';
-      resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
+      resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); clearPhotos(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
     }, 'danger');
     resetRow.append(resetB);
     // which build is this? (version.json is written by the deploy workflow)

@@ -2,6 +2,7 @@
 // The first tap matters: browsers only allow sound after a touch.
 import { Game } from './game.js';
 import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
+import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
 
@@ -62,7 +63,7 @@ async function boot() {
   const incoming = await saveFromUrl();
   if (incoming) {
     history.replaceState(null, '', location.pathname + location.search);
-    if (incoming.dinos.length && (!save || !save.dinos.length || await askImport())) { save = incoming; storeSave(save); }
+    if (incoming.dinos.length && (!save || !save.dinos.length || await askImport())) { save = incoming; storeSave(save); clearPhotos(); } // (a link carries no photos: the ones here belonged to the park it replaced, #19)
   }
   save ??= freshSave();
 

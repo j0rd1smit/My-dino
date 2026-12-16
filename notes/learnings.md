@@ -473,3 +473,19 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   park started at game time −9 s with every dinosaur thousands of metres away in state
   `called`; it pulled itself back within two seconds, so nothing failed until a test took a
   photo in those seconds and got a black picture. Clamp both ends of any time step.
+
+## A photo of the game (#19, December 2026)
+
+- **Read the WebGL canvas in the same breath as drawing it.** The renderer has no
+  `preserveDrawingBuffer`, so `drawImage(renderer.domElement)` is only valid straight after a
+  `render()` in the same task. The camera renders once more itself and copies at once (and hides
+  the thought bubbles for that one render: they are pinned to the screen's corner, not part of
+  the moment).
+- **A black photo was not the camera's fault.** It came from the first seconds of a visit, when a
+  negative frame time had thrown everybody far away (see "A negative frame time"). When a picture
+  is wrong, print where the camera and the subject are before blaming the capture.
+- **Size what you keep.** A 512 px JPEG at 0.8 is 20–50 KB as a data URL; one per dinosaur keeps
+  the whole album under half a megabyte. A QR code holds about 3 KB, so photos cannot travel in
+  the link: they go in the save file, and the grown-ups' panel says so.
+- **Padding in % is a share of the parent's width**, not of the element: the print's white border
+  was huge on a wide phone. Size borders from the element's own width variable.

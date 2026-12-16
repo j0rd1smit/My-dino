@@ -28,6 +28,7 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
 | Dress-up: 16 pieces (hat, glasses, neck) | yes | most come out of gift boxes; a new piece is put on a dinosaur at once. A tap on a piece puts it on; a tap on one it already wears shows it off (it never takes it off: only the "nothing" button does). The dinosaurs' binoculars come with his own binoculars, not as a second gift |
 | 4 places, 16 decorations to put anywhere | yes | most come out of gift boxes; eight are the dinosaurs' favourite things (next row) |
 | A favourite thing for every species, earned when it grows up | yes | a dinosaur that becomes adult gets a **big blue present**: the thing its species loves, to put in the park like any decoration (it stands inside the park, where they can walk). The dinosaur then goes there by itself about once a minute and does its own little act, whatever its size; tidied away, it sometimes wishes for it (the picture of the thing: put it back = a star). **Spinosaurus – pond**: wades in, a fish jumps, it catches and eats it · **Brachiosaurus – tall tree**: eats the leaves at its own height (the baby the lowest, the grown-up the top) · **Triceratops – fern patch**: rummages and munches · **Stegosaurus – sunny rock**: lies on it and basks · **Ankylosaurus – mud puddle**: wallows from side to side, shakes itself and comes out muddy (the sponge in the close-up washes it) · **T. rex – roar rock**: jumps on, roars, an echo answers · **Velociraptor – tall grass**: hides, peeks, pounces out (at a friend if one is near) · **Parasaurolophus – hollow log**: toots into one end, the notes come out of the other |
+| A camera in the close-up: a photo for the album | yes | an orange camera at the top right of the close-up (where the binoculars are in the park; it comes with the album and beckons until pressed once). A tap: "Cheese!", the dinosaur looks into the lens, a click, a soft flash, and the photo pops up like a print and flies into the album book. Its album card shows the photo from then on (one per dinosaur: a new one replaces it). The album opens over the close-up too. No star for it (#19) |
 | Album with spoken names and facts | yes | In the park a dinosaur's name is said the first time it is touched in a visit, not at every touch; a tap on the name banner says it again with a fact. English / Dutch, follows the device. The pictures show the head and the front half, so every species is about as big in its card |
 | Rain showers, mud and washing | yes | now and then (every five to eight minutes of play, not before his fourth wish) a grey cloud drifts over, it rains for a quarter of a minute, and a rainbow comes out. The rain leaves a **puddle** on the lawn for about three minutes; one by one the dinosaurs go and roll in it (once each) and come out **muddy**: dark brown splotches on the flanks, legs, back and cheeks. A muddy dinosaur is happy, never sad. After a while it may **wish for a wash** (a sponge in its bubble; a tap on it goes straight to the close-up). In the close-up the clean & heal pocket opens by itself with the **sponge** (after the plaster and syrup if it also has an ouch): a tap puts it in the hand, then every touch or rub scrubs a patch off with foam; the last one is a sparkle, a shake, "All clean!" and a star. Not washed, the mud dries and drops off by itself after about three minutes, and everybody wakes up clean. The Ankylosaurus's own mud puddle makes it muddy too. Nothing of it is saved (#9) |
 | Thirsty flowers, the watering can | yes | now and then (every four to seven minutes, not before his fourth wish) a flower bed, or the row of flowers that grows from scooped poop, **hangs its heads**: stems bent, heads down, colours faded. A blue **watering can** pops up in the park right beside the drooping flowers (#52); one tap and it flies over and pours, the flowers stand up and bloom, butterflies, a star. Counts as one of the things asked at a time. Nobody waters them for a minute and a half: a shower comes and does it (no star). Not saved (#10) |
@@ -68,8 +69,9 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, moving
-the save to another device (link, QR code or file), starting over, version.
+Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, **the
+photos he took** (a tap saves or shares one: the share sheet on a phone or tablet, a download elsewhere), moving
+the save to another device (link, QR code or file; only the file carries the photos), starting over, version.
 
 The language can also be switched **on the start screen**: two small flags (British, Dutch) in
 the top right corner, the current one ringed in white. A tap switches the words at once and
@@ -80,7 +82,9 @@ language otherwise follows the device the first time.
 
 Kept in the browser (localStorage) with a backup copy. The format has a version number and
 a migration for every old version; `npm run check` opens old saves to prove it. A new
-feature must add a migration, never break an old park.
+feature must add a migration, never break an old park. The photos (#19) are kept next to the save,
+in their own slot (one small picture per dinosaur, about 20–50 KB each); a park from a link comes
+without them, a saved file brings them along, "start over" removes them.
 
 ## Checked, and not checked
 

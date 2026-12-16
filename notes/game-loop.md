@@ -346,7 +346,7 @@ The close-up is where he is alone with one dinosaur, and the others sit at the s
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
 meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
 down over it, a circle drawn anywhere), **washing** a muddy dinosaur with a sponge (#9).
-Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
+And a **camera** (#19): a photo of the dinosaur in the close-up goes on its album card (design.md). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 
 ## What v2 scraps

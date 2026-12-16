@@ -86,6 +86,14 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.
   Why: the old single bar of categories with trays that replaced it had grown to eight
   buttons and three kinds of "back" (review in December 2026, sketches approved).
+- **A photo is of somebody, and goes where he looks at them (#19, December 2026).** The owner:
+  "fix this as you see fit, but fix it." The camera lives in the close-up (he dresses a
+  dinosaur up there) where the binoculars are in the park; a tap is "Cheese!", a look into the
+  lens, a click, a soft flash (at most one in 1.6 s: no flashing), and the print flies into the
+  album book, where it fills that dinosaur's card. One photo per dinosaur, a new one replaces it:
+  storage stays bounded and nothing piles up. Grown-ups save or share photos from their panel.
+  Turned down: a camera in the park with its own photo page (a new screen, unbounded storage),
+  and automatic photos at big moments (not his). No star for a photo. Sketches: the #19 report.
 - **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
   exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
   binoculars have night sights. Corrected after the menu review, December 2026.)

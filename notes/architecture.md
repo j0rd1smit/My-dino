@@ -43,6 +43,7 @@ src/
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
     save.js           localStorage save + transfer link / file encoding
+    photos.js         the camera's photos (#19): one JPEG per dinosaur in its own localStorage slot
     i18n.js           EN/NL strings, species names and facts
     speech.js         speechSynthesis wrapper (names and facts read aloud)
     mic.js            microphone loudness → "call" event
@@ -137,6 +138,14 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
   carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
+- **Photos (#19)** are not in the save: `engine/photos.js` keeps `{ v: 1, p: { <dino id>: { sp,
+  t, src } } }` under `my-dino-photos` (a 512 px square JPEG at quality 0.8, smaller if the canvas
+  is; 20–50 KB as a data URL). Why apart: the save is written every few seconds and travels in a
+  link / QR code that holds about 3 KB. `photoOf(d)` only answers when id **and** species match (a
+  park that came from elsewhere never shows a stranger's photo). "Save to file" writes `{ ...save,
+  photos }`, "Load from file" calls `setPhotos(raw.photos)` (none: they are cleared), a park from a
+  link and "start over" call `clearPhotos()`. Storage full: the photo is kept for this visit only.
+  `cleanPhotos()` is checked by `tools/save-compat.mjs`.
 - Needs are saved, and `_catchUp()` lowers them a little for the time the game was closed
   (never below 0.25) so the dinosaurs are pleased to see you but never suffer.
 
@@ -560,6 +569,19 @@ review found that stroking it in circles of 0.11 H already spun it, so stroking 
 petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = the trick) starts with
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
+
+**The camera (#19).** `Hud.camBtn` (`.round.small.camera`, in `.top .right` before the
+binoculars) shows only in `visit` mode (CSS) and once the album has arrived (`refreshCamera`,
+`fresh` until `tips.photo`); the album book shows in the close-up too and `openAlbum()` opens over
+it without leaving. `Game.takePhoto()`: one per 1.6 s of wall time, "Cheese!" (`cheese`) the first
+times, the dinosaur looks into the lens, and 0.45 s of game time later `_snap(a)` hides the thought
+bubbles, renders once more and copies the canvas at once (the WebGL canvas keeps no copy:
+`preserveDrawingBuffer` is off, so it must be read straight after drawing): a square from just above
+its head to below its feet (at least half the screen's short side), as a JPEG. Then the `shutter`
+sfx, `hud.photoTaken(src)` (a soft flash: `.flash.soft`, and a `.print` that flies into the album
+book) and `storePhoto`. In `_fillAlbum` a card with `photoOf(d)` gets class `photo` and an `<img>`
+instead of the portrait. The grown-ups' panel lists them (`.photos .shot`), a click is
+`sharePhoto()`: `navigator.share({ files })` where `canShare`, else a download.
 
 **Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
 to the upper corner of the screen on the side away from its head, about a third of the screen
