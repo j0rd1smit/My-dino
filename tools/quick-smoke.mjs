@@ -74,6 +74,7 @@ await check('an old park opens with its dinosaurs and its gift box', await state
 const cats = await state('Object.keys(game.hud.cats)');
 for (const k of cats) { await state(`(game.hud._cat(${JSON.stringify(k)}), 1)`); await page.waitForTimeout(150); await state('(game.hud.closeTray?.(), game.hud.closeOverlay?.(), game.closeVisit?.(), game.lookout?.active && game.lookout.close?.(), 1)'); await until('game.mode === "play"', 10000); }
 await check(`every button opens and closes (${cats.join(' ')})`, true);
+await state('(game.night && game.setNight(false), 1)'); await until('!game.night', 10000); // (the sleep button made it night, and the album sleeps at night)
 await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(300);
 await check('the album opens', await state('!!document.querySelector(".overlay .card")'));
 await state('(game.hud.closeOverlay(), game.hud.openParents(), 1)');
