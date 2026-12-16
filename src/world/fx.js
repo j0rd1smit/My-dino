@@ -251,14 +251,26 @@ export class Fx {
       r.m.scale.setScalar(r.size * (0.3 + u));
       r.m.material.opacity = 1 - u;
     }
+    // Badges and thought bubbles are placed on the screen, beside their dinosaur's head, and only then
+    // put into the world: whatever the camera does (a zoom, a close-up, a turned screen) they stay with
+    // their dinosaur, at a size that can be seen on a phone and does not fill a close-up (#67).
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    const W = window.innerWidth || 1, H = window.innerHeight || 1, short = Math.min(W, H);
+    const topY = Math.max(BUBBLE_TOP_PX * H, this.topPx?.() ?? 0); // (the close-up's faces and name at the top would cover a bubble)
     for (let i = this.badges.length - 1; i >= 0; i--) {
       const b = this.badges[i];
       b.age += dt;
       if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.s.material.dispose(); this.badges.splice(i, 1); continue; }
       const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 5);
-      const top = b.actor.bubbleAnchor(_v);
-      b.s.position.set(top.x + Math.sin(b.age * 23) * 0.015, top.y + 0.42 + Math.sin(b.age * 3) * 0.04, top.z);
-      b.s.scale.setScalar(0.72 * k * (1 + 0.06 * Math.sin(b.age * 9)));
+      const at = this._onScreen(b.actor, W, H);
+      if (!at) { b.s.visible = false; continue; }
+      b.s.visible = true;
+      const S = THREE.MathUtils.clamp(0.72 * at.perM, 40, 0.13 * short);
+      const x = THREE.MathUtils.clamp(at.x + Math.sin(b.age * 23) * 0.02 * S, S / 2, W - S / 2);
+      const y = Math.max(topY + S / 2, at.y - 0.62 * S + Math.sin(b.age * 3) * 0.05 * S);
+      this._put(b.s, x, y, at, W, H);
+      b.s.scale.setScalar((S / at.perM) * k * (1 + 0.06 * Math.sin(b.age * 9)));
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
@@ -266,36 +278,46 @@ export class Fx {
       if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.tex.dispose(); b.s.material.dispose(); this.bubbles.splice(i, 1); continue; }
       const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 6);
       const pop = k * (1 + 0.12 * Math.sin(b.age * 5));
-      const top = b.actor.bubbleAnchor(_v);
-      if (b.actor.frozen) { // in a close-up the head fills the screen: the bubble sits in the upper corner on the other side
-        const cam = this.camera, hx = _w.copy(top).project(cam).x, side = hx > 0 ? -1 : 1;
-        const d = cam.position.distanceTo(top) * 0.6;
-        _w.set(side * 0.66, 0.42 + Math.sin(b.age * 2) * 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
-        b.s.position.copy(cam.position).addScaledVector(_w, d);
-        b.s.scale.setScalar(2 * d * Math.tan((cam.fov * Math.PI) / 360) * 0.3 * pop); // about a third of the screen's height
-        continue;
-      }
-      const size = 1.05;
-      b.s.position.set(top.x + 0.35, top.y + 0.6 + Math.sin(b.age * 2) * 0.05, top.z);
-      b.s.scale.setScalar(size * pop);
-      // No room above a very tall head (the overview does not step back for a Brachiosaurus's
-      // bubble, world.js `_layout`): the bubble slides down and sits beside the head instead,
-      // on the side where the screen has room.
-      const hi = _w.copy(b.s.position).setY(b.s.position.y + 0.5).project(this.camera).y;
-      if (hi > BUBBLE_TOP) {
-        const side = 1 - 2 * THREE.MathUtils.smoothstep(_w.x, 0.45, 0.7);
-        const perM = hi - _w.copy(b.s.position).setY(b.s.position.y - 0.5).project(this.camera).y; // screen height of 1 m there
-        if (perM > 1e-3) {
-          const drop = Math.min(1.5, (hi - BUBBLE_TOP) / perM), e = this.camera.matrixWorld.elements;
-          const dx = (side * (0.35 + 0.55 * drop) - 0.35) * Math.min(1, drop * 2); // along the screen's right
-          b.s.position.y -= drop;
-          b.s.position.x += e[0] * dx; b.s.position.z += e[2] * dx;
-        }
-      }
+      const at = this._onScreen(b.actor, W, H);
+      if (!at) { b.s.visible = false; continue; }
+      b.s.visible = true;
+      // 1.05 m in the park; never smaller than a picture a child can make out on a phone, never more than a fifth of the screen
+      const S = THREE.MathUtils.clamp(1.05 * at.perM, 56, 0.22 * short);
+      // up and to the right of the head; to the left when the head is near the right edge (the tail then points the other way)
+      b.side = b.side === -1 ? (at.x < W * 0.55 ? 1 : -1) : (at.x > W * 0.7 ? -1 : 1);
+      const top = topY + S / 2;
+      let y = at.y - 0.57 * S + Math.sin(b.age * 2) * 0.05 * S;
+      // no room above the head (a very tall dinosaur, or the head near the top in a close-up): the
+      // bubble slides down and sits beside the head instead of on it
+      const drop = Math.max(0, top - y);
+      y += drop;
+      let x = at.x + b.side * (0.33 * S + Math.min(drop, 0.75 * S));
+      x = THREE.MathUtils.clamp(x, S / 2 + 4, W - S / 2 - 4);
+      y = Math.min(y, H - S / 2);
+      this._put(b.s, x, y, at, W, H);
+      b.s.scale.setScalar((S / at.perM) * pop);
+      const flip = b.side < 0 ? -1 : 1;
+      if (b.tex.repeat.x !== flip) { b.tex.repeat.x = flip; b.tex.offset.x = flip < 0 ? 1 : 0; }
     }
+  }
+
+  /** Where an actor's head is on the screen (px) and how many pixels a metre is there; null when behind the camera. */
+  _onScreen(actor, W, H) {
+    const cam = this.camera, p = actor.bubbleAnchor(_v);
+    const fwd = _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    const dist = _w.copy(p).sub(cam.position).dot(fwd);
+    if (dist < cam.near * 2) return null;
+    _w.copy(p).project(cam);
+    if (Math.abs(_w.x) > 1.08 || _w.y < -1.1 || _w.y > 1.5) return null; // (its dinosaur is out of the picture: so is its bubble)
+    return { x: (_w.x + 1) / 2 * W, y: (1 - _w.y) / 2 * H, z: _w.z, perM: H / (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) };
+  }
+
+  /** Put a sprite where a screen point is, at the depth of the head it belongs to. */
+  _put(sprite, x, y, at, W, H) {
+    sprite.position.set((x / W) * 2 - 1, 1 - (y / H) * 2, at.z).unproject(this.camera);
   }
 }
 
-const _v = new V3(), _w = new V3();
-/** Highest a thought bubble's top edge may be on the screen (1 = top edge). */
-const BUBBLE_TOP = 0.9;
+const _v = new V3(), _w = new V3(), _f = new V3();
+/** Highest a thought bubble's top edge may be on the screen, from the top, as a share of its height. */
+const BUBBLE_TOP_PX = 0.05;

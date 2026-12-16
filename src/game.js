@@ -148,6 +148,8 @@ export class Game {
     if (!THEMES[save.theme]) save.theme = 'valley';
     this.world.setTheme(save.theme);
     this.hud = new Hud(hudRoot, this);
+    // in the close-up the faces (and a name) sit at the top: a bubble keeps below them (#67)
+    this.fx.topPx = () => (this.mode === 'visit' && this.hud.faces.firstChild ? Math.max(this.hud.faces.getBoundingClientRect().bottom, this.hud.banner.classList.contains('hidden') ? 0 : this.hud.banner.getBoundingClientRect().bottom) + 6 : 0);
     this.resize();
     this.night = !!save.night;
     this.world.setNight(this.night, true);

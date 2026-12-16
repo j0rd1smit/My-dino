@@ -561,10 +561,17 @@ petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
 
-**Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
-to the upper corner of the screen on the side away from its head, about a third of the screen
-high (`Fx.update`): with the camera that close, sliding it a metre beside the head still put
-it right over the dinosaur.
+**Bubbles and badges follow their dinosaur on the screen (#67).** `Fx.update` places every thought
+bubble and badge in screen pixels first (`_onScreen`: where the head is and how many pixels a metre is
+there) and only then puts the sprite into the world at the head's depth (`_put`). A bubble is 1.05 m
+at the head's distance, but at least 56 px and at most 22 % of the screen's short side (a badge:
+0.72 m, 40 px … 13 %); up and to the right of the head, to the left (mirrored, so the tail still
+points at the head) when the head is near the right edge; when there is no room above the head (a
+Brachiosaurus, a close-up) it slides down beside the head. Out of the picture with its dinosaur.
+So whatever the camera does (a zoom, the close-up's move, a turned screen) the bubble stays with
+its head. (Before, a frozen dinosaur's bubble was pinned in the opposite upper corner at a third of
+the screen: "frozen" also meant growing up, walking through the gate, the meadow; and the owner
+read the corner as a bubble left behind.)
 
 ## Toys (`src/world/items.js`)
 

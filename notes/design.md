@@ -86,6 +86,9 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   (the owner agreed to drop it): a finger still leads them, a shout still calls them.
   Why: the old single bar of categories with trays that replaced it had grown to eight
   buttons and three kinds of "back" (review in December 2026, sketches approved).
+- **Bubbles stay with their dinosaur (#67).** A thought bubble or a badge is always beside its
+  dinosaur's head on the screen, whatever the camera does; never smaller than a picture a child
+  can make out on a phone, never more than about a fifth of the screen in a close-up.
 - **Night hides the bar except the sun**: night is for cuddling sleepers, and there is
   exactly one way forward in the bar. (The star meter, binoculars, album and gear stay: the
   binoculars have night sights. Corrected after the menu review, December 2026.)
