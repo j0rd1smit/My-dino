@@ -211,16 +211,6 @@ export class Icons {
         for (const [x, d] of [[0.1, 1], [0.88, -1]]) { g.beginPath(); g.arc(s * (x + d * 0.06), s * 0.46, s * 0.1, d > 0 ? Math.PI * 0.75 : -Math.PI * 0.25, d > 0 ? Math.PI * 1.25 : Math.PI * 0.25); g.stroke(); }
         g.drawImage(fxTexture('heart').image, s * 0.64, s * 0.02, s * 0.3, s * 0.3);
       }
-      if (name === 'bowl') { // "I am hungry" without the answer: an empty bowl (he knows what this one eats)
-        g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 8;
-        g.fillStyle = '#4f9be0';
-        g.beginPath(); g.moveTo(s * 0.1, s * 0.5); g.bezierCurveTo(s * 0.12, s * 0.9, s * 0.88, s * 0.9, s * 0.9, s * 0.5); g.closePath(); g.stroke(); g.fill();
-        g.fillStyle = '#2f6fb5'; g.beginPath(); g.ellipse(s * 0.5, s * 0.5, s * 0.4, s * 0.12, 0, 0, 7); g.stroke(); g.fill();
-        g.fillStyle = '#e9f4ff'; g.beginPath(); g.ellipse(s * 0.5, s * 0.52, s * 0.3, s * 0.07, 0, 0, 7); g.fill();
-        // nothing in it: three little "empty" lines above
-        g.strokeStyle = '#8fa6c6'; g.lineWidth = s * 0.035;
-        for (const [x, y, l] of [[0.36, 0.3, 0.1], [0.5, 0.26, 0.13], [0.64, 0.3, 0.1]]) { g.beginPath(); g.moveTo(s * x, s * y); g.lineTo(s * x, s * (y - l)); g.stroke(); }
-      }
       if (name === 'moon') { // "I am sleepy"
         g.fillStyle = '#ffd95e'; g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineJoin = 'round';
         g.beginPath(); g.arc(s * 0.5, s * 0.52, s * 0.36, 0.5, Math.PI * 2 - 1.3); g.arc(s * 0.68, s * 0.4, s * 0.3, Math.PI * 2 - 1.86, 1.02, true); g.closePath(); g.stroke(); g.fill();

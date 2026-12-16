@@ -122,17 +122,18 @@ check('food it does not eat is refused', await state('game.actors[0].data.xp ===
   await state('(game._clearHeld(), 1)');
 }
 
-// a species he has fed right a few times asks with an empty bowl; a wrong try shows the food after all
-await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.items.clear(), game.save.know = { [game.actors[0].data.sp]: 3 }, 1)');
+// a hungry wish always shows its food, also for a species he has fed many times (the empty bowl was too hard, #81);
+// the wrong food is refused with the right food's picture, the right one is a star
+await state('(game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game.items.clear(), game._checkMeter = () => {}, 1)');
 await wish('food');
-check('a species he knows asks with an empty bowl', await state('game.wishes.list[0].hidden === true && game.wishes.list[0].icon === game.icon("bowl")'));
+check('a hungry wish shows the food it wants (no empty bowl, #81)', await state('game.wishes.list[0].icon === game.icon(game.wishes.list[0].item) && !("hidden" in game.wishes.list[0]) && !game.wishes.reveal'));
 await state(`(game.hold(${JSON.stringify(bad)}), game.give(${JSON.stringify(bad)}, game.actors[0]))`);
-await until('game.wishes.list[0]?.hidden === false && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"');
-check('…a wrong try shows the food again', await state('game.wishes.list[0].icon === game.icon(game.wishes.list[0].item)'));
+await until('game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"');
+check('…the wrong food: it says no, and still wishes for the same food', await state('game.wishes.list[0]?.kind === "food" && game.wishes.list[0].icon === game.icon(game.wishes.list[0].item)'));
 await state('(game.items.clear(), game.hold(game.wishes.list[0].item), game.give(game.wishes.list[0].item, game.actors[0]))');
 await until('!game.wishes.of(game.actors[0])');
-check('…and the right food counts as knowing it', await state('game.save.know[game.actors[0].data.sp] === 4 && game.save.stars === window.__st + 1'));
-await state('(game.save.stars = window.__st, game.actors[0].data.xp = window.__xp, game.save.know = {}, game._updateMeter(), 1)');
+check('…and the right food is a star', await state('game.save.stars === window.__st + 1 && !("know" in game.save)'));
+await state('(delete game._checkMeter, game.save.stars = window.__st, game.actors[0].data.xp = window.__xp, game._updateMeter(), 1)');
 
 // food poured on the ground still fills the tummy, but the star is for giving it to the right one
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem(game.actors[0].spec.likes[0]))');

@@ -75,6 +75,15 @@ for (const file of files) {
   check(same(sanitize({ v: SAVE_VERSION, dinos: [] }).found, []), 'a save without a found list does not get an empty one');
 }
 
+// the empty-bowl counter (save.know, link field "k") is gone (#81): an old save or an old transfer link that has it still opens
+{
+  const s = sanitize(migrate({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 20 }], know: { trex: 5, junk: 'x' } }));
+  check(s.dinos.length === 1 && s.dinos[0].sp === 'trex', 'a save with the old empty-bowl counter does not open');
+  const slim = { v: SAVE_VERSION, n: 2, s: 1, d: [[1, 'trex', 3, 20, 1, 0, 0, 0, 0]], k: { trex: 4 } };
+  const moved = await decodeSave('j' + Buffer.from(JSON.stringify(slim)).toString('base64url'));
+  check(moved.dinos.length === 1 && moved.dinos[0].sp === 'trex' && moved.stars === 1, 'an old transfer link with the empty-bowl counter does not open');
+}
+
 // who is in the park and who is out in the far meadow (#5) is kept and travels with the save: a family of eight keeps all eight
 {
   const sp = ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus'];

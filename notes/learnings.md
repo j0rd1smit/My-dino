@@ -781,3 +781,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   (an ankylosaurus at 2.5 m) every spot was "over" it (hit spheres are inflated by 0.12 m), so the
   ball sat on the body and the "body wins" rule turned every swipe from it into a stroke. Now a
   touch on the ball's own drawn disc is the ball (it is drawn in front); the body wins only around it.
+
+## The empty bowl goes (#81, December 2026)
+
+- **If the grown-up who knows the game cannot read a picture, the child cannot either.** The
+  empty bowl's three "empty" lines read as steam (hot soup), and nothing in any pocket looked like
+  a bowl. A wish whose picture is not the thing to give is a riddle, not a wish. Every wish shows
+  what it wants; knowledge is learned from the pictures, never tested.
+- **Removing a save field: stop writing it, keep reading old ones harmlessly.** `save.know` and the
+  link field `k` are simply ignored now; `tools/save-compat.mjs` opens an old save and an old
+  transfer link that still carry them.

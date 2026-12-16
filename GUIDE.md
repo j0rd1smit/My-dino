@@ -53,7 +53,7 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 ### Good to know
 
 - A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.
-- After a few right meals a species asks with an empty bowl: now your child has to know what it eats. A wrong try shows the food again.
+- A hungry dinosaur always shows the food it wants; the wrong food gets a friendly “no thank you”.
 - New buttons arrive one at a time, and none of them can be missed.
 - A good way to stop: the moon button puts everybody to bed.
 - Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named.
@@ -106,7 +106,7 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 ### Goed om te weten
 
 - Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.
-- Na een paar goede hapjes vraagt een soort met een lege kom: nu moet je kind weten wat hij eet. Bij een verkeerde gok verschijnt het eten weer.
+- Een dino met honger laat altijd zien welk eten hij wil; ander eten krijgt een vriendelijk “nee dank je”.
 - Nieuwe knoppen komen één voor één, en je kunt er geen missen.
 - Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
 - Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd.

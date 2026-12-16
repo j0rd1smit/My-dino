@@ -98,10 +98,13 @@ job: the shovel flies it to the flower row, a flower pops up (the row is his rec
 at most, saved) and a star. The others sniff it and shake their heads. Nobody is ever dirty
 or sad about it; after 2½ minutes a dung beetle rolls it away. A switch for grown-ups.
 
-**The empty bowl** (built). Once he has fed a species right three times by hand
-(`save.know`), its hungry bubble shows an empty bowl instead of the food. Now he has to
-*know* that a T. rex eats meat. A wrong try shows the food again, and a hungry dinosaur
-still hops when he takes the right food in his hand: two quiet clues, no dead end.
+**The empty bowl** (built, then removed, #81). Once he had fed a species right three times
+by hand, its hungry bubble showed an empty bowl instead of the food: now he had to *know* that
+a T. rex eats meat. The owner, playing an old save, could not read the bowl himself (its three
+"empty" lines read as steam: hot soup, which the game does not have). Decision: a hungry
+dinosaur always shows its food, like every other wish; knowing what it eats is learned from
+the pictures, not tested. The old `save.know` counter is no longer kept (old saves and links
+with it still open).
 
 ## Rewards: three currencies, three meanings
 

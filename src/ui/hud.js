@@ -453,7 +453,7 @@ export class Hud {
     const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
-    const pw = (kind) => G.wishes.list.find((x) => x.kind === kind && !x.hidden)?.item ?? null;
+    const pw = (kind) => G.wishes.list.find((x) => x.kind === kind)?.item ?? null;
     if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want }); }
     if (cat === 'place') {
       // the place: one tile that goes to the next place on each tap (nothing to choose)
@@ -462,10 +462,10 @@ export class Hud {
       const want = pw('place');
       for (const id of order(G.decorOwned, want)) add(id, I.decor(id), { drag: true, want: id === want }); // tap: one more on the rim · drag: put it right there
     }
-    if (cat === 'eat') for (const f of order(FOOD_IDS, w?.kind === 'food' && !w.hidden ? w.item : null)) add(f, I.item(f), { want: w?.kind === 'food' && !w.hidden && w.item === f });
+    if (cat === 'eat') for (const f of order(FOOD_IDS, w?.kind === 'food' ? w.item : null)) add(f, I.item(f), { want: w?.kind === 'food' && w.item === f });
     if (cat === 'play') {
       const plays = G.visit.plays().filter((id) => id !== 'brush');
-      const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' && !w.hidden ? 'catch' : null;
+      const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' ? 'catch' : null;
       // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
       for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch' });
     }

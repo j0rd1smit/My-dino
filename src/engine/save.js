@@ -84,7 +84,6 @@ export function freshSave() {
     unlocked: [],
     open: {}, // which buttons have arrived (OPEN_KEYS); a new game starts with none
     intro: 0, playT: 0, dayT: 0, wishes: 0, flowers: 0,
-    know: {}, // per species: right meals given by hand for a wish (from 3 on its hungry bubble is an empty bowl)
     decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], // decorations in the park: what and where (u, v = fractions of the paddock)
     found: [], // what he has found with the binoculars so far (ids from world/sights.js), in the order he found them
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
@@ -121,7 +120,7 @@ export function sanitize(raw) {
   s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
   s.wishes = Math.max(0, Number(raw.wishes) || 0);
   s.flowers = Math.max(0, Math.min(14, Math.floor(Number(raw.flowers) || 0))); // the flower row: one for every pile he cleaned up
-  if (raw.know && typeof raw.know === 'object') for (const sp of Object.keys(SPECIES)) { const n = Math.floor(Number(raw.know[sp]) || 0); if (n > 0) s.know[sp] = Math.min(99, n); }
+  // (raw.know, right meals per species for the empty-bowl wish, is no longer kept: the bowl is gone, owner #81)
   const pd = raw.pending;
   if (pd && ['egg', 'gift', 'party'].includes(pd.kind)) s.pending = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
   // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
@@ -199,7 +198,7 @@ async function pipe(bytes, stream) {
 export async function encodeSave(save) {
   const slim = {
     v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, f: save.found, dc: save.decor.map((d) => [d.id, d.u, d.v]),
-    x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], k: save.know ?? {}, p: save.pending ?? null,
+    x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], p: save.pending ?? null,
     d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0, Math.round(d.since ?? 0)]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(slim));
@@ -217,7 +216,7 @@ export async function decodeSave(code) {
   const slim = JSON.parse(new TextDecoder().decode(bytes));
   return sanitize(migrate({
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,
-    ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), know: slim.k, pending: slim.p ?? null,
+    ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), pending: slim.p ?? null,
     decor: (slim.dc ?? []).map((d) => (Array.isArray(d) ? { id: d[0], u: d[1], v: d[2] } : d)), // links made before v3 carry plain ids
     dinos: (slim.d ?? []).map((a) => ({ id: a[0], sp: a[1], seed: a[2], xp: a[3], in: !!a[4], since: a[8], outfit: { hat: a[5] || null, eyes: a[6] || null, neck: a[7] || null } })),
   }));

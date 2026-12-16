@@ -42,11 +42,6 @@ const INTRO = [['food', 'food'], ['toys', 'play'], ['visit', 'cuddle']];
 const INTRO_TIME = 40;
 /** Seconds of play after which a button is there whatever happened (never stuck on a step). */
 const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420, place: 600 };
-/**
- * Right meals by hand after which a species' hungry bubble shows an empty bowl instead of its
- * food: from "copy the picture" to "I know what a T. rex eats". A wrong try shows the food again.
- */
-export const KNOW_AFTER = 3;
 /** Toys a dinosaur can wish for (if they are in the toy box). */
 const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline'];
 
@@ -193,14 +188,12 @@ export class Wishes {
     if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
     if (kind === 'trick') item ??= pick(['paw', 'sit', 'spin', 'speak']);
-    // a species he has fed right a few times asks with an empty bowl: he knows what it eats (a wrong try shows the food again)
-    const hidden = kind === 'food' && (G.save.know?.[actor.data.sp] ?? 0) >= KNOW_AFTER;
     if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
-    const icon = kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : hidden ? G.icon('bowl') : G.icon(item);
+    const icon = kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : G.icon(item); // (a hungry one always shows its food: the empty bowl was too hard, owner #81)
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
-    const w = { kind, item, actor, icon, hidden, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
+    const w = { kind, item, actor, icon, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
     if (['teeth', 'trick', 'wash', 'outfit'].includes(kind)) G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
     if (actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(true); // in the close-up: the pocket of what it wants opens, its picture beckons
@@ -249,14 +242,6 @@ export class Wishes {
     return w?.actor ?? null;
   }
 
-  /** A wrong try at an empty-bowl wish: the bubble shows the food after all (no dead end). */
-  reveal(actor) {
-    const w = this.of(actor);
-    if (!w?.hidden) return;
-    w.hidden = false; w.icon = this.game.icon(w.item);
-    this.game.fx.clearBubble(actor); w.bubble = null;
-  }
-
   /** It got what it wanted without the child working it out (food it found on the ground): no reward, no fuss. */
   quiet(actor) {
     const w = this.of(actor);
@@ -303,7 +288,6 @@ export class Wishes {
     this.done++;
     if (kind === 'cuddle') G._tip('cuddle');
     G.save.wishes = (G.save.wishes ?? 0) + 1;
-    if (kind === 'food') { const k = (G.save.know ??= {}); k[a.data.sp] = Math.min(99, (k[a.data.sp] ?? 0) + 1); } // (by hand, for a wish: that is knowing)
     G.fx.stars(a.centre(), 7);
     if (kind === 'sleepy') G.fx.hearts(a.bubbleAnchor(), 3); // (good morning!)
     G.audio.sfx('heart');
