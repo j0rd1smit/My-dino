@@ -5,7 +5,7 @@
 // its spoon of syrup here, and a muddy one its wash with the sponge. Nothing can go wrong and it
 // ends by itself.
 import * as THREE from '../three.js';
-import { makeItemMesh, FOODS } from '../world/items.js';
+import { makeItemMesh, FOODS, BALL_R } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
 import { t } from '../engine/i18n.js';
 
@@ -55,8 +55,8 @@ export class Visit {
     else actor.play('wave', true); // hello!
   }
 
-  /** Point the camera (also after the screen turned). */
-  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, 0.86, 0.2); }
+  /** Point the camera (also after the screen turned). Catch is a wider shot: the ball is the park's ball (#63). */
+  frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball ? 1.15 : 0.86, 0.2); }
 
   _release(a) {
     a.frozen = false; a.poseHook = null; a.lookTime = 1;
@@ -257,10 +257,11 @@ export class Visit {
       const mesh = makeItemMesh('ball');
       mesh.castShadow = false;
       G.scene.add(mesh);
-      b = this.ball = { mesh, phase: 'hand', t: 0, n: 0, idle: 0, size: Math.min(0.3, Math.max(0.1, a.model.dims.headLen * a.model.scale * 0.32)) }; // a radius
-      this._hand(mesh.position); mesh.scale.setScalar(0.01);
+      b = this.ball = { mesh, phase: 'hand', t: 0, n: 0, idle: 0, size: BALL_R }; // the park's ball, the park's size (#63)
+      this.frame(); // (a step back, so the ball has room)
+      this._ballHand(mesh.position); mesh.scale.setScalar(0.01);
     }
-    b.phase = 'toss'; b.t = 0; b.idle = 0; b.from = b.mesh.position.clone();
+    b.phase = 'toss'; b.t = 0; b.idle = 0; b.from = b.mesh.position.clone(); b.at = null;
     this.rubT = 0;
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
     a.lookTarget = b.mesh.position; a.lookTime = 1e9;
@@ -389,16 +390,30 @@ export class Visit {
     if (puff) this.game.fx.puff(b.mesh.position, 4, 0xffffff, 0.5);
     this.game.scene.remove(b.mesh);
     this.ball = null;
-    if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; }
+    if (this.actor) { this.actor.lookTarget = this.game.camera.position; this.actor.lookTime = 1e9; if (this.game.mode === 'visit' && !this.actor.removed) this.frame(); }
   }
 
-  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout. */
-  _hand(out) {
+  /** Where the child's hand is: low in the middle of the picture, between the camera and the snout (k: how far along). */
+  _hand(out, k = 0.6) {
     const cam = this.game.camera;
     const d = cam.position.distanceTo(this._snout(_v3));
-    const H = window.innerHeight || 1, y = Math.min(-0.2, -1 + (2 * ((this.game.hud.bottomInset ?? 0) + H * 0.14)) / H); // just above the tray
+    const H = window.innerHeight || 1, hud = this.game.hud;
+    // just above the tray, or above its open pocket: what is in the hand must be seen (and the ball flicked: #68)
+    const pr = hud.open ? hud.pocket?.getBoundingClientRect() : null, top = pr?.height ? Math.min(pr.top, H - (hud.bottomInset ?? 0)) : H - (hud.bottomInset ?? 0);
+    const y = Math.min(-0.2, 1 - (2 * (top - H * 0.13)) / H);
     out.set(0.42, y, 0.5).unproject(cam).sub(cam.position).normalize(); // the way to that spot of the screen
-    return out.multiplyScalar(d * 0.6).add(cam.position);
+    return out.multiplyScalar(d * k).add(cam.position);
+  }
+
+  /**
+   * Where the catch ball waits in the hand. It is the park's ball at the park's size (#63), so
+   * instead of shrinking it near the camera (it grew and shrank as it flew) the hand holds it far
+   * enough away that it is at most about a fifth of the screen high (a baby's close-up is tight).
+   */
+  _ballHand(out) {
+    const cam = this.game.camera, d = cam.position.distanceTo(this._snout(_v3)) || 1;
+    const far = (2 * BALL_R) / (2 * Math.tan((cam.fov * Math.PI) / 360) * 0.2); // the distance where it is a fifth of the screen high
+    return this._hand(out, Math.min(0.85, Math.max(0.6, far / d)));
   }
 
   /** The snout bumped the ball: count it out loud, and every fifth is a little party. */
@@ -428,11 +443,11 @@ export class Visit {
     const m = b.mesh;
     if (b.phase === 'toss' || b.phase === 'back') {
       const T = b.phase === 'toss' ? 0.85 : 1.6;
-      const to = b.phase === 'toss' ? this._snout(_w) : this._hand(_w);
+      const to = b.phase === 'toss' ? this._snout(_w) : this._ballHand(_w);
       const k = Math.min(1, b.t / T), h = b.from.distanceTo(to) * (b.phase === 'toss' ? 0.25 : 0.6); // the way back: slow and high
       m.position.lerpVectors(b.from, to, k);
       m.position.y += 4 * h * k * (1 - k);
-      m.scale.setScalar(this._ballSize(m.position) * Math.min(1, 0.2 + b.t * 3));
+      m.scale.setScalar(b.size * (b.n || b.phase === 'back' ? 1 : Math.min(1, 0.2 + b.t * 3))); // (it pops out of the box the first time, then it is just the ball)
       m.rotation.x += dt * (b.phase === 'toss' ? 6 : -4); m.rotation.z += dt * 2;
       if (k >= 1) {
         b.from = m.position.clone(); b.t = 0;
@@ -440,26 +455,21 @@ export class Visit {
         else { b.phase = 'hand'; a.lookTarget = m.position; a.lookTime = 1e9; }
       }
     } else { // in the hand: it bobs, waiting for the next tap; left alone, it goes back in the box
-      this._hand(m.position);
-      m.position.y += Math.sin(b.t * 3) * 0.03;
+      b.at ??= m.position.clone();
+      b.at.lerp(this._ballHand(_w), Math.min(1, dt * 10)); // (a pocket that opens or folds moves the hand: it glides along)
+      m.position.copy(b.at); m.position.y += Math.sin(b.t * 3) * 0.03;
       m.rotation.y += dt;
-      m.scale.setScalar(this._ballSize(m.position));
+      m.scale.setScalar(b.size);
       b.idle += dt;
       if (b.idle > 12) this._dropBall(true);
     }
   }
 
-  /** Near the camera the ball is drawn a little smaller, so it never fills the screen. */
-  _ballSize(p) {
-    const cam = this.game.camera.position, d = cam.distanceTo(this._snout(_v3)) || 1;
-    return this.ball.size * Math.min(1, 0.35 + 0.65 * cam.distanceTo(p) / d);
-  }
-
-  /** Just above the end of the snout: where a nose bumps a ball. */
+  /** Just above the end of the snout: where a nose bumps a ball (the ball's middle, so it sits on the nose, not in it). */
   _snout(out) {
     const a = this.actor;
     a.mouthPos(out);
-    out.y += a.model.dims.headLen * a.model.scale * 0.35;
+    out.y += a.model.dims.headLen * a.model.scale * 0.15 + BALL_R;
     return out;
   }
 

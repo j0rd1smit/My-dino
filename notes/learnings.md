@@ -450,3 +450,18 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
+
+## The ball's sizes (#63, December 2026)
+
+- **A size that is fitted per scene is a size change the player sees.** The ball was 0.36 m on
+  the ground, `head × 0.42` (down to 0.13 m) in a mouth, and a third of the head (shrunk further
+  near the camera) in the close-up. Each choice looked right in its own screenshot; the owner,
+  watching one ball go from a kick to a mouth, saw it jump. One constant (`BALL_R`) and the scene
+  adapts instead: the camera steps back for catch, a small head noses the ball instead of
+  carrying it.
+- **In the close-up perspective does the work a size cheat did.** A 0.44 m ball in front of a
+  baby's 2.5 m close-up is 30 % of the screen; moving the hand further along the way to the
+  snout and widening the shot for catch keeps it at about a fifth, without touching its size.
+- **Swiftshader runs game time slower than wall time** (`dt` is capped at 0.05 s and frames are
+  slow), so a screenshot "1 s after the toss" catches the ball much earlier in its flight. Wait
+  for a game state (`ball.phase === 'hand'`), not for milliseconds, before a screenshot.

@@ -193,6 +193,8 @@ await until('game.visit.ball?.n === 1 && game.visit.ball.phase === "hand"', 3000
 await page.mouse.click(820, 260);
 await until('game.visit.ball?.n === 2 && game.visit.ball.phase === "hand"', 30000);
 check('catch: the snout bumps the ball back and a touch anywhere throws it again', true);
+await state('import("./src/world/items.js").then((m) => (window.__R = m.BALL_R, 1))');
+check('…one ball, one size (#63): the catch ball is the park ball, not shrunk near the camera', await state('Math.abs(game.visit.ball.mesh.scale.x - window.__R) < 1e-6'), `(${await state('game.visit.ball.mesh.scale.x.toFixed(3) + " / " + window.__R')})`);
 await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); game.visit.ball.n = 4; window.__wd = game.wishes.done; return game.visit.toss(); })()');
 await until('game.visit.ball?.n === 5', 30000);
 check('…five in a row fulfils a wish for the ball', await state('game.wishes.done === window.__wd + 1 && !game.wishes.of(game.actors[0])'));
@@ -205,10 +207,11 @@ await until('game.visit.ball?.phase === "hand"', 30000);
 }
 await page.mouse.up();
 check('fetch: a big flick in the close-up throws far, the close-up ends and it runs after the ball', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'));
-await state('(window.__fst = [], window.__fsi = setInterval(() => { const s = game.actors[0].state; if (window.__fst.at(-1) !== s) window.__fst.push(s); }, 100), 1)');
+await state('(window.__fst = [], window.__fsz = new Set(), window.__fsi = setInterval(() => { const s = game.actors[0].state; if (window.__fst.at(-1) !== s) window.__fst.push(s); const b = game.items.balls[0]; if (b) window.__fsz.add(b.mesh.scale.x.toFixed(4)); }, 100), 1)');
 await until('game.items.balls[0] && !game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
 await state('(clearInterval(window.__fsi), 1)');
 await until('game.items.balls[0].pos.y < game.items.balls[0].radius + 0.05 && game.items.balls[0].vel.length() < 0.3', 8000); // (dropped: let it land and roll)
+check('…one size all the way: thrown, rolling, carried (or pushed with the nose) and dropped (#63)', await state('[...window.__fsz].every((x) => Math.abs(x - window.__R) < 1e-4) && window.__fst.includes("carry")'), `(${await state('JSON.stringify({ sizes: [...window.__fsz], states: window.__fst })')})`);
 check('…and brings it back to the front', await state('game.items.balls[0].pos.z > game.world.bounds.rz * 0.3'), `(z ${await state('game.items.balls[0].pos.z.toFixed(2) + " of " + game.world.bounds.rz.toFixed(2) + " " + JSON.stringify({ st: game.actors[0].state, prev: window.__fst, n: game.actors.length, mode: game.mode, ball: [game.items.balls[0].pos.x.toFixed(2), game.items.balls[0].pos.y.toFixed(2)], dino: [game.actors[0].pos.x.toFixed(2), game.actors[0].pos.z.toFixed(2)], frozen: game.actors[0].frozen, asleep: game.actors[0].asleep, night: game.night })')})`);
 { // in the park: a flick on the ball throws it the way the finger went, and a ball wish is done when it comes back
   await state('(() => { const a = game.actors[0]; a.stop(); a.setState("idle"); a.idleFor = 30; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); window.__wd = game.wishes.done; const b = game.items.balls[0]; if (b.pos.z > game.world.bounds.rz * 0.6) b.pos.z = game.world.bounds.rz * 0.4; return 1; })()');

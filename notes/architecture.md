@@ -523,8 +523,18 @@ keys) and comes back in a slow high arc (`back`, 1.6 s) to the hand, where it bo
 While it is in the hand **any touch anywhere** throws it again (checked first in the pointer
 code); left alone 12 s it goes back in the box. Every fifth bounce: hearts, a cheer, and a
 play wish for the ball is done (catch counts as bringing it), else the free-play star clock.
-The ball's radius is a third of the head and shrinks a little near the camera, so it never
-fills the screen. A tap that lands while it flies does nothing (it is coming).
+**One ball, one size (#63).** The catch ball is the park's ball at the park's size (`BALL_R` in
+items.js, 0.22 m): on the ground, kicked, thrown, carried, dropped and in the close-up it is
+the same (it used to be a third of the head in the close-up, shrunk near the camera, and shrunk
+to fit a small mouth when carried: the owner saw it change size). So that it never fills the
+screen, catch is a wider shot (`Visit.frame()`: tight 1.15 instead of 0.86 while the ball is out)
+and the hand holds it further away (`_ballHand`: where it is at most a fifth of the screen high,
+between 0.6 and 0.85 of the way to the snout); the hand is above an open pocket, so the ball in
+it can be seen and flicked. A mouth too small for it (`mouthsBall`: 0.7 × head length < `BALL_R`,
+most babies) does not carry it: it noses it home, the ball rolling on the ground in front of its
+snout (`Ball.nose`, head down in the `carry` pose); a bigger one holds it in front of its open
+jaw. Touches reach it 0.64 m from its middle (`BALL_PICK`), as before the ball got smaller. A tap
+that lands while it flies does nothing (it is coming).
 
 **Brushing teeth (#44).** Wish kind `teeth` (bubble: the toothbrush): `Wishes._next` picks it
 1 time in 5 when the chosen dinosaur ate a meal he gave it in the last 90 s (`actor.ateAt`, set

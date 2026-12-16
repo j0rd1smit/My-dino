@@ -15,6 +15,7 @@ import { t, dinoText } from '../engine/i18n.js';
 import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { applyMud } from './mud.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
+import { mouthsBall } from '../world/items.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -750,7 +751,10 @@ export class Actor {
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
         P.tailWag = 1;
-        if (this.state === 'carry') { P.lookPitch = -0.16; P.jaw = 0.3; P.tailLift = 0.7; }
+        if (this.state === 'carry') {
+          if (t?.type === 'ball' && !mouthsBall(this)) { P.headDown = 0.55; P.lookPitch = 0.12; P.tailLift = 0.8; } // a small head noses the ball home (#63)
+          else { P.lookPitch = -0.16; P.jaw = t?.type === 'ball' ? 0.55 : 0.3; P.tailLift = 0.7; }
+        }
         if (!t || t.gone || G.night || this.stateT > 16) { this.stop(); this.toy = null; this.setState('idle'); this.idleFor = 0.5; }
         break;
       }
