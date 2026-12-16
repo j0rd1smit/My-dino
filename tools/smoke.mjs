@@ -210,6 +210,7 @@ await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.
 await until('game.visit.ball?.n === 5', 30000);
 check('…five in a row fulfils a wish for the ball', await state('game.wishes.done === window.__wd + 1 && !game.wishes.of(game.actors[0])'));
 // fetch (#50): a big flick up the screen in the close-up throws far: the close-up ends and this dinosaur runs after it
+await state('(game.ballChoice = "bring", 1)'); // (straight back with it: what it may do instead is tested with two dinosaurs, below – #68)
 await until('game.visit.ball?.phase === "hand"', 30000);
 { // (from the ball in the hand: a swipe that starts on the dinosaur strokes it)
   const [hx, hy] = await state('(() => { const p = game.visit.ball.mesh.position.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
@@ -239,7 +240,7 @@ check('…and brings it back to the front', await state('game.items.balls[0].pos
   check('…a flick on the ball in the park throws it, and the one that wished for it runs after it', await state('game.items.balls[0].thrown && game.items.balls[0].claimedBy === game.actors[0]'), `(at ${Math.round(bx)},${Math.round(by)} ${what} → ${await state('JSON.stringify({ thrown: game.items.balls[0].thrown, by: game.items.balls[0].claimedBy?.data.sp ?? null, st: game.actors[0].state })')})`);
   await until('!game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
   check('…it flies away into the park, comes back, and the wish is done', await state('window.__far > game.world.bounds.rz * 0.6 && /* (how far depends on how fast the browser delivers the finger) */ game.wishes.done >= window.__wd + 1') /* (≥: at test speed a second ball wish can come and be done during the same fetch) */, `(${await state('window.__far.toFixed(1) + " m away in a park " + (2 * game.world.bounds.rz).toFixed(1) + " m deep; wishes done: " + (game.wishes.done - window.__wd) + "; ended: " + JSON.stringify(window.__we) + "; wishes now: " + JSON.stringify(game.wishes.list.map((w) => [w.kind, w.item, w.actor === game.actors[0]]))')}; just after the flick: ${afterFlick})`);
-  await state('(game.wishes._end = window.__we0, 1)');
+  await state('(game.wishes._end = window.__we0, game.ballChoice = null, 1)');
   await state('(game.items.clear(), 1)');
 }
 // brushing teeth (#44): a toothbrush wish beckons the close-up; rubbing with the brush foams, then a sparkling grin
@@ -576,6 +577,27 @@ check('…the Pteranodon in the sky is found and named', await state('document.q
 }
 check('…and they are put down again', await state('game.mode === "play" && !game.world.binoc'));
 await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
+
+// ball play (#68): the ball picture dragged out of the close-up's play row is a throw into the park; after the chase the
+// dinosaur may play on with it by itself (a kick, a nose push, a pounce, bouncing it on its nose) or with a friend
+await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
+await state('(() => { for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.items.clear(); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["kick", "nose", "pounce", "juggle"], end: "leave" }; game.openVisit(game.actors[0]); return 1; })()');
+await until('game.mode === "visit" && game.visit.actor === game.actors[0]');
+{
+  const [px, py] = await state('(game.hud.openPocket("play"), (() => { const r = game.hud.tray.querySelector(".item.play[data-id=catch]").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })())');
+  await page.mouse.move(px, py); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(px + i * 5, py - i * 40);
+  await page.mouse.up();
+}
+check('ball play: the ball picture dragged out of the close-up throws the ball into the park, and it runs after it', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'), `(${await state('JSON.stringify({ mode: game.mode, st: game.actors[0].state })')})`);
+await state('(() => { const a = game.actors[0]; window.__bpo = 0; window.__bpm = new Set(); window.__bpi = setInterval(() => { const B = game.items.balls[0]; if (!B) return; window.__bpo = Math.max(window.__bpo, (B.pos.x / game.world.bounds.rx) ** 2 + (B.pos.z / game.world.bounds.rz) ** 2); if (a.bp) window.__bpm.add(a.bp.move); }, 50); return 1; })()');
+await until('game.actors[0].state === "ballplay"', 30000);
+await until('game.actors[0].state !== "ballplay"', 120000);
+check('…it plays on by itself: a kick, a nose push, a pounce and the ball bounced on its nose, then it leaves the ball and trots off', await state('["kick", "nose", "pounce", "juggled", "end"].every((m) => window.__bpm.has(m)) && !game.items.balls[0].claimedBy && game.actors[0].state !== "carry" && window.__bpo < 1.05'), `(${await state('JSON.stringify({ moves: [...window.__bpm], out: +window.__bpo.toFixed(2), st: game.actors[0].state, claimed: !!game.items.balls[0].claimedBy })')})`);
+await state('(() => { clearInterval(window.__bpi); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["friend"], end: "bring", passes: 2 }; window.__mate = []; window.__mi = setInterval(() => { const s = game.actors[1].state; if (window.__mate.at(-1) !== s) window.__mate.push(s); }, 50); game.items.throwBall(0, -1, 5, 3, game.actors[0]); return 1; })()');
+await until('game.actors[0].state === "carry"', 120000).catch(() => {});
+check('…or a friend comes to play: they kick it to each other, then it brings the ball back', await state('window.__mate.includes("ballmate") && game.actors[1].state !== "ballmate" && game.actors[0].state === "carry"'), `(${await state('JSON.stringify({ mate: window.__mate, st: game.actors[0].state })')})`);
+await state('(clearInterval(window.__mi), game.ballChoice = null, game.items.clear(), 1)');
 
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');

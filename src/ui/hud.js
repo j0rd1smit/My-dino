@@ -401,7 +401,8 @@ export class Hud {
     if (cat === 'play') {
       const plays = G.visit.plays().filter((id) => id !== 'brush');
       const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' && !w.hidden ? 'catch' : null;
-      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play' });
+      // (the ball picture can be dragged out and let go like a throw: off into the park, #68)
+      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch' });
     }
     if (cat === 'care') {
       // clean & heal: the sponge for a muddy one, the toothbrush, and the doctor's things for an ouch
@@ -518,7 +519,7 @@ export class Hud {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId };
+      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId, hist: [] };
       pop(btn);
     });
     btn.addEventListener('pointermove', (e) => {
@@ -529,6 +530,7 @@ export class Hud {
         if (st.ghost) this.layer.append(st.ghost);
       }
       if (st.ghost) st.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -70%)`;
+      st.hist.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (st.hist.length > 12) st.hist.shift();
     });
     const end = (e, cancelled) => {
       if (!st || e.pointerId !== st.id) return;
@@ -536,6 +538,12 @@ export class Hud {
       s.ghost?.remove();
       if (cancelled) return;
       const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
+      if (s.ghost && id === 'catch' && this.open === 'play') { // the ball picture let go of above the close-up: thrown (#68)
+        const H = window.innerHeight || 1, now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
+        const v = Math.hypot(e.clientX - h.x, e.clientY - h.y) / Math.max(0.03, (now - h.t) / 1000) / H;
+        const sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
+        if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
+      }
       if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
       else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };

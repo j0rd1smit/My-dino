@@ -1580,8 +1580,8 @@ export class Game {
   /**
    * The finger that held the ball let go. The ball goes the way the finger went, further for a
    * faster flick; a tap (no flick at all) is a short throw away into the park. Every throw is
-   * fetched, so there is nothing to get right. In a close-up a tap or a small flick is catch; a big
-   * flick up the screen throws far: the close-up ends and that dinosaur runs after it.
+   * fetched, so there is nothing to get right. In a close-up a tap or a wobble is catch; a swipe,
+   * any way and any length, throws it into the park: the close-up ends and that dinosaur runs after it (#68).
    */
   _flick(P) {
     const H = window.innerHeight || 1, now = performance.now(), hist = P.hist ?? [];
@@ -1593,7 +1593,7 @@ export class Game {
     // (a long swipe counts as much as a fast one: a small child drags slowly, and that is a big throw too)
     const power = Math.max(v, len * 3.5);
     if (P.kind === 'vball') {
-      if (sy < -0.12 && (len > 0.25 || (len > 0.12 && v > 1.5)) && this.visit.actor) this._throwFromCloseUp(sx, sy, power);
+      if ((len > 0.1 || (len > 0.06 && v > 1.2)) && this.visit.actor) this._throwFromCloseUp(sx, sy, power); // (#68: it was only a long flick up, which a small child hardly ever made)
       else this.visit.toss();
       return;
     }
@@ -1623,9 +1623,21 @@ export class Game {
     return [dx / n, dz / n];
   }
 
-  /** A big flick in the close-up: the close-up ends and its dinosaur fetches the ball from the park. */
+  /**
+   * A swipe with the ball in the close-up (from the hand, or the ball picture dragged out of the
+   * play row): the close-up ends and its dinosaur runs after the ball in the park (#68). Whichever
+   * way the swipe went, the ball goes away from the child, into the park (a swipe down is still
+   * a throw, not nothing); it flies high, so it is still in the air when the camera has pulled back.
+   */
+  throwFromCloseUp(sx, sy, v) {
+    if (this.mode !== 'visit' || !this.visit.actor) return false;
+    this._throwFromCloseUp(sx, sy, v);
+    return true;
+  }
+
   _throwFromCloseUp(sx, sy, v) {
     const a = this.visit.actor;
+    sy = -Math.max(Math.abs(sy), 0.5 * Math.abs(sx), 0.02);
     this.visit._dropBall(false);
     this.hud.closeTray();
     if (this.mode !== 'play' || a.removed) return;
@@ -1636,7 +1648,7 @@ export class Game {
     b.pos.set(p.x, 1.2, p.z); b.vel.set(0, 0, 0);
     const [dx, dz] = this._screenToGround(sx, sy);
     const [speed, up] = this._throwSpeed(clamp(0.6 + 0.2 * v, 0.6, 1.05));
-    this.items.throwBall(dx, dz, speed, up, a);
+    this.items.throwBall(dx, dz, speed * 0.85, up * 1.35, a); // (higher and a little slower: it lands about as far, and can be seen flying)
     this.audio.sfx('whoosh');
   }
 

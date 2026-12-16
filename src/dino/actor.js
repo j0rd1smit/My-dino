@@ -16,6 +16,7 @@ import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { applyMud } from './mud.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 import { mouthsBall } from '../world/items.js';
+import { startBallPlay, ballPlayStep, ballMateStep, endBallPlay } from './ballplay.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -99,7 +100,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -638,6 +639,8 @@ export class Actor {
     const mood = (D.needs.food + D.needs.fun + D.needs.love) / 3;
     P.tailWag = mood > 0.75 ? 0.25 : 0;
 
+    if (this.bp && this.state !== 'ballplay') endBallPlay(this); // (petted, called, put to bed … in the middle of a game with the ball: #68)
+    if (this.mate && this.state !== 'ballmate') { this.mate = null; this.mateSpot = null; }
     if (!this.frozen) this._behave(dt);
     this.poseHook?.(P, dt); // a scene that holds this dinosaur (close-up visit) poses it here
     if (D.ouch && !this.asleep) { // feeling sorry for itself (emotes still play on top)
@@ -780,7 +783,7 @@ export class Actor {
         break;
       case 'play': {
         const b = this.toy;
-        if (!b || b.gone || G.night) { this.stop(); this.setState('idle'); this.idleFor = 0.5; this.playKicks = 0; break; }
+        if (!b || b.gone || G.night || (b.claimedBy && b.claimedBy !== this)) { this.stop(); this.setState('idle'); this.idleFor = 0.5; this.playKicks = 0; break; } // (somebody's game with it: #68)
         this.target = b.pos.clone(); this.target.y = 0;
         this.lookTarget = b.pos; this.lookTime = 0.5;
         P.tailWag = 1;
@@ -805,11 +808,13 @@ export class Actor {
         P.tailWag = 1;
         // (not out of the air the moment it leaves the hand: it has to fly first)
         if (b.age > 0.8 && this.distTo(b.pos) < this.reach + b.radius + 0.3 && b.pos.y < Math.max(this.model.dims.height * this.model.scale * 0.8, b.radius + 0.25)) { // (lying or rolling: a baby gets it too)
-          b.carrier = this; b.claimedBy = null;
-          this._carryHome(b, 'ball');
+          // straight back with it, or first a game of its own (#68: ballplay.js)
+          if (!startBallPlay(this, b)) { b.carrier = this; b.claimedBy = null; this._carryHome(b, 'ball'); }
         }
         break;
       }
+      case 'ballplay': ballPlayStep(this, dt, P); break;
+      case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
         P.tailWag = 1;
@@ -916,7 +921,7 @@ export class Actor {
         turnTo = round ? Math.atan2(round[0], round[1]) : Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
         want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball') {
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }

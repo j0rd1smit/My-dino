@@ -635,11 +635,44 @@ where the dinosaur faces: one still turning round sent it back into the park), 1
 by the dribblers (`waitT`; its `idle` clock only starts after that, or the dribblers never
 took it and it vanished 90 s later). Nobody fetched it in 25 s: it is just a ball again. A fresh
 ball from the tray lands near the front.
-In the close-up a big flick up the screen (longer than a quarter screen, or an eighth and
-fast) is not catch but `_throwFromCloseUp` – only for a touch that starts beside the dinosaur:
-one on it strokes it (a tap on it throws the catch ball), or stroking upward threw the ball
-and ended the close-up: the close-up ends, the park ball starts in front of
-the dinosaur, and that dinosaur runs after it (owner's choice: "if it is feasible, yes").
+In the close-up a swipe with the ball (#68: the ball is a park game) is not catch but
+`_throwFromCloseUp`: from the ball in the hand, any way, longer than a tenth of the screen (or
+6 % and fast) – before, only a flick up the screen of a quarter screen counted, which a small
+child hardly ever made; a tap or a wobble is still catch. Only for a touch that starts beside
+the dinosaur: one on it strokes it (a tap on it throws the catch ball). The ball picture in
+the play row can also be dragged out and let go (`hud._bindItem`: the ghost after 28 px, the
+throw from the drag's own track; `Game.throwFromCloseUp`). Whichever way the swipe went the
+ball goes away from the child, into the park (a swipe down is a throw too, not nothing),
+higher and a little slower than a park throw (up × 1.35, speed × 0.85: about as far), so it is
+still in the air when the camera has pulled back. The close-up ends, the park ball starts in
+front of the dinosaur, and that dinosaur runs after it (owner's choice: "if it is feasible, yes").
+
+**Ball play (#68, `src/dino/ballplay.js`).** Caught up with the ball, the fetcher brings it
+straight back half the time (`PLAY_ON`); otherwise `startBallPlay` puts it in state
+`ballplay` with a plan `actor.bp`: two or three of `kick` (line up behind the ball, kick it
+somewhere with room, run after it: its own chase), `nose` (walk round it, then nose it along
+the grass with the head down: `Ball.puppet` holds it in front of the snout via `Ball.nose`),
+`pounce` (stop a little way off, crouch with a wiggle, leap: the nose lands on it and it
+squirts off to one side) and `juggle` (bounced on the nose three times, the last bump sends
+it off), with now and then (35 %) a `friend`: the nearest free dinosaur (idle, walk or sit; no
+wish, no close-up, no keep question) gets state `ballmate` (`actor.mate`), goes to a spot a few
+metres off on the far side, and they kick it to each other 3–5 times (pass speed from the
+distance: it rolls about speed / 1.4 m), then the friend cheers, gets a heart and a play star
+and goes back to what it was doing. After the moves: bring it back (65 %: `_carryHome`, as
+the plain fetch) or leave it lying with a happy hop and trot off. The ball stays claimed by
+the player (`claimedBy`: the dribblers' `findToy` and their `play` state leave it alone; the
+claim drops the moment the player is in any other state). Every phase has a timeout and the
+whole game ends after 40 s; a new throw (`Ball.throw` clears the claim), the night, a close-up
+(`frozen`), a stroke, a call or bedtime simply end it (`Actor.update`: `bp` without state
+`ballplay` → `endBallPlay`). `ballplay` and `ballmate` count as busy (a dinosaur on its way to
+greet it must not set it to idle). A first move pays a play star (cool-down 36 s, unless a
+wish pays). Lining up is the fiddly part, and shaped it: `lineUp` with the nose already at the
+ball only turns (else it walked round the ball and back for ever), a spot it cannot reach (the
+edge, somebody in the way) is given up after 0.8 s without getting closer, `there()` checks
+the ball really is at the nose before a kick (else the kick goes from where it stands), the
+directions are chosen with room to roll (`room()`: in a one-baby park 3 m deep there is not
+much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`, `'play'`,
+`'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
 
 ## Squabbles and small ouches (`src/dino/care.js`)
 

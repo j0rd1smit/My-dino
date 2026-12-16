@@ -204,6 +204,12 @@ stuck, but has had one stretch of about six minutes with nothing new (mid-game, 
 fourth and fifth gift box). Re-measure after changing `BABY_RATE`, `STAR_STEPS`, `FREE_STAR`,
 xp per act or the wish timing.
 
+The ball is a park game (#68): after a throw the dinosaur sometimes plays on with it by itself
+(a kick, a nose push, a pounce, bouncing it on its nose, a friend joining) and then brings it back
+or leaves it. Something to watch, never something to wait for: a new throw (a flick on the ball
+wherever it lies) ends the game at once, and playing pays no more than the fetch (one play star,
+36 s cool-down, under the free-play clock below).
+
 Free play (tapping, petting, the ball, bubbles) keeps earning a star now and then, so a child
 who ignores every bubble still gets presents, but **at most one star per 30 s for the whole
 park** (`FREE_STAR`). Before that clock (measured the same day) free play paid as much as

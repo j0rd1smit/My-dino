@@ -255,13 +255,14 @@ class Ball {
     this.gone = false; this.age = 0; this.idle = 0;
     // fetch (#50): thrown = it flew from the child's flick and somebody should bring it back
     this.thrown = false; this.claimedBy = null; this.carrier = null; this.waitT = 0;
+    this.puppet = null; // { by, fn }: a dinosaur playing with it holds it there (#68)
     items.game.scene.add(this.mesh);
   }
 
   /** Thrown by the child: it flies, bounces and rolls a long way, and a dinosaur fetches it. */
   throw(dx, dz, speed, up) {
     this.vel.set(dx * speed, up, dz * speed);
-    this.thrown = true; this.claimedBy = null; this.carrier = null; this.idle = 0; this.waitT = 0; this.age = 0;
+    this.thrown = true; this.claimedBy = null; this.carrier = null; this.puppet = null; this.idle = 0; this.waitT = 0; this.age = 0;
   }
 
   /** Brought back: it is put down at the child's feet and stays there a while, ready for the next throw. */
@@ -321,7 +322,12 @@ class Ball {
   update(dt) {
     const g = this.items.game, w = g.world;
     this.age += dt; this.waitT -= dt;
-    if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
+    const c = this.claimedBy;
+    if (c && (c.removed || c.toy !== this || (c.state !== 'fetchball' && c.state !== 'ballplay'))) this.claimedBy = null;
+    // played with (#68, dino/ballplay.js): on a nose, or nosed along the grass – the game says where it is
+    const pp = this.puppet;
+    if (pp && (pp.by.removed || pp.by.state !== 'ballplay' || this.claimedBy !== pp.by || pp.by.frozen)) this.puppet = null;
+    else if (pp) { pp.fn(this); this.mesh.position.copy(this.pos); return; }
     if (this.carrier) {
       const a = this.carrier;
       if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.vel.set(0, 0, 0); }
@@ -768,7 +774,7 @@ export class Items {
     w.clamp(p, 0.8);
     if (this.balls.length) { // only one ball: throw the existing one back in
       const b = this.balls[0];
-      b.carrier = null; b.thrown = false; b.claimedBy = null;
+      b.carrier = null; b.thrown = false; b.claimedBy = null; b.puppet = null;
       b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); b.age = 0; b.idle = 0;
     } else this.balls.push(new Ball(this, p));
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.2, 0.9));
@@ -811,7 +817,7 @@ export class Items {
 
   findToy(actor) {
     const b = this.balls[0];
-    if (b && !b.gone && b.idle < 12 && !b.thrown && !b.carrier && b.waitT <= 0) return b;
+    if (b && !b.gone && b.idle < 12 && !b.thrown && !b.carrier && !b.claimedBy && b.waitT <= 0) return b;
     void actor;
     return null;
   }

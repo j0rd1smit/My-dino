@@ -479,3 +479,31 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
 - **"It is mine" must say how.** `actor.toy` is not always cleared (a tap or a test's `stop()`
   leaves it), so "toy === the trampoline" let a walker treat it as its own and press into it.
   Exemptions check the state as well (`_myTurn`).
+
+## A speak trick and a picture that waits (#71, #77, December 2026)
+
+- **A sound effect drawn at the camera is a wall.** The first speak waves flew along the head's
+  direction, which in a close-up points at the camera: three arcs grew until they filled the
+  screen. Project the direction off the camera axis before using it on screen (`Fx.calls`).
+- **A queued action races the frame that frees it.** "Remembered and done right after" runs one
+  frame after the bite is swallowed; a test that checks the moment the food is gone sees
+  nothing yet. Wait for the queue to be empty (`!visit.later`), not for the busy thing to end.
+
+## Ball play (#68, December 2026)
+
+- **Lining up a dinosaur behind a ball is most of the work.** "Walk to the spot behind the
+  ball, face the way it should go" failed in every way in a small park: the spot was past the
+  fence (it pressed against it for ever), it walked round the ball and back (target, then turn,
+  then target again), the turn put the ball behind it and the kick went off its tail, and the
+  first kick direction pointed at the edge. What holds: with the nose at the ball only turn;
+  give up on a spot it is not getting closer to (0.8 s); check the ball is at the nose before
+  the kick; choose directions with room to roll (`room()`), rather on than back.
+- **"Near" for a dinosaur is the snout, not the body.** A kid triceratops' reach is over a
+  metre; "body within reach + 0.35" let it kick a ball half a metre past its nose. The friend's
+  passes and the kick checks measure from `mouthPos`.
+- **Another dinosaur's script can end yours.** A friend coming to greet ends with
+  `other.setState('idle')` on whoever it meets, unless that one is `busy`; a new long state has
+  to be in `busy`, or it is cut off by the first passer-by (seen in the first run).
+- **Give the test a handle on chance.** `game.ballChoice` fixes bring / play / friend and the
+  moves, so a smoke step tests each path in one go instead of hoping the dice fall right.
+
