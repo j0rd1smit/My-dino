@@ -478,13 +478,14 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.save.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
   // (a dinosaur may walk in front between finding the nest and touching it: then try again)
-  let x2, y2;
-  for (let tries = 0; tries < 4; tries++) {
+  let x2, y2, carried = false, tries = 0, kinds = [];
+  for (; tries < 4 && !carried; tries++) {
     [x2, y2] = await freeNest(true);
     await page.mouse.move(x2, y2); await page.mouse.down();
+    kinds.push(await state('[...game.pointers.values()].map((P) => P.kind ?? "-").join()'));
     await page.mouse.move(x2 + 40, y2 + 60, { steps: 4 });
-    if (await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false)) break;
-    await page.mouse.up(); await page.waitForTimeout(400);
+    carried = await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false);
+    if (!carried) { await page.mouse.up(); await page.waitForTimeout(400); }
   }
   await page.mouse.move(512, 740, { steps: 8 });
   // (on a slow machine the frame that notices "over the toy box" can be a while: wait for it, do not guess)
@@ -492,7 +493,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   await page.mouse.up();
   const tidy = 'game.decor.count("nest") === 2 && game.save.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry';
   await page.waitForFunction(tidy, null, { timeout: 8000, polling: 100 }).catch(() => {});
-  check('…or tidied away into the toy box', await state(tidy), `(over the box: ${over}, nests: ${await state('game.decor.count("nest")')}, carry: ${await state('document.getElementById("hud").dataset.carry ?? "-"')}, picked from ${Math.round(x2)},${Math.round(y2)})`);
+  check('…or tidied away into the toy box', await state(tidy), `(over the box: ${over}, nests: ${await state('game.decor.count("nest")')}, carry: ${await state('document.getElementById("hud").dataset.carry ?? "-"')}, picked from ${Math.round(x2)},${Math.round(y2)}, carried: ${carried} after ${tries} tries, under the finger: ${kinds.join(' | ')})`);
 }
 
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
@@ -671,7 +672,9 @@ await until('game.mode === "visit" && game.visit.actor === game.actors[0]');
   await page.mouse.up();
 }
 check('ball play: the ball picture dragged out of the close-up throws the ball into the park, and it runs after it', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'), `(${await state('JSON.stringify({ mode: game.mode, st: game.actors[0].state })')})`);
-await state('(() => { const a = game.actors[0]; window.__bpo = 0; window.__bpm = new Set(); window.__bpi = setInterval(() => { const B = game.items.balls[0]; if (!B) return; window.__bpo = Math.max(window.__bpo, (B.pos.x / game.world.bounds.rx) ** 2 + (B.pos.z / game.world.bounds.rz) ** 2); if (a.bp) window.__bpm.add(a.bp.move); }, 50); return 1; })()');
+// (the ball out of the park is measured only while it is free: bounced on a nose it goes where the head is, and a
+// head at the rim held it a little past it, #95)
+await state('(() => { const a = game.actors[0]; window.__bpo = 0; window.__bpm = new Set(); window.__bpi = setInterval(() => { const B = game.items.balls[0]; if (!B) return; if (!B.puppet) window.__bpo = Math.max(window.__bpo, (B.pos.x / game.world.bounds.rx) ** 2 + (B.pos.z / game.world.bounds.rz) ** 2); if (a.bp) window.__bpm.add(a.bp.move); }, 50); return 1; })()');
 await until('game.actors[0].state === "ballplay"', 30000);
 await until('game.actors[0].state !== "ballplay"', 120000);
 check('…it plays on by itself: a kick, a nose push, a pounce and the ball bounced on its nose, then it leaves the ball and trots off', await state('["kick", "nose", "pounce", "juggled", "end"].every((m) => window.__bpm.has(m)) && !game.items.balls[0].claimedBy && game.actors[0].state !== "carry" && window.__bpo < 1.05'), `(${await state('JSON.stringify({ moves: [...window.__bpm], out: +window.__bpo.toFixed(2), st: game.actors[0].state, claimed: !!game.items.balls[0].claimedBy })')})`);
