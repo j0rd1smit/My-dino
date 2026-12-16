@@ -707,7 +707,21 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…the album shows the five who are out', await state('document.querySelectorAll(".overlay .card.out").length') === 5);
   const called = await state('document.querySelector(".overlay .card.out").dataset.sp');
   const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  // #76: a tap on an out card is a looking tap (its name, a fact); its face comes into the album's head as a big button
   await page.mouse.click(...card);
+  await page.waitForTimeout(300);
+  check('…a tap on an out card only names it: it stays out, the album stays open, and a come-home button with its face appears', await state(`(() => { const d = game.save.dinos.find((x) => x.sp === ${JSON.stringify(called)}), b = document.querySelector('.overlay .round.home'); return !d.in && !game.comers.length && game.hud.albumOpen && document.querySelector('.overlay .title b').textContent.length > 2 && b && !b.classList.contains('hidden') && b.dataset.who === String(d.id) && document.querySelector('.overlay .card.cur')?.dataset.sp === d.sp; })()`));
+  { // a tap on a card that is home takes the button away again; a second look at the out one brings it back
+    const home = await state('(() => { const r = document.querySelector(".overlay .card.have:not(.out)").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+    await page.mouse.click(...home);
+    await page.waitForTimeout(300);
+    check('…a tap on one that is home: no come-home button', await state('document.querySelector(".overlay .round.home").classList.contains("hidden") && game.save.dinos.filter((d) => !d.in).length === 5'));
+    await page.mouse.click(...card);
+    await page.waitForTimeout(400);
+  }
+  const homeBtn = await state('(() => { const b = document.querySelector(".overlay .round.home"); if (b.getAnimations) for (const a of b.getAnimations()) a.finish?.(); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(...homeBtn);
+  check('…the come-home button calls that one home', await state(`game.save.dinos.find((d) => d.sp === ${JSON.stringify(called)}).in`));
   await until('game.keep.on', 60000); // (#59: once it is home the others ask who stays; nobody taps here, so after about 20 s the rule decides)
   await until('game.walkers.some((w) => w.walk === "out")', 60000);
   // (who goes follows the rules checked just above, but at the moment of leaving: one that is busy then is skipped for a calm one)
@@ -812,7 +826,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
   await page.mouse.click(...card);
   await page.waitForTimeout(600);
-  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning)', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn')`));
+  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning); no come-home button', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn') && document.querySelector('.overlay .round.home').classList.contains('hidden')`));
   await state('(game.hud.closeOverlay(), game.setNight(false), 1)');
   await until('game.walkers.length === 0 && game.comers.length === 0 && !game.keep.on', 120000);
   // called home by day, and the moon straight after: it still comes, and goes to bed

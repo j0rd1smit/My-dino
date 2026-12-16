@@ -56,7 +56,7 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | A shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
 | Tap the party hat (in the close-up) | Dress-up: the hats' pocket of the one in the close-up; a face at the top switches dino |
 | Tap the landscape picture | Change the place (valley, beach, snow, desert) and put decorations in the park or take them out (each has its own fixed spot – nothing to aim). Tap a decoration in the park and it does its trick |
-| Tap the paw | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes |
+| Tap the book | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes. A tap on a card is always a looking tap (name and fact); for one out in the meadow, a big button with its face comes into the album's head and calls it home (#76) |
 | Tap the name banner | The name and a fact are spoken (and shown, for whoever reads along) |
 
 ## Decisions worth remembering

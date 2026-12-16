@@ -450,3 +450,16 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
+
+## Looking and calling home in the album (#76, December 2026)
+
+- **A tap that looks must never also act.** The album's out cards did both in one tap, so a child
+  who browsed the pictures caused goodbyes. Split the two: the tap on a card only looks, and the
+  act gets its own big target in a fixed place, showing the face of exactly the one it acts on.
+- **Stage the drop target before choosing "drag it out".** On a phone held sideways the album
+  covers all but a 40 px strip of the park, and its card grid scrolls: a drag would be a scroll,
+  a smear would be a drag, and a drag that ends on the sheet would be a silent fail. One staged
+  frame showed it.
+- **The pointing hand swallowed the tap it asked for.** Moved into the album's overlay (where
+  `pointer-events` is on), the hand sat on the button and took the click. `.hand` now never takes
+  a touch; any hint drawn over a button needs `pointer-events: none`.

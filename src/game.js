@@ -483,13 +483,15 @@ export class Game {
     this.persistSoon();
   }
 
+  /** Can this one out in the meadow be called home now? Not at night (#54: everybody out there is asleep; the album card yawns). */
+  canCallIn(d) { return !!d && !d.in && this.started && ['play', 'visit'].includes(this.mode) && !this.night; }
+
   /**
-   * The album: a tap on somebody who is out calls it home. It sets off at once; then he chooses
-   * who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
+   * The album's come-home button (#76: a looking tap on the card only names it). It sets off at
+   * once; then he chooses who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
    */
   callIn(d) {
-    if (!d || d.in || !this.started || !['play', 'visit'].includes(this.mode)) return false;
-    if (this.night) return false; // (#54: everybody in the meadow is asleep; the album card yawns, and in the morning it can be called)
+    if (!this.canCallIn(d)) return false;
     if (this.mode === 'visit') this.closeVisit();
     d.in = true; d.since = Date.now();
     this.lastIn = d; this.lastInAt = this.time; // (#59: he chose who comes; it is not asked whether it goes)

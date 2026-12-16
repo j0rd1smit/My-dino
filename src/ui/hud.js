@@ -557,8 +557,9 @@ export class Hud {
 
   /** A little hand that taps at a screen point: "press here". */
   pointAt(x, y, seconds = 2.4, rub = false) {
-    if (!this.hand) { this.hand = el('div', 'hand', svgIcon('hand')); this.layer.append(this.hand); }
-    const h = this.hand;
+    if (!this.hand) this.hand = el('div', 'hand', svgIcon('hand'));
+    const h = this.hand, host = this.albumOpen ? this.overlay : this.layer; // (over the album it must be on top of the sheet)
+    if (h.parentNode !== host) host.append(h);
     h.style.left = `${x}px`; h.style.top = `${y}px`;
     h.classList.remove('show', 'rub'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); // rub: "stroke here" instead of "tap here"
     clearTimeout(this._handT);
@@ -675,7 +676,11 @@ export class Hud {
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
     const x = el('button', 'round close', svgIcon('close'));
     onPress(x, () => this.closeOverlay());
-    head.append(this.albumTitle, x);
+    // #76: calling one home is its own big button (the face of the card he just looked at), never the looking tap itself
+    this.homeBtn = el('button', 'round home hidden');
+    this.homeBtn.setAttribute('aria-label', t('a_home'));
+    onPress(this.homeBtn, () => this._callHome());
+    head.append(this.homeBtn, this.albumTitle, x);
     this.albumGrid = el('div', 'cards');
     sheet.append(head, this.albumGrid);
     this.overlay.append(sheet);
@@ -685,6 +690,7 @@ export class Hud {
   _fillAlbum() {
     const G = this.game, I = G.icons;
     this.albumGrid.innerHTML = '';
+    this._homeFor(null);
     const jobs = [];
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
@@ -702,38 +708,72 @@ export class Hud {
         card.append(row, pips, el('span', 'away', svgIcon('meadow')), el('span', 'nap', svgIcon('moon')), el('span', 'zz', 'z<i>z</i><b>z</b>')); // (#54: the moon and z z z while it sleeps out there)
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
+        this.albumIdle = 0;
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
         if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
         if (!d.in && G.night) { // #54: asleep out in the meadow: a sleepy yawn, nothing else (it can be called in the morning)
           card.classList.add('asleep'); card.classList.remove('yawn'); void card.offsetWidth; card.classList.add('yawn');
           G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'yawn', 0, d.seed);
+          this._homeFor(null);
           return;
         }
+        // a tap is always a looking tap (#76): the name and a fact, for the ones out in the meadow too
         const txt = dinoText(sp);
-        if (!d.in && G.callIn(d)) { // called home: the card comes home too, and the album makes way so he can watch it run in
-          this.albumCalled = true;
-          card.classList.remove('out');
-          this.albumTitle.children[0].textContent = txt.name;
-          this.albumTitle.children[1].textContent = '';
-          G.speech.say(t('come_home', { name: txt.say }));
-          G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
-          clearTimeout(this.albumBye);
-          this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
-          return;
-        }
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
         const fact = txt.facts[d._fact] ?? '';
         this.albumTitle.children[0].textContent = txt.name;
         this.albumTitle.children[1].textContent = fact;
         G.speech.say(`${txt.say}. ${fact}`);
+        for (const c of this.albumGrid.children) c.classList.toggle('cur', c === card);
         const a = G.actors.find((o) => o.data === d);
-        if (a) { G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed); }
+        if (a) G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed);
+        else if (!d.in) G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); // (a call from far away)
+        this._homeFor(!d.in && G.canCallIn(d) ? d : null); // out in the meadow: its face comes into the head of the album, to call it home
       });
       this.albumGrid.append(card);
     }
     // portraits are built one per frame so the album opens instantly
     const step = () => { const j = jobs.shift(); if (!j || !this.albumOpen) return; j(); requestAnimationFrame(step); };
     requestAnimationFrame(step);
+  }
+
+  /** The big "come home" button in the album's head shows the face of the out card he looked at last (null: none). */
+  _homeFor(d) {
+    const b = this.homeBtn, G = this.game;
+    if (!b) return;
+    this.homeD = d;
+    b.classList.toggle('hidden', !d);
+    if (!d) return;
+    if (b.dataset.who !== String(d.id)) {
+      b.dataset.who = String(d.id);
+      const cv = el('canvas'); cv.width = cv.height = 192;
+      cv.getContext('2d').drawImage(G.icons.dino(d.sp, d.seed, stageForXp(d.xp)), -10, -4, 212, 212);
+      this._setPic(b, cv);
+    }
+    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive');
+    if ((G.save.tips.home ?? 0) < 2) { // the first times the hand shows it (once it has popped in)
+      clearTimeout(this._homeHand);
+      this._homeHand = setTimeout(() => { if (this.albumOpen && this.homeD === d) { const r = b.getBoundingClientRect(); if (r.width) this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6); } }, 900);
+    }
+  }
+
+  /** The come-home button: "Rex, come home!", its card comes home too, and the album makes way so he can watch it run in. */
+  _callHome() {
+    const G = this.game, d = this.homeD;
+    this.albumIdle = 0;
+    if (!d || this.albumCalled) return;
+    if (!G.callIn(d)) { this._homeFor(null); return; }
+    this.albumCalled = true;
+    G._tip('home');
+    const txt = dinoText(d.sp);
+    this.albumGrid.querySelector(`.card[data-sp="${d.sp}"]`)?.classList.remove('out');
+    this.albumTitle.children[0].textContent = txt.name;
+    this.albumTitle.children[1].textContent = '';
+    this.hand?.classList.remove('show');
+    G.speech.say(t('come_home', { name: txt.say }));
+    G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
+    clearTimeout(this.albumBye);
+    this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
   }
 
   closeOverlay() {
