@@ -8,8 +8,8 @@ import { CARE_ITEMS } from '../dino/care.js';
 import { TRICKS } from '../scenes/visit.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
-import { t, dinoText, LANGS } from '../engine/i18n.js';
-import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
+import { t, dinoText, LANGS, getLang } from '../engine/i18n.js';
+import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, replacedSave, restoreReplaced, SAVE_VERSION, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from '../engine/screen.js';
@@ -1172,16 +1172,26 @@ export class Hud {
         const txt = (await f.text()).trim();
         const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
         const raw = m ? null : JSON.parse(txt);
+        if (!m && Number(raw?.v) > SAVE_VERSION) throw new Error('made by a newer game'); // (it would be made older)
         const data = m ? await decodeSave(m[1]) : sanitize(migrate(raw));
         if (!data.dinos.length) throw new Error('empty');
         G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out
-        storeSave(data);
+        storeSave(data, { replace: true }); // (the park here is kept: "bring back the previous park")
         setPhotos(raw?.photos); // (its own photos, or none: the ones here belonged to the park it replaces)
         loadB.textContent = t('loaded');
         setTimeout(() => location.reload(), 500);
       } catch { loadB.textContent = t('bad_file'); }
     });
     actions.append(copyB, saveB, loadB, file);
+    // the park an import, a file or "start over" replaced: one tap brings it back (save review: one wrong grown-up tap lost it)
+    const prev = replacedSave();
+    if (prev?.save.dinos.length) {
+      const when = new Date(prev.at).toLocaleString(getLang() === 'nl' ? 'nl-NL' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+      body.append(el('p', 'note', t('undo_replace_note', { n: prev.save.dinos.length, when })));
+      const row = el('div', 'actions');
+      row.append(btn(t('undo_replace'), () => { G.persist = () => {}; if (restoreReplaced()) { clearPhotos(); location.reload(); } }));
+      body.append(row);
+    }
 
     // start over
     body.append(el('h3', '', t('reset')));

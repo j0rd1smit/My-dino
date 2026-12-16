@@ -345,8 +345,8 @@ A save that already has progress simply has everything open.
 
 ## A park that never gets crowded
 
-He can follow about three to five animals, fewer on a phone. So the park holds **3 on a
-phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the far meadow
+He can follow about three to five animals, fewer on a phone. So the park holds **4 on a
+phone held sideways and on a tablet (3 on a phone until #94), 5 on a big screen** (`roomFor`); the rest of the family is out in the far meadow
 (built, #5).
 
 - The newest baby is in the park (he may send it out himself, #87; the next page load brings it back).

@@ -860,10 +860,24 @@ const before = await state('game.save.dinos.length');
 await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+// two copies of the game on one device (two tabs; the installed app and a browser tab): one that is behind never writes
+// over the newer park, it reloads and shows it (save review: an old tab wrote over the newer park 20 s later)
+await Promise.all([page.waitForEvent('load', { timeout: 30000 }), state(`(() => { const s = JSON.parse(localStorage.getItem('my-dino-save-v1')); s.w = 'elsewhere'; s.wishes = 7777; localStorage.setItem('my-dino-save-v1', JSON.stringify(s)); game.persist(); return 1; })()`).catch(() => 0)]).catch(() => {});
+await until('window.game && window.game.started');
+check('…another copy of the game saved a newer park: this one does not write over it, it reloads and shows it', await state('game.save.wishes >= 7777 && game.actors.length') === before, `(${await state('JSON.stringify({ wishes: game.save.wishes, n: game.actors.length })')})`);
 await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+{ // a park that takes this one's place (a link, a file, start over) keeps it aside, and a grown-up can bring it back
+  const back = await state(`import('./src/engine/save.js').then((m) => { const here = game.save.dinos.length; game.persist = () => {};
+    m.storeSave(m.sanitize({ v: 4, dinos: [{ id: 1, sp: 'trex', seed: 1, xp: 0 }] }), { replace: true });
+    const kept = m.replacedSave()?.save.dinos.length === here;
+    game.hud.openParents(); const button = [...document.querySelectorAll('.overlay button, button')].some((b) => b.textContent === ${JSON.stringify('Bring back the previous park')} || b.textContent === ${JSON.stringify('Vorig park terughalen')}); game.hud.closeOverlay();
+    const restored = m.restoreReplaced() && JSON.parse(localStorage.getItem('my-dino-save-v1')).dinos.length === here;
+    delete game.persist; return { here, kept, button, restored }; })`);
+  check('…a park that replaces this one keeps it aside, and the grown-ups\' panel brings it back', back.kept && back.button && back.restored, JSON.stringify(back));
+}
 
 // a wish is always seen, rain or not (review of #74): on a tablet a Brachiosaurus' bubble used to vanish behind the
 // rain clouds at the top of the screen. While they hang there, every bubble keeps below them, in the park and in a close-up.

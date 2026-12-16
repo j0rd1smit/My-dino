@@ -55,6 +55,10 @@ function askImport() {
   });
 }
 
+// a transfer link opened in a page that already runs the game (Android sends links to the open app): only the
+// address changed, so read it as a fresh start would (save review, December 2026)
+window.addEventListener('hashchange', () => { if (/[#&]s=/.test(location.hash)) { window.game?.persist(); location.reload(); } });
+
 async function boot() {
   let save = loadSave();
   setLang(save?.settings.lang ?? detectLang());
@@ -64,7 +68,7 @@ async function boot() {
   const incoming = await saveFromUrl();
   if (incoming) {
     history.replaceState(null, '', location.pathname + location.search);
-    if (incoming.dinos.length && (!save || !save.dinos.length || await askImport())) { save = incoming; storeSave(save); clearPhotos(); } // (a link carries no photos: the ones here belonged to the park it replaced, #19)
+    if (incoming.dinos.length && (!save || !save.dinos.length || await askImport())) { save = incoming; storeSave(save, { replace: true }); clearPhotos(); } // (a link carries no photos: the ones here belonged to the park it replaced, #19)
   }
   save ??= freshSave();
 

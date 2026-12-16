@@ -4,7 +4,7 @@
 // Shape (see notes/architecture.md):
 // { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?}],
 //   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
-//   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t }
+//   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
 // version of the game first opens it. The rules:
@@ -20,6 +20,21 @@ import { dropOldestPhoto } from './photos.js';
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = 'my-dino-save-v1';
 const BACKUP = 'my-dino-save-backup';
+/** The park that was here before an import, a file or "start over" replaced it (save review, December 2026). */
+const REPLACED = 'my-dino-save-replaced';
+/** Stored text that could not be read: kept aside, never thrown away. */
+const UNREADABLE = 'my-dino-save-unreadable';
+/**
+ * Two copies of the game on one device (two tabs; the installed app and a browser tab) share the
+ * slot. Every write carries a fresh id `w`; a page only writes over the save it read or wrote
+ * itself. Was it written by another copy since, `storeSave` refuses ('stale') and the game
+ * reloads to pick the newer park up (the review: an old tab wrote 20 s later and the newer park was gone).
+ */
+let lastW = null;
+/** Writing is off for this page: the save could not be read at all, or a newer game wrote it (it would be made older). */
+let blocked = false;
+const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return undefined; } };
+const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
 export const SAVE_VERSION = 4;
 /**
  * Buttons that arrive one at a time in a new game (notes/game-loop.md, "When things arrive").
@@ -151,28 +166,55 @@ export function sanitize(raw) {
 }
 
 export function loadSave() {
+  let txt;
+  try { txt = localStorage.getItem(KEY); } catch (e) {
+    console.warn('save could not be read', e);
+    blocked = true; // (the storage did not answer: there may be a park in it, so this page plays on without writing over it)
+    return null;
+  }
+  if (!txt) return null;
   try {
-    const txt = localStorage.getItem(KEY);
-    if (!txt) return null;
     const raw = JSON.parse(txt);
+    lastW = raw?.w ?? null;
     const from = Math.max(1, Math.floor(Number(raw?.v) || 1));
     if (from !== SAVE_VERSION) {
       // keep the untouched original in case a migration (or an older game opening a newer save) goes wrong
       try { localStorage.setItem(BACKUP, JSON.stringify({ at: Date.now(), from, to: SAVE_VERSION, save: txt })); } catch { /* storage full: carry on */ }
     }
+    // a newer game wrote it (an old copy still cached offline): play it, but never write it back as an older one
+    if (from > SAVE_VERSION) blocked = true;
     return sanitize(migrate(raw));
   } catch (e) {
     console.warn('save could not be read', e);
+    keepAside(UNREADABLE, txt); // (a new park may be saved now: this text stays where a grown-up can find it)
+    lastW = wOf(txt) ?? null;
     return null;
   }
 }
 
-export function storeSave(save) {
+/** Has another copy of the game written the save since this page read or wrote it? */
+export function saveChanged() {
+  try { const txt = localStorage.getItem(KEY); return !!txt && (wOf(txt) ?? null) !== lastW; } catch { return false; }
+}
+
+/**
+ * Write the save. `replace`: a different park takes this one's place (a link, a file, start over):
+ * the one here is kept in REPLACED first, and whoever wrote it last does not matter.
+ * Returns true, false (not written) or 'stale' (another copy of the game wrote a newer one: reload).
+ */
+export function storeSave(save, { replace = false } = {}) {
+  if (blocked) return false;
+  let cur = null;
+  try { cur = localStorage.getItem(KEY); } catch { return false; }
+  if (cur && replace) { try { localStorage.setItem(REPLACED, JSON.stringify({ at: Date.now(), save: cur })); } catch { /* full: carry on */ } }
+  else if (cur && (wOf(cur) ?? null) !== lastW) return 'stale';
   save.t = Date.now();
+  save.w = Math.random().toString(36).slice(2, 10);
   const txt = JSON.stringify(save);
   for (;;) {
     try {
       localStorage.setItem(KEY, txt);
+      lastW = save.w;
       return true;
     } catch (e) {
       // the storage is full: the save always wins, photos make way (oldest first; still shown this visit, #19)
@@ -183,7 +225,26 @@ export function storeSave(save) {
   }
 }
 
-export function clearSave() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+/** The park an import, a file or "start over" replaced, if there is one (for the grown-ups' "bring it back"). */
+export function replacedSave() {
+  try { const r = JSON.parse(localStorage.getItem(REPLACED) || 'null'); return r?.save ? { at: r.at, save: sanitize(migrate(JSON.parse(r.save))), txt: r.save } : null; } catch { return null; }
+}
+
+/** Bring the replaced park back (the one here goes into its place, so this can be undone too). */
+export function restoreReplaced() {
+  const r = replacedSave();
+  if (!r) return false;
+  return storeSave(r.save, { replace: true }) === true;
+}
+
+export function clearSave() {
+  try {
+    const cur = localStorage.getItem(KEY);
+    if (cur) localStorage.setItem(REPLACED, JSON.stringify({ at: Date.now(), save: cur })); // ("start over" can be undone by a grown-up)
+    localStorage.removeItem(KEY);
+    lastW = null;
+  } catch { /* ignore */ }
+}
 
 // ---------------------------------------------------------------- transfer
 const b64u = {
@@ -216,6 +277,7 @@ export async function decodeSave(code) {
   if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
   else if (kind !== 'j') throw new Error('unknown save code');
   const slim = JSON.parse(new TextDecoder().decode(bytes));
+  if (Number(slim.v) > SAVE_VERSION) throw new Error('made by a newer game'); // (it would be made older: this page updates first)
   return sanitize(migrate({
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,
     ...(Array.isArray(slim.x) ? { intro: slim.x[0], playT: slim.x[1], wishes: slim.x[2], flowers: slim.x[3] } : {}), pending: slim.p ?? null,

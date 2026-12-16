@@ -19,7 +19,7 @@ import { Garden } from './world/garden.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
-import { storeSave, OPEN_KEYS } from './engine/save.js';
+import { storeSave, saveChanged, OPEN_KEYS } from './engine/save.js';
 import { storePhoto, flushPhotos, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
@@ -213,6 +213,7 @@ export class Game {
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); this.hiddenAt = Date.now(); } else {
+        if (this.stale || saveChanged()) { this.stale = true; location.reload(); return; } // (played on somewhere else meanwhile: that park, not this older one)
         if (this.started) this.audio.resume(); this.last = performance.now();
         if (Date.now() - (this.hiddenAt ?? Date.now()) >= SESSION_GAP * 1000) this.newSession(); // (back after a long while: a new session, #75)
       }
@@ -271,7 +272,12 @@ export class Game {
     this.untouched = 0;
     if (was) this.after(1.5, () => this._checkMeter());
   }
-  persist() { this.dirty = false; this.saveT = 0; storeSave(this.save); }
+  persist() {
+    this.dirty = false; this.saveT = 0;
+    if (this.stale) return;
+    // another copy of the game (a second tab, the installed app) wrote a newer park: never write over it, pick it up
+    if (storeSave(this.save) === 'stale') { this.stale = true; if (!document.hidden) location.reload(); }
+  }
 
   /** Dinos get a bit hungry and lonely while the game was closed – never more than that. */
   _catchUp() {

@@ -164,7 +164,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
   tips: { food, toys, present, dress, visit, … }, theme, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
-  settings: { lang, sound, music, voice, mic, ouch, poop }, t /* ms timestamp */,
+  settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
   dinos: [{ id, sp, seed, xp, in, since, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
 ```
 
@@ -211,11 +211,10 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 
 ## Deployment (GitHub Pages)
 
-Nothing to build. In the repository settings choose **Pages → Deploy from a branch → branch
-+ `/ (root)`**. `.nojekyll` makes Pages serve the folders as they are. The service worker
-only registers on https, never on localhost. Because of stale-while-revalidate a new version
-shows up on the *second* visit after a deploy; bump `VERSION` in `sw.js` (and add any new
-file to its `CORE` list) to force a clean switch.
+Nothing to build. Pages must use the **GitHub Actions** source: the workflow publishes (see
+"Deployment" below). The service worker only registers on https, never on localhost; it is
+network first (2.5 s limit, then the cache), so a new version shows on the next visit. Add any
+new file to `CORE` in `sw.js`.
 
 ## Vendored code
 
@@ -340,7 +339,7 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
 - Live page: https://jordismit.com/My-dino/ (`https://j0rd1smit.github.io/My-dino/` redirects
   there; the owner's account has a custom domain). `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
   job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `test`
-  plays the smoke test in headless Chromium (one retry); job `deploy` (only when both
+  plays the one-minute quick smoke in headless Chromium (no retry; the full suite runs nightly or by hand); job `deploy` (only when both
   passed and Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
   `sw.js`, `sitemap.xml`, `css/`, `src/`, `vendor/`, `assets/`, `about/`, `dev/` into `_site`, writes
   `version.json` (`{ sha, date }`) and publishes it. Notes, tools and tests are not published.
@@ -475,6 +474,23 @@ before a migration, and `tools/save-compat.mjs` (part of `npm run check` and of 
 deploy) opens an example save of every past version from `tools/fixtures/` and fails if a
 dinosaur, its size, its clothes, an unlock, a decoration or a setting got lost.
 Version history: v1 first release · v2 growth thresholds 10/50 → 20/80 xp (xp rescaled).
+
+Guards against losing a park (save review, December 2026, all in `save.js`):
+- **Two copies of the game** (two tabs; on Android the installed app and a Chrome tab share the
+  storage): every write gets a fresh id `w`. A page writes only over the save it read or wrote
+  itself; otherwise `storeSave` returns `'stale'`, `Game.persist` stops saving and reloads (when
+  visible), and a page that comes back to the front reloads if the save changed meanwhile
+  (`saveChanged()`). Before: an old tab wrote over the newer park 20 s later. Two windows of the
+  game *both on screen* would reload one of them every 20 s; on a tablet or phone that cannot happen.
+- **Could not read it**: the storage throwing turns writing off for the page (the park may be
+  there); stored text that does not parse is kept in `my-dino-save-unreadable` (first one
+  wins) before a new park is saved. Before: a new game wrote over it.
+- **A newer game wrote it** (`v` > `SAVE_VERSION`, an old copy still cached): it is played but
+  never written back as an older save; a newer link or file is refused.
+- **Replaced on purpose** (a link, a file, start over: `storeSave(s, { replace: true })`,
+  `clearSave()`): the park that was there goes to `my-dino-save-replaced`, and the grown-ups'
+  panel offers "Bring back the previous park" (swaps the two; photos are cleared, as on any import).
+- A transfer link opened in a page that already runs the game (`hashchange`) saves, reloads and asks.
 The storage key stays `my-dino-save-v1` forever (the number in it is just a name).
 Growth thresholds live in `dino/growth.js` (pure, so the test can import it in node).
 
