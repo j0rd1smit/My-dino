@@ -85,6 +85,20 @@ for (const file of files) {
   check(moved.dinos.length === 8 && same(moved.dinos.map((d) => [d.in, d.since]), s.dinos.map((d) => [d.in, d.since])), 'who is out in the meadow does not survive a transfer link');
 }
 
+// photos (#19) live in their own slot; a save file carries them next to the save. The save itself never keeps them,
+// and junk in a file's photos is dropped (only JPEG data URLs of a known shape, by dinosaur id)
+{
+  const { cleanPhotos } = await import(resolve(root, 'src/engine/photos.js'));
+  const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+  const file = { v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }], photos: { 1: { sp: 'trex', seed: 9, t: 5, src: jpg } } };
+  const s = sanitize(migrate(JSON.parse(JSON.stringify(file))));
+  check(s.dinos.length === 1 && !('photos' in s), 'a save file with photos does not open as a clean save');
+  const got = cleanPhotos({ 1: { sp: 'trex', seed: 9, t: 5, src: jpg }, 6: { sp: 'trex', src: jpg } /* (no seed: whose is it?) */, 2: { sp: 'trex', src: 'javascript:alert(1)' }, x: { sp: 'trex', src: jpg }, 3: { sp: 'T Rex!', src: jpg }, 4: { sp: 'stegosaurus', src: 'data:image/jpeg;base64,' + 'A'.repeat(300000) }, 5: null });
+  check(same(Object.keys(got), ['1']) && got[1].src === jpg && got[1].sp === 'trex', `photos are not cleaned up: ${Object.keys(got)}`);
+  check(got[1]?.seed === 9, 'a photo loses the seed of its dinosaur');
+  for (const junk of [null, 42, 'x', [], { 1: 'no' }]) check(same(cleanPhotos(junk), {}), `junk photos ${JSON.stringify(junk)} are not dropped`);
+}
+
 // nonsense in the save slot must never crash the game
 for (const junk of [null, 42, 'x', [], {}, { dinos: 'no' }, { v: 99, dinos: [{ sp: 'unicorn' }, null, { sp: 'trex', xp: 'many' }] }]) {
   try { const s = sanitize(migrate(junk)); check(Array.isArray(s.dinos) && s.v === SAVE_VERSION, `junk ${JSON.stringify(junk)} did not become a clean save`); }

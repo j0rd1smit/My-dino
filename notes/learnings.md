@@ -453,3 +453,77 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   open over the park did not pause it; a call-in got no moment for "Rex is home!". Rule: a
   new path that sends dinosaurs out must pass every gate the old path has (hold, comers,
   walkers in), and an answer to a tap needs a beat before the next event.
+
+## Looking and calling home in the album (#76, December 2026)
+
+- **A tap that looks must never also act.** The album's out cards did both in one tap, so a child
+  who browsed the pictures caused goodbyes. Split the two: the tap on a card only looks, and the
+  act gets its own big target in a fixed place, showing the face of exactly the one it acts on.
+- **Stage the drop target before choosing "drag it out".** On a phone held sideways the album
+  covers all but a 40 px strip of the park, and its card grid scrolls: a drag would be a scroll,
+  a smear would be a drag, and a drag that ends on the sheet would be a silent fail. One staged
+  frame showed it.
+- **The pointing hand swallowed the tap it asked for.** Moved into the album's overlay (where
+  `pointer-events` is on), the hand sat on the button and took the click. `.hand` now never takes
+  a touch; any hint drawn over a button needs `pointer-events: none`.
+
+## A negative frame time (December 2026)
+
+- **A frame's time stamp can be older than the clock read just before it.** `frame(now)` took
+  `now - last` with `last = performance.now()` from the constructor (and from coming back to
+  the tab); headless, and on a slow first frame, the requestAnimationFrame stamp was seconds
+  older, so the step was *negative* (only the upper end was clamped). With `?fast=8` the
+  park started at game time −9 s with every dinosaur thousands of metres away in state
+  `called`; it pulled itself back within two seconds, so nothing failed until a test took a
+  photo in those seconds and got a black picture. Clamp both ends of any time step.
+
+## A photo of the game (#19, December 2026)
+
+- **Read the WebGL canvas in the same breath as drawing it.** The renderer has no
+  `preserveDrawingBuffer`, so `drawImage(renderer.domElement)` is only valid straight after a
+  `render()` in the same task. The camera renders once more itself and copies at once (and hides
+  the thought bubbles for that one render: they are pinned to the screen's corner, not part of
+  the moment).
+- **A black photo was not the camera's fault.** It came from the first seconds of a visit, when a
+  negative frame time had thrown everybody far away (see "A negative frame time"). When a picture
+  is wrong, print where the camera and the subject are before blaming the capture.
+- **Size what you keep.** A 512 px JPEG at 0.8 is 20–50 KB as a data URL; one per dinosaur keeps
+  the whole album under half a megabyte. A QR code holds about 3 KB, so photos cannot travel in
+  the link: they go in the save file, and the grown-ups' panel says so.
+- **Padding in % is a share of the parent's width**, not of the element: the print's white border
+  was huge on a wide phone. Size borders from the element's own width variable.
+
+## The album and camera review (#76, #19, December 2026)
+
+- **A new slot in localStorage shares the quota with the save** (and with every other page on
+  the same origin, here jordismit.com). Photos of a few dozen KB each could have filled it until
+  the save failed to write: lost progress. Rule: the save always wins. A photo only goes in
+  while a probe write shows room for the save to grow (twice its size), and a save that fails
+  makes photos go, oldest first, and tries again. Prove it by filling the storage to the brim in
+  the test (chunks of shrinking size until nothing fits), not by reasoning.
+- **A hint must ask whether it can be seen.** `pointAt` drew every hint above the open album,
+  where it tapped on whatever card lay over its spot. Now it returns false behind a sheet, and a
+  hint that is counted in `tips` counts only when it showed. Count what the child saw, not what
+  the code asked for.
+- **A CSS class that starts an animation must be taken off again.** `arrive` stayed on the
+  come-home button for ever, so its `:not(.arrive)` wiggle never ran. Take it off on
+  `animationend`, and hang follow-ups (the hand) on that event: headless frames are slow, a
+  fixed 0.9 s (or 2 s) timer found the button still at scale 0 (width 0) and silently skipped.
+- **Match on everything that identifies a thing.** Dinosaur ids start at 1 again in a new game,
+  so an id + species check could show another park's photo; the seed makes it this dinosaur.
+- **A smoke test that asserts on sizes needs margins it controls**: the storage-full step grew
+  the save by more than the one photo freed, so the save rightly did not fit. Grow it by less
+  than what you free.
+- **Game-time waits in smoke steps are short in wall time.** With `?fast=8`, "idle for 4 s" is
+  half a second; under load (other agents on the machine) a dinosaur walked in front of the nest
+  before the touch landed. And a wall-time rule (one photo per 1.6 s) was tested with a second
+  tap after a wait and a check: under load that took longer than 1.6 s. Set the clock the rule
+  reads (`game.photoAt`) right before the step instead of hoping it is fast.
+- **A step can block its own next step.** The decoration test drags a nest to the middle, then
+  looks for another nest to drag, but excluded the one in the middle; when the other two stood
+  right behind it (a touch goes to the nearest), no nest could ever be touched. Print *why* a
+  search found nothing (what the game picks at that spot) before adding waits.
+- **Clear what the game may choose by itself before a step that wants one outcome.** The
+  close-up button goes to whoever has a wish, an ouch or a squabble first; with the baby wishing,
+  the close-up was the baby's and "the other one sits and watches" could never come true. End
+  wishes, ouches and squabbles in the step, and log who the game chose when a wait runs out.

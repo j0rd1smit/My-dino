@@ -43,6 +43,7 @@ src/
   engine/
     audio.js          Web Audio synthesis: dino voices, sound effects, generative music
     save.js           localStorage save + transfer link / file encoding
+    photos.js         the camera's photos (#19): one JPEG per dinosaur in its own localStorage slot
     i18n.js           EN/NL strings, species names and facts
     speech.js         speechSynthesis wrapper (names and facts read aloud)
     mic.js            microphone loudness → "call" event
@@ -137,6 +138,21 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
   carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
+- **Photos (#19)** are not in the save: `engine/photos.js` keeps `{ v: 1, p: { <dino id>: { sp,
+  seed, t, src } } }` under `my-dino-photos` (a 512 px square JPEG at quality 0.8, smaller if the
+  canvas is; 20–50 KB as a data URL, at most 250 000 characters). Why apart: the save is written
+  every few seconds and travels in a link / QR code that holds about 3 KB. `photoOf(d)` only
+  answers when id, species **and** seed match (ids start at 1 again in a new game: a stranger's
+  photo never shows). "Save to file" writes `{ ...save, photos: allPhotos() }`, "Load from file"
+  calls `setPhotos(raw.photos)` (the old slot goes first; none: they are cleared), a park from a
+  link and "start over" call `clearPhotos()`. `cleanPhotos()` is checked by `tools/save-compat.mjs`.
+  **The save always wins the storage** (shared per origin, with the rest of the website too;
+  review of #19): `storePhoto(d, src, saveChars)` keeps the photo for this visit at once and
+  writes it 2.5 s after the last one (`flushPhotos`, also on pagehide / hidden: a child mashing the
+  camera writes once), and only while a probe write shows twice the save's size (at least 64 K
+  characters) still free; else it stays for this visit only. `storeSave()` that fails asks
+  `dropOldestPhoto()` and tries again until the save fits or no photo is left (the dropped ones
+  still show this visit). The smoke fills the storage to the brim and proves the save still writes.
 - Needs are saved, and `_catchUp()` lowers them a little for the time the game was closed
   (never below 0.25) so the dinosaurs are pleased to see you but never suffer.
 
@@ -561,6 +577,23 @@ petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
 
+**The camera (#19).** `Hud.camBtn` (`.round.small.camera`, in `.top .right` before the
+binoculars) shows only in `visit` mode (CSS) and once the album has arrived (`refreshCamera`,
+`fresh` until `tips.photo`); the album book shows in the close-up too and `openAlbum()` opens over
+it without leaving. `Game.takePhoto()`: one per 1.6 s of wall time, "Cheese!" (`cheese`) the first
+times, the dinosaur looks into the lens, and 0.45 s of game time later `_snap(a)` hides the thought
+bubbles, renders once more and copies the canvas at once (the WebGL canvas keeps no copy:
+`preserveDrawingBuffer` is off, so it must be read straight after drawing): a square from just above
+its head to below its feet (at least half the screen's short side), as a JPEG. Then the `shutter`
+sfx, `storePhoto` and `hud.photoTaken(src, d)` (a soft flash: `.flash.soft`, and a `.print` that
+flies into the album book; if he opened the album in those 0.45 s, `_photoCard(d)` puts it on the
+open card instead). It looks into the lens only when no game is on (`visit.ball` / `visit.brush`:
+its head belongs to the ball and the brush). On a screen up to 420 px wide the close-up has no
+gear (camera, binoculars, album and the X left no room for the name banner, which read "T…"; the
+grown-ups reach their panel from the park) and a name banner wraps to two lines (`-webkit-line-clamp`). In `_fillAlbum` a card with `photoOf(d)` gets class `photo` and an `<img>`
+instead of the portrait. The grown-ups' panel lists them (`.photos .shot`), a click is
+`sharePhoto()`: `navigator.share({ files })` where `canShare`, else a download.
+
 **Bubbles in a close-up.** A frozen dinosaur's (close-up, dress-up) thought bubble is pinned
 to the upper corner of the screen on the side away from its head, about a third of the screen
 high (`Fx.update`): with the camera that close, sliding it a metre beside the head still put
@@ -913,7 +946,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
     director has waited 8 s for it.
   - The tail of `_parkStep` runs the old rule only when `keep.on` is false and either
     `autoOut > 0` (the morning) or `keep.wants(over)` is false (nobody to choose between).
-  - `callIn(d)` (the album): only in play or visit mode (closes the close-up), and never at
+  - `callIn(d)` (the album's come-home button, #76): only when `canCallIn(d)` – play or visit mode (closes the close-up), and never at
     night (#54: returns false; the album card yawns);
     a walker on its way out turns round (or just stays if it has not reached the gate yet).
   - `_changeOver()` runs 4.5 s after the sun button turns night into day (not more than once
@@ -970,6 +1003,17 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   triangles and occluder of any palm or conifer whose crown stands in a 2 m lane from the
   camera side to `MEADOW_AT`. Bushes, rocks and hills stay.
 - HUD: an album card of a dinosaur that is out gets class `out` (sky-and-grass background, the
-  `meadow` icon top left); a tap on it calls `G.callIn(d)` and closes the album. At night the
-  card also gets `asleep` (night sky, the `moon` icon in `.nap`, a `.zz`) and a tap adds `yawn`
-  (the z z z float up) and plays the species' `yawn` voice instead of calling (#54).
+  `meadow` icon top left). A tap on any card is a looking tap (name, fact; `cur` ring); for one
+  out by day (`G.canCallIn(d)`) `Hud._homeFor(d)` shows `.round.home` in the album's head (its
+  face, `data-who` = its id; kept in place with `visibility: hidden` so nothing in the head
+  moves) and `_callHome()` calls `G.callIn(d)` and closes the album 0.7 s later (#76). At night
+  the card also gets `asleep` (night sky, the `moon` icon in `.nap`, a `.zz`) and a tap adds
+  `yawn` (the z z z float up) and plays the species' `yawn` voice, and no button (#54). Over the
+  album the pointing hand lives in the overlay, and `.hand` never takes a touch (it used to swallow
+  the tap on what it pointed at). `pointAt(x, y, s, rub, over)` returns false and shows nothing
+  while a sheet (`.overlay`) is open, unless `over` (the sheet's own hint, drawn on top of it): a
+  game hint behind the album would tap on whatever card lies over its spot. A hint that is counted
+  in `tips` counts only when `pointAt` returned true. The come-home hand: `_homeFor` sets
+  `_handFor`, `_homeHint()` shows it on the button's `animationend` of `arrive` (which also takes
+  `arrive` off, so it then wiggles; a 2 s fallback for no animations), twice in all
+  (`tips.homeHand`, counted when shown).

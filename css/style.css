@@ -140,7 +140,13 @@ svg { width: 100%; height: 100%; display: block; }
 }
 .faces .face canvas { width: 112%; height: 112%; margin-top: 8%; pointer-events: none; }
 .faces .face.cur { outline: 5px solid #ffd54a; opacity: 1; }
-#hud[data-mode="visit"] .look, #hud[data-mode="visit"] .album { display: none; }
+/* in the close-up the binoculars make way for the camera (#19); the album stays, the photo flies into it */
+#hud[data-mode="visit"] .look { display: none; }
+.camera { --c: #ff8a3d; display: none; }
+#hud[data-mode="visit"] .camera:not([hidden]) { display: grid; }
+/* the photo pops up like a print, then flies into the album book */
+.print { --w: min(calc(56 * var(--vmin)), 360px); position: absolute; left: 50%; top: 46%; width: var(--w); padding: calc(var(--w) * .04) calc(var(--w) * .04) calc(var(--w) * .14); background: #fff; border-radius: 6px; box-shadow: 0 12px 30px #0006; transform: translate(-50%, -50%) rotate(-4deg); pointer-events: none; z-index: 3; }
+.print img { display: block; width: 100%; aspect-ratio: 1; border-radius: 2px; }
 /* the watering can stands beside the drooping flowers, in the park itself */
 .canbtn {
   position: absolute; left: 0; top: 0; width: calc(var(--u) * 1.05); height: calc(var(--u) * 1.05); margin: calc(var(--u) * -.525) 0 0 calc(var(--u) * -.525);
@@ -214,7 +220,7 @@ svg { width: 100%; height: 100%; display: block; }
 .heldfood { position: absolute; left: 50%; bottom: calc(var(--u) * 2.75 + 40px); width: calc(var(--btn) * 1.55); height: calc(var(--btn) * 1.55); margin-left: calc(var(--btn) * -0.775); pointer-events: none; filter: drop-shadow(0 8px 8px #0006); animation: heldbob 1s ease-in-out infinite; }
 @keyframes heldbob { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-14%) rotate(5deg); } }
 .ghost { position: absolute; left: 0; top: 0; width: calc(var(--btn) * 1.2); height: calc(var(--btn) * 1.2); filter: drop-shadow(0 6px 6px #0005); opacity: .92; }
-.hand { position: absolute; width: clamp(48px, calc(10 * var(--vmin)), 84px); height: clamp(48px, calc(10 * var(--vmin)), 84px); margin: 0; transform: translate(-50%, -100%) rotate(180deg); opacity: 0; filter: drop-shadow(0 4px 4px #0006); transition: opacity .25s; }
+.hand { pointer-events: none; position: absolute; width: clamp(48px, calc(10 * var(--vmin)), 84px); height: clamp(48px, calc(10 * var(--vmin)), 84px); margin: 0; transform: translate(-50%, -100%) rotate(180deg); opacity: 0; filter: drop-shadow(0 4px 4px #0006); transition: opacity .25s; }
 .hand.show { opacity: 1; animation: handtap .8s ease-in-out infinite; }
 .hand.show.rub { animation: handrub 1.1s ease-in-out infinite; }
 @keyframes handrub { 0%, 100% { transform: translate(-95%, -100%) rotate(180deg); } 50% { transform: translate(-5%, -100%) rotate(180deg); } }
@@ -223,6 +229,9 @@ svg { width: 100%; height: 100%; display: block; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .flash.go { animation: flash .7s ease-out; }
 @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.flash.soft.go { animation: flashsoft .45s ease-out; } /* the camera's: half as bright and short (one at most every 1.6 s) */
+@keyframes flashsoft { 0% { opacity: .5; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flash.soft.go { animation: none; } }
 /* the toy box takes the place of the buttons while a decoration is carried */
 .toybox {
   position: absolute; left: 50%; bottom: calc(var(--pad) + var(--sb)); width: calc(var(--btn) * 1.25); height: calc(var(--btn) * 1.25); margin-left: calc(var(--btn) * -.625);
@@ -287,6 +296,21 @@ svg { width: 100%; height: 100%; display: block; }
 .card.out.asleep.yawn .zz { animation: zzup 1.5s ease-out; }
 @keyframes zzup { 0% { transform: translateY(8px) scale(.7); opacity: .2; } 35% { opacity: 1; } 100% { transform: translateY(-12px) scale(1.2); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .card.out.asleep.yawn .zz { animation: none; } }
+/* #76: the card he looked at has a yellow ring; if it is out in the meadow, its face comes into the album's head as a big
+   button that calls it home (a looking tap never does). The place is kept while it is hidden: nothing in the head moves. */
+.card.cur { outline: 5px solid #ffd54a; outline-offset: -2px; }
+/* #19: a photo he took fills its card (the meadow corner, the night tint and the pips stay on top) */
+.card.photo .pic { position: absolute; inset: 0; }
+.card.photo .pic img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.card.photo .pips { background: #ffffffcc; border-radius: 999px; padding: 3px 5px; }
+/* grown-ups: the photos, a tap saves or shares one */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.photos .shot { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; background: #dfe9f7; color: var(--ink); font-size: 12.5px; font-weight: 700; }
+.photos .shot img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.round.home { --c: #bfe6ff; --btn: clamp(56px, calc(13 * var(--vmin)), 96px); flex: 0 0 auto; box-shadow: 0 0 0 4px #45c46a, 0 calc(.5 * var(--vmin)) 0 #0000002e, 0 calc(1 * var(--vmin)) calc(2.2 * var(--vmin)) #00000033; overflow: hidden; }
+.round.home > canvas { width: 108%; height: 108%; margin-top: 8%; }
+.round.home.hidden { visibility: hidden; pointer-events: none; }
+.round.home:not(.hidden):not(.arrive) { animation: want 1.1s ease-in-out infinite; }
 
 .sheet.text { width: min(100%, 620px); -webkit-user-select: text; user-select: text; }
 .sheet.text .body { padding: var(--pad) calc(var(--pad) * 1.4) calc(var(--pad) * 1.6); overflow-y: auto; touch-action: pan-y; font-size: 16px; }
@@ -413,4 +437,10 @@ svg { width: 100%; height: 100%; display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   .nudge, #play, #hud[data-night="1"] .moon, .door.want, .tile.want, .canbtn.want, .pocket .item.want { animation: none; }
+}
+/* an upright phone in the close-up: the camera and the album share the top row with the name, so the grown-ups' gear
+   (needed in the park, not here) makes way, and a long name may take two lines (in the park too) instead of being cut to "T…" (#19 review) */
+@media (max-width: 420px) {
+  #hud[data-mode="visit"] .gear { display: none; }
+  .banner b { white-space: normal; hyphens: auto; overflow-wrap: break-word; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }

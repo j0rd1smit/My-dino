@@ -251,7 +251,8 @@ phone, 4 on a tablet, 5 on a big screen**; the rest of the family is out in the 
 - When there is one too many because of him (a hatch, a call-in), **he chooses who stays**
   (#59, below); if he does not, the one who has been in longest waves and walks out through
   a gate at the side. In the morning the family changes over by itself.
-- The album shows who is home; a tap on somebody who is out calls it in (and he chooses who
+- The album shows who is home; a tap on somebody who is out names it, and the big button with its face
+  that then comes into the album's head calls it in (#76; and he chooses who
   goes out).
 - Through the binoculars the ones in the meadow can be seen grazing on the far hill.
 - Only dinosaurs in the park have wishes, squabbles, bumps and poop.
@@ -311,10 +312,20 @@ How it plays (decisions the issue left open, each easy to turn back):
     ones it brings, and as many go by the old rule without bubbles.
   - Nothing is saved: a reload in the middle trims the park quietly on load, as always.
 - **Coming in**: through the same gate, it runs the last bit, cheers, hearts; "Rex is home!"
-  A tap on an out card in the album: the card turns into an in card, "Rex, come home!", the
+  **Looking and calling are two things (#76, owner on #56: "let's split this")**: a tap on an out
+  card in the album is a looking tap like on every card (its name and a fact, and a chirp from far
+  away), the card gets the yellow ring, and a big round button with **its face** pops into the
+  album's head, left (far from the X and from the cards), and wiggles; the pointing hand taps it
+  **twice in all** (`tips.homeHand`, counted when the hand shows, not when he calls: a child who
+  only likes looking at the out cards is not shown it again and again; lead's decision after the
+  #76 review). A tap on another card moves it there, or takes it away for
+  one who is home. Chosen over dragging the card out of the album (on a phone the album covers the
+  park, the card grid scrolls, a smear would drag, and a drag that ends on the sheet is a silent
+  fail) and over a card that opens big (a menu in a menu); sketches and the comparison: the #76
+  report. A tap on the button: the card turns into an in card, "Rex, come home!", the
   album closes and it comes. **Not at night** (#54, owner: option C): out in the meadow
   everybody is asleep. At night their album cards show it (a night sky, the moon in the corner,
-  z z z) and a tap on one only gets a sleepy yawn: nothing happens, nothing to get wrong; in the
+  z z z) and a tap on one only gets a sleepy yawn and no button: nothing happens, nothing to get wrong; in the
   morning it can be called. One called home just before the moon still comes and goes to bed
   (nobody leaves at night, so the park holds one more until the morning, and then he chooses).
 - **The morning change-over**: as many as are out (but not the newest baby, and at most the
@@ -337,7 +348,7 @@ The close-up is where he is alone with one dinosaur, and the others sit at the s
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
 meal (#44), **tricks on a picture** – paw, sit, spin (#46; also a tap on the chest, a stroke
 down over it, a circle drawn anywhere), **washing** a muddy dinosaur with a sponge (#9).
-Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
+And a **camera** (#19): a photo of the dinosaur in the close-up goes on its album card (design.md). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 
 ## What v2 scraps

@@ -343,24 +343,28 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
 { // drag one nest to the middle of the park, then another one onto the toy box
   // A touch goes to whatever is in front: a ball, a waiting present, a dinosaur. So look for a
   // spot on a nest that the game itself would give to that nest (and wait if there is none yet).
-  const freeNest = async () => {
+  // (any: the one already in the middle may be taken too, as the last choice: the others can stand right behind it, seen under load)
+  const freeNest = async (any = false) => {
     for (let n = 0; n < 60; n++) {
       const hit = await state(`(() => {
-        for (const it of game.decor.list.filter((d) => d.id === 'nest' && Math.hypot(d.u, d.v) > 0.7)) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
+        const far = (d) => Math.hypot(d.u, d.v) > 0.7;
+        for (const it of game.decor.list.filter((d) => d.id === 'nest' && (${any} || far(d))).sort((a, b) => far(b) - far(a))) for (const [ox, oy] of [[0, 0], [0, -24], [26, 0], [-26, 0], [0, 22], [40, -18], [-40, -18]]) {
           const p = it.pos.clone().setY(0.4).project(game.camera);
           const x = (p.x * 0.5 + 0.5) * innerWidth + ox, y = (-p.y * 0.5 + 0.5) * innerHeight + oy;
           if (x < 20 || x > innerWidth - 20 || y < 70 || y > innerHeight - 150) continue;
           const ray = game._ray(x, y);
           if (game.items.pick(ray) || (game.present && ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)) < 0.81) || game._pickActor(ray)) continue;
-          if (game.decor.pick(ray) === it) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 4; } return [x, y, it.u, it.v]; } // (and nobody walks in front of it before the touch lands)
+          if (game.decor.pick(ray) === it) { for (const a of game.actors) if (!a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 30; } return [x, y, it.u, it.v]; } // (and nobody walks in front of it before the touch lands: 30 s of game time, 4 was half a second with ?fast=8 and too short under load)
         }
         return null; })()`);
       if (hit) return hit;
       // (half way: the dinosaurs step aside to the back corners; what is checked here is the drag, not the crowd. Seen twice: #59 merge)
-      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; }); })()`);
+      // (and a present that landed in front of the nests moves to a front corner: seen under load, when the play so far had earned one)
+      if (n === 30) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, -B.rz * 0.9); a.setState('idle'); a.idleFor = 30; });
+        const P = game.present; if (P) { P.pos.set(B.rx * 0.85, 0, Math.sign(game.camera.position.z) * B.rz * 0.85); P.prop.group.position.x = P.pos.x; P.prop.group.position.z = P.pos.z; } })()`);
       await page.waitForTimeout(200);
     }
-    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: !!game.present, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
+    const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: game.present ? [+game.present.pos.x.toFixed(2), +game.present.pos.z.toFixed(2), +ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)).toFixed(2)] : null, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
     throw new Error('no nest can be touched: something stands in front of every one of them ' + why);
   };
   // (aim only once the camera stands still: it glides back from a zoom or a close-up)
@@ -377,7 +381,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   // (a dinosaur may walk in front between finding the nest and touching it: then try again)
   let x2, y2;
   for (let tries = 0; tries < 4; tries++) {
-    [x2, y2] = await freeNest();
+    [x2, y2] = await freeNest(true);
     await page.mouse.move(x2, y2); await page.mouse.down();
     await page.mouse.move(x2 + 40, y2 + 60, { steps: 4 });
     if (await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false)) break;
@@ -445,9 +449,10 @@ check('the close-up button shows a face after a night', await state('!game.hud.c
 await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => a.growing)', 60000); // (no close-up during a grow-up show)
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
-await state('(game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
+// (no wish, ouch or squabble that would give the close-up to the other one, or keep it out of the audience: seen under load)
+await state('(game.squabble?.cancel(), [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.actors.forEach((a) => { a.data.ouch = false; }), game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
-await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)')); throw e; });
+await until('game.mode === "visit" && game.actors[1].watching === game.actors[0] && game.actors[1].state === "sit"', 60000).catch(async (e) => { console.log('the close-up was ended by:', await state('JSON.stringify(window.__cv)'), 'star:', await state('game.visit.actor?.data.sp ?? null')); throw e; });
 await state('(game.closeVisit = window.__cv0, 1)');
 check('…the close-up shows both faces at the top; the one here has the ring (#52)', await state('game.hud.faces.querySelectorAll(".face").length === 2 && game.hud.faces.querySelectorAll(".face.cur").length === 1'));
 {
@@ -707,7 +712,25 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…the album shows the five who are out', await state('document.querySelectorAll(".overlay .card.out").length') === 5);
   const called = await state('document.querySelector(".overlay .card.out").dataset.sp');
   const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  // #76: a tap on an out card is a looking tap (its name, a fact); its face comes into the album's head as a big button
   await page.mouse.click(...card);
+  await page.waitForTimeout(300);
+  check('…a tap on an out card only names it: it stays out, the album stays open, and a come-home button with its face appears', await state(`(() => { const d = game.save.dinos.find((x) => x.sp === ${JSON.stringify(called)}), b = document.querySelector('.overlay .round.home'); return !d.in && !game.comers.length && game.hud.albumOpen && document.querySelector('.overlay .title b').textContent.length > 2 && b && !b.classList.contains('hidden') && b.dataset.who === String(d.id) && document.querySelector('.overlay .card.cur')?.dataset.sp === d.sp; })()`));
+  await until('document.querySelector(".overlay .hand.show")', 10000);
+  check('…the hand shows the button over the album (counted: it shows twice in all), and the game\'s other hints wait until the album is closed', await state('game.save.tips.homeHand === 1 && game.hud.hand.parentNode === game.hud.overlay && game.hud.pointAt(20, 20) === false'), await state('JSON.stringify({ tips: game.save.tips, host: game.hud.hand?.parentNode?.className })'));
+  await until('!document.querySelector(".overlay .round.home").classList.contains("arrive")', 10000);
+  check('…the button has popped in and now wiggles', await state('getComputedStyle(document.querySelector(".overlay .round.home")).animationName === "want"'));
+  { // a tap on a card that is home takes the button away again; a second look at the out one brings it back
+    const home = await state('(() => { const r = document.querySelector(".overlay .card.have:not(.out)").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+    await page.mouse.click(...home);
+    await page.waitForTimeout(300);
+    check('…a tap on one that is home: no come-home button', await state('document.querySelector(".overlay .round.home").classList.contains("hidden") && game.save.dinos.filter((d) => !d.in).length === 5'));
+    await page.mouse.click(...card);
+    await page.waitForTimeout(400);
+  }
+  const homeBtn = await state('(() => { const b = document.querySelector(".overlay .round.home"); if (b.getAnimations) for (const a of b.getAnimations()) a.finish?.(); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await page.mouse.click(...homeBtn);
+  check('…the come-home button calls that one home', await state(`game.save.dinos.find((d) => d.sp === ${JSON.stringify(called)}).in`));
   await until('game.keep.on', 60000); // (#59: once it is home the others ask who stays; nobody taps here, so after about 20 s the rule decides)
   await until('game.walkers.some((w) => w.walk === "out")', 60000);
   // (who goes follows the rules checked just above, but at the moment of leaving: one that is busy then is skipped for a calm one)
@@ -812,7 +835,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const card = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
   await page.mouse.click(...card);
   await page.waitForTimeout(600);
-  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning)', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn')`));
+  check('…a tap on one gets a sleepy yawn, and it stays out (it can be called in the morning); no come-home button', await state(`!game.save.dinos.find((d) => d.sp === ${JSON.stringify(sleeper)}).in && !game.comers.length && !game.walkers.length && game.hud.albumOpen && document.querySelector('.overlay .card[data-sp="${sleeper}"]').classList.contains('yawn') && document.querySelector('.overlay .round.home').classList.contains('hidden')`));
   await state('(game.hud.closeOverlay(), game.setNight(false), 1)');
   await until('game.walkers.length === 0 && game.comers.length === 0 && !game.keep.on', 120000);
   // called home by day, and the moon straight after: it still comes, and goes to bed
@@ -823,6 +846,70 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(game.setNight(false), 1)');
   await until('game.save.dinos.filter((d) => d.in).length === game.parkRoom && !game.walkers.length && !game.comers.length', 180000);
   check('…in the morning the park is back to its size, nobody lost', await state('game.actors.length === game.parkRoom && game.save.dinos.length === 5'));
+  await page.setViewportSize({ width: 1024, height: 768 });
+}
+
+// the camera in the close-up (#19): a tap takes a photo of the dinosaur there; it flies into the album, where it fills
+// that dinosaur's card; one at a time; it survives a reload; grown-ups find it in their panel
+{
+  await page.setViewportSize({ width: 844, height: 390 });
+  const three = { v: 4, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look', 'cowboy'], intro: 9,
+    settings: { ouch: false, poop: false }, dinos: [['trex', 60, 'cowboy'], ['triceratops', 30, null], ['stegosaurus', 10, null]].map(([x, xp, hat], i) => ({ id: i + 1, sp: x, seed: i + 3, xp, in: true, since: 1000 + i, outfit: { hat, eyes: null, neck: null } })) };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(three))}), localStorage.removeItem('my-dino-photos'), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.wishes.off = true, 1)');
+  check('the camera is not in the park', await state('getComputedStyle(game.hud.camBtn).display === "none"'));
+  await state('(game.openVisit(game.actors.find((a) => a.data.sp === "trex")), 1)');
+  await until('game.mode === "visit" && getComputedStyle(game.hud.camBtn).display !== "none" && !game.hud.camBtn.getAnimations().some((a) => a.playState === "running" && a.animationName === "arrive")', 10000);
+  check('…in the close-up the camera is there (beckoning: never pressed yet), and the album book too', await state('game.hud.camBtn.classList.contains("fresh") && getComputedStyle(game.hud.albumBtn).display !== "none"'));
+  const press = async (sel) => page.mouse.click(...await state(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`)); // (a beckoning button never stands still for page.click)
+  await state('(() => { window.__prints = 0; const o = game.hud.photoTaken.bind(game.hud); game.hud.photoTaken = (s, d) => { window.__prints++; window.__shot = s; return o(s, d); }; })()');
+  await press('.round.camera');
+  await until('window.__prints === 1', 10000);
+  const shot = '(async () => { (await import("./src/engine/photos.js")).flushPhotos(); /* (written a moment after the click: here at once) */ return JSON.stringify((() => { const s = JSON.parse(localStorage.getItem("my-dino-photos") || "null"); const p = s?.p?.["1"]; return { kept: Object.keys(s?.p ?? {}), sp: p?.sp, kb: p ? Math.round(p.src.length / 1024) : 0, jpeg: !!p?.src.startsWith("data:image/jpeg;base64,"), print: !!document.querySelector(".print"), soft: game.hud.flashEl.classList.contains("soft") }; })()); })()';
+  const got = JSON.parse(await state(shot));
+  check('…a tap takes a photo of that dinosaur: a soft flash, the print flies to the album, and the photo is kept (a JPEG of a few dozen KB)', got.kept.join() === '1' && got.sp === 'trex' && got.jpeg && got.kb > 3 && got.kb < 150 && got.print && got.soft, JSON.stringify(got));
+  await state('(game.photoAt = performance.now(), 1)'); // (the first photo "just now": the wait for it and the check above can take longer than the 1.6 s under load, CPU=4)
+  await press('.round.camera');
+  await page.waitForTimeout(300);
+  check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
+  await press('.round.album');
+  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  check('…the album opens over the close-up, and the photo fills the T. rex card', await state('game.mode === "visit" && game.hud.albumOpen && document.querySelectorAll(".overlay .card.photo").length === 1 && document.querySelector(".overlay .card.photo").dataset.sp === "trex" && document.querySelector(".overlay .card.photo img").src === window.__shot'));
+  await state('(game.hud.closeOverlay(), game.closeVisit(), game.persist(), 1)');
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started');
+  await state('(game.hud.openAlbum(), 1)');
+  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  check('…the photo survives a reload', await state('document.querySelector(".overlay .card.photo")?.dataset.sp === "trex"'));
+  await state('(game.hud.openParents(), 1)');
+  check('…grown-ups find it in their panel (a tap saves or shares it)', await state('document.querySelectorAll(".photos .shot img").length === 1'));
+  await state('(game.hud.closeOverlay(), 1)');
+  check('…a photo of a dinosaur that is not this one (another species, or another seed: a new game whose ids start at 1 again) is never shown', await state('import("./src/engine/photos.js").then((m) => m.photoOf({ ...game.save.dinos[0], sp: "triceratops" }) === null && m.photoOf({ ...game.save.dinos[0], seed: game.save.dinos[0].seed + 1 }) === null && m.photoOf(game.save.dinos[0])?.startsWith("data:image/jpeg"))'));
+  // the save always wins the storage (review of #19): fill the device's storage to the brim, then the save grows; it
+  // must still be written (the photo makes way, and is still shown this visit); and a new photo does not take the last room
+  const full = await state(`(async () => {
+    const P = await import('./src/engine/photos.js'), S = await import('./src/engine/save.js');
+    P.flushPhotos();
+    const had = !!localStorage.getItem('my-dino-photos');
+    let n = 0; const fill = []; // (chunks of shrinking size until nothing more fits)
+    for (let size = 1 << 21; size >= 256; size >>= 1) { for (;;) { try { localStorage.setItem('smoke-fill-' + n, 'x'.repeat(size)); fill.push('smoke-fill-' + n++); } catch { break; } } }
+    game.save.pad = 'y'.repeat(5000); // (a save that has grown, by less than the photo frees)
+    const wrote = S.storeSave(game.save);
+    const stored = JSON.parse(localStorage.getItem('my-dino-save-v1')).pad?.length === 5000;
+    const shown = !!P.photoOf(game.save.dinos[0]), slot = !!localStorage.getItem('my-dino-photos');
+    delete game.save.pad;
+    // a new photo while the storage is full: shown, but not written (no room left for the save to grow)
+    P.storePhoto(game.save.dinos[1], 'data:image/jpeg;base64,' + 'B'.repeat(3000), 5000); P.flushPhotos();
+    const second = !!P.photoOf(game.save.dinos[1]) && !(localStorage.getItem('my-dino-photos') ?? '').includes('BBBB');
+    for (const k of fill) localStorage.removeItem(k);
+    S.storeSave(game.save);
+    return { had, wrote, stored, shown, slot, second };
+  })()`);
+  check('…storage full: the save is still written (the photo made way, and is still shown this visit); a new photo does not take the last room', full.had && full.wrote && full.stored && full.shown && !full.slot && full.second, JSON.stringify(full));
+  await state('import("./src/engine/photos.js").then((m) => (m.clearPhotos(), 1))');
   await page.setViewportSize({ width: 1024, height: 768 });
 }
 

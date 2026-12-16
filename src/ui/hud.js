@@ -11,6 +11,7 @@ import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
+import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin)
@@ -23,6 +24,20 @@ function onPress(node, fn) {
   const go = (e) => { const now = performance.now(); if (now - last < 250) return; last = now; pop(node); fn(e); };
   node.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); go(e); });
   node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+}
+
+/** A grown-up saves or shares a photo: the share sheet where there is one (phones, tablets), else a download. */
+async function sharePhoto(src, name, title) {
+  const bin = atob(src.slice(src.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: 'image/jpeg' });
+  try {
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; } // (the grown-up closed the share sheet)
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 function copyCanvas(src, cls = '') {
@@ -71,8 +86,11 @@ export class Hud {
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
     this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
     this._bindGear();
+    // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
+    this.camBtn = el('button', 'round small camera', svgIcon('camera'));
+    onPress(this.camBtn, () => game.takePhoto());
     const right = el('div', 'right');
-    right.append(this.lookBtn, this.albumBtn, this.gearBtn);
+    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- bottom
@@ -122,6 +140,7 @@ export class Hud {
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
     this.lookBtn.setAttribute('aria-label', t('a_look'));
+    this.camBtn.setAttribute('aria-label', t('a_photo'));
     this.lookExit.setAttribute('aria-label', t('a_look'));
     this.gearBtn.setAttribute('aria-label', t('parents'));
     this.meter.setAttribute('aria-label', t('a_stars'));
@@ -197,6 +216,45 @@ export class Hud {
     this._ledge();
     this.refreshVisit();
     this.refreshWater();
+    this.refreshCamera();
+  }
+
+  /** The camera comes with the album (before that a photo would have nowhere to go), and beckons until it has been pressed once. */
+  refreshCamera() {
+    const G = this.game;
+    this.camBtn.hidden = !G.opened('album');
+    this.camBtn.classList.toggle('fresh', !(G.save.tips.photo > 0));
+  }
+
+  /**
+   * A photo has just been taken (src: its data URL, null if it failed): a soft flash, and the
+   * picture pops up like a print and flies into the album book.
+   */
+  photoTaken(src, d = null) {
+    const f = this.flashEl;
+    f.classList.remove('go', 'soft'); void f.offsetWidth; f.classList.add('go', 'soft');
+    if (!src) return;
+    if (this.albumOpen) { if (d) this._photoCard(d); return; } // (he opened the album before the click: the card gets it at once, no print under the sheet)
+    const p = el('div', 'print');
+    const img = new Image(); img.src = src; img.alt = '';
+    p.append(img);
+    this.layer.append(p);
+    const done = () => { if (!p.isConnected) return; p.remove(); pop(this.albumBtn); this.game.audio.sfx('pop', { gain: 0.6 }); };
+    setTimeout(done, 3000); // (safety net: a hidden tab never finishes its animations)
+    if (!p.animate) return;
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    const r = this.albumBtn.getBoundingClientRect();
+    const dx = r.width ? r.left + r.width / 2 - W / 2 : W * 0.4, dy = r.width ? r.top + r.height / 2 - H * 0.46 : -H * 0.4;
+    const at = (x, y, s, deg) => `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${s}) rotate(${deg}deg)`;
+    const a = p.animate([
+      { transform: at(0, 0, 0.55, 0), opacity: 0 },
+      { transform: at(0, 0, 1.06, -5), opacity: 1, offset: 0.1 },
+      { transform: at(0, 0, 1, -4), opacity: 1, offset: 0.16 },
+      { transform: at(0, 0, 1, -4), opacity: 1, offset: 0.62 },
+      { transform: at(dx * 0.5, dy * 0.5 - H * 0.06, 0.55, 6), opacity: 1, offset: 0.8 },
+      { transform: at(dx, dy, 0.12, 12), opacity: 0.9 },
+    ], { duration: 2200, easing: 'ease-in-out' });
+    a.onfinish = done; a.oncancel = done;
   }
 
   /** The park's ledge is not there at all until its first tile arrives (three empty sockets would only puzzle). */
@@ -555,14 +613,22 @@ export class Hud {
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
   }
 
-  /** A little hand that taps at a screen point: "press here". */
-  pointAt(x, y, seconds = 2.4, rub = false) {
-    if (!this.hand) { this.hand = el('div', 'hand', svgIcon('hand')); this.layer.append(this.hand); }
-    const h = this.hand;
+  /**
+   * A little hand that taps at a screen point: "press here". While a sheet covers the park (the
+   * album, the grown-ups' panel) only the sheet's own hint shows (`over`: drawn on top of it);
+   * any other waits: false, nothing shown (it would tap on whatever card lies over its spot).
+   */
+  pointAt(x, y, seconds = 2.4, rub = false, over = false) {
+    const sheet = !this.overlay.classList.contains('hidden');
+    if (sheet && !over) return false;
+    if (!this.hand) this.hand = el('div', 'hand', svgIcon('hand'));
+    const h = this.hand, host = over ? this.overlay : this.layer;
+    if (h.parentNode !== host) host.append(h);
     h.style.left = `${x}px`; h.style.top = `${y}px`;
     h.classList.remove('show', 'rub'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); // rub: "stroke here" instead of "tap here"
     clearTimeout(this._handT);
     this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
+    return true;
   }
 
   pointAtCat(cat) {
@@ -662,7 +728,7 @@ export class Hud {
   // ---------------------------------------------------------------- album
   openAlbum() {
     const G = this.game;
-    this.closeTray();
+    if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
     this.albumIdle = 0;
     this.albumCalled = false; // (one dinosaur called home per album: a hand on all the cards is not a parade)
@@ -675,7 +741,12 @@ export class Hud {
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
     const x = el('button', 'round close', svgIcon('close'));
     onPress(x, () => this.closeOverlay());
-    head.append(this.albumTitle, x);
+    // #76: calling one home is its own big button (the face of the card he just looked at), never the looking tap itself
+    this.homeBtn = el('button', 'round home hidden');
+    this.homeBtn.setAttribute('aria-label', t('a_home'));
+    onPress(this.homeBtn, () => this._callHome());
+    this.homeBtn.addEventListener('animationend', (e) => { if (e.animationName === 'arrive') { this.homeBtn.classList.remove('arrive'); this._homeHint(); } }); // (then it wiggles, and the hand may show it)
+    head.append(this.homeBtn, this.albumTitle, x);
     this.albumGrid = el('div', 'cards');
     sheet.append(head, this.albumGrid);
     this.overlay.append(sheet);
@@ -685,6 +756,7 @@ export class Hud {
   _fillAlbum() {
     const G = this.game, I = G.icons;
     this.albumGrid.innerHTML = '';
+    this._homeFor(null);
     const jobs = [];
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
@@ -693,7 +765,8 @@ export class Hud {
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
-      jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
+      if (d && photoOf(d)) this._photoCard(d, card); // (#19: the photo he took in the close-up fills the card; one each)
+      else jobs.push(() => pic.append(copyCanvas(d ? I.dino(sp, d.seed, stageForXp(d.xp)) : I.dino(sp, 7, 2, true))));
       if (d) {
         const row = el('span', 'likes');
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
@@ -702,38 +775,93 @@ export class Hud {
         card.append(row, pips, el('span', 'away', svgIcon('meadow')), el('span', 'nap', svgIcon('moon')), el('span', 'zz', 'z<i>z</i><b>z</b>')); // (#54: the moon and z z z while it sleeps out there)
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
+        this.albumIdle = 0;
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
         if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
         if (!d.in && G.night) { // #54: asleep out in the meadow: a sleepy yawn, nothing else (it can be called in the morning)
           card.classList.add('asleep'); card.classList.remove('yawn'); void card.offsetWidth; card.classList.add('yawn');
           G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'yawn', 0, d.seed);
+          this._homeFor(null);
           return;
         }
+        // a tap is always a looking tap (#76): the name and a fact, for the ones out in the meadow too
         const txt = dinoText(sp);
-        if (!d.in && G.callIn(d)) { // called home: the card comes home too, and the album makes way so he can watch it run in
-          this.albumCalled = true;
-          card.classList.remove('out');
-          this.albumTitle.children[0].textContent = txt.name;
-          this.albumTitle.children[1].textContent = '';
-          G.speech.say(t('come_home', { name: txt.say }));
-          G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
-          clearTimeout(this.albumBye);
-          this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
-          return;
-        }
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
         const fact = txt.facts[d._fact] ?? '';
         this.albumTitle.children[0].textContent = txt.name;
         this.albumTitle.children[1].textContent = fact;
         G.speech.say(`${txt.say}. ${fact}`);
+        for (const c of this.albumGrid.children) c.classList.toggle('cur', c === card);
         const a = G.actors.find((o) => o.data === d);
-        if (a) { G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed); }
+        if (a) G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed);
+        else if (!d.in) G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); // (a call from far away)
+        this._homeFor(!d.in && G.canCallIn(d) ? d : null); // out in the meadow: its face comes into the head of the album, to call it home
       });
       this.albumGrid.append(card);
     }
     // portraits are built one per frame so the album opens instantly
     const step = () => { const j = jobs.shift(); if (!j || !this.albumOpen) return; j(); requestAnimationFrame(step); };
     requestAnimationFrame(step);
+  }
+
+  /** Put this dinosaur's photo on its album card (the card: found by species when not given). */
+  _photoCard(d, card = this.albumGrid?.querySelector(`.card[data-sp="${d.sp}"]`)) {
+    const src = photoOf(d), pic = card?.querySelector('.pic');
+    if (!src || !pic) return;
+    card.classList.add('photo');
+    const img = new Image(); img.src = src; img.alt = ''; img.draggable = false;
+    pic.replaceChildren(img);
+  }
+
+  /** The big "come home" button in the album's head shows the face of the out card he looked at last (null: none). */
+  _homeFor(d) {
+    const b = this.homeBtn, G = this.game;
+    if (!b) return;
+    this.homeD = d;
+    b.classList.toggle('hidden', !d);
+    if (!d) return;
+    if (b.dataset.who !== String(d.id)) {
+      b.dataset.who = String(d.id);
+      const cv = el('canvas'); cv.width = cv.height = 192;
+      cv.getContext('2d').drawImage(G.icons.dino(d.sp, d.seed, stageForXp(d.xp)), -10, -4, 212, 212);
+      this._setPic(b, cv);
+    }
+    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive'); // (then it wiggles: animationend takes `arrive` off)
+    // the hand shows it twice in all, whether he then calls or not: a child who only looks is not nagged (lead's decision on #76)
+    // (once it has popped in: on the end of its `arrive`, or after 2 s where animations do not run)
+    this._handFor = (G.save.tips.homeHand ?? 0) < 2 ? d : null;
+    clearTimeout(this._homeHand);
+    if (this._handFor) this._homeHand = setTimeout(() => this._homeHint(), 2000);
+  }
+
+  /** The pointing hand on the come-home button (twice in all). */
+  _homeHint() {
+    const G = this.game, d = this._handFor, b = this.homeBtn;
+    // still popping in (slow frames): its own animationend comes later and shows the hand then
+    if (d && b.getAnimations?.().some((a) => a.animationName === 'arrive' && a.playState === 'running')) return;
+    this._handFor = null; clearTimeout(this._homeHand);
+    if (!d || !this.albumOpen || this.homeD !== d || (G.save.tips.homeHand ?? 0) >= 2) return;
+    const r = b.getBoundingClientRect();
+    if (r.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6, false, true)) G._tip('homeHand');
+  }
+
+  /** The come-home button: "Rex, come home!", its card comes home too, and the album makes way so he can watch it run in. */
+  _callHome() {
+    const G = this.game, d = this.homeD;
+    this.albumIdle = 0;
+    if (!d || this.albumCalled) return;
+    if (!G.callIn(d)) { this._homeFor(null); return; }
+    this.albumCalled = true;
+    G._tip('home');
+    const txt = dinoText(d.sp);
+    this.albumGrid.querySelector(`.card[data-sp="${d.sp}"]`)?.classList.remove('out');
+    this.albumTitle.children[0].textContent = txt.name;
+    this.albumTitle.children[1].textContent = '';
+    this.hand?.classList.remove('show');
+    G.speech.say(t('come_home', { name: txt.say }));
+    G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
+    clearTimeout(this.albumBye);
+    this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
   }
 
   closeOverlay() {
@@ -914,8 +1042,23 @@ export class Hud {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }
 
+    // the photos he took (#19): a tap saves or shares one (the share sheet on a phone or tablet, a download elsewhere)
+    const shots = G.save.dinos.map((d) => [d, photoOf(d)]).filter(([, src]) => src);
+    if (shots.length) {
+      body.append(el('h3', '', t('photos')), el('p', 'note', t('photos_hint')));
+      const row = el('div', 'photos');
+      for (const [d, src] of shots) {
+        const b = el('button', 'shot');
+        const img = new Image(); img.src = src; img.alt = dinoText(d.sp).name;
+        b.append(img, el('span', '', dinoText(d.sp).name));
+        b.addEventListener('click', () => sharePhoto(src, `my-dino-${d.sp}.jpg`, dinoText(d.sp).name));
+        row.append(b);
+      }
+      body.append(row);
+    }
+
     // transfer
-    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint')));
+    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint') + (shots.length ? ' ' + t('transfer_photos') : '')));
     const qrBox = el('div', 'qr');
     const actions = el('div', 'actions');
     body.append(qrBox, actions);
@@ -938,7 +1081,7 @@ export class Hud {
       try { await navigator.clipboard.writeText(link); copyB.textContent = t('copied'); } catch { window.prompt(t('copy_link'), link); }
     });
     const saveB = btn(t('save_file'), () => {
-      const blob = new Blob([JSON.stringify(G.save)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...G.save, photos: allPhotos() })], { type: 'application/json' }); // (the file carries the photos, #19; the link cannot)
       const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'my-dino.json';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -951,10 +1094,12 @@ export class Hud {
       try {
         const txt = (await f.text()).trim();
         const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
-        const data = m ? await decodeSave(m[1]) : sanitize(migrate(JSON.parse(txt)));
+        const raw = m ? null : JSON.parse(txt);
+        const data = m ? await decodeSave(m[1]) : sanitize(migrate(raw));
         if (!data.dinos.length) throw new Error('empty');
         G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out
         storeSave(data);
+        setPhotos(raw?.photos); // (its own photos, or none: the ones here belonged to the park it replaces)
         loadB.textContent = t('loaded');
         setTimeout(() => location.reload(), 500);
       } catch { loadB.textContent = t('bad_file'); }
@@ -966,7 +1111,7 @@ export class Hud {
     const resetRow = el('div', 'actions');
     const resetB = btn(t('reset'), () => {
       resetRow.innerHTML = '';
-      resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
+      resetRow.append(el('p', 'note warn', t('reset_q')), btn(t('reset_yes'), () => { clearSave(); clearPhotos(); G.persist = () => {}; location.reload(); }, 'danger'), btn(t('cancel'), () => this.openParents()));
     }, 'danger');
     resetRow.append(resetB);
     // which build is this? (version.json is written by the deploy workflow)

@@ -15,6 +15,7 @@
 //   4. tools/save-compat.mjs loads a saved example of every past version
 //      (tools/fixtures/) and fails the build if anything gets lost.
 import { SPECIES } from '../dino/species.js';
+import { dropOldestPhoto } from './photos.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = 'my-dino-save-v1';
@@ -104,7 +105,7 @@ export function sanitize(raw) {
   s.decor = (Array.isArray(raw.decor) ? raw.decor : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
     .map((d) => ({ id: d.id, u: num(d.u, -3, 3), v: num(d.v, -3, 3) }));
   s.found = [...new Set((Array.isArray(raw.found) ? raw.found : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 60);
-  if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 20)) s.tips[k] = Number(v) || 0;
+  if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 64)) s.tips[k] = Number(v) || 0;
   s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
   s.t = Number(raw.t) || Date.now();
@@ -160,13 +161,18 @@ export function loadSave() {
 }
 
 export function storeSave(save) {
-  try {
-    save.t = Date.now();
-    localStorage.setItem(KEY, JSON.stringify(save));
-    return true;
-  } catch (e) {
-    console.warn('save could not be written', e);
-    return false;
+  save.t = Date.now();
+  const txt = JSON.stringify(save);
+  for (;;) {
+    try {
+      localStorage.setItem(KEY, txt);
+      return true;
+    } catch (e) {
+      // the storage is full: the save always wins, photos make way (oldest first; still shown this visit, #19)
+      if (dropOldestPhoto()) continue;
+      console.warn('save could not be written', e);
+      return false;
+    }
   }
 }
 

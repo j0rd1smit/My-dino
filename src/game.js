@@ -20,6 +20,7 @@ import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
 import { storeSave, OPEN_KEYS } from './engine/save.js';
+import { storePhoto, flushPhotos, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
@@ -178,9 +179,9 @@ export class Game {
     window.visualViewport?.addEventListener('resize', () => this.resize()); // address bar sliding in or out
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.persist(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
+      if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); } else { if (this.started) this.audio.resume(); this.last = performance.now(); }
     });
-    window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('pagehide', () => { this.persist(); flushPhotos(); }); // (the save first: it always wins the storage, #19)
 
     this.last = performance.now();
     r.setAnimationLoop((now) => this.frame(now));
@@ -464,9 +465,8 @@ export class Game {
       a.dispose();
       this._herdChanged();
       if ((this.save.tips.meadow ?? 0) < 2 && this.opened('album') && this.mode === 'play') { // "they are in here": the album
-        this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
-        const r = this.hud.albumBtn.getBoundingClientRect();
-        if (r.width) this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6);
+        const r = this.hud.albumBtn.getBoundingClientRect(); // (counted only when it shows: not while a sheet is open)
+        if (r.width && this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6)) this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
       }
     } else { // home: one of the family again
       a.walk = null; a.frozen = false; a.run = false;
@@ -483,13 +483,15 @@ export class Game {
     this.persistSoon();
   }
 
+  /** Can this one out in the meadow be called home now? Not at night (#54: everybody out there is asleep; the album card yawns). */
+  canCallIn(d) { return !!d && !d.in && this.started && ['play', 'visit'].includes(this.mode) && !this.night; }
+
   /**
-   * The album: a tap on somebody who is out calls it home. It sets off at once; then he chooses
-   * who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
+   * The album's come-home button (#76: a looking tap on the card only names it). It sets off at
+   * once; then he chooses who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
    */
   callIn(d) {
-    if (!d || d.in || !this.started || !['play', 'visit'].includes(this.mode)) return false;
-    if (this.night) return false; // (#54: everybody in the meadow is asleep; the album card yawns, and in the morning it can be called)
+    if (!this.canCallIn(d)) return false;
     if (this.mode === 'visit') this.closeVisit();
     d.in = true; d.since = Date.now();
     this.lastIn = d; this.lastInAt = this.time; // (#59: he chose who comes; it is not asked whether it goes)
@@ -1256,6 +1258,54 @@ export class Game {
     if (this.mode === 'visit') { this.setMode('play'); this._checkMeter(); }
   }
 
+  /**
+   * The camera in the close-up (#19): "Cheese!", it looks into the lens, click, a soft flash, and
+   * the photo flies into the album, where it is on this dinosaur's card from now on (one each: a
+   * new one replaces it). One at a time, and never more than one flash in 1.6 s. No star: a
+   * button that pays would be pressed for ever.
+   */
+  takePhoto() {
+    const a = this.visit.actor, now = performance.now();
+    if (this.mode !== 'visit' || !a || a.removed || now - (this.photoAt ?? -1e9) < 1600) return false;
+    this.photoAt = now;
+    this._tip('photo');
+    this.hud.refreshCamera();
+    if ((this.save.tips.photo ?? 0) <= 6) this.speech.say(t('cheese'));
+    if (!this.visit.ball && !this.visit.brush) { a.lookTarget = this.camera.position; a.lookTime = 1e9; } // (into the lens, as the close-up does anyway; a ball or a brush keeps its eyes)
+    this.after(0.45, () => {
+      if (this.mode !== 'visit' || this.visit.actor !== a) return; // (the close-up ended or moved on: no photo of somebody else)
+      const src = this._snap(a);
+      this.audio.sfx('shutter');
+      if (src) storePhoto(a.data, src, JSON.stringify(this.save).length); // (shown at once; written a moment later, and only while the save keeps room to grow)
+      this.hud.photoTaken(src, a.data);
+      if (src) a.play('giggle', true);
+    });
+    return true;
+  }
+
+  /** What is on the screen right now, as a square JPEG around this dinosaur (no thought bubbles: they are not in the picture). */
+  _snap(a) {
+    try {
+      const hide = this.fx.bubbles.filter((b) => b.s.visible);
+      for (const b of hide) b.s.visible = false;
+      this.renderer.render(this.scene, this.camera); // (read straight after drawing: the canvas keeps no copy of its own)
+      for (const b of hide) b.s.visible = true;
+      const src = this.renderer.domElement, W = src.width, H = src.height;
+      if (!W || !H) return null;
+      // a square round the dinosaur, from a bit above its head to a bit below its feet (the close-up leaves lawn under it for the ledge)
+      const px = (v) => { v.project(this.camera); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; };
+      const h = a.model.dims.height * a.model.scale;
+      const [, top] = px(a.pos.clone().setY(h * 1.08)), [, foot] = px(a.pos.clone()), [cx] = px(a.centre());
+      const S = Math.round(clamp(Math.abs(foot - top) * 1.4, Math.min(W, H) * 0.5, Math.min(W, H)));
+      const x = clamp(cx - S / 2, 0, W - S), y = clamp((top + foot) / 2 - S / 2, 0, H - S);
+      const n = Math.min(PHOTO_SIZE, S);
+      const c = document.createElement('canvas'); c.width = c.height = n;
+      c.getContext('2d').drawImage(src, x, y, S, S, 0, 0, n, n);
+      const url = c.toDataURL('image/jpeg', 0.8);
+      return url.startsWith('data:image/jpeg') ? url : null;
+    } catch (e) { console.warn('photo failed', e); return null; }
+  }
+
   // ------------------------------------------------------------ binoculars
   /** Pick up the binoculars: the view narrows, a finger looks around (scenes/lookout.js). */
   openLook() {
@@ -1676,7 +1726,7 @@ export class Game {
 
   // ------------------------------------------------------------------ loop
   frame(now) {
-    const raw = Math.min(0.25, (now - this.last) / 1000);
+    const raw = Math.max(0, Math.min(0.25, (now - this.last) / 1000)); // (a frame's time stamp can be older than `last`, set by performance.now() at boot or on coming back to the tab: a negative step sent everybody thousands of metres away)
     this.last = now;
     const dt = Math.min(0.05, raw);
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
