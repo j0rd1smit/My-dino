@@ -1,0 +1,28 @@
+{
+  "v": 4,
+  "dinos": [
+    { "id": 1, "sp": "triceratops", "seed": 7932, "xp": 186, "in": false, "since": 1765900000000, "outfit": { "hat": "cowboy", "eyes": null, "neck": "binocs" }, "needs": { "food": 0.4, "fun": 0.7, "love": 0.9 }, "ouch": null, "plaster": 0 },
+    { "id": 2, "sp": "trex", "seed": 15851, "xp": 131, "in": true, "since": 1765990000000, "outfit": { "hat": null, "eyes": "glasses", "neck": null }, "needs": { "food": 0.6, "fun": 0.5, "love": 0.7 }, "ouch": "bump", "plaster": 0 },
+    { "id": 3, "sp": "brachiosaurus", "seed": 23770, "xp": 96, "in": false, "since": 1765910000000, "outfit": { "hat": "party", "eyes": null, "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 }, "ouch": null, "plaster": 0 },
+    { "id": 4, "sp": "stegosaurus", "seed": 31120, "xp": 84, "in": true, "since": 1765980000000, "outfit": { "hat": null, "eyes": null, "neck": "scarf" }, "needs": { "food": 0.7, "fun": 0.6, "love": 0.8 }, "ouch": null, "plaster": 0 },
+    { "id": 5, "sp": "ankylosaurus", "seed": 40404, "xp": 62, "in": false, "since": 1765920000000, "outfit": { "hat": null, "eyes": null, "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 }, "ouch": null, "plaster": 0 },
+    { "id": 6, "sp": "parasaurolophus", "seed": 52011, "xp": 41, "in": true, "since": 1765970000000, "outfit": { "hat": "crown", "eyes": null, "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 }, "ouch": null, "plaster": 0 },
+    { "id": 7, "sp": "velociraptor", "seed": 60606, "xp": 22, "in": true, "since": 1765995000000, "outfit": { "hat": null, "eyes": "shades", "neck": null }, "needs": { "food": 0.5, "fun": 0.5, "love": 0.5 }, "ouch": null, "plaster": 0 },
+    { "id": 8, "sp": "spinosaurus", "seed": 71717, "xp": 9, "in": true, "since": 1766000000000, "outfit": { "hat": null, "eyes": null, "neck": null }, "needs": { "food": 0.3, "fun": 0.6, "love": 0.8 }, "ouch": null, "plaster": 0, "shown": 0 }
+  ],
+  "nextId": 9,
+  "stars": 4,
+  "rewards": 12,
+  "unlocked": ["look", "cowboy", "flowerbed", "trampoline", "beach", "shades", "pinwheel", "scarf", "crown", "stick", "mushrooms", "tree"],
+  "open": { "food": true, "visit": true, "toys": true, "night": true, "look": true, "dress": true, "place": true, "album": true, "call": true, "wash": true },
+  "intro": 9, "playT": 3900, "dayT": 120, "wishes": 61, "flowers": 6,
+  "decor": [{ "id": "balloons", "u": 0.21, "v": -1.24 }, { "id": "flowerbed", "u": -0.6, "v": -0.9 }, { "id": "tree", "u": 0.7, "v": -0.8 }, { "id": "pinwheel", "u": -0.9, "v": 0.2 }],
+  "found": ["pteranodon", "volcano", "turtle", "longnecks"],
+  "tips": { "poop": 2, "keep": 2, "meadow": 2, "homeHand": 2 },
+  "theme": "beach",
+  "night": false,
+  "sleepy": null,
+  "pending": { "kind": "gift", "sp": [] },
+  "settings": { "lang": "nl", "sound": true, "music": false, "voice": true, "mic": false, "ouch": true, "poop": true, "sideways": true },
+  "t": 1766000000000
+}

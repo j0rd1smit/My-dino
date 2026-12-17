@@ -41,7 +41,7 @@ if (setup) {
 }
 
 if (process.env.AFTER) await page.evaluate(process.env.AFTER); // AFTER='game.addDino("velociraptor", 9)': something to start before the mashing (a full park: #59)
-const family = await page.evaluate('game.save.dinos.length'); // (the ones out in the far meadow count too: nobody may be lost)
+const family = await page.evaluate('game.save.dinos.length'); // (the ones in the other areas count too: nobody may be lost)
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: Math.round(p[0]), y: Math.round(p[1]), id: i, radiusX: 12, radiusY: 12, force: 1 })) });
 const pt = () => {
@@ -97,8 +97,9 @@ const health = await page.evaluate(() => {
   }
   if (!['intro', 'play', 'dress', 'visit', 'look', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
   try { JSON.parse(JSON.stringify(g.save)); } catch (e) { bad.push('save does not serialise'); }
-  for (const w of g.walkers) if (![w.pos.x, w.pos.z].every(Number.isFinite)) bad.push(`${w.data.sp}: walking through the gate, position is not a number`);
-  return { bad, mode: g.mode, dinos: g.actors.length, family: g.save.dinos.length, out: g.save.dinos.filter((d) => !d.in).length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.save.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
+  for (const id of ['valley', 'beach', 'snow', 'desert']) if (g.roomIn(id) < 0) bad.push(`${id}: more dinosaurs than an area holds`);
+  if (g.actors.some((a) => a.data.area !== g.save.area)) bad.push('a dinosaur of another area is in the park');
+  return { bad, mode: g.mode, dinos: g.actors.length, family: g.save.dinos.length, area: g.save.area, away: g.save.dinos.filter((d) => d.area !== g.save.area).length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.here.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
 });
 // whatever state the mashing left behind, the game must come back to normal play
 const back = await page.evaluate(async () => {

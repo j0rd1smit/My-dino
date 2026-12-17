@@ -299,22 +299,6 @@ export class Icons {
           for (const [lw, c] of [[s * 0.075, '#fff'], [s * 0.045, '#ff8a3d']]) { g.strokeStyle = c; g.lineWidth = lw * w; g.beginPath(); g.arc(mx, my, s * r, -0.62, 0.62); g.stroke(); }
         }
       }
-      if (name === 'meadow') { // "I could go out to play" (#59): the far meadow of the album's out cards, a sunny hill with a flower, drawn with an outline for the white bubble
-        const ink = '#3a4a66';
-        g.lineJoin = g.lineCap = 'round'; g.strokeStyle = ink; g.lineWidth = s * 0.03;
-        g.fillStyle = '#ffd53d'; g.beginPath(); g.arc(s * 0.72, s * 0.27, s * 0.13, 0, 7); g.fill(); g.stroke(); // the sun
-        g.lineWidth = s * 0.028;
-        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(s * (0.72 + Math.cos(a) * 0.18), s * (0.27 + Math.sin(a) * 0.18)); g.lineTo(s * (0.72 + Math.cos(a) * 0.23), s * (0.27 + Math.sin(a) * 0.23)); g.stroke(); }
-        g.lineWidth = s * 0.03;
-        g.fillStyle = '#6cc24a'; g.beginPath(); g.moveTo(s * 0.04, s * 0.9); g.bezierCurveTo(s * 0.12, s * 0.5, s * 0.42, s * 0.42, s * 0.62, s * 0.58); // the hill
-        g.bezierCurveTo(s * 0.78, s * 0.52, s * 0.92, s * 0.62, s * 0.96, s * 0.9); g.closePath(); g.fill(); g.stroke();
-        g.strokeStyle = '#3f8f2f'; g.lineWidth = s * 0.022;
-        for (const [x, y] of [[0.22, 0.8], [0.3, 0.72], [0.68, 0.74], [0.8, 0.8]]) { g.beginPath(); g.moveTo(s * x, s * y); g.lineTo(s * (x - 0.02), s * (y - 0.07)); g.stroke(); } // grass
-        g.strokeStyle = '#2f7a2a'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.47, s * 0.78); g.lineTo(s * 0.47, s * 0.6); g.stroke(); // a flower
-        g.strokeStyle = ink; g.lineWidth = s * 0.022;
-        for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; g.fillStyle = '#ff7aa8'; g.beginPath(); g.arc(s * (0.47 + Math.cos(a) * 0.055), s * (0.55 + Math.sin(a) * 0.055), s * 0.045, 0, 7); g.fill(); g.stroke(); }
-        g.fillStyle = '#ffe066'; g.beginPath(); g.arc(s * 0.47, s * 0.55, s * 0.035, 0, 7); g.fill(); g.stroke();
-      }
       return cv;
     });
   }

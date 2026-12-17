@@ -142,8 +142,8 @@ function lineUp(a, p, dir, near = 0.35, keep = false) {
     }
   }
   // (a spot it cannot quite get to – the edge, somebody in the way: where it stands will do)
-  const S = a.bpStall ??= { best: 1e9, at: 0, last: -1 }, d = a.distTo(p), now = a.game.time;
-  if (now - S.last > 0.3) { S.best = 1e9; S.at = now; } // (a new line-up)
+  const S = a.bpStall ??= { best: 1e9, at: 0, last: -1, px: 0, pz: 0 }, d = a.distTo(p), now = a.game.time;
+  if (now - S.last > 0.3 || Math.hypot(p.x - S.px, p.z - S.pz) > 0.6) { S.best = 1e9; S.at = now; S.px = p.x; S.pz = p.z; } // (a new line-up; or the ball rolled on, so the spot moved: walking after it again is no stall)
   S.last = now;
   if (d < S.best - 0.05) { S.best = d; S.at = now; }
   if (!atBall && d > near && now - S.at < 0.8) { a.target = (a.bpSpot ??= new V3()).copy(a._reachable(p)); a.arriveR = 0.12; a.run = d > 1.2; return false; }
@@ -264,6 +264,7 @@ export function ballPlayStep(a, dt, Pose) {
       break;
     case 'juggle': // bouncing it on its nose: boing, boing, boing – and a last bump sends it off
       if (P.phase === 'line') {
+        { const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l > 0.3) P.dir.set(dx / l, 0, dz / l); } // (from wherever it stands: a nose bounce has no way to go, and the far side of a ball at the fence is outside it)
         if (reAim(a, b, P) || (lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P))) {
           P.phase = 'up'; P.t = 0; P.n = 0; P.from = b.pos.clone(); a.target = null;
           b.puppet = { by: a, fn: (ball) => juggle(a, ball) };
@@ -342,8 +343,8 @@ function quit(a) {
 function callFriend(a) {
   const G = a.game, b = a.toy;
   if (G.mode !== 'play' || G.zone) return false;
-  const free = G.actors.filter((o) => o !== a && !o.removed && !o.asleep && !o.frozen && !o.script && !o.watching && !o.walk && !o.data.ouch
-    && !G.wishes.of(o) && !G.keep?.asks?.(o) && !o.emote && ['idle', 'walk', 'sit'].includes(o.state) && o.distTo(b.pos) < 9);
+  const free = G.actors.filter((o) => o !== a && !o.removed && !o.asleep && !o.frozen && !o.script && !o.watching && !o.data.ouch
+    && !G.wishes.of(o) && !o.emote && ['idle', 'walk', 'sit'].includes(o.state) && o.distTo(b.pos) < 9);
   if (!free.length) return false;
   const f = free.reduce((m, o) => (o.distTo(b.pos) < m.distTo(b.pos) ? o : m));
   a.bp.mate = f;

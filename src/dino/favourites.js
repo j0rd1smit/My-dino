@@ -546,8 +546,10 @@ export class Favourites {
   owed() {
     const S = this.game.save, out = [];
     for (const d of S.dinos) {
+      if (d.area !== S.area) continue; // (in another area: its present comes when he is there with it, notes/game-loop.md "Areas")
       const id = favouriteOf(d.sp);
       if (!id || stageForXp(d.xp ?? 0) < 2 || STARTER_DECOR.includes(id) || S.unlocked.includes(id) || out.some((o) => o.id === id)) continue;
+      if (Object.values(S.areas).some((A) => A?.pending?.id === id)) continue; // (its box already waits, maybe in the area it came from: one box per thing)
       out.push({ id, data: d });
     }
     return out;
@@ -577,7 +579,7 @@ export class Favourites {
     }
     const a = G.actors.find((x) => x.data === due.data && !x.removed) ?? null;
     if (a === proud) G.growProud = null;
-    const pending = G.save.pending = { kind: 'gift', sp: [], id: due.id };
+    const pending = G.here.pending = { kind: 'gift', sp: [], id: due.id };
     G.persist();
     G.world.resetZoom(); // a present is a big moment: everybody should see where it lands
     const pos = a ? G.items.clearSpot(G._inFrontOf(a, 1.5), 1, 1) : G._presentSpot();

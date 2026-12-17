@@ -445,6 +445,7 @@ export class Decor {
   /** Rebuild from the save (no fanfare). */
   load(arr) {
     for (const it of [...this.list]) this._drop(it);
+    this.list.length = 0; // (switching areas loads another park's decorations)
     for (const d of arr) {
       if (!BUILD[d.id] || this.list.length >= MAX_DECOR || this.count(d.id) >= MAX_COPIES) continue;
       this._make(d.id, d.u, d.v, false);
@@ -484,28 +485,6 @@ export class Decor {
     const b = this.game.world.bounds;
     if (it.far) it.pos.set(0, 0, -(b.rz + 3.2));
     else it.pos.set(it.u * b.rx, 0, it.v * b.rz);
-    if (!it.far && !it.held) this._offWay(it);
-  }
-
-  /**
-   * Not on the way through the gate to the meadow (#89): a dinosaur walking out goes straight, through
-   * whatever stands there. One put down on it moves just off it (while it is carried it may cross it).
-   */
-  _offWay(it) {
-    const g = this.game.gate, need = Math.max(0.4, it.solid) + 1.5;
-    if (!g?.path.length) return;
-    let moved = false;
-    for (let i = 0; i < 3; i++) {
-      const d = g.pathDist(it.pos.x, it.pos.z, _w);
-      if (d >= need) break;
-      _w.subVectors(it.pos, _w).setY(0);
-      if (_w.lengthSq() < 1e-6) _w.copy(g.side);
-      it.pos.addScaledVector(_w.normalize(), need - d + 0.05);
-      moved = true;
-    }
-    // (still where decorations may stand: not off into the scenery; the way runs straight out, so this keeps it off it)
-    const b = this.game.world.bounds, k = Math.hypot(it.pos.x / b.rx, it.pos.z / b.rz), max = it.inside ? INSIDE : REACH;
-    if (moved && k > max) { it.pos.x *= max / k; it.pos.z *= max / k; }
   }
 
   _turn(it) { it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; } // a little towards the middle
@@ -522,8 +501,6 @@ export class Decor {
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
       for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
-      const gp = this.game.gate?.pos; // (not in front of the gate to the meadow: on a screen held upright it stands at the back, #55)
-      if (gp) d = Math.min(d, Math.hypot(u * b.rx - gp.x, v * b.rz - gp.z) - 1.2);
       d -= Math.abs(i - 6) * 0.05; // all else equal: nearer the middle
       if (d > bd) { bd = d; best = [u, v]; }
     }
@@ -587,7 +564,7 @@ export class Decor {
     const G = this.game;
     it.held = false;
     if (it.away) { this.remove(it); return false; }
-    this._place(it); // (off the way through the gate)
+    this._place(it);
     this._turn(it);
     it.wob = 0.8;
     G.audio.sfx('plop');

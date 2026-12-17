@@ -2,9 +2,12 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, dinos:[{id, sp, seed, xp, in, since, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?}],
-//   nextId, stars, rewards, pending:{kind, sp, id?}, unlocked:[ids], open:{button: true}, decor:[{id, u, v}], found:[sight ids], tips:{}, theme, night,
+// { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?}],
+//   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
+//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], tips:{}, night, flowers, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
+// `area`: the place he is in. The places are areas, each with room for AREA_ROOM dinosaurs
+// (notes/game-loop.md, "Areas"): a dinosaur lives in one, the decorations and a waiting present belong to one.
 //
 // OLD SAVES MUST KEEP WORKING. A child's park may be months old when a new
 // version of the game first opens it. The rules:
@@ -35,7 +38,13 @@ let lastW = null;
 let blocked = false;
 const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return undefined; } };
 const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
+/** The places, in the order they open; every one is an area with its own dinosaurs (the same ids as world.js THEMES: checked by tools/check.mjs). */
+export const AREA_IDS = ['valley', 'beach', 'snow', 'desert'];
+/** How many dinosaurs live in one area: the same on every screen, so a park moved to another device fits (owner, December 2026). */
+export const AREA_ROOM = 4;
+/** The areas he has: the valley, and every place a gift box (or an egg that fitted nowhere else) opened. */
+export const areasOwned = (s) => AREA_IDS.filter((id) => id === 'valley' || (s.unlocked ?? []).includes(id));
 /**
  * Buttons that arrive one at a time in a new game (notes/game-loop.md, "When things arrive").
  * `wash`: the sponge, which stays in the close-up's care pocket once a dinosaur has been muddy (#72).
@@ -76,7 +85,78 @@ export const MIGRATIONS = {
     if (!s.unlocked.includes('look')) s.unlocked.push('look');
     return s;
   },
+  // v4 → v5 (December 2026): areas instead of the far meadow (owner: "the Pokémon PC box"). The place he
+  // was in becomes his area: whoever was in the park stays there, with the decorations and the waiting
+  // present (as many as an area holds: the newest baby first, then whoever came in last). Whoever was out
+  // in the meadow lives in the next area with room (valley first), and an area opens if none has room.
+  // A dinosaur that moves away gets its favourite thing in its new area too, if it had one in the park.
+  4(s) {
+    const area = AREA_IDS.includes(s.theme) ? s.theme : 'valley';
+    const dinos = (Array.isArray(s.dinos) ? s.dinos : []).filter((d) => d && typeof d === 'object');
+    let pin = null;
+    for (const d of dinos) if (!pin || (Number(d.id) || 0) > (Number(pin.id) || 0)) pin = d;
+    if (pin && (Number(pin.xp) || 0) >= 20) pin = null; // (the newest, while it is a baby: XP_KID 20)
+    const ins = dinos.filter((d) => d.in !== false || d === pin).sort((a, b) => (b === pin) - (a === pin) || (Number(b.since) || 0) - (Number(a.since) || 0) || (Number(a.id) || 0) - (Number(b.id) || 0));
+    const stay = new Set(ins.slice(0, AREA_ROOM));
+    for (const d of dinos) { d.area = stay.has(d) ? area : null; delete d.in; delete d.since; }
+    s.area = area;
+    s.areas = { [area]: { decor: Array.isArray(s.decor) ? s.decor : [], pending: s.pending ?? null } };
+    delete s.theme; delete s.decor; delete s.pending;
+    fitAreas(s);
+    const here = s.areas[area].decor;
+    for (const d of dinos) {
+      const fav = SPECIES[d.sp]?.favourite;
+      const it = fav && d.area !== area && here.find((x) => x?.id === fav);
+      if (!it) continue;
+      const A = (s.areas[d.area] ??= { decor: [], pending: null });
+      if (!A.decor.some((x) => x?.id === fav)) A.decor.push({ id: fav, u: it.u, v: it.v });
+    }
+    return s;
+  },
 };
+
+/**
+ * Every dinosaur lives in an area he has, and no area holds more than AREA_ROOM (a nest waiting in it
+ * counts as one: its baby will live there). Whoever does not fit moves to the next area with room, and
+ * the next place opens when no area has any: nobody is ever dropped. Works on a migrated or a sanitized save.
+ */
+export function fitAreas(s) {
+  s.unlocked = Array.isArray(s.unlocked) ? s.unlocked : [];
+  if (!AREA_IDS.includes(s.area)) s.area = 'valley';
+  const own = (id) => { if (!areasOwned(s).includes(id)) s.unlocked.push(id); };
+  own(s.area);
+  s.areas = s.areas && typeof s.areas === 'object' ? s.areas : {};
+  for (const k of Object.keys(s.areas)) if (!AREA_IDS.includes(k)) delete s.areas[k];
+  const A = (id) => (s.areas[id] ??= { decor: [], pending: null });
+  A(s.area);
+  const dinos = Array.isArray(s.dinos) ? s.dinos : [];
+  // one nest at a time (a second one comes again by itself)
+  let egg = false;
+  for (const id of AREA_IDS) { const P = s.areas[id]?.pending; if (P?.kind === 'egg') { if (egg) s.areas[id].pending = null; egg = true; } }
+  const count = (id) => dinos.filter((d) => d.area === id).length + (s.areas[id]?.pending?.kind === 'egg' ? 1 : 0);
+  for (const d of dinos) if (d.area != null && !AREA_IDS.includes(d.area)) d.area = null;
+  for (const d of dinos) if (d.area) own(d.area); // (a dinosaur in a place he has not got: the place opens, the dinosaur stays)
+  for (const id of AREA_IDS) if (s.areas[id]?.pending) own(id); // (and a present waiting in one: else he could never get there, and a nest nobody can reach stops the eggs for ever)
+  // too many in one area: the newest baby stays, and his oldest friends; the others move
+  let pin = null;
+  for (const d of dinos) if (!pin || d.id > pin.id) pin = d;
+  for (const id of AREA_IDS) {
+    const list = dinos.filter((d) => d.area === id).sort((a, b) => (b === pin) - (a === pin) || a.id - b.id);
+    for (const d of list.slice(AREA_ROOM)) d.area = null;
+    if (list.length >= AREA_ROOM && s.areas[id]?.pending?.kind === 'egg') { // (the nest moves rather than a dinosaur)
+      const P = s.areas[id].pending; s.areas[id].pending = null;
+      const free = (x) => count(x) < AREA_ROOM && !s.areas[x]?.pending; // (never onto a gift box waiting there: one present per area)
+      const to = AREA_IDS.find((x) => areasOwned(s).includes(x) && free(x)) ?? AREA_IDS.find((x) => !areasOwned(s).includes(x) && free(x));
+      if (to) { own(to); A(to).pending = P; } // (nowhere: it comes again by itself)
+    }
+  }
+  for (const d of dinos) {
+    if (d.area) continue;
+    const to = areasOwned(s).find((x) => count(x) < AREA_ROOM) ?? AREA_IDS.find((x) => !areasOwned(s).includes(x)) ?? AREA_IDS[AREA_IDS.length - 1];
+    own(to); d.area = to;
+  }
+  return s;
+}
 
 /** Bring parsed save data of any older version up to SAVE_VERSION. */
 export function migrate(raw) {
@@ -99,13 +179,14 @@ export function freshSave() {
     unlocked: [],
     open: {}, // which buttons have arrived (OPEN_KEYS); a new game starts with none
     intro: 0, playT: 0, dayT: 0, wishes: 0, flowers: 0,
-    decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], // decorations in the park: what and where (u, v = fractions of the paddock)
     found: [], // what he has found with the binoculars so far (ids from world/sights.js), in the order he found them
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
-    theme: 'valley',
+    area: 'valley', // the place he is in (AREA_IDS)
+    // per area: its decorations (what and where: u, v = fractions of the paddock) and a present waiting there:
+    // { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
+    areas: { valley: { decor: [{ id: 'balloons', u: 0.21, v: -1.24 }], pending: null } },
     night: false,
     sleepy: null, // the dinosaur (id) whose sleepy wish the moon answered: its star comes in the morning (#62)
-    pending: null, // a present that waits in the park: { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
     settings: { lang: null, sound: true, music: true, voice: true, mic: false, ouch: true, poop: true, sideways: true }, // ouch: squabbles and small ouches happen
     t: Date.now(),
   };
@@ -120,11 +201,20 @@ export function sanitize(raw) {
   s.unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string').slice(0, 200) : [];
   if (raw.open && typeof raw.open === 'object') for (const k of OPEN_KEYS) if (raw.open[k]) s.open[k] = true;
   const num = (x, lo, hi) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : 0);
-  s.decor = (Array.isArray(raw.decor) ? raw.decor : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
+  const decor = (list) => (Array.isArray(list) ? list : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
     .map((d) => ({ id: d.id, u: num(d.u, -3, 3), v: num(d.v, -3, 3) }));
+  const pending = (pd) => {
+    if (!pd || !['egg', 'gift', 'party'].includes(pd.kind)) return null;
+    const p = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
+    // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
+    if (p.kind === 'gift' && typeof pd.id === 'string' && Object.values(SPECIES).some((sp) => sp.favourite === pd.id)) p.id = pd.id;
+    return p;
+  };
+  s.area = AREA_IDS.includes(raw.area) ? raw.area : 'valley';
+  s.areas = {};
+  if (raw.areas && typeof raw.areas === 'object') for (const id of AREA_IDS) if (raw.areas[id] && typeof raw.areas[id] === 'object') s.areas[id] = { decor: decor(raw.areas[id].decor), pending: pending(raw.areas[id].pending) };
   s.found = [...new Set((Array.isArray(raw.found) ? raw.found : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 60);
   if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 64)) s.tips[k] = Number(v) || 0;
-  s.theme = typeof raw.theme === 'string' ? raw.theme : 'valley';
   s.night = !!raw.night;
   // whose sleepy wish was answered with the moon: its star is paid when it wakes up (#62; optional, no version)
   if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
@@ -136,10 +226,6 @@ export function sanitize(raw) {
   s.wishes = Math.max(0, Number(raw.wishes) || 0);
   s.flowers = Math.max(0, Math.min(14, Math.floor(Number(raw.flowers) || 0))); // the flower row: one for every pile he cleaned up
   // (raw.know, right meals per species for the empty-bowl wish, is no longer kept: the bowl is gone, owner #81)
-  const pd = raw.pending;
-  if (pd && ['egg', 'gift', 'party'].includes(pd.kind)) s.pending = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
-  // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
-  if (s.pending?.kind === 'gift' && typeof pd.id === 'string' && Object.values(SPECIES).some((sp) => sp.favourite === pd.id)) s.pending.id = pd.id;
   Object.assign(s.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {});
   let maxId = 0;
   for (const d of Array.isArray(raw.dinos) ? raw.dinos.slice(0, 40) : []) {
@@ -151,8 +237,7 @@ export function sanitize(raw) {
     maxId = Math.max(maxId, id);
     s.dinos.push({
       id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp: Math.max(0, Number(d.xp) || 0),
-      // in: in the park (false: out in the far meadow); since: when it last came in or went out (ms, 0 = long ago). Optional, no version: #5
-      in: d.in !== false, since: Math.max(0, Number(d.since) || 0),
+      area: AREA_IDS.includes(d.area) ? d.area : null, // the area it lives in (none: fitAreas finds it one)
       outfit: { hat: o.hat ?? null, eyes: o.eyes ?? null, neck: o.neck ?? null },
       needs: { food: clamp01(n.food, 0.6), fun: clamp01(n.fun, 0.6), love: clamp01(n.love, 0.7) },
       // a small ouch that waits for the child's help, and the seconds a plaster still stays on (both optional)
@@ -162,7 +247,7 @@ export function sanitize(raw) {
     });
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);
-  return s;
+  return fitAreas(s);
 }
 
 export function loadSave() {
@@ -257,26 +342,99 @@ async function pipe(bytes, stream) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-/** Compact, URL-safe text for a save. "z…" = deflate-compressed JSON, "j…" = plain JSON. */
+/**
+ * The names a transfer link writes as numbers (owner, December 2026: "only store the most essential
+ * info"). APPEND ONLY: a link made today must open in every later game, so a name keeps its number
+ * for ever (tools/save-compat.mjs pins the list). A name that is not in here travels as itself.
+ */
+export const LINK_IDS = [
+  null, 'en', 'nl', 'egg', 'gift', 'party',
+  'valley', 'beach', 'snow', 'desert',
+  'trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus',
+  'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'flower',
+  'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
+  'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log',
+  'ball', 'bubbles', 'music',
+  'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
+];
+const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
+const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
+/** The settings that travel, as bits (the microphone stays with the device: it needs that device's permission). */
+const FLAGS = ['sound', 'music', 'voice', 'ouch', 'poop', 'sideways'];
+/** Decoration places travel to 1/50 of the paddock (plenty: a finger is bigger). */
+const UV = 50;
+/** A short checksum of the list's text (FNV-1a, 24 bits): deflate has none, and a damaged code must not open as a slightly different park (#97). */
+const linkSum = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return ((h >>> 0) & 0xffffff).toString(36); };
+
+/**
+ * Compact, URL-safe text for a save: "c…" = a deflate-compressed list of numbers (format 5 on),
+ * "z…"/"j…" = the object form of older games (still read, never written). Only what makes his park
+ * travels: who lives where, how big, dressed how, what he has unlocked and found, what stands where,
+ * the waiting presents, the stars, the buttons; not the hints, the moods, the night (it opens by day).
+ */
 export async function encodeSave(save) {
-  const slim = {
-    v: save.v, n: save.nextId, s: save.stars, r: save.rewards, u: save.unlocked, op: OPEN_KEYS.filter((k) => save.open?.[k]), th: save.theme, g: save.settings, tp: save.tips, f: save.found, dc: save.decor.map((d) => [d.id, d.u, d.v]),
-    x: [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0], p: save.pending ?? null,
-    d: save.dinos.map((d) => [d.id, d.sp, d.seed, Math.round(d.xp), d.in ? 1 : 0, d.outfit.hat ?? 0, d.outfit.eyes ?? 0, d.outfit.neck ?? 0, Math.round(d.since ?? 0)]),
-  };
-  const bytes = new TextEncoder().encode(JSON.stringify(slim));
+  const list = [
+    SAVE_VERSION, save.nextId, save.stars, save.rewards, save.unlocked.map(toNum),
+    OPEN_KEYS.reduce((m, k, i) => (save.open?.[k] ? m | (1 << i) : m), 0), AREA_IDS.indexOf(save.area),
+    toNum(save.settings?.lang ?? null), FLAGS.reduce((m, k, i) => (save.settings?.[k] !== false ? m | (1 << i) : m), 0),
+    save.found.map(toNum), [save.intro ?? 0, Math.round(save.playT ?? 0), save.wishes ?? 0, save.flowers ?? 0],
+    AREA_IDS.map((id) => {
+      const A = save.areas?.[id];
+      if (!A) return 0;
+      const P = A.pending;
+      return [A.decor.flatMap((d) => [toNum(d.id), Math.round(d.u * UV), Math.round(d.v * UV)]), P ? [toNum(P.kind), P.sp.map(toNum), toNum(P.id ?? null)] : 0];
+    }),
+    save.dinos.flatMap((d) => [d.id, toNum(d.sp), d.seed, Math.floor(d.xp * 10), AREA_IDS.indexOf(d.area), toNum(d.outfit.hat), toNum(d.outfit.eyes), toNum(d.outfit.neck)]),
+  ];
+  const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
-    try { return 'z' + b64u.enc(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch { /* fall through */ }
+    try { return 'c' + b64u.enc(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch { /* fall through */ }
   }
-  return 'j' + b64u.enc(bytes);
+  return 'k' + b64u.enc(bytes);
+}
+
+/** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
+function fromList(L) {
+  if (!Array.isArray(L)) throw new Error('not a save code');
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos] = L;
+  const s = {
+    v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
+    open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
+    settings: { lang: fromNum(lang), ...Object.fromEntries(FLAGS.map((k, i) => [k, !!(flags & (1 << i))])) },
+    found: (found ?? []).map(fromNum).filter(Boolean),
+    ...(Array.isArray(x) ? { intro: x[0], playT: x[1], wishes: x[2], flowers: x[3] } : {}),
+    areas: {}, dinos: [],
+  };
+  (Array.isArray(areas) ? areas : []).forEach((A, i) => {
+    if (!Array.isArray(A) || !AREA_IDS[i]) return;
+    const decor = [], dc = Array.isArray(A[0]) ? A[0] : [];
+    for (let j = 0; j + 2 < dc.length; j += 3) decor.push({ id: fromNum(dc[j]), u: dc[j + 1] / UV, v: dc[j + 2] / UV });
+    const P = Array.isArray(A[1]) ? { kind: fromNum(A[1][0]), sp: (A[1][1] ?? []).map(fromNum), ...(fromNum(A[1][2]) ? { id: fromNum(A[1][2]) } : {}) } : null;
+    s.areas[AREA_IDS[i]] = { decor, pending: P };
+  });
+  const D = Array.isArray(dinos) ? dinos : [];
+  for (let j = 0; j + 7 < D.length; j += 8) {
+    s.dinos.push({ id: D[j], sp: fromNum(D[j + 1]), seed: D[j + 2], xp: D[j + 3] / 10, area: AREA_IDS[D[j + 4]] ?? null, outfit: { hat: fromNum(D[j + 5]), eyes: fromNum(D[j + 6]), neck: fromNum(D[j + 7]) } });
+  }
+  return s;
 }
 
 export async function decodeSave(code) {
   const kind = code[0];
   let bytes = b64u.dec(code.slice(1));
-  if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
-  else if (kind !== 'j') throw new Error('unknown save code');
-  const slim = JSON.parse(new TextDecoder().decode(bytes));
+  if (kind === 'z' || kind === 'c') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  else if (kind !== 'j' && kind !== 'k') throw new Error('unknown save code');
+  const raw = new TextDecoder().decode(bytes);
+  if (kind === 'c' || kind === 'k') {
+    const bar = raw.indexOf('|'), text = raw.slice(bar + 1);
+    if (bar < 1 || raw.slice(0, bar) !== linkSum(text)) throw new Error('damaged save code');
+    const data = JSON.parse(text);
+    if (Number(data?.[0]) > SAVE_VERSION) throw new Error('made by a newer game');
+    return sanitize(migrate(fromList(data)));
+  }
+  const data = JSON.parse(raw);
+  // the object form of format 4 and older (links made before the areas: still in chats and on paper)
+  const slim = data;
   if (Number(slim.v) > SAVE_VERSION) throw new Error('made by a newer game'); // (it would be made older: this page updates first)
   return sanitize(migrate({
     v: slim.v, nextId: slim.n, stars: slim.s, rewards: slim.r, unlocked: slim.u, open: Object.fromEntries((slim.op ?? []).map((k) => [k, true])), theme: slim.th, settings: slim.g, tips: slim.tp, found: slim.f,

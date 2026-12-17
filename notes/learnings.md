@@ -1000,3 +1000,60 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   now and then (`node tools/pace.mjs 300 1`) keeps the late game measured.
 - A claim in state.md ("the others walk out of the picture") was true on a tablet only: check
   claims on the smallest screen the game supports (#99).
+
+## Areas instead of the far meadow (December 2026)
+
+- **A design that needs explaining with icons is the wrong design for a pre-reader.** The far
+  meadow went through four rounds (#5, #59, #75, #87, #88, #89) and every round added a way to
+  explain who goes and why (bubbles, a voice line, a hand, a gate, a cleared way). The owner's
+  "PC box" (fixed rooms, nobody leaves, time stands still elsewhere) needed one new thing to
+  learn: a window is a place. Four brainstorm agents (game design, pre-reader UX, save
+  architecture, wild variations) agreed on the core within one round; the useful disagreements
+  were on details (how many per area, how the nest finds its area, whether moving needs a
+  gesture of its own).
+- **Freezing by construction is far simpler than freezing by flags.** Only the area he is in
+  has actors; the others are save entries. Nothing had to learn to skip them: wishes, care,
+  poop, beds, the camera and the binoculars all loop over `actors`. The few places that walk
+  `save.dinos` (the album, favourite things, `_catchUp`) were the ones to check, and one of them
+  was wrong: `favourites.owed()` paid a present for a grown-up in another area, into the global
+  `save.pending`, so a gift box for a dinosaur that was not there landed in this park. Grep for
+  `save.dinos` when the set of "who is here" changes.
+- **One room for every screen.** The big screen's fifth place (#94) would have made a save mean
+  something different on a phone (a park moved by link would overflow). A rule that changes
+  with the device is a rule the save cannot keep.
+- **A transfer link only needs what cannot come back by itself.** Needs, ouches, tips, the
+  time of day: all come back on their own. The v5 link is a flat list of numbers with names
+  through an append-only table (`LINK_IDS`, pinned by save-compat): eight dinosaurs went from
+  722 to 155 characters, which keeps the QR code coarse enough for an old tablet's camera.
+  A name the table does not know travels as a string, so an older game reading a newer link
+  loses nothing it could not show anyway.
+- **Seeding a save in Playwright**: `localStorage.setItem` from `page.evaluate` is overwritten by
+  the game's own `pagehide` persist on the reload. Use `addInitScript` with a `sessionStorage`
+  flag so it is written once, before the game starts.
+- **`decor.load` did not empty its list** (it dropped the meshes but kept the entries), harmless
+  while it was only called once at boot. Swapping areas calls it every trip, and the old
+  area's decorations came along as ghosts. A "load" that is only ever called once hides that
+  kind of bug: check reload paths when something starts calling it again.
+- **A smoke step that aims at something in the park must check what is under the finger**
+  (`document.elementFromPoint(x, y) === game.canvas`): with the gate gone, a decoration could stand
+  under the right rail, and the drag step pressed the food button instead.
+- **The review of the areas** (a fresh agent with the code and the design notes, December 2026)
+  found what the smoke steps could not: (1) a nest sent to another area replaced a gift box
+  waiting there, so a box the stars had paid for was gone (fixed: one present per area,
+  `_nestFits`, the same rule in `fitAreas`); (2) a trip's growing circle only takes touches where
+  it is drawn, and nothing else checked `travelling`, so a second finger on the star could open
+  the old area's present into the new one (fixed: a shield over the screen, guards on every big
+  moment, a flying present lands only in the area it flew in); (3) a nest waiting in a place he
+  does not own stopped the eggs for ever (fixed: such a place opens); (4) a dinosaur called over
+  could earn its favourite thing twice; (5) a palm on the windows could travel. Lesson: when a
+  state moves from one global slot to one per area (`save.pending` → `areas[id].pending`), every
+  writer of the old slot must say which area it writes, and every reader which area it reads;
+  list them and check each one.
+- **The ball bounced on the nose failed one time in three** (pre-existing, seen as a flaky step
+  in two runs and in a nightly): `lineUp`'s "no closer in 0.8 s: stop walking" never started over
+  when the ball rolled on, so the dinosaur stood staring at a ball 3 m away until the move gave
+  up; and the nose bounce wanted it to stand on the far side of the ball, outside the fence when
+  the ball lay at the edge. Fixed (the stall starts over when the spot moves 0.6 m; the nose
+  bounce is lined up from wherever it stands): 19/20 and 8/8 in a probe that throws the ball
+  again and again (`scratchpad`-style probe: seed two grown-ups, `game.ballChoice = { moves:
+  ['juggle'] }`, `items.spawnBall()`, `items.throwBall(0, -1, 5, 3, actor)`), against 7/12 before.

@@ -11,12 +11,21 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS } = await import(resolve(root, 'src/engine/save.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Every decoration of every area (format 5 keeps them per area). */
+const allDecor = (s) => Object.values(s.areas ?? {}).flatMap((A) => A?.decor ?? []);
+/** The present waiting somewhere (format 5: per area). */
+const anyPending = (s) => Object.values(s.areas ?? {}).map((A) => A?.pending).find(Boolean) ?? null;
+/** Is every area within its room, and does everybody live in an area he has? */
+const areasOk = (s) => s.dinos.every((d) => areasOwned(s).includes(d.area)) && AREA_IDS.every((id) => s.dinos.filter((d) => d.area === id).length + (s.areas[id]?.pending?.kind === 'egg' ? 1 : 0) <= AREA_ROOM)
+  && areasOwned(s).includes(s.area);
+/** Decorations after a transfer link: the same things, each within a finger of where it stood (positions travel rounded). */
+const sameDecor = (a, b) => a.length === b.length && a.every((d, i) => d.id === b[i].id && Math.abs(d.u - b[i].u) < 0.011 && Math.abs(d.v - b[i].v) < 0.011);
 
 /** How big each dinosaur was in each past version (0 baby, 1 kid, 2 grown-up). */
 const STAGE_IN = {
@@ -50,21 +59,52 @@ for (const file of files) {
   // (the buttons there were then; `wash`, the sponge kept in the close-up, came later, #72, and arrives with the first mud)
   if (v < 4) check(OPEN_KEYS.filter((k) => k !== 'wash').every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
   const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
-  check(same(decorIds(old.decor), decorIds(now.decor)), at(`decorations changed: had ${decorIds(old.decor)}, has ${decorIds(now.decor)}`));
-  check(now.decor.every((d) => Number.isFinite(d.u) && Number.isFinite(d.v) && Math.hypot(d.u, d.v) <= 3), at('a decoration has no proper place'));
-  if (old.pending) check(now.pending?.kind === old.pending.kind && same(now.pending.sp, old.pending.sp), at('the unopened present is gone'));
+  // (format 5: the park's decorations are in the area he was in; a dinosaur that moved to another area may get a copy of its favourite thing there)
+  const kept = (v < 5 ? now.areas[now.area]?.decor : allDecor(now)) ?? [];
+  check(same(decorIds(old.decor ?? allDecor(old)), decorIds(kept)), at(`decorations changed: had ${decorIds(old.decor ?? allDecor(old))}, has ${decorIds(kept)}`));
+  check(allDecor(now).every((d) => Number.isFinite(d.u) && Number.isFinite(d.v) && Math.hypot(d.u, d.v) <= 3), at('a decoration has no proper place'));
+  const wasP = old.pending ?? anyPending(old), isP = anyPending(now);
+  if (wasP) check(isP?.kind === wasP.kind && same(isP.sp, wasP.sp), at('the unopened present is gone'));
   check(now.night === !!old.night, at('day / night changed'));
-  check(now.theme === old.theme, at('the place changed'));
+  check(now.area === (old.area ?? old.theme ?? 'valley'), at(`the place changed: was ${old.area ?? old.theme}, is ${now.area}`));
+  check(areasOk(now), at(`an area is too full, or somebody lives in a place he has not got: ${JSON.stringify(now.dinos.map((d) => d.area))}`));
   check(now.stars === old.stars && now.rewards === old.rewards, at('stars or presents count changed'));
   for (const [k, val] of Object.entries(old.settings ?? {})) check(now.settings[k] === val, at(`setting "${k}" changed`));
   // loading twice must not change anything any more
   check(same(sanitize(migrate(JSON.parse(JSON.stringify(now)))), now), at('is not stable: loading it a second time changes it'));
   // and it must survive the trip to another device
   const moved = await decodeSave(await encodeSave(now));
-  check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && stageForXp(d.xp) === stageForXp(now.dinos[i].xp)), at('does not survive a transfer link'));
-  check(same(moved.decor, now.decor), at('decorations do not survive a transfer link'));
+  check(moved.dinos.length === now.dinos.length && moved.dinos.every((d, i) => d.sp === now.dinos[i].sp && d.seed === now.dinos[i].seed && stageForXp(d.xp) === stageForXp(now.dinos[i].xp) && d.area === now.dinos[i].area && same(d.outfit, now.dinos[i].outfit)), at('does not survive a transfer link'));
+  check(AREA_IDS.every((id) => sameDecor(moved.areas[id]?.decor ?? [], now.areas[id]?.decor ?? [])), at('decorations do not survive a transfer link'));
+  check(same(anyPending(moved), anyPending(now)), at('the waiting present does not survive a transfer link'));
+  check(moved.area === now.area && same(moved.unlocked, now.unlocked) && moved.stars === now.stars && moved.rewards === now.rewards && moved.nextId === now.nextId, at('the place, the unlocks or the stars do not survive a transfer link'));
   check(same(moved.open, now.open), at('buttons do not survive a transfer link'));
   check(Array.isArray(now.found) && same(moved.found, now.found), at('the things found with the binoculars do not survive a transfer link'));
+}
+
+// a nest that must move never lands on a gift box waiting in another area (review of the areas), and a present waiting in a
+// place he has not got opens that place (else he could never reach it, and a nest there would stop the eggs for ever)
+{
+  const sp = ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus'];
+  const s = sanitize({ v: SAVE_VERSION, area: 'valley', unlocked: ['beach'], areas: { valley: { decor: [], pending: { kind: 'egg', sp: ['spinosaurus'] } }, beach: { decor: [], pending: { kind: 'gift', sp: [] } } }, dinos: sp.map((x, i) => ({ id: i + 1, sp: x, xp: 30, area: 'valley' })) });
+  check(s.areas.beach.pending?.kind === 'gift' && Object.entries(s.areas).filter(([, A]) => A?.pending?.kind === 'egg').map(([k]) => k).join() === 'snow' && s.unlocked.includes('snow'), `a moving nest took the place of a waiting gift box: ${JSON.stringify(s.areas)}`);
+  const t = sanitize({ v: SAVE_VERSION, area: 'valley', unlocked: [], areas: { snow: { decor: [], pending: { kind: 'egg', sp: ['trex'] } } }, dinos: [{ id: 1, sp: 'stegosaurus', xp: 30, area: 'valley' }] });
+  check(t.unlocked.includes('snow'), 'a nest waiting in a place he has not got: that place does not open');
+}
+
+// a transfer link carries a checksum (#97): a damaged code is refused rather than opened as a slightly different park;
+// and xp travels to a tenth, rounded down, so a link never pushes a dinosaur over a stage it has not grown to
+{
+  const s = sanitize({ v: SAVE_VERSION, stars: 7, dinos: [{ id: 1, sp: 'trex', seed: 5, xp: 19.96 }, { id: 2, sp: 'stegosaurus', seed: 9, xp: 50 }] });
+  const code = await encodeSave(s), back = await decodeSave(code);
+  check(back.dinos.map((d) => stageForXp(d.xp)).join() === s.dinos.map((d) => stageForXp(d.xp)).join() && Math.abs(back.dinos[0].xp - 19.96) < 0.1, `xp does not travel to a tenth without changing its stage: ${back.dinos.map((d) => d.xp)}`);
+  let opened = 0, tried = 0;
+  for (let i = 1; i < code.length; i += 3) for (const c of ['A', '_', 'z']) {
+    if (code[i] === c) continue;
+    tried++;
+    try { const d = await decodeSave(code.slice(0, i) + c + code.slice(i + 1)); if (JSON.stringify(d) !== JSON.stringify(back)) opened++; } catch { /* refused: good */ }
+  }
+  check(opened === 0, `${opened} of ${tried} damaged codes opened as a different park`);
 }
 
 // what was found with the binoculars is kept (a list of ids; junk in it is dropped), and travels with the save
@@ -79,20 +119,57 @@ for (const file of files) {
 {
   const s = sanitize(migrate({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 20 }], know: { trex: 5, junk: 'x' } }));
   check(s.dinos.length === 1 && s.dinos[0].sp === 'trex', 'a save with the old empty-bowl counter does not open');
-  const slim = { v: SAVE_VERSION, n: 2, s: 1, d: [[1, 'trex', 3, 20, 1, 0, 0, 0, 0]], k: { trex: 4 } };
+  const slim = { v: 4, n: 2, s: 1, d: [[1, 'trex', 3, 20, 1, 0, 0, 0, 0]], k: { trex: 4 } };
   const moved = await decodeSave('j' + Buffer.from(JSON.stringify(slim)).toString('base64url'));
   check(moved.dinos.length === 1 && moved.dinos[0].sp === 'trex' && moved.stars === 1, 'an old transfer link with the empty-bowl counter does not open');
 }
 
-// who is in the park and who is out in the far meadow (#5) is kept and travels with the save: a family of eight keeps all eight
+// areas (format 5, notes/game-loop.md "Areas"): a v4 park keeps everybody. Who was in the park stays in the place he
+// was in (as many as an area holds, the newest baby first); the others live in the next area with room, and a place
+// opens when none has room. A dinosaur that moved gets its favourite thing in its new area too.
 {
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v4.json'), 'utf8'));
+  const s = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const area = (sp) => s.dinos.find((d) => d.sp === sp)?.area;
+  check(s.area === 'beach' && area('spinosaurus') === 'beach', `the newest baby is not in the place he was in: ${area('spinosaurus')}`);
+  check(s.dinos.filter((d) => d.area === 'beach').length === AREA_ROOM, 'the place he was in is not full with whoever was in the park');
+  check(area('brachiosaurus') !== 'beach' && s.areas[area('brachiosaurus')]?.decor.some((d) => d.id === 'tree'), 'the brachiosaurus moved without its favourite tree');
+  check(s.areas.beach.pending?.kind === 'gift', 'the waiting gift box is not in the place he was in');
+  // eight that were all out, and only the valley: two areas, nobody lost
   const sp = ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus'];
-  const s = sanitize({ v: SAVE_VERSION, dinos: sp.map((x, i) => ({ id: i + 1, sp: x, seed: i + 3, xp: 30, in: i < 3, since: i === 0 ? 'soon' : 1765000000000 + i })) });
-  check(s.dinos.length === 8 && same(s.dinos.map((d) => d.in), [true, true, true, false, false, false, false, false]), 'who is out in the meadow is not kept');
-  check(s.dinos[0].since === 0 && s.dinos[1].since === 1765000000001, `"since" is not cleaned up: ${JSON.stringify(s.dinos.map((d) => d.since))}`);
-  check(same(sanitize(migrate({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }] })).dinos[0].in, true) && sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex' }] }).dinos[0].since === 0, 'a dinosaur from before the meadow is not in the park');
-  const moved = await decodeSave(await encodeSave(s));
-  check(moved.dinos.length === 8 && same(moved.dinos.map((d) => [d.in, d.since]), s.dinos.map((d) => [d.in, d.since])), 'who is out in the meadow does not survive a transfer link');
+  const big = sanitize(migrate({ v: 4, theme: 'valley', unlocked: [], dinos: sp.map((x, i) => ({ id: i + 1, sp: x, seed: i + 3, xp: 30, in: false, since: 1765000000000 + i })) }));
+  check(big.dinos.length === 8 && areasOk(big) && same(areasOwned(big), ['valley', 'beach']), `eight dinosaurs from the meadow do not fit in two areas: ${JSON.stringify(big.dinos.map((d) => d.area))}`);
+  // a nest waiting in a full area moves to one with room (its baby will live there)
+  const nest = sanitize({ v: SAVE_VERSION, area: 'valley', unlocked: ['beach'], areas: { valley: { decor: [], pending: { kind: 'egg', sp: ['trex'] } } }, dinos: sp.slice(1, 5).map((x, i) => ({ id: i + 1, sp: x, xp: 30, area: 'valley' })) });
+  check(!nest.areas.valley.pending && nest.areas.beach?.pending?.kind === 'egg', 'a nest in a full area does not move to the next one');
+  // nonsense areas are put right, nobody is dropped
+  const junk = sanitize({ v: SAVE_VERSION, area: 'moon', areas: { moon: {}, valley: 7 }, dinos: sp.map((x, i) => ({ id: i + 1, sp: x, area: i % 2 ? 'valley' : 'mars' })) });
+  check(junk.dinos.length === 8 && areasOk(junk) && junk.area === 'valley', `nonsense areas are not put right: ${JSON.stringify(junk.dinos.map((d) => d.area))}`);
+}
+
+// transfer links: an old link (format 4, "z…") still opens; a new one ("c…") carries only numbers and stays small
+{
+  const code = readFileSync(resolve(root, 'tools/fixtures/link-v4.txt'), 'utf8').trim();
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v4.json'), 'utf8'));
+  let s = null;
+  try { s = await decodeSave(code); } catch (e) { problems.push(`an old transfer link does not open: ${e.message}`); }
+  if (s) {
+    check(s.dinos.length === old.dinos.length && areasOk(s) && s.area === 'beach', 'an old transfer link does not bring every dinosaur into an area');
+    check(same(s.unlocked.filter((u) => old.unlocked.includes(u)), old.unlocked), 'an old transfer link loses unlocks');
+    const c = await encodeSave(s);
+    check(c[0] === 'c' && c.length < code.length, `a new link is not the compact kind, or not smaller (${c.length} vs ${code.length})`);
+  }
+  // the numbers a link writes never change meaning: the list only grows at the end
+  const PINNED = [null, 'en', 'nl', 'egg', 'gift', 'party', 'valley', 'beach', 'snow', 'desert', 'trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus',
+    'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'flower', 'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
+    'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'ball', 'bubbles', 'music',
+    'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar'];
+  check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
+  check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
+  // a name the list does not know (a new thing, added before its number) travels as itself
+  const n = sanitize({ v: SAVE_VERSION, unlocked: ['zebra'], dinos: [{ id: 1, sp: 'trex', area: 'valley', outfit: { hat: 'sombrero' } }] });
+  const m = await decodeSave(await encodeSave(n));
+  check(m.unlocked.includes('zebra') && m.dinos[0].outfit.hat === 'sombrero', 'a name not in LINK_IDS does not survive a transfer link');
 }
 
 // the size he has seen it at ("shown", #40: a growing-up show cut off by a reload comes again) is kept; nonsense is dropped,

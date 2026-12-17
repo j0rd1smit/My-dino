@@ -7,7 +7,7 @@
 // walk or fly on). Hands off for a good while and the view drifts, very
 // slowly, towards the next thing – a nudge, not a tour (mode `look`).
 import * as THREE from '../three.js';
-import { t, dinoText } from '../engine/i18n.js';
+import { t } from '../engine/i18n.js';
 import { clearLine } from '../world/sights.js';
 
 const V3 = THREE.Vector3;
@@ -79,12 +79,11 @@ export class Lookout {
     this.idle = 0;
   }
 
-  /** Everything that can be found: the far sights, every dinosaur in the park, and the family out in the far meadow (#5). */
+  /** Everything that can be found: the far sights and every dinosaur in the park. */
   _targets() {
     const G = this.game, out = [];
     for (const s of G.sights.all()) if (s.id !== 'pteranodon' || G.sights.flyer.visible) out.push(s);
     for (const a of G.actors) if (!a.removed) out.push({ id: 'dino:' + a.id, actor: a, pos: a.centre(new V3()), r: Math.max(0.5, a.radius * 1.3) });
-    if (G.meadow) out.push(...G.meadow.targets());
     return out;
   }
 
@@ -170,14 +169,6 @@ export class Lookout {
     G.hud.pingGlass();
     G.audio.sfx('star', { gain: 0.7 });
     G.fx.sparkle(s.pos, 8, s.dist * ((G.world.binoc.fov * Math.PI) / 180) * 0.075); // (sized for the glass, not for the park)
-    if (s.far) { // one of the family, out in the meadow: it looks up and waves; its name is said
-      const a = s.actor, d = dinoText(a.data.sp);
-      G.meadow.hello(s.far);
-      G.hud.showBanner(a, d.name, '');
-      G.speech.say(t('in_meadow', { name: d.say }));
-      if (pay) G.giveStar(s.pos);
-      return;
-    }
     const a = s.actor;
     if (a) { // a dinosaur notices it is being watched
       G.select(a, true);

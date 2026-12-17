@@ -12,67 +12,13 @@ export const ZOOM_MIN = 0.8, ZOOM_MAX = 3.2;
 /** Height (m) up to which the overview leaves room for a thought bubble above the head (`_layout`). */
 const TALL_CAP = 2.1;
 /**
- * The family's far meadow (#5) is on the far hill, round this point (world/meadow.js). The tall
- * trees in a lane from the park towards it are left out, so that the binoculars can see it from
- * every park size: from a small park the tree wall hid nearly all of the hill.
+ * The long-necks' far hill, round this point (world/sights.js). The tall trees in a lane from the
+ * park towards it are left out, so that the binoculars can see it from every park size: from a small
+ * park the tree wall hid nearly all of the hill (made for the far meadow, #5, which lived there).
  */
-export const MEADOW_AT = { x: -22, z: -53 };
-/**
- * Where the gate stands on the rim of the paddock: degrees round the park (0 = right, 90 = straight
- * behind, 180 = left). On a wide screen at 166° (left, a little behind the middle: well inside the
- * picture, towards the lane to the meadow). A screen held upright cuts the sides of the park off, so
- * there the gate moves towards the back (#55): chosen from the screen's shape when the park is built.
- */
-export function gateDeg(w, h) {
-  const r = w / Math.max(1, h);
-  return Math.round(GATE_UPRIGHT + (GATE_WIDE - GATE_UPRIGHT) * THREE.MathUtils.clamp((r - 0.5) / (1.4 - 0.5), 0, 1));
-}
-// (measured, #55: at 115° on a phone held upright the gate stands a third in from the left and the
-// first 4 m of the walk out are on screen; 768×1024 gets 129°; 166° from 1.4 : 1 on, as before)
-const GATE_WIDE = 166, GATE_UPRIGHT = 115;
-/**
- * The way out of the gate (#89): from the gate, straight away from the middle of the park (more
- * sideways than the fence's own normal, which on the flat ellipse of a wide screen pointed 30° to the
- * back). Where that would go further back than `WAY_BACK` (a gate at the back, on a screen held
- * upright), the way turns more sideways there (`WAY_SIDE`): straight on it stayed in the picture all
- * the way to the beach's water (z = -12). The scenery leaves this way open (`onGatePath`), so a
- * dinosaur walking out does not walk through rocks and bushes; sights.js keeps its perches and the
- * turtle off it, decor.js a decoration.
- */
-export const gateDir = (deg) => { const th = (deg * Math.PI) / 180; return { x: Math.cos(th), z: -Math.sin(th) }; };
-const WAY_BACK = -7.5, WAY_SIDE = 158;
-export const GATE_SHORE = -10;
-/** The open way as a line from the middle of the park: along `d` to the turn `K` (null: no turn), then along `d2`. */
-export function gateWay(deg) {
-  const d = gateDir(deg), d2 = gateDir(Math.max(deg, WAY_SIDE));
-  const tK = deg < WAY_SIDE && d.z < 0 ? WAY_BACK / d.z : Infinity;
-  return { d, d2, tK, K: Number.isFinite(tK) ? { x: d.x * tK, z: d.z * tK } : null };
-}
-/**
- * The walk beyond the gate, from `from` (just outside it): onto the open way (it starts about a metre
- * beside it at most, and closes in on it), round the turn if it has one (`bend`), and `len` metres
- * on to its `end`: out of sight, and never behind `GATE_SHORE`.
- */
-export function gatePath(deg, from, len = 8) {
-  const W = gateWay(deg), t = from.x * W.d.x + from.z * W.d.z;
-  const cap = (z, dz, L) => (dz < 0 ? Math.min(L, Math.max(2, (z - GATE_SHORE) / -dz)) : L);
-  if (!W.K) { const L = cap(W.d.z * t, W.d.z, len); return { bend: null, end: { x: W.d.x * (t + L), z: W.d.z * (t + L) } }; }
-  // (already as far back as the turn: onto the second stretch, at the nearest point of it)
-  const u = t < W.tK - 0.5 ? 0 : Math.max(0, (from.x - W.K.x) * W.d2.x + (from.z - W.K.z) * W.d2.z);
-  const bend = { x: W.K.x + W.d2.x * u, z: W.K.z + W.d2.z * u }, L = cap(bend.z, W.d2.z, len - 1);
-  return { bend, end: { x: bend.x + W.d2.x * L, z: bend.z + W.d2.z * L } };
-}
-/** Is a thing of the scenery (middle x, z, radius r; `low`: a rock, a bush, a fern; else a tree at its foot) on the way out of the gate? */
-const onGatePath = (deg, x, z, r, low) => {
-  const W = gateWay(deg);
-  const t = Math.min(x * W.d.x + z * W.d.z, W.tK);
-  if (t < 2) return false;
-  let off = Math.hypot(x - W.d.x * t, z - W.d.z * t); // (the walk starts about a metre beside this line at most, and closes in on it: gatePath)
-  if (W.K) { const u = Math.max(0, (x - W.K.x) * W.d2.x + (z - W.K.z) * W.d2.z); off = Math.min(off, Math.hypot(x - W.K.x - W.d2.x * u, z - W.K.z - W.d2.z * u)); }
-  return low ? off < 2.2 + r * 0.7 : off < 1.5 + r; // (a tree: r = how far its trunk and lowest branches reach; its crown is above them)
-};
+const MEADOW_AT = { x: -22, z: -53 };
 const LANE = { x0: 0, z0: 12, half: 2 };
-/** Does a tree (its crown: middle x, z and radius r) reach into the lane to the far meadow? */
+/** Does a tree (its crown: middle x, z and radius r) reach into the lane to the far hill? */
 const inLane = (x, z, r) => {
   if (z > -2.5) return false;
   const dx = MEADOW_AT.x - LANE.x0, dz = MEADOW_AT.z - LANE.z0, L = Math.hypot(dx, dz);
@@ -335,7 +281,6 @@ export class World {
     const total = kinds.reduce((a, [, w]) => a + w, 0);
     const pick = () => { let r = rnd() * total; for (const [k, w] of kinds) { r -= w; if (r <= 0) return k; } return kinds[0][0]; };
     const RX = 9.4, RZ = 6.2; // scenery keeps clear of the largest play ellipse
-    const gd = gateDeg(window.innerWidth, window.innerHeight); // (as the gate: fixed for the session)
     for (let i = 0; i < 150; i++) {
       const a = rnd() * Math.PI * 2;
       const ring = 1.06 + Math.pow(rnd(), 1.6) * 2.4;
@@ -355,12 +300,9 @@ export class World {
       };
       big(k, () => make(buf));
       const o = occ[occ.length - 1];
-      // a tall tree in the lane to the far meadow is taken out again (built first, so every other tree stays where it was)
-      // … and so is anything on the way out of the gate (#89: a rock, a bush, a fern; a tree whose trunk or lowest branches are on it)
+      // a tall tree in the lane to the far hill is taken out again (built first, so every other tree stays where it was)
       const tree = k === 'palm' || k === 'conifer';
-      let low = 0; // (a tree: how far its trunk and lowest branches reach out from its foot, up to where a dinosaur's back is)
-      if (tree) for (let j = o.i0; j < o.i1; j += 3) if (buf.pos[j + 1] < 2) low = Math.max(low, Math.hypot(buf.pos[j] - at.x, buf.pos[j + 2] - at.z));
-      if ((tree && inLane(o.x, o.z, o.r)) || (tree ? onGatePath(gd, at.x, at.z, low, false) : onGatePath(gd, o.x, o.z, o.r, true))) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
+      if (tree && inLane(o.x, o.z, o.r)) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
     }
     // grass tufts + flowers sprinkled everywhere, including the play area edge
     for (let i = 0; i < 420; i++) {

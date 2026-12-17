@@ -1,15 +1,15 @@
 // How long does it take? A scripted child plays the real game (no drawing, twenty steps a
 // frame) and the minutes of play to every milestone are printed. Needs the dev server.
 //   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring]
-//   ROOM=3 node tools/pace.mjs …   ← a phone's park of three (full, and so a choosing who stays, from the fourth dinosaur)
 //   SESSION=0 node tools/pace.mjs … ← one long session (default SESSION=5: the play is cut into sessions of five
-//                                      minutes, each opening as a new session does, with its change-over, #75)
+//                                      minutes; only the counting of empty sessions uses it since the areas)
 // The children:
 //   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
 //   casual    answers half of the wishes, after about 12 s; taps and plays in between
 //   ignoring  never answers a wish: taps dinosaurs, pours food on the ground, throws the ball
-// When the park is full and the bubbles ask who stays (#59), the keen and (half the time) the
-// casual child keep some on purpose; any free-play tap on one that asks keeps it too.
+// Areas (notes/game-loop.md): a window that beckons (a nest waits there, or the baby lives there)
+// is followed like a wish (`travel`: how likely, after `react` seconds); now and then a child also
+// taps a window just to look (`wander`: minutes between such trips).
 // Every child touches the screen (Game.touched) whenever it does anything: after a minute without
 // a touch time stands still (#64), and every profile, the ignoring one too, taps well within that.
 // Targets (notes/game-loop.md, "Pace"): a session is 3–5 minutes and holds at least one
@@ -23,9 +23,9 @@ const SPECIES_N = (await import('../src/dino/species.js')).SPECIES_IDS.length, {
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 const SESSION = process.env.SESSION === undefined ? 5 : +process.env.SESSION; // (minutes; 0 = one long session)
 const PROFILES = {
-  keen: { answer: 1, react: 5, present: 3, tapEvery: 25, pour: 0 },
-  casual: { answer: 0.5, react: 12, present: 6, tapEvery: 12, pour: 60 },
-  ignoring: { answer: 0, react: 0, present: 15, tapEvery: 6, pour: 35 },
+  keen: { answer: 1, react: 5, present: 3, tapEvery: 25, pour: 0, travel: 1, wander: 5 },
+  casual: { answer: 0.5, react: 12, present: 6, tapEvery: 12, pour: 60, travel: 0.5, wander: 4 },
+  ignoring: { answer: 0, react: 0, present: 15, tapEvery: 6, pour: 35, travel: 0.25, wander: 2.5 },
 };
 
 /** Runs inside the page: wraps game.step with a child that plays. */
@@ -41,35 +41,32 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   G.save.settings.sound = false; G.applySettings?.();
   const step = G.step.bind(G);
   const touch = () => G.touched?.(); // (a finger on the screen: time runs, #64)
-  // (a new session every few minutes, as a child plays: Game.newSession, as after a reload or a long while away, #75)
-  const newSession = () => { if (G.newSession) G.newSession(); else if (Number.isFinite(G.changeEvery)) { G.changeT = Math.max(G.changeT, G.changeEvery - 5); G.changedAt = -1e9; } };
-  let nextSession = session > 0 ? session * 60 : Infinity;
-  B.hellos = 0; B.byes = 0; // (walking in and out through the gate: a change-over, a call-in, one too many)
-  const goOut = G._goOut.bind(G); G._goOut = (a) => { B.byes++; goOut(a); };
-  const comeIn = G._comeIn.bind(G); G._comeIn = (d) => { B.hellos++; comeIn(d); };
+  void session;
+  B.trips = 0; // (trips to another area: following a beckoning window, or just looking)
+  let beckonT = 0, wanderT = P.wander * 60;
+  const go = (id) => { if (G.canTravel?.(id)) { touch(); B.trips++; G._swapArea(id); G._greet(); G.after(1.5, () => G._checkMeter()); } }; // (the swap without the window's animation: nobody draws here)
   G.step = (dt) => {
     step(dt);
     if (B.done) return;
     B.t += dt;
     if (G.still) B.still = (B.still ?? 0) + dt; // (should stay 0: every child touches often enough, #64)
-    if (B.t >= nextSession) { nextSession += session * 60; newSession(); }
     const S = G.save;
     // ---- what has happened so far
     for (const k of Object.keys(S.open)) if (k !== 'wash') mark('button: ' + k); // (wash is no button: the sponge just stays in the close-up from the first mud on, #72)
     if (S.stars > 0 || S.rewards > 0) mark('first star');
     for (let i = 1; i <= S.rewards; i++) mark('gift box ' + i);
-    // (counted in the save: from the fourth or fifth on, some of the family is out in the far meadow, #5)
+    // (counted in the save: from the fifth on, the family lives in more than one area)
     if (S.dinos.length > hatched) { hatched = S.dinos.length; mark('dinosaur ' + hatched + ' hatched'); }
-    if (G.keep?.on) { B.marks['park full: he chooses who stays'] ??= +(B.t / 60).toFixed(2); /* (not an event: it is not a reward) */ if (!B.keepOn) { B.keepOn = true; B.keepAt = B.t; } } else if (B.keepOn) { B.keepOn = false; B.log.push({ keep: +(B.t - B.keepAt).toFixed(1), at: +(B.t / 60).toFixed(2) }); }
-    S.dinos.forEach((d, i) => { const a = G.actors.find((x) => x.data === d); if (!a) return; if (a.stage >= 1) mark('dinosaur ' + (i + 1) + ' is a kid'); if (a.stage >= 2) mark('dinosaur ' + (i + 1) + ' is adult'); });
+    for (let n = 2; n <= G.areasOwned.length; n++) mark('area ' + n + ' opened');
+    S.dinos.forEach((d, i) => { if (d.xp >= 20) mark('dinosaur ' + (i + 1) + ' is a kid'); if (d.xp >= xpAdult) mark('dinosaur ' + (i + 1) + ' is adult'); });
     if (S.flowers > 0) mark('first pile scooped');
     // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?")
     if (G._nextRewardKind() === 'party') B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
     if (new Set(S.dinos.map((d) => d.sp)).size >= nSpecies) {
       B.marks['every species hatched'] ??= +(B.t / 60).toFixed(2);
-      if (S.dinos.every((d) => (d.xp ?? 0) >= xpAdult)) B.marks['every dinosaur grown up'] ??= +(B.t / 60).toFixed(2); // (in the park or out in the far meadow)
+      if (S.dinos.every((d) => (d.xp ?? 0) >= xpAdult)) B.marks['every dinosaur grown up'] ??= +(B.t / 60).toFixed(2); // (in every area)
     }
-    for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: S.dinos.map((d) => d.sp + ':' + Math.round(d.xp) + (d.in ? '' : ':out')).join(' ') }); }
+    for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: S.dinos.map((d) => d.sp + ':' + Math.round(d.xp) + ':' + d.area).join(' ') }); }
     if (B.t >= minutes * 60) { B.done = true; return; }
     // ---- the child
     actT -= dt;
@@ -100,13 +97,17 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
         else if (w.kind === 'teeth' || w.kind === 'trick') { G.select?.(a, true); if (G.openVisit() && G.visit.actor === a) { visitT = 0; if (w.kind === 'teeth') G.visit.takeBrush(); else G.visit.trick(w.item); } } // (the toothbrush: scrub, scrub; a trick: its picture)
         actT = 2; break;
       }
-      // the park is full (#59, #87): the bubbles ask who goes out to play in the meadow; this child taps one
-      if (actT < 0 && G.keep?.on && G.keep.t > P.react && will(G.keep)) { const L = G.keep.left; if (L.length > 1) { touch(); G.keep.choose(pick(L)); actT = 1.5; } }
       if (actT < 0) actT = 1;
     }
     // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
     tapT -= dt;
-    if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); touch(); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (G.keep?.asks(a)) G.keep.choose(a); /* (#87: a tap on one that is asked sends it out, as in Game._up) */ else if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
+    if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); touch(); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
+    // areas: a beckoning window (a nest waits there, or the baby lives there and none here) is followed like a wish
+    const baby = (d) => (d.xp ?? 0) < 20;
+    const call = G.areasOwned.find((id) => id !== S.area && (S.areas[id]?.pending?.kind === 'egg' || (!G.livesIn(S.area).some(baby) && G.livesIn(id).some(baby))));
+    if (call) { beckonT += dt; if (beckonT > P.react + 14) { beckonT = 0; if (Math.random() < P.travel) go(call); } } else beckonT = 0;
+    wanderT -= dt;
+    if (wanderT < 0) { wanderT = rnd(P.wander * 40, P.wander * 80); const other = G.areasOwned.filter((id) => id !== S.area); if (other.length) go(pick(other)); }
     if (P.pour) { pourT -= dt; if (pourT < 0) { pourT = rnd(P.pour * 0.6, P.pour * 1.4); touch(); if (G.opened('toys') && Math.random() < 0.5) G.useItem('ball'); else if (G.opened('food')) G.useItem(pick(['meat', 'fish', 'fern', 'fruit'])); } }
   };
 }
@@ -118,11 +119,11 @@ for (const name of profilesArg.split(',')) {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20${process.env.ROOM ? '&room=' + process.env.ROOM : ''}`, { waitUntil: 'load' }); // (ROOM=3: a phone's park, full from the fourth dinosaur on)
+    await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20`, { waitUntil: 'load' });
     await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${SPECIES_N}, ${XP_ADULT})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: 20 * 60000, polling: 1000 });
-    const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), hellos: window.__bot.hellos, byes: window.__bot.byes })');
+    const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips })');
     // the longest stretch without any event, and how many 4-minute sessions had none
     const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
     let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
@@ -144,7 +145,7 @@ for (const k of keys) console.log(`| ${k} | ${results.map((r) => r.marks[k] ?? '
 console.log(`| longest stretch without an event (min) | ${results.map((r) => r.gap).join(' | ')} |`);
 console.log(`| 4-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
 console.log(`| seconds time stood still (no touch for a minute, #64) | ${results.map((r) => r.still).join(' | ')} |`);
-console.log(`| hellos / goodbyes at the gate (#75) | ${results.map((r) => r.hellos + ' / ' + r.byes).join(' | ')} |`);
+console.log(`| trips to another area | ${results.map((r) => r.trips).join(' | ')} |`);
 console.log('');
-for (const r of results) for (const l of r.log) if (l.keep !== undefined) console.log(`${r.name} @${l.at} min: a choosing who stays ended after ${l.keep} s`); else console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
+for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }

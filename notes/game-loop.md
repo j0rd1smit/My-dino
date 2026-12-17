@@ -300,6 +300,24 @@ wishes: 12 gift boxes in 30 minutes for a child who never answered a wish, again
 a keen one, and five dinosaurs with the bubbles made 14 stars a minute. Answering wishes is
 now clearly the quicker way (9 boxes against 6), which is what the loop is for.
 
+**Measured with the areas** (17 December 2026, `node tools/pace.mjs 30 2`, sessions of five
+minutes; the children now also travel: they follow a beckoning window and now and then go to
+another place by themselves, 4–6 trips in 30 minutes). Before = the far meadow (table above):
+
+| | keen | casual | ignoring |
+| --- | --- | --- | --- |
+| second dinosaur | 2.1–2.5 | 2.2–5.8 | 4.0–4.3 |
+| third dinosaur | 8.6–10.0 | 10.0–14.2 | 12.9–16.6 |
+| fourth dinosaur | 18.4–23.3 → 19.4–24.2 | 22.1–22.7 → 27.6 – later | 25.3–27.6 → 28.9–29.2 |
+| the second area opens (the beach's gift box) | 10.1–10.8 | 16.1–16.9 | 20.6–20.9 |
+| longest stretch with nothing new | 5.1–5.8 | 6.9–8.2 | 4.7–6.7 |
+| seconds time stood still | 0 | 0 | 0 |
+
+Two runs per child, so partly noise. The fourth dinosaur may come a little later for the casual
+and the ignoring child: a trip to an empty place is time away from the baby, whose growing
+makes the next egg. Within the targets (second dinosaur in the second session, something new
+within about six minutes, apart from one casual run's 8.2-minute stretch). Watch in the play-test.
+
 ## Night and nobody there: what waits
 
 **The night is for sleeping** (#62, owner after his first bedtime on a phone: "even before my
@@ -317,8 +335,8 @@ tap on it only gets a z z z; in the morning it opens.
 I suddenly have a grown dino and a new egg while I was not there"). After a minute without a
 touch (or a shout), the clocks that make progress stop: nobody grows or earns a star, no new
 wish, pile, squabble, cold, thirsty flower bed or shower starts, nobody gets hungrier, no
-button arrives by the clock, the day does not get later, no change-over, no present or nest
-lands, the "he did not choose" wait. The park keeps
+button arrives by the clock, the day does not get later, no present or nest
+lands. The park keeps
 living: they wander, sit, nap, visit their favourite things; a wish he left runs out as
 usual (so the park gets quieter, not busier). The first touch starts it all again, and
 whatever waited (a full meter) comes. A finger that stays down and moves (a long stroke,
@@ -358,138 +376,78 @@ hard to get you need to pet": hence the food button from the first second.
 
 A save that already has progress simply has everything open.
 
-## A park that never gets crowded
+## Areas (the "PC box", replaced the far meadow in December 2026)
 
-He can follow about three to five animals, fewer on a phone. So the park holds **4 on a
-phone held sideways and on a tablet (3 on a phone until #94), 5 on a big screen** (`roomFor`); the rest of the family is out in the far meadow
-(built, #5).
+The owner, after two play-tests of the far meadow (#5, #59, #75, #87): "The current solution
+feels too much like leaving and losing them. And the interface of recalling and sending away is
+too complex for a 3 year old (it is hard to explain using only icons)". His idea, from Pokémon's
+PC boxes: **each area holds a fixed number of dinosaurs; a new area means room for more, in
+another place; he switches between areas and sees the ones he left there; time stands still in
+the areas he is not in; a dinosaur can move to an area with room ("maybe with the call
+option")**. Brainstormed by four sub-agents (toddler game design, pre-reader UX, save
+architecture, wild variations); the choice:
 
-- The newest baby is in the park (he may send it out himself, #87; the next page load brings it back).
-- When there is one too many because of him (a hatch, a call-in), **he chooses who goes**
-  (#59, turned round in #87, below); if he does not, the one who has been in longest waves and walks out through
-  a gate at the side. In the morning the family changes over by itself; at the start of a
-  session and after five minutes of play one comes home and one goes (#75).
-- A tap on one that is waving goodbye (or still on its way to the gate) keeps it (#75).
-- The album shows who is home; a tap on somebody who is out names it, and the big button with its face
-  that then comes into the album's head calls it in (#76; and he chooses who
-  goes out).
-- Through the binoculars the ones in the meadow can be seen grazing on the far hill.
-- Only dinosaurs in the park have wishes, squabbles, bumps and poop.
-
-How it plays (decisions the issue left open, each easy to turn back):
-
-- **Screen size**: shortest side 860+ and longest 1400+ = big screen (5); everything else
-  (tablets, and phones, which are held sideways since #84) = 4 (`roomFor`). Phones held 3
-  until #94: the owner saw room for one more once upright phones were gone, and four grown-ups
-  side by side at 844×390 leave the park as roomy as three did (the park's size does not change). `?room=N` overrides it. Fixed for the
-  session once the game has started (review: resizing a window or Split View sent dinosaurs
-  out and never brought them back).
-- **On load** a park that is too full is trimmed without a walk (the newest baby, then the
-  ones that came in last stay; ties: the first dinosaurs he had); one that has room brings in
-  whoever has been out longest. Nobody walks at the start of a session.
-- **Who leaves by the rule** (when he does not choose, and in the morning; fixed after the review, December 2026: the first version sent the T. rex
-  out 0.2 s after he gave it the meat it wished for): the longest-in that is *calm* – no wish,
-  no ouch, no food on its way to it, not the chosen one, not busy. Never one under his finger
-  or being stroked. After about 8 s with nobody calm, anybody without a wish or an ouch goes
-  (it may be eating or bouncing; a bump is healed). Ties go to the newer one, as on load.
-  Nobody leaves during a hatch, a gift or a growth, nor for 30 s after (not "It is a
-  Velociraptor!" and "Bye bye, Rex!" in one breath), nor in the 3 s after a call-in (so
-  "Rex, come home!" is heard). It waves, the gate swings open, it walks out to the
-  side; the voice says "Bye bye, Rex! Off to the meadow." The first two times a hand points
-  at the album button.
-- **He chooses who goes** (#59 as "who stays"; owner on #56: "it can feel gradual and he can
-  easily come back. Maybe make him choose which one he keeps once the max is reached". Turned
-  round after the owner's play-test, #87: "Pick who leaves is less confusing. Since you pick who
-  stays that is more clicks and thus more room for confusion", and "it can also be the baby if he
-  does not want him"). Designed as a moment, not a menu (sketches and the three concepts
-  compared: the #59 report):
-  1. The newcomer gets its moment first: the choosing starts about 6 s after the hatch scene
-     (the "nobody leaves" hold of 30 s is down to 24), or about 6 s after the one he called
-     home is in (its arrival sets the same 30 s hold: "Rex is home!" first).
-  2. Every dinosaur that may go (the `_leaver` rules, but the newest baby too (#87); not the one he just
-     called home, not frozen, scripted, growing or asleep, no wish, no ouch, no food on its
-     way, not in a squabble) chirps, takes a few steps towards the front, turns to him and
-     shows the **meadow bubble** (the sunny hill of the album's out cards; one following his
-     finger stays with the finger). While it lasts
-     they get no new wishes, squabbles or piles. Until he has chosen two by tapping, the voice asks
-     "Who goes out to play?" and the hand taps one (once a session at most; `save.tips.keep`
-     counts his taps, a new key in the save; the hand points where the dinosaur is walking to).
-  3. **One tap sends one out** (#87): its name is shown, it waves, the ones that stay wave back,
-     "Bye bye, Rex! Off to the meadow.", the walk through the gate. One tap, whoever it is
-     (the newest baby too: then the eggs wait until it is back, which the next page load, a
-     change-over or the album brings). A stroke, a food given to it by hand, a wish or an ouch
-     means he wants it: it is not asked any more. Not the close-up: the door may have picked
-     that dinosaur, not he. (Before #87 a tap kept one, with hearts and a heart badge, and the
-     untapped ones went: one tap fewer than the family is big, and a toddler taps the one he
-     likes, which then stayed while the "goodbye" went to one he never touched.)
-  4. When only as many bubbles are left as must go (the others were cared for), those go one
-     after the other, never in the hold after a reward or while one is still walking in (one
-     under his finger waits until he lets go); never the baby by itself.
-  5. **He does not have to choose**: 20 s of play (game time, not counting the close-up, the
-     album or the grown-ups' panel) after the bubbles came or after the last one went, the longest-in of the ones still asking goes (after the 30 s hold is over; never the baby by itself: the eggs come from raising it).
-  - Only in the park by day: a close-up, the album, a present, a reward or growing-up show, the
-    night: bubbles and hearts hide, the clock stops, and it all comes back in the park (2 s
-    later, before anybody goes).
-  - One choosing at a time: a second overflow while one runs (another hatch or call-in) asks
-    the newly free ones too (they walk up with a bubble); the kept ones stay kept, and it
-    waits out the reward hold before anybody goes.
-  - The **morning change-over** stays automatic (he did not cause it): `autoOut` counts the
-    ones it brings, and as many go by the old rule without bubbles.
-  - Nothing is saved: a reload in the middle trims the park quietly on load, as always.
-- **Coming in**: through the same gate, it runs the last bit, cheers, hearts; "Rex is home!"
-  **Looking and calling are two things (#76, owner on #56: "let's split this")**: a tap on an out
-  card in the album is a looking tap like on every card (its name and a fact, and a chirp from far
-  away), the card gets the yellow ring, and a big round button with **its face** pops into the
-  album's head, left (far from the X and from the cards), and wiggles; the pointing hand taps it
-  **twice in all** (`tips.homeHand`, counted when the hand shows, not when he calls: a child who
-  only likes looking at the out cards is not shown it again and again; lead's decision after the
-  #76 review). A tap on another card moves it there, or takes it away for
-  one who is home. Chosen over dragging the card out of the album (on a phone the album covers the
-  park, the card grid scrolls, a smear would drag, and a drag that ends on the sheet is a silent
-  fail) and over a card that opens big (a menu in a menu); sketches and the comparison: the #76
-  report. A tap on the button: the card turns into an in card, "Rex, come home!", the
-  album closes and it comes. **Not at night**: out in the meadow everybody is asleep, and
-  the album sleeps too (owner, December 2026: simpler than #54's asleep cards, which showed a
-  night sky and z z z and only yawned). At night the album button is gone with the rest of the
-  bar (only the sun is left) and an album that is open closes; in the morning it is back. A
-  button that is gone, not a dead one: a button that does nothing feels broken to a toddler.
-  The cost: no looking at the album (names, facts, photos) at bedtime. One called home just before the moon still comes and goes to bed
-  (nobody leaves at night, so the park holds one more until the morning, and then he chooses).
-- **The morning change-over**: as many as are out (but not the newest baby, and at most the
-  ones that are in) come in, oldest out first, so each morning brings different faces. Not
-  more often than once in 90 s of play.
-- **Also at the start of a session and after five minutes of play** (#75; owner on #56: a
-  child who never uses the moon never got a change-over, so the same ones stayed out; "after N
-  minutes and at the start of the game might be wise"). The same change-over, 5 s into a
-  session (before the first wish, after the gathering at the front) and again after
-  `CHANGE_EVERY` = 5 minutes of play by day; any change-over (the morning too) starts those
-  five minutes again. These two swap **one** dinosaur: the one out longest comes home and one
-  goes out (lead, after the review: a whole-park swap at every page load was 4 hellos and 4
-  goodbyes in the first half minute, close to a nag, and the first thing he saw). The morning
-  still swaps as many as it can. A session is a page load, or coming back to the tab after
-  half an hour or more away (owner's decision via the lead). Nobody who came home less than
-  a minute and a half ago is sent out again, by any change-over. Why five: a session is three to five minutes (owner), so a session
-  normally has exactly one, at its start, and only a long one has a second; more often and
-  the goodbyes become the thing he watches. Only time that counts as play: not at night, not
-  while time stands still, not in a present's scene. The clock's change-over waits for a calm
-  park (no choosing, nobody walking, no present on its way, not in the half minute after a
-  moment, not under the album or the grown-ups' panel, not when the park is too full anyway).
-- **A tap on one waving goodbye keeps it** (#75; owner on #56: "fix it"). It works as long as
-  it waves or walks to the gate (not once it is through): it turns round, hops, hearts, its
-  name is said (his answer, as with a keep). The park is one too many again, so after a beat
-  (about 4 s) the others are asked who goes instead (it is not asked again), or, after a
-  morning or a clock change-over, the next longest-in goes by the old rule.
-- **The gate** stands on the left, a little behind the middle, and on a screen held upright
-  further towards the back so the walk out is in the picture (#55). It is always there (#88:
-  popping up at the first one too many, it came "out of nowhere"). The way beyond it is kept
-  clear of rocks, bushes, trees, the sights' perches, the turtle and decorations, and ends out of
-  sight short of the sea; on a screen held upright it turns towards the side (#89).
-- **The meadow through the binoculars**: they graze (head down, chewing) on the long-necks'
-  hill, step aside when a long-neck walks by, sleep at night. Each counts as a medium find:
-  it waves and hops, the banner shows its name, the voice says "There is Rex, in the
-  meadow!", and a find pays a star (like every sight: not while the glass drifts by itself,
-  at most once in 3 minutes per dinosaur; no growth). The drift tour shows them too. They are
-  not in `save.found` (that list is for the 14 sights).
+- **The places are the areas**: valley, beach, snow, desert (in that order). The valley is his
+  from the start; a place opens with its gift box (as before: `beach`, `snow`, `desert` are
+  still in `UNLOCK_ORDER`, so the pace of gifts did not change), or when a nest fits nowhere
+  (below). The place tile no longer switches the scenery; each area has its own scenery, its
+  own decorations (the places pocket puts them in the area he is in) and its own waiting present.
+- **Four dinosaurs per area, on every screen** (`AREA_ROOM`). It was 4 on phones and tablets
+  and 5 on a big screen (#94); a fixed number makes a save mean the same on every device (a
+  park moved by link to a phone must not overflow). The big screen keeps its bigger paddock.
+  Eight species fill two areas; the other two are room for later (more species, #101) and for
+  spreading the family out.
+- **Nobody ever leaves by itself.** No gate, no goodbyes, no change-overs, no choosing who
+  goes. Every dinosaur stays in its area until he moves it.
+- **Time stands still in the other areas.** Only the area he is in is built (actors); the
+  others are just the save. Nothing grows or gets hungrier there; the hours-away catch-up
+  (`_catchUp`) lowers the needs of the area he comes back to only. Leaving an area heals any
+  ouch (nothing waits sad for him) and ends its wishes. Coming back: everybody turns to him,
+  hops and shows a heart ("you're back!").
+- **The windows** (UX brainstorm, variation A): a round window for every area he has, down the
+  left edge of the park (under the star meter, above the door: the same column as the
+  close-up's faces; the close-up has no windows). Each shows its place painted and the faces of
+  who lives there; the one he is in has the yellow ring. Hidden while he has only one area, in
+  the close-up, the binoculars and at night (the album sleeps at night too: nobody travels in
+  the dark).
+  - **A tap on another window goes there**: the window opens over the whole screen (a growing
+    circle with that place in it), the swap happens behind it, and it clears to the new place
+    with its dinosaurs greeting him (about a second). A clean tap only: pressed and let go on
+    the same window; a hand smearing down the edge goes nowhere. Not in the middle of a big
+    moment (a reward scene, growing up, a present flying in). During the trip the screen takes
+    no touch, and a palm (several fingers) on the windows travels nowhere.
+  - **A tap on the window he is in**: its dinosaurs hop (a button never does nothing).
+- **A nest that does not fit** (the area he is in is full): it flies from the star meter into the
+  window of the first area with room (opening the next place if none has room), and waits
+  there; that window shows the nest and beckons (the "wanted" glow) until he goes there. There
+  it lands like any nest. The first two times the hand points at that window
+  (`tips.nestAway`). A nest never goes to an area where a gift box waits (one present per area);
+  if every place is full or waiting, it comes once a box is opened. A new place opened by a gift
+  box pops its window in, and the hand shows it (`tips.area`, twice). A nest keeps a place in its area (its baby will live there): nobody can
+  be called into that place meanwhile.
+- **The baby must not be forgotten**: the eggs come from raising the baby (one baby at a time).
+  When the baby lives in another area and there is none here, that area's window gives a short
+  wiggle now and then (every 14 s), as a waiting nest's does.
+- **Moving a dinosaur: the album's call** (the owner's "maybe with the call option", #76's
+  button): album cards of dinosaurs in other areas show that place (its picture in the corner,
+  its colours behind the dinosaur). A tap on one is a looking tap (name, fact, a chirp from far
+  away); **when the area he is in has room**, the big button with its face pops into the album's
+  head; a tap on it: "Rex, come here!", the album closes and Rex runs in from the side, cheers,
+  hearts. No room: no button (never a button that cannot work). To move one *away*, he goes to
+  the other area and calls it from there: one gesture for moving, not two.
+- **Presents**: the star meter is shared; a gift box lands where he is, and waits in that area if
+  he leaves before opening it (it does not block the meter elsewhere). A favourite-thing present
+  comes for a grown-up of the area he is in, so its thing is there with it.
+- **What went** (owner: "things that are no longer needed should be removed"): the far meadow
+  and its sightings in the binoculars, the gate and its clear way through the scenery (#88,
+  #89), the choosing of who goes (`keep.js`, #59, #87), the change-overs at the start of a
+  session, every five minutes and in the morning (#75), the tap that keeps one waving goodbye,
+  the screen-dependent room (`roomFor`, `?room`, `?change`), the place tile in the places
+  pocket. The lane through the trees towards the long-necks' hill stays (the binoculars use it).
+- **Risks to watch in the play-test**: does he connect a window with a place (UX review: the
+  faces in it are about 25 px on a phone)? Does a child who stays in the valley leave the baby
+  in the beach and stall the eggs (the beckoning should bring him)? Accidental trips with a
+  hand on the left edge (only a clean tap travels)?
 
 ## One-on-one (Nintendogs)
 

@@ -143,7 +143,7 @@ export class Wishes {
   _next() {
     const G = this.game;
     const intro = !!INTRO[G.save.intro ?? 0]; // (the first wishes follow each other closely, also with one dinosaur)
-    const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && !G.keep?.holds(a) && (intro || G.time - (a.wishAt ?? -1e9) > 20 / this.K));
+    const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && (intro || G.time - (a.wishAt ?? -1e9) > 20 / this.K));
     if (!free.length) return null;
     // the youngest asks most often
     const youngest = Math.max(...G.actors.map((a) => a.id));

@@ -124,6 +124,9 @@ export class Hud {
     this.tray = this.pocket = el('div', 'pocket hidden'); // (tray: the old name, kept for the tests and the scenes)
     this.page = 0;
     this.faces = el('div', 'faces'); // in the close-up: who else can come (a tap on a face)
+    // in the park: a round window for every area he has, down the left edge (notes/game-loop.md, "Areas").
+    // The place painted in it and the faces of who lives there; a tap goes there (the one he is in: they hop)
+    this.areasEl = el('div', 'areas');
     this.uprobe = el('div', 'uprobe'); // as wide as one tile (--u), drawn or not: see bottomInset
     // the watering can stands beside the drooping flowers, in the park itself (world/garden.js)
     this.cats.water = this.can = el('button', 'canbtn hidden');
@@ -138,7 +141,7 @@ export class Hud {
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
     this.layer.append(this.can);
-    root.append(this.uprobe, this.glass, this.top, this.faces, this.bar, this.pocket, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
+    root.append(this.uprobe, this.glass, this.top, this.faces, this.areasEl, this.bar, this.pocket, this.lookExit, this.layer, this.flashEl, this.box, this.overlay, this.tip);
     this._labels();
   }
 
@@ -234,6 +237,7 @@ export class Hud {
     this._setPic(this.cats.dress, I.outfit('party'));
     this.cats.sleep.innerHTML = svgIcon(G.night ? 'sun' : 'moon');
     this._setPic(this.can, I.item('can'));
+    this.refreshAreas();
     this.refreshOpen();
     this._labels();
     if (this.open) this._fillTray(this.open);
@@ -496,9 +500,7 @@ export class Hud {
     const pw = (kind) => G.wishes.list.find((x) => x.kind === kind)?.item ?? null;
     if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want }); }
     if (cat === 'place') {
-      // the place: one tile that goes to the next place on each tap (nothing to choose)
-      const th = G.themesOwned;
-      if (th.length > 1) add('#place', I.theme(th[(th.indexOf(G.world.themeId) + 1) % th.length]), { cls: 'theme' });
+      // (the places themselves are areas now: the windows down the left edge)
       const want = pw('place');
       for (const id of order(G.decorOwned, want)) add(id, I.decor(id), { drag: true, want: id === want }); // tap: one more on the rim · drag: put it right there
     }
@@ -598,6 +600,134 @@ export class Hud {
     }
   }
 
+  // ---------------------------------------------------------------- areas
+  /** The picture in an area's window: its place, round, with the faces of who lives there. */
+  _windowPic(id) {
+    const G = this.game, I = G.icons, s = 192;
+    const cv = el('canvas'); cv.width = cv.height = s;
+    const g = cv.getContext('2d');
+    g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip();
+    const T = I.theme(id), k = T.width;
+    g.drawImage(T, k * 0.1, k * 0.14, k * 0.8, k * 0.72, -s * 0.1, -s * 0.02, s * 1.2, s * 1.04); // (the painting without its frame, filling the circle)
+    const who = G.livesIn(id).slice(0, 4);
+    const n = who.length, sz = n <= 1 ? 0.78 : n === 2 ? 0.62 : 0.5;
+    who.forEach((d, i) => {
+      const w = s * sz, x = n <= 2 ? s / 2 - (n * w) / 2 + i * w * 0.92 + (n === 2 ? w * 0.04 : 0) : (i % 2) * s * 0.46 + s * 0.04, y = n <= 2 ? s - w * 0.98 : s * 0.1 + Math.floor(i / 2) * s * 0.4;
+      g.drawImage(I.dino(d.sp, d.seed, stageForXp(d.xp)), x, y, w, w);
+    });
+    g.restore();
+    return cv;
+  }
+
+  /** Build the windows again (who lives where changed, a place opened: `fresh` pops in and the hand shows it). */
+  refreshAreas(fresh = null, hand = true) {
+    const G = this.game, own = G.areasOwned, cur = G.save.area;
+    this.areasEl.innerHTML = '';
+    this.areasEl.hidden = own.length < 2; // (one place: nothing to choose)
+    const onPark = () => [...G.pointers.values()].some((P) => performance.now() - P.down < 8000); // (a finger on the park too, now: a palm; a lost pointer of long ago does not count)
+    for (const id of own) {
+      const w = el('button', `win${id === cur ? ' cur' : ''}${G.save.areas[id]?.pending?.kind === 'egg' && id !== cur ? ' nest' : ''}${id === fresh ? ' arrive' : ''}`);
+      w.dataset.area = id;
+      w.setAttribute('aria-label', t('a_area'));
+      w.append(this._windowPic(id), el('span', 'egg', svgIcon('nest')));
+      // a clean tap only: one finger, pressed and let go on the same window (a hand smearing down the edge, or a palm
+      // with several fingers on the windows or on the park meanwhile, goes nowhere)
+      w.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const now = performance.now(), D = this._winDown;
+        if (D && now - D.t < 900) { D.dirty = true; return; }
+        this._winDown = { id, p: e.pointerId, x: e.clientX, y: e.clientY, t: now, dirty: onPark() };
+      });
+      w.addEventListener('pointercancel', () => { this._winDown = null; });
+      w.addEventListener('pointerup', (e) => {
+        const D = this._winDown;
+        if (D && D.p !== e.pointerId) { D.dirty = true; return; } // (another finger of the same hand)
+        this._winDown = null;
+        if (!D || D.dirty || onPark() || D.id !== id || Math.hypot(e.clientX - D.x, e.clientY - D.y) > 24 || performance.now() - D.t > 900) return;
+        pop(w);
+        if (id === G.save.area) G.hopHere(); else if (G.goToArea(id, w.getBoundingClientRect())) G._tip('area');
+      });
+      w.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (id === G.save.area) G.hopHere(); else G.goToArea(id, w.getBoundingClientRect()); } });
+      this.areasEl.append(w);
+    }
+    if (fresh && hand && (G.save.tips.area ?? 0) < 2) setTimeout(() => this._pointWin(fresh), 1400);
+  }
+
+  /** The pointing hand on an area's window (the first times: a new place, a nest waiting there). */
+  _pointWin(id) {
+    const w = this.areasEl.querySelector(`.win[data-area="${id}"]`), r = w?.getBoundingClientRect();
+    return !!(r?.width && this.game.mode === 'play' && !this.game.night && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.6, 2.6));
+  }
+
+  /**
+   * Now and then a window beckons (a wiggle): a nest waits there, or the baby lives there and none
+   * lives here (its growing makes the next egg, notes/game-loop.md "Areas": it must not be forgotten).
+   */
+  _beckon() {
+    const G = this.game;
+    if (G.mode !== 'play' || G.night) return;
+    this._beckT = (this._beckT ?? 0) + 1;
+    if (this._beckT < 14) return;
+    this._beckT = 0;
+    const baby = (d) => stageForXp(d.xp) === 0;
+    const here = G.livesIn(G.save.area).some(baby);
+    for (const w of this.areasEl.children) {
+      const id = w.dataset.area;
+      if (id === G.save.area) continue;
+      if (G.save.areas[id]?.pending?.kind === 'egg' || (!here && G.livesIn(id).some(baby))) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); }
+    }
+  }
+
+  /** The nest of an area that was full flies from the meter to the window of the area with room, and waits there. */
+  sendNest(id) {
+    const G = this.game;
+    if (!this.areasEl.querySelector(`.win[data-area="${id}"]`)) this.refreshAreas(); // (a place that just opened has its window already, popping in)
+    const w = this.areasEl.querySelector(`.win[data-area="${id}"]`), r = this.meter.getBoundingClientRect(), to = w?.getBoundingClientRect();
+    const done = () => { this.refreshAreas(); if ((G.save.tips.nestAway ?? 0) < 2 && this._pointWin(id)) G._tip('nestAway'); };
+    if (!to?.width) { done(); return; }
+    w.classList.remove('nest');
+    const s = el('div', 'fly present', svgIcon('nest'));
+    this.layer.append(s);
+    const sx = r.left + r.width / 2, sy = r.top + r.height / 2, x = to.left + to.width / 2, y = to.top + to.height / 2;
+    const finish = () => { s.remove(); done(); };
+    if (!s.animate) { finish(); return; }
+    const a = s.animate([
+      { transform: `translate(${sx}px, ${sy}px) scale(0.2)`, opacity: 0 },
+      { transform: `translate(${sx}px, ${sy}px) scale(1.3) rotate(-8deg)`, opacity: 1, offset: 0.3 },
+      { transform: `translate(${x + 60}px, ${(sy + y) / 2}px) scale(1.5) rotate(8deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(${x}px, ${y}px) scale(0.7)`, opacity: 1 },
+    ], { duration: 1500, easing: 'ease-in-out' });
+    a.onfinish = finish; a.oncancel = finish;
+  }
+
+  /**
+   * Going to another area: its window opens over the whole screen (a growing circle with that place in
+   * it), the swap happens behind it, and then it clears to show the place with its dinosaurs.
+   */
+  iris(id, from, swap, done) {
+    const W = innerWidth, H = innerHeight, r = from ?? { left: 20, top: H / 2, width: 60, height: 60 };
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 10;
+    const T = this.game.icons.theme(id), k = T.width;
+    const cv = el('canvas'); cv.width = 256; cv.height = 160;
+    cv.getContext('2d').drawImage(T, k * 0.1, k * 0.14, k * 0.8, k * 0.72, 0, 0, 256, 160);
+    const o = el('div', 'iris'), shield = el('div', 'iris-shield'); // (the circle only takes touches where it is drawn: the shield takes every other one until the trip is over)
+    o.style.backgroundImage = `url(${cv.toDataURL()})`;
+    shield.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    this.root.append(shield, o);
+    let swapped = false, ended = false;
+    const doSwap = () => { if (swapped) return; swapped = true; swap(); };
+    const end = () => { if (ended) return; ended = true; doSwap(); o.remove(); shield.remove(); done(); };
+    if (!o.animate) { end(); return; }
+    const grow = o.animate([{ clipPath: `circle(${r.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 480, easing: 'ease-in', fill: 'forwards' });
+    const clear = () => {
+      doSwap();
+      const f = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 120, easing: 'ease-out', fill: 'forwards' });
+      f.onfinish = end; f.oncancel = end;
+    };
+    grow.onfinish = clear; grow.oncancel = clear;
+    setTimeout(end, 3000); // (a hidden tab does not animate: it is there anyway)
+  }
+
   /** A food is in the child's hand: it hovers big beside the pocket until it is given to somebody (null: gone). */
   setHeld(id) {
     this.heldEl?.remove(); this.heldEl = null;
@@ -618,7 +748,7 @@ export class Hud {
     switch (this.open) {
       case 'food': G.hold(id); break; // food is taken in the hand first: who gets it?
       case 'toys': G.useItem(id); break;
-      case 'place': { const th = G.themesOwned; G.usePlace(id === '#place' ? th[(th.indexOf(G.world.themeId) + 1) % th.length] : id); if (id === '#place') this.refreshTray(); break; }
+      case 'place': G.usePlace(id); break;
       case 'eat': V.feed(id); break;
       case 'play': if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
       case 'care': if (id === 'sponge') V.sponge(); else if (id === 'brush') V.takeBrush(); else if (CARE_ITEMS.includes(id)) V.treat(id); break;
@@ -798,6 +928,12 @@ export class Hud {
       const d = this.door.getBoundingClientRect(), max = Math.round((d.height ? d.top : H - 8) - 10 - top);
       if (this._facesTop !== top || this._facesMax !== max) { this._facesTop = top; this._facesMax = max; this.faces.style.top = `${top}px`; this.faces.style.maxHeight = `${max}px`; }
     }
+    if (this.areasEl.firstChild) { // the windows go down the left edge like the close-up's faces: under the star meter, above the door
+      const H = this.root.clientHeight || innerHeight, top = Math.round(this.meter.getBoundingClientRect().bottom + 10);
+      const d = this.door.getBoundingClientRect(), max = Math.round((d.height ? d.top : H - 8) - 10 - top);
+      if (this._winTop !== top || this._winMax !== max) { this._winTop = top; this._winMax = max; this.areasEl.style.top = `${top}px`; this.areasEl.style.maxHeight = `${max}px`; }
+      if ((this._winT = (this._winT ?? 0) + dt) > 1) { this._winT = 0; this._beckon(); }
+    }
     if (this.open && (this._W !== innerWidth || this._H !== innerHeight)) { this._W = innerWidth; this._H = innerHeight; this._fillTray(this.open); this._placePocket(); }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
@@ -805,12 +941,12 @@ export class Hud {
 
   // ---------------------------------------------------------------- album
   openAlbum() {
-    if (this.game.night) return; // (asleep at night: everybody in the meadow is asleep too)
+    if (this.game.night || this.game.travelling) return; // (the album sleeps at night, with everybody)
     const G = this.game;
     if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
     this.albumIdle = 0;
-    this.albumCalled = false; // (one dinosaur called home per album: a hand on all the cards is not a parade)
+    this.albumCalled = false; // (one dinosaur called over per album: a hand on all the cards is not a parade)
     G.audio.sfx('pop');
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay album';
@@ -820,7 +956,7 @@ export class Hud {
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
     const x = el('button', 'round close', svgIcon('close'));
     onPress(x, () => this.closeOverlay());
-    // #76: calling one home is its own big button (the face of the card he just looked at), never the looking tap itself
+    // #76: calling one over is its own big button (the face of the card he just looked at), never the looking tap itself
     this.homeBtn = el('button', 'round home hidden');
     this.homeBtn.setAttribute('aria-label', t('a_home'));
     onPress(this.homeBtn, () => this._callHome());
@@ -839,8 +975,10 @@ export class Hud {
     const jobs = [];
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
-      // out in the far meadow (#5): the card shows it standing in a meadow, with the meadow picture in the corner
-      const card = el('button', `card ${d ? 'have' : 'unknown'}${d && !d.in ? ' out' : ''}`);
+      // living in another area: the card shows that place, with its picture in the corner (notes/game-loop.md, "Areas")
+      const away = d && d.area !== G.save.area;
+      const card = el('button', `card ${d ? 'have' : 'unknown'}${away ? ' out' : ''}`);
+      if (away) card.dataset.area = d.area;
       card.dataset.sp = sp;
       const pic = el('span', 'pic');
       card.append(pic);
@@ -851,13 +989,15 @@ export class Hud {
         for (const f of SPECIES[sp].likes) row.append(copyCanvas(I.item(f)));
         const st = stageForXp(d.xp);
         const pips = el('span', 'pips', [0, 1, 2].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join(''));
-        card.append(row, pips, el('span', 'away', svgIcon('meadow')));
+        const badge = el('span', 'away');
+        if (away) badge.append(copyCanvas(I.theme(d.area)));
+        card.append(row, pips, badge);
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
         this.albumIdle = 0;
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
         if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
-        // a tap is always a looking tap (#76): the name and a fact, for the ones out in the meadow too
+        // a tap is always a looking tap (#76): the name and a fact, for the ones in another area too
         const txt = dinoText(sp);
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
         const fact = txt.facts[d._fact] ?? '';
@@ -867,8 +1007,8 @@ export class Hud {
         for (const c of this.albumGrid.children) c.classList.toggle('cur', c === card);
         const a = G.actors.find((o) => o.data === d);
         if (a) G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed);
-        else if (!d.in) G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); // (a call from far away)
-        this._homeFor(!d.in && G.canCallIn(d) ? d : null); // out in the meadow: its face comes into the head of the album, to call it home
+        else G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); // (a call from far away)
+        this._homeFor(G.canCallHere(d) ? d : null); // in another area, and there is room here: its face comes into the head of the album, to call it over
       });
       this.albumGrid.append(card);
     }
@@ -886,7 +1026,7 @@ export class Hud {
     pic.replaceChildren(img);
   }
 
-  /** The big "come home" button in the album's head shows the face of the out card he looked at last (null: none). */
+  /** The big "come here" button in the album's head shows the face of the card from another area he looked at last (null: none). */
   _homeFor(d) {
     const b = this.homeBtn, G = this.game;
     if (!b) return;
@@ -918,20 +1058,21 @@ export class Hud {
     if (r.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6, false, true)) G._tip('homeHand');
   }
 
-  /** The come-home button: "Rex, come home!", its card comes home too, and the album makes way so he can watch it run in. */
+  /** The come-here button: "Rex, come here!", its card comes here too, and the album makes way so he can watch it run in. */
   _callHome() {
     const G = this.game, d = this.homeD;
     this.albumIdle = 0;
     if (!d || this.albumCalled) return;
-    if (!G.callIn(d)) { this._homeFor(null); return; }
+    if (!G.callHere(d)) { this._homeFor(null); return; }
     this.albumCalled = true;
     G._tip('home');
     const txt = dinoText(d.sp);
-    this.albumGrid.querySelector(`.card[data-sp="${d.sp}"]`)?.classList.remove('out');
+    const card = this.albumGrid.querySelector(`.card[data-sp="${d.sp}"]`);
+    card?.classList.remove('out'); card?.querySelector('.away')?.replaceChildren();
     this.albumTitle.children[0].textContent = txt.name;
     this.albumTitle.children[1].textContent = '';
     this.hand?.classList.remove('show');
-    G.speech.say(t('come_home', { name: txt.say }));
+    G.speech.say(t('come_here', { name: txt.say }));
     G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
     clearTimeout(this.albumBye);
     this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);

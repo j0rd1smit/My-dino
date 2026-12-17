@@ -107,17 +107,19 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   baby at a time, and an old save whose dinosaurs are all grown gets a nest at once.
 - **A favourite thing comes from growing up.** `Favourites.owed()` is a state too: a
   dinosaur of stage 2 whose `spec.favourite` is not in `save.unlocked`. `_checkMeter()` asks
-  `favourites.pay()`, which lands a big present (`save.pending = { kind: 'gift', sp: [], id }`)
-  beside that dinosaur. See "Favourite things" below.
+  `favourites.pay()`, which lands a big present (`game.here.pending = { kind: 'gift', sp: [], id }`)
+  beside that dinosaur (only for a grown-up of the area he is in). See "Favourite things" below.
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
   catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead.
-- At most one present stands in the park (`game.present`, `save.pending`); a nest that is
-  due waits until the gift box has been opened, and the other way round.
+- At most one present stands in the park (`game.present`, `game.here.pending` = `save.areas[save.area].pending`); a nest that is
+  due waits until the gift box has been opened, and the other way round. Every area keeps its own
+  waiting present; at most one nest waits in all areas together (`_eggDue`). A nest that does
+  not fit here goes to `_eggArea()`'s area (see "Areas" below).
 - **A present only lands in the park, and while one flies or waits there is no close-up (#66).**
   `hud.flyPresent`'s landing calls `Game._presentArrived(pending, pos)`: in `play` (no reward, no
-  growing) it lands; anywhere else it stays in `save.pending` and `_checkMeter()` drops it from the sky
+  growing) it lands; anywhere else it stays in `here.pending` and `_checkMeter()` drops it from the sky
   on the way back. `openVisit()` refuses while `present || presentFlying`; meanwhile a sore one does
   not ask (`askT` is held), a tap on it sniffs towards the present and `hint('care')` points the hand at
   the present (`_pointAtPresent`), and `Wishes._pick` asks no close-up-only wish (wash, teeth, trick,
@@ -125,14 +127,13 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `_grow()` waits while one flies (a growing-up show may still start beside a standing present), and the door
   gets class `away` (scaled to nothing, still in its grid cell so the ledge does not move;
   `Hud.update` notices the change) until the present has been opened.
-- One dinosaur per species (8 today). Not all of them are in the park: see "The park and the
-  far meadow" below.
+- One dinosaur per species (8 today), at most `AREA_ROOM` (4) in each area: see "Areas" below.
 - **Nothing lands at night** (#62): `_checkMeter` returns at night (a full meter, a nest that
   is due, an owed favourite thing all wait), `_grow` waits for the day, a present still flying
-  when the moon comes does not land (it stays in `save.pending`), and a present that already
+  when the moon comes does not land (it stays in `here.pending`), and a present that already
   stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
   The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up), `_checkMeter()`
-  after 3.5 s, `_changeOver(true)` after 4.5 s. The moon only yawns (a soft pop) during a
+  after 3.5 s. The moon only yawns (a soft pop) during a
   growing-up show, a present flying in or a present's scene.
 - **Growing up first, then what it brings**: `_checkMeter` also waits while any actor is
   `growing` (the show calls it when it ends, so a nest lands beside the proud one), and
@@ -147,8 +148,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   director stops (`dayT`, `sessT`, `gap`, `playT`, so no new wishes and no buttons by the
   clock), needs do not drop and `poopT` does not run (`Actor._needs`, `canPoop`), `_careStep`
   starts no squabble or cold, the rain clock and the thirst clock stop (`weather.update`,
-  `garden._canStart`, a thirsty bed does not age), the change-over clock stops, keep's
-  20 s "he did not choose" clock stops, and the reward scene's "nobody tapped, so it goes on by
+  `garden._canStart`, a thirsty bed does not age), and the reward scene's "nobody tapped, so it goes on by
   itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
   things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
   busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later. A wish completed
@@ -156,16 +156,18 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
   egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
 
-## Save format (version 4, localStorage key `my-dino-save-v1`)
+## Save format (version 5, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 4, nextId, stars, rewards, pending: {kind, sp, id?} | null, unlocked: ['cowboy', 'beach', …], decor: [{ id: 'balloons', u, v }, …],
+{ v: 5, area: 'valley',          // the area he is in (AREA_IDS: valley, beach, snow, desert)
+  areas: { valley: { decor: [{ id: 'balloons', u, v }, …], pending: {kind, sp, id?} | null }, beach: {…}, … },
+  nextId, stars, rewards, unlocked: ['cowboy', 'beach', …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
   intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
-  tips: { food, toys, present, dress, visit, … }, theme, night,
+  tips: { food, toys, present, dress, visit, area, nestAway, … }, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
-  dinos: [{ id, sp, seed, xp, in, since, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
+  dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
 ```
 
 - `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
@@ -175,18 +177,45 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   reload in the middle of growing up plays it again (and the nest lands next to it). Missing =
   as big as its xp says (older saves, and transfer links, which do not carry it).
 
-- `in` (default true) = in the park, false = in the far meadow; `since` = ms timestamp of the
-  last time it came in or went out (default 0, "long ago"). Both need no version: an old save
-  has everybody in, and the park trims itself on load. The transfer array carries `since` at
-  index 8 of a dinosaur.
+- **Areas (v5)**: an area is owned when it is the valley or its place id is in `unlocked`
+  (`areasOwned(s)`); `areas` has an entry for every area that has decorations or a waiting
+  present (a missing one = empty). Every dinosaur has an `area`. `fitAreas(s)` (the end of
+  `sanitize`) makes any save keep the rules: an unknown area → the valley, the current area is
+  owned, at most `AREA_ROOM` per area (the overflow, newest first but never the baby, moves
+  to the first owned area with room, else the next area opens), at most one waiting nest in
+  all areas, a nest in a full area moves too, but never onto a present waiting in another area
+  (nowhere to go: it is dropped and comes again by itself), and an area holding a waiting present
+  is owned (else he could never get there, and a nest there would stop the eggs for ever). **Migration 4 → 5**: the area he was in = the old
+  `theme`; the newest baby and the dinosaurs that were `in` (the longest-in last) stay there, the
+  first four; the meadow ones go to the first owned area with room in `AREA_IDS` order (the valley
+  first, so with an old `theme` of `beach` they land in the valley), opening the next places as
+  needed; the
+  old `decor` and `pending` belong to that first area; a favourite decoration goes along with a
+  dinosaur that moved, so it is there with it. `in`, `since`, `theme` and the top-level
+  `decor` / `pending` are gone.
 - `sanitize()` in save.js accepts anything and returns a valid save (unknown species are
   dropped), so old or hand-edited saves cannot crash the game. Bump `v` and migrate there
   if the shape ever changes.
-- A **gift box** stays in `pending` until `rewardDone()`, after what was inside has been handed
+- A **gift box** stays in its area's `pending` until `rewardDone()`, after what was inside has been handed
   out: a reload in the middle of the gift scene brings the same box back. (A nest is a state,
-  `_eggDue`, so it is cleared at once.) The transfer link carries `pending` too (`p`).
-- Transfer: `encodeSave()` → compact array form → deflate (`CompressionStream`) → base64url,
-  carried in the URL hash `#s=z…` (shown as link + QR code) or as a JSON file. On boot
+  `_eggDue`, so it is cleared at once; a nest waiting in another area's window is a
+  `pending` of kind `egg` there.)
+- **Transfer link, v5 (only what matters)**: `encodeSave()` → a flat JSON list of numbers →
+  deflate (`CompressionStream`) → base64url, carried in the URL hash `#s=c…` (`k…` when there is
+  no CompressionStream; shown as link + QR code), or the whole save as a JSON file. Names become
+  numbers through `LINK_IDS` in save.js (species, outfits, places, decorations, toys, areas,
+  sights): **append only, never reorder** (an old link must keep its meaning; save-compat pins the
+  list), an unknown name travels as its string. The list: `[v, nextId, stars, rewards,
+  unlocked, openBits, area, lang, flagBits (sound, music, voice, ouch, poop, sideways), found,
+  [intro, playT, wishes, flowers], areas (one entry per `AREA_IDS` place, `0` when the save has
+  no entry for it, else [decor flat as id, u·50, v·50], pending as [kind, species, id] or 0), dinos flat (8 each: id, sp, seed, ⌊xp·10⌋, area, hat, eyes,
+  neck)]`. The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
+  code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
+  damage used to open as a slightly different park). xp travels to a tenth, rounded down, so a
+  link never pushes a dinosaur over a stage it has not grown to. Left out (they are this device's, or come back by themselves): needs, ouches,
+  plasters, tips, night, sleepy, the clocks of the day, mic. Eight dinosaurs in two areas: 155
+  characters (the v4 object link was 722). Old `z` / `j` links still open (through the
+  migrations). On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
 - **Photos (#19)** are not in the save: `engine/photos.js` keeps `{ v: 1, p: { <dino id>: { sp,
   seed, t, src } } }` under `my-dino-photos` (a 512 px square JPEG at quality 0.8, smaller if the
@@ -238,8 +267,7 @@ new file to `CORE` in `sw.js`.
   for scripted sessions with screenshots (see the header of the file for the step list).
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
   `nosw` (no service worker), `still=N` (seconds without a touch before time stands still,
-  default 60, `0` = never: #64), `change=N` (seconds of play between change-overs of the family,
-  default 300, `0` = only in the morning: #75). The smoke tests run with `still=0&change=0`
+  default 60, `0` = never: #64). The smoke tests run with `still=0`
   (their steps poke the game from the console, which is no touch) and switch them on in the
   steps about them. `window.game` is exposed for poking from the console.
 
@@ -250,9 +278,10 @@ stretch without anything new. About 100 s per 30 played minutes. Run it after ch
 anything in the reward or growth numbers, and put the table in `notes/game-loop.md`. Its
 children call `game.touched()` whenever they act (a minute without a touch and time stands
 still, #64); a row says how many seconds time stood still, which should be 0. It cuts the
-play into sessions of five minutes (`SESSION=5`, the default; `SESSION=0` = one long one),
-each opened with `game.newSession()` as after a reload, and counts the hellos and goodbyes
-at the gate (#75).
+play into sessions of five minutes (`SESSION=5`, the default; `SESSION=0` = one long one).
+Its children travel too: they follow a beckoning window (a nest or the baby waiting there) and
+now and then go to another area by themselves (`travel`, `wander` per profile); a row counts
+the trips and the minute every area opened.
 
 ## Decorations (`src/world/decor.js`)
 
@@ -572,11 +601,10 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   through the binoculars with a narrow lens; the real one only gets the new aspect, and its fov
   eases to `baseFov` in `update()`.
   The paddock grows with the family (`Game._herdChanged`: 6 + 2·L² m² per animal, clamped to
-  0.36–1.15 of the largest park; only the `parkRoom` biggest count, so one too many after a
-  hatch or two swapping at the gate do not grow it, #90). **A herd change eases** (#90): once
+  0.36–1.15 of the largest park; only the `AREA_ROOM` biggest count, #90). **A herd change eases** (#90): once
   the game runs, `setHerd(…, ease = true)` lays out as before but keeps the old `bounds` and
   sets `boundsTo`; `update()` eases `bounds` towards it (rate 2.5/s, about 1.5 s) and calls
-  `world.onBounds` every frame of it (Game: decor, gate and beds re-laid on the moving rim).
+  `world.onBounds` every frame of it (Game: decor and beds re-laid on the moving rim).
   A screen change (`_layout` from `resize`) still snaps (it clears `boundsTo`). Measured on a
   phone: a baby hatched into a park of four moved the rim 6.93 → 5.51 m in one frame (the
   camera comes nearer so the smallest stays 36 px), and the grown-up walking out 5.51 → 4.25;
@@ -626,9 +654,9 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
     big things are drawn, which only depends on the pixels there are, whatever the device: a short
     laptop window has the same "tiny dinosaurs in a big field" problem, so it gets a little of the
     phone framing. A ramp, not a line, so that a window being resized never jumps.
-  - `World._layout()` `small` (< 520 px), `Game.smallScreen` (< 560 px) and `roomFor` (5 from a
-    short side of 860 px and a long one of 1400, else 4, #94): the window again, for how much park
-    and how many dinosaurs fit.
+  - `World._layout()` `small` (< 520 px), `Game.smallScreen` (< 560 px): the window again, for how much park
+    fits. (`roomFor`, 5 dinosaurs on a big screen, went with the areas: the room is 4 everywhere,
+    so a save means the same on every device.)
   Unifying them was weighed and left: moving `ph` to 560 would change the framing of every
   560–620 px window (short laptops, small tablets) that is measured in the #70 notes, and moving
   `isPhone` to the window would show the turn picture on desktops. A 600 px tablet is no phone to
@@ -873,7 +901,7 @@ name (`fx.topPx`; the faces too until #92) and the rain clouds' band while it is
 picture with its dinosaur.
 So whatever the camera does (a zoom, the close-up's move, a turned screen) the bubble stays with
 its head. (Before, a frozen dinosaur's bubble was pinned in the opposite upper corner at a third of
-the screen: "frozen" also meant growing up, walking through the gate, the meadow; and the owner
+the screen: "frozen" also meant growing up, walking through the gate (gone with the areas); and the owner
 read the corner as a bubble left behind.)
 
 **A picture waits for a short animation (#77).** The catch ball in the air, food flying or being
@@ -1188,7 +1216,7 @@ saved** (a reload is a dry, clean, watered park) except `save.open.wash` (#72, b
 - **`Garden`** (`game.garden`; `garden.thirsty = { kind: 'bed', it } | { kind: 'row' }` plus
   `age`). When `dryT` runs out (first after 100–200 s, then every 4–7 min, ×`careK`), `wilt()`
   picks a flower bed decoration or, with three or more flowers and not on a phone
-  (`Game.smallScreen`: the shorter side under 560 px, the same line as `parkRoom`), the
+  (`Game.smallScreen`: the shorter side under 560 px, the same line as the phone framing), the
   poop-flower row (#73), when `save.wishes >= 4`, by day, with no shower. Thirsty flowers are
   **not** one of the things asked (#73, owner on #58: "water does not count as asked"):
   `Wishes.asked` leaves them out and `_canStart` does not look at it. (Before, they held one of
@@ -1265,7 +1293,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `camera.fov` to `binoc.fov`; without it the fov eases back to `World.baseFov` (set in
   `_layout`). Yaw 0 = straight into the park (−Z), pitch = elevation.
 - `Lookout.open/close/drag(dx, dy)/zoom(f)/update(dt)`; `aimAhead()` is the opening aim (also after a turn of the phone, from `Game.resize`, #82). `update` finds the target nearest the
-  middle that **can be seen** (`_targets()` = `Sights.all()` + every actor + `meadow.targets()`), counts how long
+  middle that **can be seen** (`_targets()` = `Sights.all()` + every actor of the area he is in), counts how long
   it stays there (`aim`, `aimT`), calls `_found` after `FIND_TIME`, holds on to it (`aimAt`)
   when no finger steers, and after `DRIFT_AFTER` seconds of no steering drifts at
   `DRIFT_SPEED` to the next thing not yet `toured`. The field of view is the vertical one,
@@ -1303,12 +1331,10 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   perches are one mesh (`sights.near`, casts a shadow). `Sights._settle()` runs when the
   theme, the paddock, the camera or the decorations change (checked twice a second, never
   while the binoculars are up): every perch tries its own angle and up to ±18° around it and
-  takes the first spot where `_shows()` sees all of it, that is not on the way through the
-  gate (#89). Only to get off that way it goes further, up to 30° on and 60° back, and then the
-  ones nearest the way choose first (in a small park the rim is short). Seen beats off the way
-  (a sight must stay findable), off the way beats more of it showing. The turtle walks from
-  48° to `turtleTo` (132°, or less, to stay 2.4 m off the gate's way: on a screen held upright
-  the gate stands inside its old stretch). The plesiosaur picks a patch of open
+  takes the first spot where `_shows()` sees all of it; only when nothing within 18° can be
+  seen at all it goes further, up to 30° on and 60° back (seen beats more of it showing: a sight
+  must stay findable). (Until the areas, the perches also kept off the gate's way, #89.) The
+  turtle walks from 48° to `turtleTo` (132°). The plesiosaur picks a patch of open
   lagoon that no palm hides each time it comes up.
 - **Cost.** Every animal is one mesh (the long-necks three: body and two pairs of legs that
   are swung by a shear matrix, `swingLegs`; Archaeopteryx three: body and wings), all share
@@ -1330,155 +1356,83 @@ A new game shows the star meter, the gear and the food button (why and when: `no
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),
   `.lookx` (the big button that puts them down), `showSight(name, say)`, `pingGlass()`.
 
-## The park and the far meadow (`Game` park section, `src/world/meadow.js`, issue #5)
+## Areas (`Game` areas section, `save.js`, the windows in `ui/hud.js`; December 2026)
 
-- `G.actors` is **the park only**: everything that loops over the family in play (wishes,
-  squabbles, ouches, poop, beds, the paddock size, the camera) sees only the ones in.
-  `save.dinos` is the whole family; `d.in === false` = out in the meadow.
-- `Game.parkRoom` = 3 / 4 / 5 from the screen (shortest side < 560 → 3; shortest ≥ 860 and
-  longest ≥ 1400 → 5; else 4; `?room=N` overrides). `_pinned()` = the newest dinosaur while
-  it is a baby: never sent out.
-- `_fitPark()` (constructor, before spawning) trims or fills the park silently. From then on
-  only walks change it:
-  - `_goOut(a)`: the actor leaves `actors` at once (wish dropped quietly, squabble cancelled,
-    bump healed, close-up target cleared), `frozen`, `walk = 'out'`, into `G.walkers`; legs:
-    wave → to the gate's inside → through it → along the way out (`gate.bend` if it has one,
-    then `gate.far()` = `gate.end`; run) → `dispose`.
-  - `_comeIn(d)`: a new `Actor`, `frozen`, `walk = 'in'`, starts at `gate.far()`; legs:
-    back along the way (via `gate.bend`) to the outside of the gate → through it (run) →
-    `_freeSpot(true)` → unfrozen, pushed into `actors`, cheers. A leg that takes more than 25 s
-    ends with a jump to its point (nothing can trap it). `a.via` = where a leg goes after its
-    target (round the bend). Through the gate itself a walker keeps a third of its lane
-    (±0.15 m, not ±0.45): the widest grown-up brushed a post.
-  - `G.walkers` counts in `_herdChanged`, but only the `parkRoom` biggest of actors + walkers
-    set the size (#90), so a swap or one too many does not grow the paddock; it changes when
-    the family in it really changes (one out of sight, one home), and then it eases.
-  - `G.comers` = data waiting to come in (the morning change-over sends several, one by one).
-  - `_parkStep(dt)` (every frame, after the actors): walkers, gate, meadow; twice a second in
-    `play` (no reward scene, no growing, no flying present): start the next comer; if more are
-    in than `parkRoom` (and it is day and nobody is still near the gate going out) send
-    `_leaver()` out = the longest in (`since`, then id), not pinned, not in a script or
-    growing, and calm (not `busy`, state idle / walk / sit / follow / called) unless the
-    director has waited 8 s for it.
-  - The tail of `_parkStep` runs the old rule only when `keep.on` is false and either
-    `autoOut > 0` (the morning) or `keep.wants(over)` is false (nobody to choose between).
-  - `callIn(d)` (the album's come-home button, #76): only when `canCallIn(d)` – play or visit mode (closes the close-up), and never at
-    night (returns false; the album itself is gone at night, see the HUD below);
-    a walker on its way out turns round (or just stays if it has not reached the gate yet).
-  - `_changeOver(all)` runs 4.5 s after the sun button turns night into day (`all`: as many
-    as can come home do, #5), and from `_parkStep` when `changeT` (seconds of play by day, not
-    while time stands still, not in a reward scene) reaches `changeEvery` (`CHANGE_EVERY` =
-    300 s, `?change=N`): then just one comes home (the one out longest) and so one goes. A
-    session (`newSession()`: the constructor's clock, and `visibilitychange` back after
-    `SESSION_GAP` = 30 min hidden) sets `changeT` to `changeEvery − 5`, so it opens with one
-    5 s in; every change-over sets it back to 0. The clock's change-over waits for a calm
-    park: `play`, day, no reward, show or flying present, no choosing (`keep.on`), nobody
-    walking or waiting to come, `leaveHold` run out (the half minute after a moment), no
-    overlay (album, grown-ups' panel), and the park not already too full (#75 and its review).
-    Never more than once in 90 s of game time.
-  - `_leaver` never sends out one that came home less than `HOME_HOLD` = 90 s ago (`a.homeAt`,
-    set when a walk in ends and by `stay`), not even after waiting: before, the comers of one
-    change-over all had the same `since`, and when the longest-in was busy with a wish the
-    tie-break sent out the one that had just said hello (a parade of 4 hellos and 4 goodbyes
-    in 26 s; review of #75).
-  - `stay(a)` (#75): a tap on a walker going out that is still waving or on its way to the gate
-    (`leg <= 1`; `_pickLeaver(ray)` in `_down`, unless a dinosaur in the park is nearer along
-    the ray) puts it back: out of `walkers`, into `actors`, `in = true`, `since = now`,
-    `lastIn` (so the next choosing does not ask it), `leaveHold ≥ 28` (its hearts and name,
-    then about 4 s later the choosing of who goes instead), hearts, a hop, its name said.
-- **He chooses who goes** (`Keep`, `src/dino/keep.js`, #59, turned round in #87; the design: game-loop.md, "He
-  chooses who goes"). `G.keep.update(dt)` runs every frame from `_parkStep`.
-  - `over` = ins − `parkRoom`. Nothing to do when `over <= 0` or `G.autoOut > 0` (the morning
-    change-over adds the comers it brings to `autoOut`; each `_goOut` of the old rule takes one
-    off; `over <= 0` resets it).
-  - Starts (`_begin`) in `play`, by day, with no reward / grow show / flying present, when
-    `leaveHold <= 24` (6 s after a reward), nobody is walking in and `wants(over)`: more
-    `candidates()` than must go, and at least one the clock may send. Candidates: `_may(a, false)` =
-    the `_leaver` rules plus "not the one he called home in the last 90 s" (`G.lastIn`,
-    `G.lastInAt`, set in `callIn`), the newest baby included (#87); `_may(a)` (auto, by the clock
-    or when decided) leaves the baby out.
-  - `cands` (sorted longest-in first), `t` (play seconds since the start or the
-    last send), `calm` (2 s after coming back to the park: nobody is sent by the clock),
-    `n` (how many had to go: when `over` grows, the new `candidates()` join),
-    `spot` (where each asked one walks to, for the teaching hand). `asks(a)` = has a bubble and it is not decided yet;
-    `holds(a)` = asked (wishes `_next`, `canPoop` skip those; `_careStep` starts no
-    squabble or cold while `keep.on`).
-  - `Game._up`: in `play`, after the ouch / wash branch, a tap (not a stroke) on one that
-    `keep.asks(a)` → `keep.choose(a)`: name banner, `_send(a)` (`G._goOut`, the other asked ones
-    wave back). One being cared for (`_caredFor`: wish, ouch, food with `forActor`, squabble, being
-    stroked) is dropped from `cands` quietly: it stays. The close-up's dinosaur is not (review:
-    the door picks it, he may not have).
-  - `_live()` also needs `hud.overlay` hidden. `_calm()` (needed before any send): `calm <= 0`,
-    `leaveHold <= 24`, no `comers`, no walker with `walk === 'in'`. `_walkStep` sets
-    `leaveHold = 30` when the one he called home (`lastIn`) arrives.
-  - Decided (`left.length <= over`): the longest-in of them that `_may` go (not the baby) and is not under a
-    finger or being stroked is sent with `_goOut`; with only the baby left, `end()` and the old
-    rule (`_leaver`) decides. Otherwise
-    after `KEEP_WAIT` (20 s of `live` time) and
-    `leaveHold <= 0` the longest-in of `left` goes.
-  - Bubbles: `fx.bubble(a, icon('meadow'), 1e6)`, re-shown like wish bubbles. Paused (not
-    `live`): `_hide()` clears them, the clock stops. `end()` when
-    `over <= 0`.
-  - `Icons.symbol('meadow')` draws the album's sunny hill (`svgIcon('meadow')`) with an ink
-    outline for the white bubble.
-- `Gate` (meadow.js) stands on the fence at `gate.deg` = `gateDeg(innerWidth, innerHeight)`,
-  chosen once when the park is built (#55): 166° (left side, slightly behind the middle) from a
-  width : height of 1.4 on, 115° (left at the back) at 0.5 and below, in between in proportion
-  (768×1024 → 129°). `Decor._freeSpot` keeps new decorations 1.2 m clear of it. It is always
-  there (#88; it used to pop in with a puff the first time the family outgrew the park).
-  `gateDeg` lives in world.js (meadow.js re-exports it) because the scenery needs it.
-  **The way out (#89)** is a fixed line in the world, the same for every park size:
-  `gateWay(deg)` = from the middle of the park along `gateDir(deg)` (straight away from the
-  middle, more sideways than the fence's normal, which pointed 30° to the back on a wide screen),
-  and where that would go further back than z = `WAY_BACK` (−7.5; only a gate at the back, on
-  a screen held upright: 115°…129°) it turns there (`K`) to `WAY_SIDE` = 158°, towards the edge
-  of the picture. `buildScenery` leaves that way open: a rock, bush or fern within
-  2.2 m + 0.7 r of it is taken out again right after it is built, and a tree whose foot is
-  within 1.5 m + how far its trunk and lowest branches reach below 2 m (a conifer's lowest tier
-  hangs at dinosaur height), so everything else stays where it was. The gate's own walk
-  (`gatePath`, `Gate.layout`): from `at(1.7)` (just outside it; on the rim, so up to about a
-  metre beside the line, never more) straight onto the line, closing in on it, round `K` if it
-  has one (`gate.bend`), and 8 m on (7 after the bend) to `gate.end`, never behind
-  `GATE_SHORE` (z = −10; the beach's water starts at −12). `gate.away` = the way it goes at
-  the end. `gate.path` = [inside the gate, outside, (bend), end] and `gate.pathDist(x, z)`
-  are for the others that must keep off the way: the perches of the sights and the turtle
-  (sights.js `_onWay`, `WAY` = 1.9 m + the perch's own reach) and decorations
-  (decor.js `_offWay`: one put down on it moves just off it, `solid` + 1.5 m, but not beyond
-  where decorations may stand, so in a one-baby park it can stay about 1.7 m from the middle of
-  the way; while carried it may cross). `Game._herdChanged` lays out the gate before the decorations for that reason.
-  Measured over 4 places × 6 screens (844×390 … 390×844) × a small and a full park, with
-  a probe script (learnings.md, #89): before, the walker went through the ammonite
-  boulder, the dead tree, the snail's log, a conifer and the turtle, and on upright screens it
-  vanished (and a walk home appeared) in plain sight; now nothing on the way and both ends out
-  of sight.
-  `at(k)` = a point k m out of the gate along its normal; `knock()` swings the doors open for
-  2.2 s (a walker knocks within 3.2 m).
-- `Meadow` (meadow.js): one real `Actor` per dinosaur out (`frozen`, `meadow` flag, built
-  lazily one per 0.15 s), on the long-necks' ridge (sights.js `RIDGE`, `ridgeAt(x, d)`, just
-  in front of their path), hidden and not updated unless `G.mode === 'look'`. `_settle()`
-  picks spots along the ridge that the scenery does not hide from `camBase` (re-run when the
-  theme, the camera or the number changes). They graze (`poseHook`: head down, chewing),
-  step aside and look up when a long-neck passes, sleep at night. `targets()` hands them to
-  the lookout as `{ id: 'far:<id>', far, level: 2 }`; `_found` calls `hello()` (face the
-  glass, wave, hop) instead of the sight's banner + fact.
-- **A lane through the trees** (`MEADOW_AT`, `inLane` in world.js): from a small park the tree
-  ring hid the ridge almost everywhere. `_buildScenery` builds every tree as before (so the
-  random sequence, and with it every other tree, stays the same) and then drops the
-  triangles and occluder of any palm or conifer whose crown stands in a 2 m lane from the
-  camera side to `MEADOW_AT`. Bushes, rocks and hills stay.
-- HUD: an album card of a dinosaur that is out gets class `out` (sky-and-grass background, the
-  `meadow` icon top left). A tap on any card is a looking tap (name, fact; `cur` ring); for one
-  out by day (`G.canCallIn(d)`) `Hud._homeFor(d)` shows `.round.home` in the album's head (its
-  face, `data-who` = its id; kept in place with `visibility: hidden` so nothing in the head
-  moves) and `_callHome()` calls `G.callIn(d)` and closes the album 0.7 s later (#76). The album
-  sleeps at night (owner, December 2026, replacing #54's asleep cards): `#hud[data-night="1"]
-  .album` is hidden like the rest of the bar, `openAlbum()` returns while `G.night`, and
-  `Hud.setNight(true)` closes an album that is open, so a call-in at night cannot be asked for. Over the
+The design and why: game-loop.md, "Areas". This replaced the far meadow, the gate, the
+change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75, #87, #88, #89).
+
+- **Data**: `AREA_IDS = ['valley', 'beach', 'snow', 'desert']` (= the place themes),
+  `AREA_ROOM = 4` (every screen), `areasOwned(s)` in save.js. `save.area` is where he is;
+  `d.area` where each dinosaur lives; `save.areas[id] = { decor, pending }`. `game.here` is
+  the current area's entry (created when missing). `livesIn(id)`, `roomIn(id)` (a nest waiting
+  in an area keeps a place: `AREA_ROOM − dinosaurs − (pending egg ? 1 : 0)`).
+- **`G.actors` is the area he is in only.** Everything that loops over the family in play
+  (wishes, squabbles, ouches, poop, beds, the paddock size, the camera, the binoculars, the
+  favourite things) sees only those, so the other areas are frozen by construction: their
+  dinosaurs are just save entries. `_catchUp()` (time the game was closed) lowers the needs of
+  `livesIn(save.area)` only.
+- **Opening an area**: `applyUnlock` of a place id (a gift box) → `_openArea(id)` (adds it to
+  `unlocked`, makes its entry, `hud.refreshAreas(id)` pops its window in and points at it,
+  `tips.area`, twice). `_eggArea()` (from `_checkMeter`'s nest branch): here if `roomIn > 0`,
+  else the first owned area with room **and no present waiting there** (`_nestFits`: one present
+  per area; a nest written over a waiting gift box lost a paid-for box, review), else the next
+  area in `AREA_IDS` opens (`_openArea(id, false)`: its window pops in, but only the nest's hand
+  points); `null` (all full or waiting) = the nest waits until a box is opened. A nest for
+  another area is written to that area's `pending` (`{ kind: 'egg', sp }`), and
+  `hud.sendNest(id)` flies a nest from the meter into its window (which then has class `nest`:
+  the nest picture, the "wanted" glow); the hand points at it twice (`tips.nestAway`, counted
+  only when the hand really showed). When he arrives,
+  `_checkMeter` (1.5 s after the greeting) lands it as usual (`_landPresent`).
+- **Travel**: `canTravel(id)` = started, `play`, by day, no reward scene, no growing-up show,
+  no present in the air, not already travelling, another owned area. `goToArea(id, from)`
+  closes trays, drops held things and pointers, `whoosh`, then `hud.iris(id, from, swap, done)`:
+  an `.iris` layer with that place's picture (`_windowPic`, a 256×160 canvas of the theme's
+  colours) grows from the window as a `clip-path: circle()` (480 ms), `swap` runs behind it,
+  then it fades (520 ms; a 3 s safety finishes it if no `transitionend` comes). A `.iris-shield`
+  over the whole screen takes every touch until the trip is over (the circle itself only takes
+  touches where it is drawn), and `_checkMeter`, `openPresent`, `openVisit`, `openLook`,
+  `setNight` and `openAlbum` return while `travelling` (review: a second finger on the star or
+  the box in the first half second opened the old area's present into the new one). A present
+  still flying when he leaves does not land (`_presentArrived` checks the area it flew in): it
+  waits in that area's `pending`.
+  `_swapArea(id)`: the decorations go to `here.decor`, every actor is `_detach`ed (its wish,
+  bubble, squabble end; an ouch heals, the plaster goes; frozen) and disposed; items, weather,
+  garden thirst, a standing present (it stays in that area's `pending`) and their obstacles go;
+  `save.area = id`, `world.setTheme(id)`, spawn `livesIn(id)`, `_herdChanged(false)` (snap),
+  `decor.load`, `resetZoom`, `hud.refresh*`, `_updateMeter`, `persist`. `done` →
+  `_greet()` (turn, hop, a heart, a soft `heal` sound) and `_checkMeter` after 1.5 s.
+- **The windows** (`hud.areasEl` = `.areas`, one `.win` button per owned area, `.cur` = here,
+  `data-area`; built by `refreshAreas`, positioned in `Hud.update` in the left column like the
+  close-up faces). Shown only in `play` by day
+  (`#hud[data-mode="play"]:not([data-night="1"])`) and only with two areas or more (`hidden`). A window counts as a tap only when one finger
+  goes down and up on it (`pointerdown` remembers it, `pointerup` compares): a smear down the
+  edge travels nowhere, and neither does a press with a second finger on a window or on the park
+  meanwhile (a palm; a park pointer older than 8 s is not counted, so a lost one cannot block). Own window → `hopHere()`. `_beckon()` (every second from `update`, at
+  most every 14 s per window): the class `call` (a wiggle) on a window whose area has a waiting
+  nest, or holds the baby (stage 0) while none lives here.
+- **Moving a dinosaur**: the album marks cards of dinosaurs in other areas (`out`,
+  `data-area` = its background colours, a little picture of the place). A tap on one = a
+  looking tap (name, fact, a far-away chirp); `_homeFor(G.canCallHere(d) ? d : null)` shows the
+  come-here face in the album's head only when there is room here; `_callHome()` →
+  `G.callHere(d)`: `d.area = here` (ouch healed), a new actor just outside the paddock on a
+  side, runs to a free spot, cheers, hearts; `refreshAreas`. From a close-up the close-up ends
+  first. The pointing hand for that button: `_homeHint`, `tips.homeHand` (twice).
+- **Save rules** (`fitAreas`, migration 4 → 5, the link): see "Save format" above.
+- **A lane through the trees** (`MEADOW_AT`, `inLane` in world.js, kept from the meadow): from a
+  small park the tree ring hid the ridge almost everywhere. `_buildScenery` builds every tree as
+  before (so the random sequence, and with it every other tree, stays the same) and then drops
+  the triangles and occluder of any palm or conifer whose crown stands in a 2 m lane from the
+  camera side to `MEADOW_AT`. Bushes, rocks and hills stay. The binoculars' long-necks need it.
+- **The album sleeps at night** (owner, December 2026, replacing #54's asleep cards):
+  `#hud[data-night="1"] .album` is hidden like the rest of the bar, `openAlbum()` returns while
+  `G.night`, and `Hud.setNight(true)` closes an album that is open; the windows hide too. Over the
   album the pointing hand lives in the overlay, and `.hand` never takes a touch (it used to swallow
   the tap on what it pointed at). `pointAt(x, y, s, rub, over)` returns false and shows nothing
   while a sheet (`.overlay`) is open, unless `over` (the sheet's own hint, drawn on top of it): a
   game hint behind the album would tap on whatever card lies over its spot. A hint that is counted
-  in `tips` counts only when `pointAt` returned true. The come-home hand: `_homeFor` sets
-  `_handFor`, `_homeHint()` shows it on the button's `animationend` of `arrive` (which also takes
-  `arrive` off, so it then wiggles; a 2 s fallback for no animations), twice in all
-  (`tips.homeHand`, counted when shown).
+  in `tips` counts only when `pointAt` returned true.
+- **Tests**: smoke.mjs "areas" block (a v4 save with 7 dinosaurs → migration, windows, out
+  cards, smear and own-window taps, travel and the frozen area, the call-here, a nest waiting in
+  a window and landing, the snow gift's window, reload, night); save-compat.mjs (old saves and
+  links, the pinned `LINK_IDS`, round trips); monkey.mjs checks no area holds more than 4 and no
+  actor of another area is in the park.

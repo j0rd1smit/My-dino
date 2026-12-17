@@ -19,7 +19,7 @@ import { Garden } from './world/garden.js';
 import { AudioSys } from './engine/audio.js';
 import { Speech } from './engine/speech.js';
 import { Mic } from './engine/mic.js';
-import { storeSave, saveChanged, OPEN_KEYS } from './engine/save.js';
+import { storeSave, saveChanged, OPEN_KEYS, AREA_IDS, AREA_ROOM, areasOwned } from './engine/save.js';
 import { storePhoto, flushPhotos, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
@@ -28,8 +28,6 @@ import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js
 import { Visit } from './scenes/visit.js';
 import { Lookout } from './scenes/lookout.js';
 import { Sights } from './world/sights.js';
-import { Gate, Meadow } from './world/meadow.js';
-import { Keep } from './dino/keep.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -56,16 +54,6 @@ const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
  * that make progress stop (see `still`); the park keeps living. `?still=N` sets it, 0 = never (tests).
  */
 const STILL_AFTER = 60;
-/**
- * Seconds of play between two change-overs of the family when the park is too small for it
- * (#75, owner: "after N minutes and at the start of the game"). A session is three to five
- * minutes: it opens with a change-over, and only a long one has a second. The morning is one too.
- */
-const CHANGE_EVERY = 300;
-/** Minutes a tab must have been hidden for its return to be a new session (with its change-over; owner, December 2026). */
-const SESSION_GAP = 30 * 60; // (seconds)
-/** Seconds of game time after coming home before a dinosaur may be sent out again ("hello" and "bye bye" never in one breath). */
-const HOME_HOLD = 90;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -80,15 +68,6 @@ export const UNLOCK_ORDER = [
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
 ];
 
-/**
- * How many dinosaurs the park holds on a screen of w × h: 4 on a phone (held sideways: since #84
- * there is no upright phone, and four fit, #94) and a tablet, 5 on a big screen.
- */
-export function roomFor(w, h) {
-  const s = Math.min(w, h), l = Math.max(w, h);
-  return s >= 860 && l >= 1400 ? 5 : 4;
-}
-
 export class Game {
   /**
    * @param {{canvas: HTMLCanvasElement, hudRoot: HTMLElement, save: object, params: URLSearchParams}} o
@@ -101,9 +80,7 @@ export class Game {
     this.mode = 'intro'; // intro → play ⇄ dress / visit / reward
     this.started = false;
     this.night = false;
-    this.actors = []; // the dinosaurs in the park (only they ask, squabble, get hurt, poop …)
-    this.walkers = []; // … and the ones walking through the gate, out to the far meadow or home (#5)
-    this.comers = []; // the ones called home who still have to set off (one after the other)
+    this.actors = []; // the dinosaurs of the area he is in (only they ask, squabble, get hurt, poop …; the other areas stand still)
     this.obstacles = [];
     this.pointers = new Map();
     this.timers = [];
@@ -114,9 +91,6 @@ export class Game {
     this.namesSaid = new Set(); // whose name was said this visit: a touch says it only the first time (owner, #37); the banner says it again
     this.untouched = 0; // seconds since the last touch (only real touches, a shout and a key count: see touched)
     this.stillAfter = this.params.has('still') ? Math.max(0, Number(this.params.get('still')) || 0) : STILL_AFTER;
-    const ch = this.params.get('change'); // ?change=N: seconds between change-overs, 0 = only in the morning (tests)
-    this.changeEvery = ch == null ? CHANGE_EVERY : Number(ch) > 0 ? Number(ch) : Infinity;
-    this.changeT = Number.isFinite(this.changeEvery) ? this.changeEvery - 5 : 0; // play since the last change-over: the first one comes 5 s into the session (#75)
 
     // --- settings
     const S = save.settings;
@@ -151,7 +125,6 @@ export class Game {
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
     this.wishes = new Wishes(this);
-    this.keep = new Keep(this); // park full: he chooses who stays (dino/keep.js, #59)
     this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
     this.mud = new Mud(this); // muddy dinosaurs and their wash (dino/mud.js, #9)
     this.weather = new Weather(this); // a rain shower now and then, and the puddle it leaves (world/weather.js)
@@ -176,8 +149,8 @@ export class Game {
     this.ringT = 0;
 
     // --- park
-    if (!THEMES[save.theme]) save.theme = 'valley';
-    this.world.setTheme(save.theme);
+    if (!THEMES[save.area]) save.area = 'valley';
+    this.world.setTheme(save.area); // (the place is the area he is in)
     this.hud = new Hud(hudRoot, this);
     // in the close-up a name may show along the top: a bubble keeps below it (#67; the faces are down the left edge now, #92)
     this.fx.topPx = () => (this.mode === 'visit' && !this.hud.banner.classList.contains('hidden') ? this.hud.banner.getBoundingClientRect().bottom + 6 : 0);
@@ -188,12 +161,9 @@ export class Game {
     this._catchUp();
     this.decor = new Decor(this);
     this.beds = new Beds(this);
-    this._fitPark(); // 3 to 5 in the park, the rest of the family in the far meadow (#5)
-    for (const d of save.dinos) if (d.in !== false) this._spawn(d);
-    this.gate = new Gate(this); // the way out to the meadow …
-    this.world.onBounds = () => { this.gate.layout(); this.decor.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
-    this.meadow = new Meadow(this); // … and the meadow on the far hill, where the binoculars find them
-    this.decor.load(save.decor.filter((d) => this.decorOwned.includes(d.id)));
+    for (const d of save.dinos) if (d.area === save.area) this._spawn(d); // (the other areas stand still: nobody there is built, notes/game-loop.md "Areas")
+    this.world.onBounds = () => { this.decor.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
+    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id)));
     if (this.night) { // everybody is already tucked up in their own bed
       this.beds.show(true, true);
       for (const a of this.actors) {
@@ -215,7 +185,6 @@ export class Game {
       if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); this.hiddenAt = Date.now(); } else {
         if (this.stale || saveChanged()) { this.stale = true; location.reload(); return; } // (played on somewhere else meanwhile: that park, not this older one)
         if (this.started) this.audio.resume(); this.last = performance.now();
-        if (Date.now() - (this.hiddenAt ?? Date.now()) >= SESSION_GAP * 1000) this.newSession(); // (back after a long while: a new session, #75)
       }
     });
     window.addEventListener('pagehide', () => { this.persist(); flushPhotos(); }); // (the save first: it always wins the storage, #19)
@@ -256,16 +225,6 @@ export class Game {
   /** Has nobody touched the screen for this many seconds (game time)? Never with `?still=0` (the tests). */
   noTouchFor(sec) { return this.stillAfter > 0 && this.untouched > sec; }
 
-  /**
-   * A new session (#75): the page is opened, or the tab comes back after SESSION_GAP hidden. The
-   * family changes over 5 s in (one comes home, one goes out: _changeOver).
-   */
-  newSession() {
-    if (!Number.isFinite(this.changeEvery)) return;
-    this.changeT = Math.max(this.changeT, this.changeEvery - 5);
-    this.changedAt = -1e9; // (a hidden tab does not step: the "not twice in 90 s" of the last session does not hold)
-  }
-
   /** A real touch (or a shout, or a key): time runs again, and what waited (a full meter) comes. */
   touched() {
     const was = this.still;
@@ -283,7 +242,8 @@ export class Game {
   _catchUp() {
     const away = Math.max(0, Date.now() - (this.save.t || Date.now())) / 3600000; // hours
     const k = Math.min(0.45, away * 0.08);
-    for (const d of this.save.dinos) for (const n of ['food', 'fun', 'love']) d.needs[n] = Math.max(0.25, d.needs[n] - k);
+    // (only in the area he comes back to: the others stood still, notes/game-loop.md "Areas")
+    for (const d of this.save.dinos) if (d.area === this.save.area) for (const n of ['food', 'fun', 'love']) d.needs[n] = Math.max(0.25, d.needs[n] - k);
     // a small ouch from last time is long forgotten
     if (away > 0.25) for (const d of this.save.dinos) { d.ouch = null; d.plaster = 0; }
   }
@@ -300,7 +260,7 @@ export class Game {
 
   /** Forget all fingers (a scene takes over); a decoration that was being carried is put down. */
   _dropPointers() {
-    for (const P of this.pointers.values()) if (P.kind === 'decor' && P.dragging) { P.decor.away = false; this.decor.release(P.decor); this.hud.setCarrying(false); this.save.decor = this.decor.toSave(); }
+    for (const P of this.pointers.values()) if (P.kind === 'decor' && P.dragging) { P.decor.away = false; this.decor.release(P.decor); this.hud.setCarrying(false); this.here.decor = this.decor.toSave(); }
     this.pointers.clear();
   }
 
@@ -322,7 +282,7 @@ export class Game {
     this.items.growFlower(true); // the flower row he has grown so far
     this.openUp('food'); // the one button a new game starts with (the others arrive one at a time)
     if (this.save.settings.mic) this.mic.start(this.audio.ctx).then((ok) => { if (!ok) { this.save.settings.mic = false; } this.hud.setMic(ok); });
-    if (!this.save.dinos.length) { this.save.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
+    if (!this.save.dinos.length) { this.here.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
     else {
       this._gather();
       this.after(2.5, () => this._checkMeter());
@@ -342,8 +302,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.world.resize(w, h, this.hud?.bottomInset ?? 0, this.hud?.rightInset ?? 0);
     if (turned && this.world.binoc) this.lookout.aimAhead(); // (binoculars up: aimed again from the new standpoint, for the new shape, #82)
-    this.gate?.layout();
-    this.decor?.layout(); // (after the gate: a decoration keeps off the way through it)
+    this.decor?.layout();
     if (this.beds?.on) this.beds.layout();
     if (this.world.camFocus) this.world.reframe?.();
     this.hud?.layoutGlass();
@@ -380,37 +339,31 @@ export class Game {
     return a;
   }
 
-  /**
-   * Tell the world how much room the family needs (the paddock grows with it). Who is walking
-   * through the gate counts too: while two swap places the park (and the camera) stays put.
-   */
-  _herdChanged() {
+  /** Tell the world how much room the family needs (the paddock grows with it; `ease`: slowly, #90). */
+  _herdChanged(ease = !!this.started) {
     let area = 6, tall = 1, long = 1, small = Infinity;
-    // (only as many as the park holds count for its size, the biggest: one too many after a hatch, or two
-    // swapping at the gate, used to grow the park and shrink it again a moment later, and the scenery, the
-    // gate and the camera all moved twice, #90)
     const sizes = [];
-    for (const a of [...this.actors, ...(this.walkers ?? [])]) {
+    for (const a of this.actors) {
       const s = a.model.scale, L = a.model.dims.length * s;
       sizes.push(2.0 * L * L);
       tall = Math.max(tall, a.model.dims.height * s);
       long = Math.max(long, L);
       small = Math.min(small, a.model.dims.height * s);
     }
-    for (const x of sizes.sort((p, q) => q - p).slice(0, this.parkRoom)) area += x;
-    this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall, !!this.started); // (eases once the game runs, #90)
-    this.gate?.layout();
-    this.decor?.layout(); // (after the gate: a decoration keeps off the way through it)
+    for (const x of sizes.sort((p, q) => q - p).slice(0, AREA_ROOM)) area += x;
+    this.world.setHerd(area, tall, long, Number.isFinite(small) ? small : tall, ease); // (eases once the game runs, #90)
+    this.decor?.layout();
     if (this.beds?.on) this.beds.layout();
   }
 
   /** A brand-new baby: creates the save record and the actor. */
   addDino(sp, seed, pos) {
-    const data = { id: this.save.nextId++, sp, seed, xp: 0, in: true, since: Date.now(), outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
+    const data = { id: this.save.nextId++, sp, seed, xp: 0, area: this.save.area, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
     this.save.dinos.push(data);
     if (this.save.dinos.length >= 2) this.openUp('album'); // things that need two (the megaphone is gone: #52)
     const a = this._spawn(data, pos);
     a.bubbleT = 5;
+    this.hud.refreshAreas(); // (its face is in its window now)
     this.persist();
     return a;
   }
@@ -459,281 +412,150 @@ export class Game {
 
   actorById(id) { return this.actors.find((a) => a.id === id) ?? null; }
 
-  // ------------------------------------------------ the park and the far meadow (#5)
-  /**
-   * How many dinosaurs the park holds. A three-year-old can follow three to five animals,
-   * fewer on a small screen (owner, December 2026: "the right amount depends on both the screen
-   * size and his ability to track x things"). `?room=N` sets it (tests).
-   */
-  get parkRoom() {
-    const n = Math.floor(Number(this.params.get('room')));
-    if (n >= 1) return Math.min(8, n);
-    if (this._room) return this._room; // fixed for the session: turning a tablet or resizing a window must not send dinosaurs out
-    const room = roomFor(window.innerWidth, window.innerHeight);
-    if (this.started) this._room = room;
-    return room;
-  }
+  // ------------------------------------------------------- areas (notes/game-loop.md, "Areas")
+  // Every place is an area with its own dinosaurs (AREA_ROOM each, on every screen), its own
+  // decorations and its own waiting present. Only the area he is in lives: the others stand still
+  // until he comes back (owner, December 2026: "the Pokémon PC box"). The windows down the left
+  // edge show them and take him there (ui/hud.js); the album calls one over when there is room.
 
-  /** A phone: the shorter side under 560 px (parkRoom used the same line until #94; a phone now holds four too). */
+  /** The area he is in: its decorations and the present waiting there. */
+  get here() { const S = this.save; return (S.areas[S.area] ??= { decor: [], pending: null }); }
+
+  /** The areas he has, in their fixed order. */
+  get areasOwned() { return areasOwned(this.save); }
+
+  /** Who lives in an area. */
+  livesIn(id) { return this.save.dinos.filter((d) => d.area === id); }
+
+  /** Can a nest go to this area? A place left, and no other present waiting there (one per area; here a gift box is opened first). */
+  _nestFits(id) { return this.roomIn(id) > 0 && (id === this.save.area || !this.save.areas[id]?.pending); }
+
+  /** Places left in an area (a nest waiting there keeps one for its baby). */
+  roomIn(id) { return AREA_ROOM - this.livesIn(id).length - (this.save.areas[id]?.pending?.kind === 'egg' ? 1 : 0); }
+
+  /** A phone: the shorter side under 560 px. */
   get smallScreen() { return Math.min(window.innerWidth, window.innerHeight) < 560; }
 
-  /** The newest baby is always in the park (it is the one that needs him most). */
-  _pinned() {
-    let n = null;
-    for (const d of this.save.dinos) if (!n || d.id > n.id) n = d;
-    return n && stageForXp(n.xp ?? 0) === 0 ? n : null;
-  }
-
   /**
-   * As the park opens: as many in it as it holds, quietly (no walking). Too many: the newest
-   * baby stays, then whoever came in last (an old park, where nobody ever went out: the first
-   * dinosaurs, his oldest friends); too few: whoever has been out longest comes in.
+   * Where the next nest goes: here when there is room, else the first area with room, else the next
+   * place opens for it (owner: "once an area is full … the new eggs wait there for him to open them").
    */
-  _fitPark() {
-    const S = this.save, room = this.parkRoom, now = Date.now(), pin = this._pinned();
-    if (pin && !pin.in) { pin.in = true; pin.since = now; }
-    const ins = S.dinos.filter((d) => d.in);
-    if (ins.length > room) {
-      const keep = [...ins].sort((a, b) => (b === pin) - (a === pin) || (b.since ?? 0) - (a.since ?? 0) || a.id - b.id).slice(0, room);
-      for (const d of ins) if (!keep.includes(d)) { d.in = false; d.since = now; d.ouch = null; } // (healed out there, as when it walks out)
-    } else if (ins.length < room) {
-      const outs = S.dinos.filter((d) => !d.in).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id - b.id);
-      for (const d of outs.slice(0, room - ins.length)) { d.in = true; d.since = now; }
-    }
+  _eggArea() {
+    const S = this.save;
+    if (this._nestFits(S.area)) return S.area;
+    const own = this.areasOwned.find((id) => this._nestFits(id));
+    if (own) return own;
+    const next = AREA_IDS.find((id) => !this.areasOwned.includes(id));
+    if (next) this._openArea(next, false); // (the nest flies there and the hand shows it: no second hand)
+    return next ?? null; // (null: every place is full or has a box waiting; the nest comes once one is opened)
   }
 
-  /** Who goes out when there is one too many: the one who has been in longest (never the baby, never somebody in the middle of a show). */
-  _leaver(force = false) {
-    const pin = this._pinned();
-    const touched = new Set([...this.pointers.values()].map((P) => P.actor).filter(Boolean));
-    // never the one under his finger or being stroked (the one he chose: only after waiting)
-    // … and never one that came home less than HOME_HOLD ago: it said hello, it does not say goodbye (review of #75)
-    const list = this.actors.filter((a) => a.data !== pin && !a.removed && !a.frozen && !a.script && !a.growing && !touched.has(a) && a.state !== 'pet' && !(this.time - (a.homeAt ?? -1e9) < HOME_HOLD))
-      .sort((a, b) => (a.data.since ?? 0) - (b.data.since ?? 0) || b.id - a.id); // (ties: the newer one goes, as in _fitPark: his first dinosaurs stay)
-    // never in the middle of something he is doing for it: a wish, an ouch, food on its way to it
-    const caredFor = (a) => this.wishes.of(a) || a.data.ouch || this.items.foods.some((f) => f.forActor === a);
-    const calm = (a) => !caredFor(a) && a !== this.selected && !a.busy && ['idle', 'walk', 'sit', 'follow', 'called'].includes(a.state);
-    // the longest-in that is calm; after waiting a while anybody not cared for (it may finish a meal or a bounce first, not for ever)
-    return list.find(calm) ?? (force ? list.find((a) => !caredFor(a)) ?? null : null);
+  /** A new place opens (a gift box, or a nest that fitted nowhere): its window pops in on the left. */
+  _openArea(id, hand = true) {
+    const S = this.save;
+    if (!AREA_IDS.includes(id)) return;
+    if (!S.unlocked.includes(id)) S.unlocked.push(id);
+    S.areas[id] ??= { decor: [], pending: null };
+    this.hud.refreshAreas(id, hand);
+    this.persistSoon();
   }
 
-  /** Wave goodbye and walk out through the gate to the meadow. */
-  _goOut(a) {
-    const d = a.data;
+  /** Can he go to that area now? Only from the park, by day, and not in the middle of a big moment. */
+  canTravel(id) {
+    return this.started && !this.travelling && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow && !this.presentFlying
+      && id !== this.save.area && this.areasOwned.includes(id);
+  }
+
+  /** Go to another area: its window opens over the screen, and behind it the place and its dinosaurs come (ui/hud.js iris). */
+  goToArea(id, from = null) {
+    if (!this.canTravel(id)) return false;
+    this.travelling = true;
+    this.hud.closeTray();
+    this._clearHeld();
+    this._dropPointers();
+    this.audio.sfx('whoosh');
+    this.hud.iris(id, from, () => this._swapArea(id), () => { this.travelling = false; this._greet(); this.after(1.5, () => this._checkMeter()); });
+    return true;
+  }
+
+  /** Let go of a dinosaur that leaves the park: whatever was going on with it ends (a wish, a squabble, its bubble, the ring …). */
+  _detach(a) {
     this.wishes.quiet(a); this.fx.clearBubble(a);
     if (this.squabble && (this.squabble.a === a || this.squabble.b === a)) this.squabble.cancel();
-    if (d.ouch) a.heal(false);
+    if (a.data.ouch) a.heal(false);
+    a.data.ouch = null; a.data.plaster = 0; // (healed while he was away: nothing waits sad for him)
     if (this.selected === a) this.select(null);
     if (this.zoomFollow === a) this.zoomFollow = null;
     if (a.emote) { a.emote.end?.(a); a.emote = null; }
     a.emoteQueue.length = 0;
     a.food = null; a.toy = null; a.watching = a.watchSpot = null; a.poseHook = null; a.ring = null;
-    a.stop(); a.setState('idle'); a.idleFor = 1e9;
-    a.frozen = true; // from now on nothing in the park reaches it (and the paddock does not hold it)
-    this.actors.splice(this.actors.indexOf(a), 1);
-    d.in = false; d.since = Date.now();
-    a.walk = 'out'; a.leg = 0; a.legT = 0; a.lane = -0.45;
-    a.faceCamera(); a.play('wave', true);
-    this.walkers.push(a); // (it still counts for the size of the park until it is out of sight)
-    this.hud.refreshVisit();
-    this.speech.say(t('to_meadow', { name: dinoText(d.sp).say }));
-    this.persistSoon();
+    a.stop(); a.frozen = true;
   }
 
-  /** Set off from the far side of the gate, towards home. */
-  _comeIn(d) {
-    const a = new Actor(this, d);
-    a.frozen = true;
-    a.walk = 'in'; a.leg = 1; a.legT = 0; a.lane = 0.45;
-    this.gate.far(a.pos).addScaledVector(this._pathSide(), a.lane);
-    a.heading = Math.atan2(-this.gate.away.x, -this.gate.away.z);
-    a._place(); a.model.snap();
-    this.walkers.push(a);
-    this._herdChanged();
-    this._leg(a);
+  /** The swap itself, behind the closed window: this area away, that one in. */
+  _swapArea(id) {
+    const S = this.save;
+    this.here.decor = this.decor.toSave();
+    this.select(null);
+    for (const a of [...this.actors]) { this._detach(a); a.dispose(); }
+    this.actors.length = 0;
+    this.squabble?.cancel?.(); this.squabble = null;
+    this.items.clear();
+    this.weather.clear();
+    this.garden.clear();
+    if (this.present) { this.scene.remove(this.present.prop.group); this.present = null; } // (it waits in that area's save: it lands again when he is back)
+    this.obstacles = this.obstacles.filter((o) => !o.present);
+    S.area = id;
+    this.world.setTheme(id);
+    for (const d of this.livesIn(id)) this._spawn(d);
+    this._herdChanged(false);
+    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id)));
+    this.world.resetZoom();
+    this.hud.refresh();
+    this.hud.refreshAreas();
+    this._updateMeter();
+    this.persist();
   }
 
-  /** Sideways to the walk beyond the gate (the lanes: out on one side, in on the other). */
-  _pathSide() { const w = this.gate.away; return _side.set(-w.z, 0, w.x); }
-
-  /**
-   * The next stretch of a walk through the gate. Beyond the gate it keeps to the way that the scenery
-   * leaves open (world.js gatePath, #89), which can turn (`gate.bend`): `via` is where it goes after
-   * its target.
-   */
-  _leg(a) {
-    const G = this.gate, p = new V3();
-    a.legT = 0; a.onArrive = null; a.via = null;
-    const lane = (q) => q.addScaledVector(this._pathSide(), a.lane);
-    if (a.walk === 'out') {
-      if (a.leg === 1) G.at(-1.1, p); else if (a.leg === 2) G.at(1.7, p); else if (G.bend) { lane(p.copy(G.bend)); a.via = lane(G.far()); } else lane(G.far(p));
-      a.run = a.leg === 3;
-    } else {
-      if (a.leg === 1) G.at(1.7, p); else if (a.leg === 2) G.at(-1.3, p);
-      else p.copy(a._freeSpot(true)); // in: somewhere at the front, where he can see it is home
-      a.run = a.leg < 3;
-      // (from beyond the bend: to it first; one that turned round before it goes straight back to the gate)
-      if (a.leg === 1 && G.bend && a.pos.distanceTo(p) > G.bend.distanceTo(p) + 0.3) { a.via = p.clone().addScaledVector(G.side, a.lane / 3); lane(p.copy(G.bend)); }
+  /** Back in an area: everybody turns to him, hops and shows a heart ("you're back!"). */
+  _greet() {
+    for (const a of this.actors) {
+      if (a.asleep || a.busy) continue;
+      a.stop(); a.setState('idle'); a.idleFor = rand(1.5, 2.5); a.faceCamera();
+      this.after(rand(0.1, 0.6), () => { if (!a.removed) { a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 1); } });
     }
-    if (!a.via && a.leg < 3) p.addScaledVector(G.side, a.lane / 3); // (through the gate nearly in the middle: the widest grown-up brushed a post on its lane)
-    a.target = p; a.arriveR = 0.3;
-    a.setState('walk');
+    this.audio.sfx('heal', { gain: 0.5 });
   }
 
-  /** A dinosaur on its way through the gate (every frame). */
-  _walkStep(a, dt) {
-    a.legT += dt;
-    if (a.leg === 0) { // waving goodbye
-      if (a.legT > 1.5 && !a.emote) { a.leg = 1; this._leg(a); }
-    } else if (!a.target || a.legT > 25) { // (a stretch that takes far too long: it is there anyway)
-      if (a.target) { a.pos.copy(a.target); a.target = null; }
-      if (a.via) { a.target = a.via; a.via = null; a.arriveR = 0.3; a.setState('walk'); } // (round the bend)
-      else if (a.leg < 3) { a.leg++; this._leg(a); } else this._walkDone(a);
-    }
-    if (a.walk && a.pos.distanceTo(this.gate.pos) < 3.2) this.gate.knock();
-    if (!a.removed) a.update(dt);
+  /** A tap on the window of the area he is in: its dinosaurs hop (it never does nothing). */
+  hopHere() {
+    if (this.mode !== 'play' || this.night) return;
+    for (const a of this.actors) if (!a.asleep && !a.busy && !a.script) { a.faceCamera(); a.play('hop', true); }
+    this.audio.sfx('pop', { gain: 0.5 });
   }
 
-  _walkDone(a) {
-    this.walkers.splice(this.walkers.indexOf(a), 1);
-    if (a.walk === 'out') { // out of sight: from now on it is in the meadow (world/meadow.js)
-      a.dispose();
-      this._herdChanged();
-      if ((this.save.tips.meadow ?? 0) < 2 && this.opened('album') && this.mode === 'play') { // "they are in here": the album
-        const r = this.hud.albumBtn.getBoundingClientRect(); // (counted only when it shows: not while a sheet is open)
-        if (r.width && this.hud.pointAt(r.left + r.width / 2, r.top + r.height * 0.8, 2.6)) this.save.tips.meadow = (this.save.tips.meadow ?? 0) + 1;
-      }
-    } else { // home: one of the family again
-      a.walk = null; a.frozen = false; a.run = false;
-      a.homeAt = this.time; // (not sent out again for a while: _leaver)
-      this.actors.push(a);
-      if (a.data === this.lastIn) this.leaveHold = Math.max(this.leaveHold ?? 0, 30); // (called home: its "hello" first; the others ask who stays about 6 s later, #59 review)
-      if (this.beds.on) this.beds.layout(); // (home at night: its bed pops up)
-      a.stop(); a.setState('idle'); a.idleFor = 2.5;
-      a.faceCamera(); a.play('cheer', true); a.play('hop');
-      this.fx.hearts(a.bubbleAnchor(), 2);
-      this.speech.say(t('back_home', { name: dinoText(a.data.sp).say }));
-      if (this.night) this.after(1.2, () => { if (this.night && !a.removed) a.sleep(); });
-      this.hud.refreshVisit();
-    }
-    this.persistSoon();
+  /** Can this one, living in another area, be called over here? Only when there is room (no room: no button, never a "no"). */
+  canCallHere(d) {
+    return !!d && d.area !== this.save.area && this.started && ['play', 'visit'].includes(this.mode) && !this.night && !this.travelling && this.roomIn(this.save.area) > 0;
   }
 
-  /** Can this one out in the meadow be called home now? Not at night (#54: everybody out there is asleep; the album card yawns). */
-  canCallIn(d) { return !!d && !d.in && this.started && ['play', 'visit'].includes(this.mode) && !this.night; }
-
-  /**
-   * The album's come-home button (#76: a looking tap on the card only names it). It sets off at
-   * once; then he chooses who goes out (dino/keep.js). Not at night: out there everybody is asleep (#54).
-   */
-  callIn(d) {
-    if (!this.canCallIn(d)) return false;
+  /** The album's come-here button: it moves to this area and runs in from the side, to a cheer. */
+  callHere(d) {
+    if (!this.canCallHere(d)) return false;
     if (this.mode === 'visit') this.closeVisit();
-    d.in = true; d.since = Date.now();
-    this.lastIn = d; this.lastInAt = this.time; // (#59: he chose who comes; it is not asked whether it goes)
-    const w = this.walkers.find((x) => x.data === d);
-    if (w && w.leg <= 1) { // it had not got far: it simply stays
-      this.walkers.splice(this.walkers.indexOf(w), 1);
-      w.walk = null; w.frozen = false; w.stop(); w.setState('idle'); w.idleFor = 1.5; w.faceCamera(); w.play('hop', true);
-      this.actors.push(w);
-    } else if (w) { w.walk = 'in'; w.leg = w.leg === 2 ? 2 : 1; w.lane = 0.45; this._leg(w); } // turn round
-    else this.comers.push(d);
-    this.parkT = 0;
-    this.leaveHold = Math.max(this.leaveHold ?? 0, 3); // ("Rex, come home!" is said first: the goodbye waits)
-    this.persistSoon();
-    return true;
-  }
-
-  /**
-   * The family changes over: whoever has been out longest comes home; the director sends the
-   * others out. In the morning (`all`: as many as can, #5), and 5 s into a session and after
-   * CHANGE_EVERY of play (#75: just one comes home and one goes, not a parade; review of #75).
-   */
-  _changeOver(all = false) {
-    if (this.night || this.time - (this.changedAt ?? -1e9) < 90) return; // (sun, moon, sun: one change-over, not a parade)
-    this.changedAt = this.time; this.changeT = 0;
-    const S = this.save, pin = this._pinned(), room = this.parkRoom;
-    const ins = S.dinos.filter((d) => d.in), outs = S.dinos.filter((d) => !d.in && !this.walkers.some((w) => w.data === d)).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id - b.id);
-    const n = Math.min(all ? Infinity : 1, outs.length, ins.filter((d) => d !== pin).length + Math.max(0, room - ins.length));
-    const now = Date.now();
-    for (const d of outs.slice(0, n)) { d.in = true; d.since = now; this.comers.push(d); }
-    this.autoOut = (this.autoOut ?? 0) + n; // (#59: he did not cause this one: as many go out by the old rule, no choosing)
-    if (n) this.persistSoon();
-  }
-
-  /**
-   * A tap on one that is waving goodbye, or still on its way to the gate: it stays (#75; as a
-   * keep, dino/keep.js: hearts, a hop, its name). The park is one too many again, so after a
-   * beat he chooses who goes instead (it is not asked again: `lastIn`).
-   */
-  stay(a) {
-    if (a?.walk !== 'out' || a.leg > 1 || a.removed || this.night) return false;
-    const d = a.data;
-    this.walkers.splice(this.walkers.indexOf(a), 1);
-    a.walk = null; a.frozen = false; a.run = false; a.leg = 0;
-    if (a.emote) { a.emote.end?.(a); a.emote = null; }
-    a.emoteQueue.length = 0;
-    a.stop(); a.setState('idle'); a.idleFor = 2.5; a.faceCamera();
-    a.homeAt = this.time;
-    this.actors.push(a);
-    d.in = true; d.since = Date.now();
-    this.lastIn = d; this.lastInAt = this.time; // (not asked again in the next choosing: keep.js _may)
-    this.leaveHold = Math.max(this.leaveHold ?? 0, 28); // (its hearts and its name first: the choosing begins about 4 s later)
-    this._tip('keep');
-    this.fx.hearts(a.bubbleAnchor(), 4);
-    this.audio.sfx('pop', { gain: 0.6 });
-    a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
-    a.play('hop', true); a.play('cheer');
-    const txt = dinoText(d.sp);
-    this.hud.showBanner(a, txt.name, '');
-    this.namesSaid.add(a.id);
-    this.speech.say(txt.say); // (always: it is his answer, as in keep.js)
-    this.select(a, false);
+    d.area = this.save.area; d.ouch = null; d.plaster = 0;
+    const b = this.world.bounds, side = Math.random() < 0.5 ? -1 : 1;
+    const a = this._spawn(d, new V3(side * (b.rx + 2.5), 0, rand(-0.3, 0.4) * b.rz));
+    a.heading = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    a._place(); a.model.snap();
+    a.goTo(a._freeSpot(true), { run: true, then: () => {
+      a.setState('idle'); a.idleFor = 2.5; a.faceCamera(); a.play('cheer', true); a.play('hop');
+      this.fx.hearts(a.bubbleAnchor(), 3);
+    } });
+    this.hud.refreshAreas();
     this.hud.refreshVisit();
-    this.persistSoon();
+    this.persist();
     return true;
-  }
-
-  /** The one walking out under this ray that a tap can still keep (null when a dinosaur in the park is in front of it). */
-  _pickLeaver(ray) {
-    const out = this.walkers.filter((w) => w.walk === 'out' && w.leg <= 1 && !w.removed);
-    if (!out.length) return null;
-    const w = this._pickActor(ray, out), dw = this.pickDist;
-    if (!w) return null;
-    return this._pickActor(ray) && this.pickDist < dw ? null : w;
-  }
-
-  /** Every frame: the walkers, the gate, the meadow; and now and then: is the park too full? */
-  _parkStep(dt) {
-    for (const a of [...this.walkers]) this._walkStep(a, dt);
-    this.gate.update(dt);
-    this.meadow.update(dt);
-    if (!this.started) return;
-    // a change-over also 5 s into a session and after CHANGE_EVERY of play (#75): only in a calm park, never while he chooses
-    if (!this.night && !this.still && this.mode !== 'reward') this.changeT += dt;
-    // (and not in the half minute after a moment, not under the album or the grown-ups' panel, not while the park is too full anyway)
-    if (this.changeT >= this.changeEvery && this.mode === 'play' && !this.night && !this.still && !this.rewards.active && !this.growShow && !this.presentFlying
-      && !this.keep.on && !this.walkers.length && !this.comers.length && (this.leaveHold ?? 0) <= 0 && this.hud.overlay?.classList.contains('hidden') !== false
-      && this.save.dinos.filter((d) => d.in).length <= this.parkRoom) this._changeOver();
-    this.keep.update(dt); // a full park he caused (a hatch, a call-in): he chooses who stays (dino/keep.js, #59)
-    this.parkT = (this.parkT ?? 2) - dt;
-    // a new baby, a gift, a growth: nobody leaves during it or for half a minute after (not "hello" and "bye bye" in one breath)
-    if (this.rewards.active || this.growShow || this.presentFlying) this.leaveHold = 30;
-    else this.leaveHold = Math.max(0, (this.leaveHold ?? 0) - dt);
-    if (this.parkT > 0 || this.mode !== 'play' || this.rewards.active || this.growShow || this.presentFlying) return;
-    this.parkT = 0.5;
-    // somebody called home sets off (one after the other, a few steps apart)
-    if (this.comers.length && !this.walkers.some((w) => w.walk === 'in' && w.leg === 1 && w.legT < 2.5)) this._comeIn(this.comers.shift());
-    // one too many (a new baby, somebody called home, the morning): the one in longest goes out, one at a time
-    const over = this.save.dinos.filter((d) => d.in).length - this.parkRoom;
-    if (over <= 0) this.autoOut = 0;
-    // … unless he chooses (#59): then the bubbles decide, or the longest-in after a while (dino/keep.js)
-    if (this.keep.on || (!(this.autoOut > 0) && this.keep.wants(over))) { this.outWait = 0; return; }
-    if (over <= 0 || this.night || this.leaveHold > 0) { this.outWait = 0; return; }
-    if (this.walkers.some((w) => w.walk === 'out' && w.leg <= 1)) return;
-    this.outWait = (this.outWait ?? 0) + 0.5;
-    const a = this._leaver(this.outWait > 8);
-    if (a) { this.outWait = 0; this.autoOut = Math.max(0, (this.autoOut ?? 0) - 1); this._goOut(a); }
   }
 
   // --------------------------------------------------------------- rewards
@@ -866,6 +688,7 @@ export class Game {
       a.setState('idle'); a.idleFor = 1.5;
       this.growShow = null;
       this.growProud = a;
+      this.hud.refreshAreas(); // (bigger in its window too)
       this.after(1.6, () => this._checkMeter()); // (if that was the baby, a nest of eggs is due now)
       if (this.mode === 'play' && !this.rewards.active) this._endCloseUp();
       // more than one step at once (a long cuddle while it waited)? then the next show follows
@@ -888,7 +711,7 @@ export class Game {
    * (Written as a state, not as an event, so old saves and odd cases sort themselves out.)
    */
   _eggDue() {
-    if (!this.save.dinos.length || this.save.pending?.kind === 'egg') return false;
+    if (!this.save.dinos.length || Object.values(this.save.areas).some((A) => A?.pending?.kind === 'egg')) return false;
     if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) === 0)) return false;
     return SPECIES_IDS.some((s) => !this.save.dinos.some((d) => d.sp === s));
   }
@@ -904,14 +727,24 @@ export class Game {
    */
   _checkMeter() {
     // (never at night: a gift box, a nest or a big present wakes the park; a full meter waits for the morning, #62)
-    if (!this.started || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || this.still
+    if (!this.started || this.travelling || this.present || this.presentFlying || this.growShow || this.rewards.active || this.mode !== 'play' || this.night || this.still
       || this.actors.some((a) => a.growing && !a.removed)) return; // (still: it waits for his next touch, #64; growing up comes first, then the nest or present: the show calls this when it ends)
-    if (this.save.pending) { this._landPresent(this.save.pending, false); return; }
+    if (this.here.pending) { this._landPresent(this.here.pending, false); return; }
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
       const proud = this.growProud && !this.growProud.removed ? this.growProud : null;
       this.growProud = null;
-      const pending = this.save.pending = { kind: 'egg', sp: this._eggChoices() };
+      const where = this._eggArea(), egg = { kind: 'egg', sp: this._eggChoices() };
+      if (!where) return;
+      if (where !== this.save.area) { // this area is full: the nest waits in the next one with room, and its window shows it (ui/hud.js)
+        this.save.areas[where] ??= { decor: [], pending: null };
+        this.save.areas[where].pending = egg;
+        this.persist();
+        this.audio.sfx('egg');
+        this.hud.sendNest(where);
+        return;
+      }
+      const pending = this.here.pending = egg;
       this.persist();
       this.world.resetZoom();
       const pos = proud ? this.items.clearSpot(this._inFrontOf(proud, 1.3), 0.9, 0.9) : this._presentSpot();
@@ -925,7 +758,7 @@ export class Game {
     const pending = { kind, sp: kind === 'egg' ? this._eggChoices() : [] };
     this.save.stars = Math.max(0, this.save.stars - this.starsNeeded);
     this.save.rewards++;
-    this.save.pending = pending;
+    this.here.pending = pending;
     this.persist();
     this.presentFlying = true;
     this.world.resetZoom(); // a present is a big moment: everybody should see where it lands
@@ -935,16 +768,17 @@ export class Game {
     const p = _v.copy(pos).setY(0.5).project(this.camera);
     this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight,
       () => this._updateMeter(),
-      () => this._presentArrived(pending, pos));
+      () => this._presentArrived(pending, pos, this.save.area));
   }
 
   /**
    * The present has flown into the park. It only lands in the park itself: a close-up (or anything
    * else) in the meantime and it waits in the save, and lands from the sky on the way back (#66). Not at night either: it
-   * lands in the morning, from save.pending (#62).
+   * lands in the morning, from the area's pending (#62).
    */
-  _presentArrived(pending, pos) {
+  _presentArrived(pending, pos, area = this.save.area) {
     this.presentFlying = false;
+    if (area !== this.save.area) return; // (he went elsewhere meanwhile: it waits in its own area)
     if (this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) this._landPresent(pending, true, pos);
   }
 
@@ -968,7 +802,7 @@ export class Game {
   openPresent() {
     const P = this.present;
     if (P && this.mode === 'visit') this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
-    if (!P || !P.prop.landed || this.rewards.active || this.growShow || this.mode !== 'play') return;
+    if (!P || !P.prop.landed || this.travelling || this.rewards.active || this.growShow || this.mode !== 'play') return;
     if (this.night) { this.fx.zzz(P.pos.clone().setY(1)); this.audio.sfx('pop', { gain: 0.3 }); return; } // asleep too: it opens in the morning (#62; like an album card at night, #54)
     this.hud.closeTray();
     this._tip('present');
@@ -976,7 +810,7 @@ export class Game {
     if (P.kind !== 'egg') this.obstacles = this.obstacles.filter((o) => !o.present); // the nest stays where it is: keep walking around it
     // a gift box stays in the save until what is inside has been handed out (rewardDone):
     // a reload in the middle of the scene brings the same box back instead of losing it
-    if (P.kind === 'egg') this.save.pending = null;
+    if (P.kind === 'egg') this.here.pending = null;
     this.persist();
     this._updateMeter();
     if (P.kind === 'egg') this.rewards.startEgg(P.prop);
@@ -984,7 +818,7 @@ export class Game {
   }
 
   rewardDone() {
-    if (this.save.pending && !this.present) this.save.pending = null; // (the gift is handed out: see openPresent)
+    if (this.here.pending && !this.present) this.here.pending = null; // (the gift is handed out: see openPresent)
     this.obstacles = this.obstacles.filter((o) => !o.present);
     this.setMode('play');
     this.hud.refresh();
@@ -1018,11 +852,11 @@ export class Game {
         a.stop(); a.setState('idle'); a.idleFor = 3; a.faceCamera(); a.play('cheer', true); a.play('spin');
         this.select(a, false);
       }
-    } else if (THEMES[id]) {
-      this.setTheme(id);
+    } else if (AREA_IDS.includes(id)) { // a new place: a new area, its window pops in on the left (the hand shows it, ui/hud.js)
+      this._openArea(id);
       for (const a of this.actors) if (!a.asleep) { a.faceCamera(); a.play('cheer'); }
     } else if (DECOR_IDS.includes(id)) {
-      if (!this.decor.has(id)) { this.decor.add(id); this.save.decor = this.decor.toSave(); }
+      if (!this.decor.has(id)) { this.decor.add(id); this.here.decor = this.decor.toSave(); }
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
     } else if (TOY_IDS.includes(id)) { // a new toy: straight into the park, so it is clear what it does
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
@@ -1046,16 +880,14 @@ export class Game {
   // ----------------------------------------------------------- HUD actions
   // (the dinosaurs' binoculars come with his own: one thing, not two gifts that look alike, #48)
   get outfitsOwned() { const U = this.save.unlocked; return Object.keys(OUTFITS).filter((id) => STARTER_OUTFITS.includes(id) || U.includes(id) || (id === 'binocs' && U.includes('look'))); }
-  get themesOwned() { return Object.keys(THEMES).filter((id) => id === 'valley' || this.save.unlocked.includes(id)); }
   get toysOwned() { return TOY_IDS.filter((id) => STARTER_TOYS.includes(id) || this.save.unlocked.includes(id)); }
   get decorOwned() { return DECOR_IDS.filter((id) => STARTER_DECOR.includes(id) || this.save.unlocked.includes(id)); }
 
   /**
-   * Place tray: a picture of a place switches the scenery; a decoration picture puts one more
-   * of it in the park (at the spot where it was dropped, or a free place on the rim).
+   * Place tray: a decoration picture puts one more of it in the park (at the spot where it was
+   * dropped, or a free place on the rim). The places themselves are areas now: the windows on the left.
    */
   usePlace(id, clientX = null, clientY = null) {
-    if (THEMES[id]) { this.setTheme(id); return; }
     if (!DECOR_IDS.includes(id) || this.mode !== 'play') return;
     const pos = clientX == null ? null : this._ground(this._ray(clientX, clientY), false);
     this.decor.add(id, pos);
@@ -1063,7 +895,7 @@ export class Game {
   }
 
   _decorChanged() {
-    this.save.decor = this.decor.toSave();
+    this.here.decor = this.decor.toSave();
     this.hud.refreshTray();
     this.persistSoon();
   }
@@ -1114,7 +946,7 @@ export class Game {
     return S.settings.poop !== false && this.mode === 'play' && !this.night && !this.still && !this.rewards.active && !this.growShow
       && this.items.poops.length < 2 && (S.wishes ?? 0) >= 4
       && (this.wishes.off || this.wishes.asked < this.wishes.max) // a pile is one of the things asked: never more at once
-      && !a.busy && !a.frozen && !a.script && !a.data.ouch && !this.keep.holds(a) && ['idle', 'sit'].includes(a.state);
+      && !a.busy && !a.frozen && !a.script && !a.data.ouch && ['idle', 'sit'].includes(a.state);
   }
 
   /** The nearest dinosaur that is awake and close enough for "I put it right under your nose". */
@@ -1202,20 +1034,10 @@ export class Game {
     }
   }
 
-  setTheme(id) {
-    if (!THEMES[id] || id === this.world.themeId) return;
-    this.hud.flash();
-    this.audio.sfx('whoosh');
-    this.world.setTheme(id);
-    this.save.theme = id;
-    this.hud.refresh();
-    this.persistSoon();
-  }
-
   setNight(on) {
     if (on === this.night) return;
     // (not in the middle of a growing-up show, a gift flying in or a present's scene: the moon only yawns, #62 review)
-    if (on && (this.growShow || this.presentFlying || this.rewards.active)) { this.audio.sfx('pop', { gain: 0.3 }); return; }
+    if (this.travelling || (on && (this.growShow || this.presentFlying || this.rewards.active))) { this.audio.sfx('pop', { gain: 0.3 }); return; }
     this.night = on;
     this.save.night = on;
     this.world.setNight(on);
@@ -1231,7 +1053,6 @@ export class Game {
     if (!on) { // a new day
       this.after(2.5, () => this.wishes.morning()); // the sleepy one's star, if it never lay down (it is paid as it wakes: Actor.wakeUp)
       this.after(3.5, () => this._checkMeter()); // what waited for the morning: a full meter, a nest, a present (#62)
-      this.after(4.5, () => this._changeOver(true)); // the family changes over (#5)
     }
     if (on) {
       this._tip('sleep');
@@ -1502,7 +1323,7 @@ export class Game {
   openVisit(a = null) {
     a = a && !a.asleep && !a.removed ? a : this.visitCandidate();
     // a present on its way or waiting in the park is the thing to do now: no close-up until it is opened (#66)
-    if (!a || this.growShow || this.rewards.active || this.mode === 'visit' || this.present || this.presentFlying) return false;
+    if (!a || this.travelling || this.growShow || this.rewards.active || this.mode === 'visit' || this.present || this.presentFlying) return false;
     this.setMode('visit');
     this._tip('visit');
     this.visit.open(a);
@@ -1588,7 +1409,7 @@ export class Game {
   /** Pick up the binoculars: the view narrows, a finger looks around (scenes/lookout.js). */
   openLook() {
     if (this.mode === 'visit') this.hud.closeTray(); // from a close-up: back to the park first (the button did nothing there)
-    if (!this.started || this.mode !== 'play' || this.rewards.active || this.growShow || this.presentFlying) return false;
+    if (!this.started || this.travelling || this.mode !== 'play' || this.rewards.active || this.growShow || this.presentFlying) return false;
     this.hud.closeTray();
     this.world.resetZoom();
     this.select(null);
@@ -1636,7 +1457,7 @@ export class Game {
 
   _careStep(dt) {
     if (this.squabble && !this.squabble.update(dt)) this.squabble = null;
-    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.still || this.rewards.active || this.growShow || this.keep.on) return; // (#59: not while he chooses who stays; #64: nor while nobody plays)
+    if (this.save.settings.ouch === false || this.mode !== 'play' || this.night || this.still || this.rewards.active || this.growShow) return; // (#64: not while nobody plays)
     this.tiffT -= dt; this.coldT -= dt; this.ouchCool -= dt;
     if (this.tiffT > 0 && this.coldT > 0) return;
     const sore = this.actors.some((a) => a.data.ouch);
@@ -1790,8 +1611,6 @@ export class Game {
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
     if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
 
-    // one waving goodbye (or on its way to the gate): a tap keeps it (#75)
-    if (this.mode === 'play') { const w = this._pickLeaver(ray); if (w) { P.kind = 'gave'; this.stay(w); return; } }
     // something is in the child's hand: this touch says who (or where) it is for
     // a touch on the drooping flowers themselves waters them too (nothing to get wrong: #52)
     if (this.mode === 'play' && !this.held && this.garden.hits(ray) && !this._pickActor(ray) && !this.items.pick(ray)) { P.kind = 'gave'; this.waterHere(); return; }
@@ -1857,7 +1676,7 @@ export class Game {
     }
     if (P.kind === 'ball' || P.kind === 'vball') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
-    if (P.kind !== 'dino' || !P.actor || P.actor.removed || P.actor.walk) return; // (walk: it is on its way through the gate)
+    if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
     if (this.mode === 'visit') {
       if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this._visitTo(a); this.audio.sfx('pop'); }
@@ -1869,7 +1688,6 @@ export class Game {
       if (this.mode !== 'visit') this.hud._cat('visit');
       if (this.mode === 'visit') return;
     }
-    if (!P.petted && this.keep.asks(a)) { this.keep.choose(a); return; } // the park is full and it could go: a tap sends it out to the meadow (#59, #87; a stroke keeps it: Keep._caredFor)
     // a second tap on the same dinosaur soon after: its close-up (#93; an extra way in, the door stays; once the door has come)
     const now = performance.now(), last = this._dinoTap;
     this._dinoTap = P.petted ? null : { a, t: now };
@@ -2093,7 +1911,6 @@ export class Game {
     this.mic.update(dt, performance.now() < (this.audio.loudUntil ?? 0));
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
     for (const a of this.actors) a.update(dt);
-    this._parkStep(dt);
     this._growStep(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
