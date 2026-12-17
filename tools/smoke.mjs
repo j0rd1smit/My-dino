@@ -1657,17 +1657,18 @@ await state('(game.hud.closeOverlay(), 1)');
   }));
   check('toys: one toy too many (the drum), the toy untouched longest (the trampoline) goes home after the drum has landed, into the toys tile, no puff; 3 toys stay (#107)',
     cap.n0 === 3 && cap.n === 3 && cap.homed === 1 && cap.home[0]?.type === 'trampoline' && cap.home[0].drumLanded && cap.out === 'ball drum stick' && cap.fly[0] === 'toys' && cap.puffNear === 0, JSON.stringify(cap));
-  // never one in use or wished for: the stick is the oldest now but a dinosaur wishes for it, the frisbee is new and in the air: the ball goes
+  // never one in use or wished for: the stick is the oldest now but a dinosaur wishes for it, the drum still sounds (a beat going),
+  // the frisbee is new and in the air: the ball goes
   const used = await tp.evaluate(() => new Promise((ok) => {
-    const I = game.items, a = game.actors[0], h0 = I.homed;
-    I.balls[0].idle = 40; I.sticks[0].idle = 90; I.drums[0].idle = 10; I.drums[0].beatT = 0;
+    const I = game.items, a = game.actors[0], h0 = I.homed, b = I.balls[0];
+    b.vel.set(0, 0, 0); b.pos.y = b.radius; b.idle = 40; I.sticks[0].idle = 90; I.drums[0].idle = 100; I.drums[0].beatT = 30;
     game.wishes.start(a, 'play', 'stick').actT = 1e9;
     window.__home.length = 0;
     game.useItem('frisbee');
-    const t0 = game.time, i = setInterval(() => { if (I.homed > h0 || game.time - t0 > 12) { clearInterval(i); ok({ n: I.toysOut().length, out: I.toysOut().map((x) => x.type).sort().join(' '), home: window.__home }); } }, 30);
+    const t0 = game.time, i = setInterval(() => { if (I.homed > h0 || game.time - t0 > 12) { clearInterval(i); ok({ n: I.toysOut().length, out: I.toysOut().map((x) => x.type).sort().join(' '), home: window.__home, ball: I.balls[0] && { use: I._inUse(I.balls[0]), idle: +I.balls[0].idle.toFixed(1), v: +I.balls[0].vel.length().toFixed(2), y: +I.balls[0].pos.y.toFixed(2), by: game.actors.filter((x) => x.toy === I.balls[0]).map((x) => x.state) } }); I.drums[0] && (I.drums[0].beatT = 0); } }, 30);
   }));
   await tp.evaluate(() => { game.wishes.list.forEach((w) => game.wishes._end(w, false, true)); });
-  check('…never one that is wished for (the stick): the next one untouched longest goes (the ball), once the frisbee has landed', used.n === 3 && used.home.length === 1 && used.home[0].type === 'ball' && used.home[0].frisLanded && used.out === 'drum frisbee stick', JSON.stringify(used));
+  check('…never one that is wished for (the stick) or still sounding (the drum): the ball goes, once the frisbee has landed', used.n === 3 && used.home.length === 1 && used.home[0].type === 'ball' && used.home[0].frisLanded && used.out === 'drum frisbee stick', JSON.stringify(used));
   // the frisbee: lying at the front, a flick up the screen throws it; it glides, a dinosaur catches it and brings it back
   await tp.evaluate(() => {
     const I = game.items, f = I.frisbees[0], B = game.world.bounds;
