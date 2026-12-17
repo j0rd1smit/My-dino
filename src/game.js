@@ -285,6 +285,7 @@ export class Game {
     if (!this.save.dinos.length) { this.here.pending = null; this.after(0.5, () => this.rewards.startEgg(this._eggChoices())); }
     else {
       this._gather();
+      this._sweepEmptyBoxes(); // (an old save: a dance-party box, or a box waiting elsewhere with nothing left to put in it)
       this.after(2.5, () => this._checkMeter());
       this.after(1, () => this._whistleDue()); // (an older park: the whistle comes once there is somebody elsewhere)
     }
@@ -729,10 +730,8 @@ export class Game {
     this.hud.setMeter(Math.min(1, this.save.stars / this.starsNeeded), !!this.present);
   }
 
-  /** What a full star meter turns into: always a gift box (a new dinosaur is not bought with stars: see _eggDue). */
-  _nextRewardKind() {
-    return UNLOCK_ORDER.some((u) => !this.save.unlocked.includes(u)) ? 'gift' : 'party';
-  }
+  /** What the next gift box holds (null: everything is unlocked. Then a full meter sends nothing, owner: no box with nothing in it). */
+  _nextUnlock() { return UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null; }
 
   /**
    * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any
@@ -782,9 +781,10 @@ export class Game {
       this._landPresent(pending, false, pos);
       return;
     }
-    if (this.save.stars < this.starsNeeded) return;
-    const kind = this._nextRewardKind();
-    const pending = { kind, sp: kind === 'egg' ? this._eggChoices() : [] };
+    // (everything unlocked: no gift box. The stars stay in the meter, so a later version with new things pays them out)
+    if (this.save.stars < this.starsNeeded || !this._nextUnlock()) return;
+    const kind = 'gift'; // (a new dinosaur is not bought with stars: see _eggDue)
+    const pending = { kind, sp: [] };
     this.save.stars = Math.max(0, this.save.stars - this.starsNeeded);
     this.save.rewards++;
     this.here.pending = pending;
@@ -818,6 +818,7 @@ export class Game {
     let sp = (pending.sp ?? []).filter((x) => !this.save.dinos.some((d) => d.sp === x));
     if (kind === 'egg' && !sp.length) { sp = this._eggChoices(); if (!sp.length) kind = 'gift'; }
     const fav = kind === 'egg' ? null : this.favourites.boxed(pending); // a favourite thing is in it: a big present
+    if (kind !== 'egg' && !fav && !this._nextUnlock()) { this._emptyBox(pending); return; } // (nothing left to put in it)
     const prop = kind === 'egg' ? makeNest(sp) : makeGift(!!fav);
     prop.y = fresh ? 1.2 : 7; prop.landed = false;
     prop.group.position.copy(pos);
@@ -825,6 +826,25 @@ export class Game {
     this.present = { kind, prop, pos, t: 0, sparkT: 1, id: fav };
     this.obstacles.push({ pos, radius: kind === 'egg' || fav ? 0.8 : 0.55, present: true });
     this._updateMeter();
+  }
+
+  /**
+   * A gift box that would be empty (everything was unlocked meanwhile, e.g. a box waiting in another area, or an
+   * old save's dance-party box): it never lands. Its stars go back into the meter.
+   */
+  _emptyBox(pending) {
+    for (const A of Object.values(this.save.areas)) if (A?.pending === pending) A.pending = null;
+    if (this.here.pending === pending) this.here.pending = null;
+    if (pending.kind !== 'egg' && !pending.id) { this.save.rewards = Math.max(0, this.save.rewards - 1); this.save.stars += this.starsNeeded; }
+    this.persist();
+    this._updateMeter();
+  }
+
+  /** Everything unlocked: boxes that would be empty, waiting in any area, go (their stars back into the meter). */
+  _sweepEmptyBoxes() {
+    if (this._nextUnlock()) return;
+    for (const A of Object.values(this.save.areas)) if (A?.pending && A.pending.kind !== 'egg' && !this.favourites.boxed(A.pending) && !(A === this.here && this.present)) this._emptyBox(A.pending);
+    this.hud.refreshAreas();
   }
 
   /** The child tapped the present (or the star meter while one is waiting). */
@@ -843,11 +863,12 @@ export class Game {
     this.persist();
     this._updateMeter();
     if (P.kind === 'egg') this.rewards.startEgg(P.prop);
-    else this.rewards.startGift(P.id ?? UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null, P.prop);
+    else this.rewards.startGift(P.id ?? this._nextUnlock(), P.prop);
   }
 
   rewardDone() {
     if (this.here.pending && !this.present) this.here.pending = null; // (the gift is handed out: see openPresent)
+    this._sweepEmptyBoxes(); // (that was the last thing: a box waiting elsewhere would be empty)
     this.obstacles = this.obstacles.filter((o) => !o.present);
     this.setMode('play');
     this.hud.refresh();
@@ -1980,7 +2001,7 @@ export class Game {
       }
     }
     if (this._visitDue && performance.now() >= this._visitDue.at) { // a double tap with no third tap after it (#100; _bindInput)
-      const a = this._visitDue.a, late = performance.now() - this._visitDue.at > 600; this._visitDue = null; // (late: the page was hidden or the phone turned upright meanwhile: not minutes later)
+      const a = this._visitDue.a, late = performance.now() - this._visitDue.at > 3000; this._visitDue = null; // (late: the page was hidden or the phone turned upright meanwhile: not minutes later. Not tighter: a slow frame can take 0.7 s)
       if (!late && this.mode === 'play' && !this.night && !this.held && !a.removed && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); }
     }
     if (this._whistleWait && this.mode === 'play' && !this.night && !this.travelling && !this.here.pending && !this.present && !this.presentFlying && !this.rewards.active && !this.growShow) { this._whistleWait = false; this._whistleDue(); }

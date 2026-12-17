@@ -1099,8 +1099,9 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
 - **Play the end of the game, not only the start (owner, December 2026).** With everything
   unlocked a full meter still sent a gift box, and it opened onto nothing for 3.4 s (the dance
   came after the box had gone). No test reached that far: the "everything" scenario found it in
-  one go. Every reward path needs something to *see*, also the one for "nothing left". The full
-  suite now opens that box.
+  one go. The first fix put a party ball in the box; the owner's call was better: when nothing is
+  left, no box at all, and the stars wait in the meter for whatever a later version adds. A
+  reward with nothing in it is worse than no reward.
 - **In software WebGL a frame can take 700 ms, so tap timing inside the page is not what it
   says.** Taps sent with `setTimeout` 80 ms apart arrived 700–800 ms apart, so a "double tap"
   test of #100 could pass or fail for the wrong reason. Timing tests now fire their taps
@@ -1120,3 +1121,6 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   - **"Out of the trees" must be measured against the trees.** The first cap (9.2 × 5.6 m round 0)
     came within 0.6 m of palms on the beach and in the valley (the scenery ring is centred at
     z = -0.5, and leaves reach in), and the smoke check tested the cap against itself.
+  - **An age limit must allow for a slow frame.** The first limit (0.6 s overdue) dropped every
+    double tap in software WebGL, where one frame takes about 0.7 s: what `step()` sees as "late" is
+    at least one frame. It is 3 s now; the case it guards against is minutes.

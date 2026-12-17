@@ -16,11 +16,11 @@ issue from the commit (`Closes #N`).
 Working agreement (asked by the owner, December 2026): **work on `main` and push there
 often.** Every push to `main` is published to GitHub Pages by `.github/workflows/deploy.yml`,
 so `main` must always be playable: run `npm run check` and `npm test` before pushing.
-Live page: https://jordismit.com/My-dino/ (see "Deployment" in `notes/architecture.md` for how to verify a deploy).
+Live page: https://jordismit.com/my-dino/ (see "Deployment" in `notes/architecture.md` for how to verify a deploy).
 
 **Watch CI after every push** (owner, December 2026: "keep your eyes on the CI/CD"): a red
 run blocks the deploy, so the live page silently stays on an old version. Check the run
-(`gh api repos/j0rd1smit/My-dino/actions/runs?per_page=3`), read the failing job's log, and
+(`gh api repos/j0rd1smit/my-dino/actions/runs?per_page=3`), read the failing job's log, and
 fix it before starting the next feature. A step that fails only on CI is usually a test that
 races the game: reproduce it with `CPU=4 npm test` (see `notes/learnings.md`).
 

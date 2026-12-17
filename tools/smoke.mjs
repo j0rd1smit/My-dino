@@ -1270,7 +1270,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // (a toddler's tap-tap-tap is a row of hellos, and so is a double tap straight after a tap: #100. The taps are fired inside
   // the page on a clock that is moved on by hand (performance.now plus an offset that only grows): in software WebGL a frame
   // can take 700 ms, so taps timed with setTimeout or the mouse land far apart)
-  const taps = async (gaps) => { await state(`(() => { const el = game.canvas, [x, y] = ${JSON.stringify(at)}, real = window.__pn ??= performance.now.bind(performance);
+  // (who opens a close-up during these taps, and from where: printed with the result. A bump from a squabble meanwhile is a
+  // way in of its own, a tap on a sore one goes straight to the close-up: cleared before each rhythm, it is not what is tested)
+  await state('(window.__ov = [], window.__ov0 ??= game.openVisit, game.openVisit = function (x) { window.__ov.push([x?.data.sp ?? null, game.mode, new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/https?:[^)]*\\/src\\//, "")).join(" < ")]); return window.__ov0.call(this, x); }, 1)');
+  const taps = async (gaps) => { await state(`(() => { game.squabble?.cancel(); for (const x of game.actors) { x.data.ouch = null; const w = game.wishes.of(x); if (w) game.wishes._end(w, false, true); } const el = game.canvas, [x, y] = ${JSON.stringify(at)}, real = window.__pn ??= performance.now.bind(performance);
     performance.now = () => real() + (window.__off ?? 0); const wait = (ms) => { window.__off = (window.__off ?? 0) + ms; };
     const ev = (type) => el.dispatchEvent(new PointerEvent(type, { pointerId: 31, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
     ev('pointerdown'); wait(40); ev('pointerup'); for (const g of ${JSON.stringify(gaps)}) { wait(g); ev('pointerdown'); wait(40); ev('pointerup'); } wait(400); return 1; })()`); await page.waitForTimeout(1200); return state('game.mode'); };
@@ -1279,7 +1282,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const drum = await taps([293, 293]); await page.waitForTimeout(700); // (a steady 3 taps a second: the review's case)
   await page.mouse.click(...at); await page.waitForTimeout(120); await page.mouse.click(...at);
   await until('game.mode === "visit"', 8000).catch(() => {});
-  check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum }));
+  const opened = await state('JSON.stringify(window.__ov)');
+  await state('(game.openVisit = window.__ov0, 1)');
+  check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum, opened }));
   check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp, at, why: await state(`({ present: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow, night: game.night, visit: game.save.open.visit, under: document.elementFromPoint(${at[0]}, ${at[1]})?.className?.baseVal ?? document.elementFromPoint(${at[0]}, ${at[1]})?.className })`) }));
   await state('(game.closeVisit(), game.wishes.off = window.__wo2, delete game._checkMeter, 1)');
   await until('game.mode === "play"');
@@ -1516,18 +1521,19 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.reload({ waitUntil: 'load' });
   await tp.waitForFunction('window.game && game.started', null, { timeout: 60000 });
   check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
-  // everything unlocked: a full meter still sends a gift box, and it is never empty (a party ball, then a dance)
+  // everything unlocked: no gift box at all (never one with nothing in it); the stars stay in the meter, for whatever a later version adds
   await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
   await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
-  const un = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded, game._checkMeter(), game.save.unlocked.length));
-  await tp.waitForFunction('game.present && game.present.prop.landed', null, { timeout: 30000 });
-  await tp.evaluate(() => game.openPresent());
-  await tp.waitForFunction('game.rewards.phase === "open"', null, { timeout: 30000 });
-  await tp.evaluate(() => { game.rewards._knock(); game.rewards._knock(); });
-  const box = await tp.evaluate(() => { let n = 0; game.rewards.item?.traverse((o) => { if (o.isMesh) n++; }); return { party: !!game.rewards.item?.userData.party, meshes: n }; });
-  await tp.waitForFunction('!game.rewards.active && game.mode === "play"', null, { timeout: 60000 });
-  const after = await tp.evaluate(() => ({ un: game.save.unlocked.length, pending: game.here.pending, dancing: game.actors.filter((a) => !a.asleep && a.idleFor > 3).length }));
-  check('with everything unlocked the gift box holds a party ball, never nothing, and then they dance', box.party && box.meshes > 0 && after.un === un && after.pending === null && after.dancing > 0, JSON.stringify({ box, after }));
+  const st0 = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded * 2, game._checkMeter(), game.save.stars));
+  await tp.waitForTimeout(2500);
+  const none = await tp.evaluate(() => ({ present: !!game.present, flying: !!game.presentFlying, pending: game.here.pending, stars: game.save.stars }));
+  // an old save's dance-party box, here and waiting in another place: it never lands, its stars come back
+  await tp.evaluate(() => { game.save.areas.valley.pending = { kind: 'party', sp: [] }; game.save.areas.beach.pending = { kind: 'gift', sp: [] }; game.save.stars = 0; game.save.rewards = 30; game.persist(); });
+  await tp.reload({ waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  await tp.waitForTimeout(3500);
+  const old = await tp.evaluate(() => ({ present: !!game.present, pend: Object.values(game.save.areas).filter((A) => A?.pending).length, stars: game.save.stars, rewards: game.save.rewards, need: game.starsNeeded }));
+  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === 2 * old.need, JSON.stringify({ st0, none, old }));
   await ctx.close();
 }
 

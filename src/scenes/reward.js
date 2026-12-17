@@ -136,29 +136,6 @@ export function makeGift(big = false) {
   return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: big ? 1.5 : 1, big };
 }
 
-/**
- * What is in the box when there is nothing left to unlock: a sparkly party ball (bright tiles all
- * round, on a little string) that rises and turns while the music goes fast. The dinosaurs then
- * dance in the park (Game.party). A box is never empty: an empty box looked like a broken present.
- */
-export function makePartyBall() {
-  const group = new THREE.Group();
-  const g = geo('partyball', () => {
-    const b = new THREE.IcosahedronGeometry(0.42, 2).toNonIndexed();
-    const tiles = [0xff6f91, 0xffd23f, 0x6fc0ff, 0x7be07b, 0xc59bff, 0xffffff], n = b.attributes.position.count;
-    const col = new Float32Array(n * 3), c = new THREE.Color();
-    for (let i = 0; i < n; i++) { if (i % 3 === 0) c.setHex(tiles[((i / 3) * 7) % tiles.length]); c.toArray(col, i * 3); }
-    b.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    return b;
-  });
-  group.add(new THREE.Mesh(g, giftMats.partyball ??= new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.3, emissive: 0x2a2a2a })));
-  const cap = new THREE.Mesh(geo('partycap', () => new THREE.CylinderGeometry(0.08, 0.1, 0.1, 10)), giftMats.partycap ??= new THREE.MeshStandardMaterial({ color: 0xffe066, roughness: 0.4 }));
-  cap.position.y = 0.44; group.add(cap);
-  const string = new THREE.Mesh(geo('partystring', () => new THREE.CylinderGeometry(0.012, 0.012, 0.3, 5)), giftMats.partycap);
-  string.position.y = 0.62; group.add(string);
-  return group;
-}
-
 const NEST_EGG = 0.46; // size of an egg while it sits in the nest
 /**
  * A straw nest with one egg per species in it: this is what an "egg present"
@@ -432,9 +409,8 @@ export class RewardScene {
       const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
       obj = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, fog: false }));
       obj.userData.k = 1.0; obj.userData.flat = true;
-    } else { // nothing left to unlock: a party in the box. The ball rises and the music goes fast at once; the dancing follows in the park
-      obj = makePartyBall(); obj.userData.k = 1.2; obj.userData.party = true;
-      G.audio.dance(3.4 + 4.2);
+    } else { // (nothing left to unlock: never happens, Game._landPresent does not let such a box land; an empty group, no error)
+      obj = new THREE.Group(); obj.userData.k = 1;
     }
     obj.position.copy(this.stage).setY(0.5);
     obj.scale.setScalar(0.01);
@@ -523,7 +499,6 @@ export class RewardScene {
         if (!o.userData.flat) o.rotation.y += dt * 1.8; else o.rotation.y = Math.sin(time * 1.6) * 0.35;
         this.sparkT = (this.sparkT ?? 0) - dt;
         if (this.sparkT < 0) { this.sparkT = 0.22; G.fx.sparkle(o.position, 2, 0.45); }
-        if (o.userData.party && (this.partyT = (this.partyT ?? 0) - dt) < 0) { this.partyT = 0.6; G.fx.confetti(o.position.clone().setY(o.position.y + 0.5), 12); }
         if (this.t > 3.4) this._finish();
       }
     }

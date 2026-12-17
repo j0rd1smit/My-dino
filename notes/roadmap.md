@@ -1,6 +1,6 @@
 # Roadmap and backlog
 
-**The backlog lives in the issue tracker:** https://github.com/j0rd1smit/My-dino/issues
+**The backlog lives in the issue tracker:** https://github.com/j0rd1smit/my-dino/issues
 This file only explains how to read it. Do not keep task lists here; they go stale.
 
 - What the game is today: [state.md](state.md)
@@ -17,10 +17,10 @@ This file only explains how to read it. Do not keep task lists here; they go sta
 | `on-device` | Needs a real tablet, phone or child; a machine cannot check it. | The owner (or whoever has the device); write what you saw in the issue. |
 
 Quick links:
-[ready tasks](https://github.com/j0rd1smit/My-dino/issues?q=is%3Aopen+label%3Atask) ·
-[ideas](https://github.com/j0rd1smit/My-dino/issues?q=is%3Aopen+label%3Aidea) ·
-[waiting for the owner](https://github.com/j0rd1smit/My-dino/issues?q=is%3Aopen+label%3Aneeds-owner) ·
-[to try on a real device](https://github.com/j0rd1smit/My-dino/issues?q=is%3Aopen+label%3Aon-device)
+[ready tasks](https://github.com/j0rd1smit/my-dino/issues?q=is%3Aopen+label%3Atask) ·
+[ideas](https://github.com/j0rd1smit/my-dino/issues?q=is%3Aopen+label%3Aidea) ·
+[waiting for the owner](https://github.com/j0rd1smit/my-dino/issues?q=is%3Aopen+label%3Aneeds-owner) ·
+[to try on a real device](https://github.com/j0rd1smit/my-dino/issues?q=is%3Aopen+label%3Aon-device)
 
 ## Order
 
@@ -45,4 +45,4 @@ Within a milestone, lower issue numbers first unless an issue says it depends on
    Do not widen the task.
 
 With the GitHub CLI in a cloud session only the REST form works:
-`gh api "repos/j0rd1smit/My-dino/issues?labels=task&state=open" --jq '.[] | "#\(.number) \(.title)"'`
+`gh api "repos/j0rd1smit/my-dino/issues?labels=task&state=open" --jq '.[] | "#\(.number) \(.title)"'`

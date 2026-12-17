@@ -112,7 +112,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
-  catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead: a party ball (`makePartyBall`, bright tiles) rises out of it with confetti and fast music, then `Game.party()` (never an empty box: the owner opened one in the "everything" scenario).
+  catalogues; the favourite things are not in it). When everything is unlocked no box comes (`Game._nextUnlock()` is null: `_checkMeter` keeps the stars, owner: never an empty box). A box that would be empty (an old save's `party` box, or one waiting in another area when the last thing was unlocked) never lands: `_emptyBox` drops it and gives its stars back (`rewards` one less), `_sweepEmptyBoxes` at start and after every gift.
 - At most one present stands in the park (`game.present`, `game.here.pending` = `save.areas[save.area].pending`); a nest that is
   due waits until the gift box has been opened, and the other way round. Every area keeps its own
   waiting present; at most one nest waits in all areas together (`_eggDue`). A nest that does
@@ -274,7 +274,7 @@ new file to `CORE` in `sw.js`.
 **Test scenarios** (owner, December 2026: "example scenarios for testing … scannable with a QR"):
 `dev/scenarios.json` holds ready-made parks (`{ id, title, test, save }`; any save format, the
 game migrates it), `dev/scenarios.html` shows each with a QR code and a button (published with
-the site: https://jordismit.com/My-dino/dev/scenarios.html). The game's `?try=<id>` loads that park
+the site: https://jordismit.com/my-dino/dev/scenarios.html). The game's `?try=<id>` loads that park
 into a **save slot of its own** (`src/engine/slot.js`: every storage key of the save and the
 photos gets `@try`; `src/main.js` `tryScenario()`), then turns the address into `?slot=try` so a
 reload plays on; a small pink "test · try" label shows at the bottom. The real park (no `slot`)
@@ -375,7 +375,7 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
 
 ## Deployment
 
-- Live page: https://jordismit.com/My-dino/ (`https://j0rd1smit.github.io/My-dino/` redirects
+- Live page: https://jordismit.com/my-dino/ (`https://j0rd1smit.github.io/my-dino/` redirects
   there; the owner's account has a custom domain). `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
   job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `test`
   plays the one-minute quick smoke in headless Chromium (no retry; the full suite runs nightly or by hand); job `deploy` (only when both
@@ -390,7 +390,7 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   they live in a new top-level folder, in the `cp` line of the workflow.
 - Service worker = network first with a 2.5 s limit, then cache. It revalidates
   (`cache: 'no-cache'`) because GitHub Pages lets browsers keep files for 10 minutes.
-- After a push, check the result: `gh api repos/j0rd1smit/My-dino/actions/runs?per_page=1`
+- After a push, check the result: `gh api repos/j0rd1smit/my-dino/actions/runs?per_page=1`
   for the run, `curl -sL <live>/version.json` for the commit that is live, and
   `BASE=<live> SW=1 npm test` to play the published site (with its service worker) headlessly.
 
@@ -398,11 +398,11 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
 
 The game is a *project site* of an account whose user site (`j0rd1smit/j0rd1smit.github.io`,
 a Hugo blog deployed to its `gh-pages` branch by `peaceiris/actions-gh-pages` with
-`cname: jordismit.com`) owns the domain. So the game is served at `jordismit.com/My-dino/`
+`cname: jordismit.com`) owns the domain. So the game is served at `jordismit.com/my-dino/`
 and **shares one origin with the whole website**. Checked December 2026:
 
 - The two deployments are independent (different repos, different mechanisms); the blog
-  publishing never touches the game and the other way round. The blog has no `/My-dino`
+  publishing never touches the game and the other way round. The blog has no `/my-dino`
   path, no service worker and no web manifest.
 - Shared per origin: `localStorage`, Cache Storage, storage quota, permissions.
   - The blog's Whisper tool keeps its model in the cache `transformers-cache`. Our service
@@ -412,13 +412,15 @@ and **shares one origin with the whole website**. Checked December 2026:
     Never call `localStorage.clear()` or `caches.keys()`-and-delete-all in game code.
   - Microphone permission is granted per origin: allowing it in the blog's tools allows it
     for the game too (the game still only listens when a grown-up switched it on).
-- The path is case-sensitive: `/My-dino/` works, `/my-dino/` is a 404 (GitHub uses the
-  repository name as written). Fix belongs outside this repo: rename the repository to
-  lower case, or add a redirect page `static/my-dino/index.html` to the blog. What to change
-  here when the address changes: "Being found", below.
+- The path is case-sensitive (GitHub uses the repository name as written). The repository
+  was renamed from `My-dino` to `my-dino` on 17 December 2026 (#29): `/my-dino/` is the game,
+  the old `/My-dino/` is now the blog's 404 (Pages does not redirect it; a redirect page in the
+  blog is suggested in j0rd1smit/j0rd1smit.github.io#32). Saved parks were not affected (they
+  are kept per domain); a game added to a home screen from the old address must be added again.
+  What to change here when the address changes: "Being found", below.
 - If the custom domain ever changes, the origin changes and saved parks stay behind on the
   old one: move them with the transfer link before switching.
-- The workflow writes a `404.html` that sends lost visitors under `/My-dino/…` to the game.
+- The workflow writes a `404.html` that sends lost visitors under `/my-dino/…` to the game.
 
 ## Being found: search engines and link previews (issue #35)
 
@@ -452,15 +454,16 @@ The game is a canvas, which a search engine cannot read. Three things make it fi
 
 **The address of the game is written in exactly one place: `SITE` in `tools/make-meta.mjs`.**
 Everything else in the published files is relative (the check fails if the address turns up
-outside the generated blocks). When the address changes (issue #29, `/My-dino/` →
-`/my-dino/`): change `SITE`, run `node tools/make-meta.mjs` (rewrites the three `<head>`
+outside the generated blocks). When the address changes (as it did for #29,
+`/My-dino/` → `/my-dino/`): change `SITE`, run `node tools/make-meta.mjs` (rewrites the three `<head>`
 blocks and `sitemap.xml`), commit. Then by hand, because they are prose: the "Live" lines in
 `CLAUDE.md`, `notes/state.md` and this file, the repository links in `notes/roadmap.md`, and
 the `Sitemap:` line in the owner's `robots.txt` (below).
 
 **What the owner must add outside this repository** (the root of the domain belongs to
-`j0rd1smit/j0rd1smit.github.io`, a Hugo site; today its `robots.txt` is the single line
-`User-agent: *` and its `sitemap.xml` lists only the blog):
+`j0rd1smit/j0rd1smit.github.io`, a Hugo site; its `robots.txt` is Hugo's default, the single line
+`User-agent: *`, and its `sitemap.xml` lists only the blog). Filed there as
+j0rd1smit/j0rd1smit.github.io#32 (17 December 2026); #35 here is closed:
 
 1. One line in the root `robots.txt` (Hugo: `layouts/robots.txt`, or a plain
    `static/robots.txt` with `enableRobotsTXT` off), so the published file reads:
@@ -470,21 +473,21 @@ the `Sitemap:` line in the owner's `robots.txt` (below).
    Allow: /
 
    Sitemap: https://jordismit.com/sitemap.xml
-   Sitemap: https://jordismit.com/My-dino/sitemap.xml
+   Sitemap: https://jordismit.com/my-dino/sitemap.xml
    ```
 
 2. Or, instead of the second `Sitemap:` line, these entries in the root `sitemap.xml`:
 
    ```xml
-   <url><loc>https://jordismit.com/My-dino/</loc></url>
-   <url><loc>https://jordismit.com/My-dino/about/</loc></url>
-   <url><loc>https://jordismit.com/My-dino/about/nl/</loc></url>
+   <url><loc>https://jordismit.com/my-dino/</loc></url>
+   <url><loc>https://jordismit.com/my-dino/about/</loc></url>
+   <url><loc>https://jordismit.com/my-dino/about/nl/</loc></url>
    ```
 
 3. In Google Search Console (property `jordismit.com`): submit
-   `https://jordismit.com/My-dino/sitemap.xml` and ask for indexing of the three addresses.
-4. In the GitHub settings of this repository: description, the live address as "Website",
-   topics (e.g. `game`, `kids`, `dinosaurs`, `threejs`, `pwa`).
+   `https://jordismit.com/my-dino/sitemap.xml` and ask for indexing of the three addresses.
+4. In the GitHub settings of this repository: description and topics (e.g. `game`, `kids`,
+   `dinosaurs`, `threejs`, `pwa`). The "Website" link is set (17 December 2026).
 
 Checking a preview after a deploy: `curl -s <live>/ | grep og:` and
 `curl -sI <live>/assets/share.jpg`; the validators are https://validator.schema.org/ and

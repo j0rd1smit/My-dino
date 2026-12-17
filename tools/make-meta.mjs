@@ -5,7 +5,7 @@
 //   node tools/make-meta.mjs --check   fail if a page is out of date (part of `npm run check`)
 //
 // THE ADDRESS OF THE GAME LIVES HERE AND NOWHERE ELSE IN THE PUBLISHED FILES. These tags need
-// absolute addresses; everything else in the site is relative. If the game moves (issue #29:
+// absolute addresses; everything else in the site is relative. If the game moves (as for #29:
 // /My-dino/ → /my-dino/), change SITE, run this tool, commit. The check below fails when the
 // address turns up anywhere outside the generated blocks.
 // The text of the about pages themselves is written by hand in about/index.html (English) and
@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from '
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SITE = 'https://jordismit.com/My-dino/';
+export const SITE = 'https://jordismit.com/my-dino/';
 
 const SHARE = 'assets/share.jpg'; // 1200 × 630, a real screenshot (how it was made: notes/architecture.md)
 const SHOTS = ['about/eggs.jpg', 'about/wish.jpg', 'about/night.jpg'];

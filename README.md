@@ -39,7 +39,7 @@ the park to another device and starting over.
 **Moving to another device:** open the grown-ups panel and scan the QR code with the other
 device (or copy the link / save a file). Progress is stored in the browser of each device.
 
-**Trying a situation without playing up to it:** https://jordismit.com/My-dino/dev/scenarios.html
+**Trying a situation without playing up to it:** https://jordismit.com/my-dino/dev/scenarios.html
 has ready-made parks (a full valley, a waiting nest, night, everything unlocked, an old save …),
 each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
 never touched.

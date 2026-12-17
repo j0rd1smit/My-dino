@@ -775,7 +775,7 @@
  {
   "id": "everything",
   "title": "Everything unlocked",
-  "test": "The late game: every gift opened, every dinosaur grown up, all four places. A full meter now throws a dance party.",
+  "test": "The late game: every gift opened, every dinosaur grown up, all four places. A full meter sends no gift box any more: the stars stay in it, for whatever a later version adds.",
   "save": {
    "v": 5,
    "area": "valley",

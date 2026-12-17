@@ -4,7 +4,7 @@ What is actually in the game on `main`, written for a person (not for the code).
 in the same commit as any change a player would notice. The direction is in
 [game-loop.md](game-loop.md); the open work is in the issue tracker ([roadmap.md](roadmap.md)).
 
-Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) shows the version.
+Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) shows the version.
 
 ## What a child can do
 
@@ -47,9 +47,9 @@ Live: https://jordismit.com/My-dino/ · the grown-ups panel (hold the gear) show
   it for ever): if the box stands in the growing-up show's picture it hops aside, out of the way,
   and keeps waiting there; the "tap me" hand waits until the show is over (#82).
 - A full star meter turns into a **gift box** (24 things in a fixed order: binoculars (his own, and a pair the dinosaurs can wear), hats, toys,
-  decorations, places). 3, 5, 7, 9 … 20 stars. When everything is unlocked a full meter still sends a
-  gift box: a sparkly **party ball** rises out of it with confetti and fast music, then everybody dances
-  (it used to open with nothing in it).
+  decorations, places). 3, 5, 7, 9 … 20 stars. When everything is unlocked **no gift box comes any more**
+  (owner: never a box with nothing in it; one used to open empty). The stars still come and stay in the
+  full meter, so a later version that adds new things pays them out as gift boxes.
 - Each dinosaur **grows** from the care it gets itself: kid after 20 points, adult after 80.
   The **first baby grows one and a half times as fast** (so the second dinosaur, and the two
   of them together, come in the first or second short session); later babies grow slower
