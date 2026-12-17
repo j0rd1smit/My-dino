@@ -475,6 +475,7 @@ export class DinoModel {
     this.time += dt;
     const t = this.time;
     if (this.spinners) for (const o of this.spinners) o.rotation.y += dt * o.userData.spin;
+    if (this.flappers) for (const o of this.flappers) o.rotation.z = o.userData.flap * Math.sin(t * 6); // fairy wings flutter
     for (const k in RATE) C[k] += (P[k] - C[k]) * (1 - Math.exp(-RATE[k] * dt));
 
     // ---- gait ----

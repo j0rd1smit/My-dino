@@ -105,7 +105,45 @@ const HATS = {
     g.add(mesh(new THREE.BoxGeometry(0.2, 0.035, 0.02), M(0xffffff), [0, 0.07, 0.21], [0, 0, -0.5]));
     return g;
   },
+  chef() { // a tall white chef's hat: a band and a big puffy top
+    const g = new THREE.Group();
+    const white = M(0xffffff, { roughness: 0.85 });
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.4, 20), white, [0, 0.2, 0]));
+    g.add(mesh(new THREE.SphereGeometry(0.37, 14, 8), white, [0, 0.68, 0], [0, 0, 0], [1, 0.75, 1]));
+    for (let i = 0; i < 6; i++) { // the puffs round the top
+      const a = (i / 6) * Math.PI * 2;
+      g.add(mesh(new THREE.SphereGeometry(0.17, 9, 6), white, [Math.cos(a) * 0.28, 0.58, Math.sin(a) * 0.28]));
+    }
+    return g;
+  },
+  viking() { // a round silver helmet with a gold band and two curved horns
+    const g = new THREE.Group();
+    const metal = M(0xc3ccd6, { metalness: 0.45, roughness: 0.35 }), gold = M(0xffcf3f, { metalness: 0.5, roughness: 0.35 });
+    g.add(mesh(new THREE.SphereGeometry(0.37, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), metal, [0, 0, 0], [0, 0, 0], [1, 0.9, 1]));
+    g.add(mesh(new THREE.CylinderGeometry(0.385, 0.385, 0.1, 22), gold, [0, 0.05, 0]));
+    g.add(mesh(new THREE.TorusGeometry(0.335, 0.035, 5, 12, Math.PI), gold, [0, 0, 0], [0, Math.PI / 2, 0], [1, 0.97, 1]));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      g.add(mesh(new THREE.SphereGeometry(0.032, 5, 3), metal, [Math.cos(a) * 0.39, 0.05, Math.sin(a) * 0.39]));
+    }
+    const horn = hornGeometry(0.66, 0.11, 1.35), ivory = M(0xfff1d2, { roughness: 0.5 });
+    for (const sd of [1, -1]) g.add(mesh(horn, ivory, [sd * 0.28, 0.15, 0.02], [0, sd > 0 ? -0.4 : Math.PI + 0.4, 0.1])); // out, a little forward, curling up
+    return g;
+  },
 };
+
+/** A cone along +x from the origin that curls up by `bend` radians on the way to its tip. */
+function hornGeometry(len, r, bend) {
+  const g = new THREE.ConeGeometry(r, len, 10, 5);
+  g.translate(0, len / 2, 0);
+  const p = g.attributes.position, R = len / bend;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), a = (p.getY(i) / len) * bend;
+    p.setXYZ(i, R * Math.sin(a) - x * Math.sin(a), R * (1 - Math.cos(a)) + x * Math.cos(a), p.getZ(i));
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 function ringAroundNeck(a, thick, hex, lift = 1.0) {
   // an elliptical torus that hugs the neck cross-section
@@ -181,19 +219,281 @@ const NECK = {
   },
 };
 
-function buildGlasses(model, tinted, frameHex, star = false) {
+// ---------------------------------------------------------- pieces that lie on the body
+// The cape and the wings hang from the neck (slot 'neck': a save needs nothing new) but lie
+// on the back. They are fitted to the body surface itself (anchors.body from build.js) and
+// keep clear of what grows there: the cape gets a slit for plates, a sail or a feather mane,
+// lies over low armour and stops above side spikes; the wings sit beside plates and sails.
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/** What stands up from the back: lo…hi along the spine, th0…th1 round it, tall or low (h high). */
+function backBumps(model) {
+  const A = model.built.anchors.body, out = [];
+  for (const ex of model.spec.extras ?? []) {
+    if (!['plates', 'sail', 'feathers', 'quills', 'armor'].includes(ex.type)) continue;
+    const a = ex.f0 != null ? A.sOf(ex.f0) : (ex.s0 ?? 0), b = ex.f1 != null ? A.sOf(ex.f1) : (ex.s1 ?? 1);
+    const bump = { lo: Math.min(a, b), hi: Math.max(a, b), th0: 0, th1: 0.3, tall: true, h: 0 };
+    if (ex.type === 'plates') Object.assign(bump, { th1: (ex.spread ?? 0.22) + 0.14, h: ex.size });
+    else if (ex.type === 'sail') Object.assign(bump, { th1: 0.16, h: ex.h });
+    else if (ex.type === 'armor') {
+      const angs = ex.angles.map(Math.abs);
+      if (ex.spiky) Object.assign(bump, { th0: Math.min(...angs) - 0.3, th1: Math.max(...angs) + 0.3, h: ex.size * (ex.spikeLen ?? 2.2) });
+      else Object.assign(bump, { th1: Math.max(...angs) + 0.3, tall: false, h: ex.size * (ex.height ?? 0.5) * 1.2 });
+    } else { const th = Math.abs(ex.th ?? 0); Object.assign(bump, { th0: Math.max(0, th - 0.25), th1: th + 0.25, h: ex.len * (ex.out ?? 0.5) }); }
+    out.push(bump);
+  }
+  return out;
+}
+
+/**
+ * Over s0…s1: the slit tall things on the midline need (gap) and how tall they are (high), the
+ * widest angle before side spikes (side), the lift over low armour (lift).
+ */
+function clearance(bumps, s0, s1) {
+  const c = { gap: 0, high: 0, side: 9, lift: 0 };
+  for (const b of bumps) {
+    if (b.hi < s0 || b.lo > s1) continue;
+    if (!b.tall) c.lift = Math.max(c.lift, b.h);
+    else if (b.th0 < 0.1) { c.gap = Math.max(c.gap, b.th1); c.high = Math.max(c.high, b.h); }
+    else c.side = Math.min(c.side, b.th0);
+  }
+  return c;
+}
+
+/** A sheet of triangles; on the body every vertex carries its bone weights (it is skinned). */
+class Sheet {
+  constructor() { this.pos = []; this.col = []; this.si = []; this.sw = []; this.idx = []; }
+  v(p, hex, w = [[0, 1]]) {
+    const c = new THREE.Color(hex);
+    this.pos.push(p.x, p.y, p.z); this.col.push(c.r, c.g, c.b);
+    for (let k = 0; k < 4; k++) { this.si.push(w[k]?.[0] ?? 0); this.sw.push(w[k]?.[1] ?? 0); }
+    return this.pos.length / 3 - 1;
+  }
+  grid(rows) {
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) {
+      const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1];
+      this.idx.push(a, c, b, b, c, d);
+    }
+  }
+  fan(c, ring) { for (let k = 0; k < ring.length; k++) this.idx.push(c, ring[k], ring[(k + 1) % ring.length]); }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
+    g.setIndex(this.idx);
+    g.computeVertexNormals();
+    return g;
+  }
+}
+
+const CAPE_RED = 0xe8303c, CAPE_GOLD = 0xffc93a, CAPE_STAR = 0xffe14f;
+const sheetMat = () => M(0xffffff, { vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 });
+// Steps across the cape (0 … 1) with a narrow gold trim at both ends: a crisp edge, not a blur.
+const TRIM = 0.07;
+const steps = (n, lo = true, hi = true) => {
+  const a = lo ? TRIM + 0.005 : 0, b = hi ? 1 - TRIM - 0.005 : 1;
+  const out = Array.from({ length: n + 1 }, (_, i) => [lerp(a, b, i / n), false]);
+  if (lo) out.unshift([0, true], [TRIM, true]);
+  if (hi) out.push([1 - TRIM, true], [1, true]);
+  return out;
+};
+const star = (sheet, at, rho) => { // a five-pointed star; at(x, y) = [point, colour, weights] x along, y across
+  const ring = [];
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, r = k % 2 ? rho * 0.45 : rho; ring.push(sheet.v(...at(Math.cos(a) * r, Math.sin(a) * r))); }
+  sheet.fan(sheet.v(...at(0, 0)), ring);
+};
+
+/**
+ * A superhero cape: a gold collar round the bottom of the neck and a red cape with a gold hem
+ * over the shoulders and down the back to the hips, with a big yellow star on it. On a back with
+ * plates, a sail or a feather mane it has a slit they stand up through, and a star on each side.
+ * It is skinned to the dinosaur's own bones, so it bends with the body in every pose.
+ */
+function capeSheet(model) {
+  const A = model.built.anchors.body;
+  const sF = lerp(A.sChest, 1, 0.3), sB = lerp(A.sHip, A.sChest, 0.08), span = sF - sB;
+  const c = clearance(backBumps(model), sB - 0.04, sF + 0.02);
+  const mid = A.at((sF + sB) / 2, 0).r, R = (mid.w + mid.ht) / 2; // the body under the cape
+  const lift0 = c.lift + R * 0.035;
+  const thIn = c.gap ? c.gap + 0.05 : 0, thOut = Math.min(1.8, c.side - 0.15), thTop = Math.min(1.2, thOut);
+  const sheet = new Sheet();
+  const pt = (s, th, lift, hex) => { const S = A.at(s, th, lift); return sheet.v(S.p, hex, S.w); };
+  // u: collar → hem; v: 0 … 1 from the slit to the edge (split) or from one edge to the other (whole)
+  const where = (u, v, sd) => {
+    const w = lerp(thTop, thOut, Math.sqrt(u)), e = sd ? v : Math.abs(2 * v - 1);
+    const th = sd ? sd * lerp(thIn, w, v) : (2 * v - 1) * w;
+    const s = sF - span * u * (1 + 0.1 * (1 - e * e) - 0.06 * e * e); // a round hem, longest in the middle
+    return [s, th, lift0 + R * (0.14 * u * e * e + 0.12 * u * u * u)]; // the edges and the hem stand off the body a little: it flies
+  };
+  const us = steps(8, false, true);
+  for (const sd of c.gap ? [1, -1] : [0]) {
+    const vs = steps(sd ? 5 : 12, true, true), rows = [];
+    for (const [u, tu] of us) {
+      const row = vs.map(([v, tv]) => pt(...where(u, v, sd), tu || tv ? CAPE_GOLD : CAPE_RED));
+      rows.push(sd < 0 ? row.reverse() : row);
+    }
+    sheet.grid(rows);
+    // the star: in the middle of the cape, or of each half
+    const [s, th, lift] = where(0.5, 0.5, sd), r = A.at(s, 0).r, Rl = (r.w + r.ht) / 2;
+    const rho = Math.min(span * A.L * 0.2, sd ? (thOut - thIn) * Rl * 0.28 : R * 0.5);
+    star(sheet, (x, y) => { const S = A.at(s + x / A.L, th + y / Rl, lift + R * 0.04); return [S.p, CAPE_STAR, S.w]; }, rho);
+  }
+  // the collar: a gold band round the neck where the cape is tied (open at the top for plates or a sail)
+  const a = (R * 0.09) / A.L, rows = [[], []], N = 24;
+  for (let j = 0; j <= N; j++) {
+    const th = lerp(thIn, Math.PI * 2 - thIn, j / N);
+    rows[0].push(pt(sF + a, th, lift0 + R * 0.05, CAPE_GOLD));
+    rows[1].push(pt(sF - a, th, lift0 + R * 0.05, CAPE_GOLD));
+  }
+  sheet.grid(rows);
+  return sheet;
+}
+
+/** The cape for the pocket picture: hanging from its collar, seen from behind, the sides curling away. */
+function capeHanging() {
+  const sheet = new Sheet();
+  const at = (u, v) => {
+    const x = v * 2 - 1, w = lerp(0.2, 0.5, Math.pow(u, 0.8));
+    return new V3(x * w + Math.sin(x * Math.PI * 1.5) * 0.02 * u, 0.5 - u - 0.06 * u * (1 - x * x), -0.22 * x * x * (0.5 + 0.5 * u) + 0.03 * Math.cos(x * Math.PI * 3) * u);
+  };
+  const rows = [];
+  for (const [u, tu] of steps(8, false, true)) rows.push(steps(12).map(([v, tv]) => sheet.v(at(u, v), tu || tv ? CAPE_GOLD : CAPE_RED)));
+  sheet.grid(rows);
+  star(sheet, (x, y) => [new V3(y, -0.02 + x, 0.05), CAPE_STAR], 0.17);
+  const g = new THREE.Group();
+  g.add(mesh(sheet.geometry(), sheetMat()));
+  g.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.48, 10), M(CAPE_GOLD, { roughness: 0.4 }), [0, 0.5, -0.03], [0, 0, Math.PI / 2])); // the collar
+  for (const sd of [1, -1]) g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), M(CAPE_GOLD, { roughness: 0.4 }), [sd * 0.24, 0.5, -0.03]));
+  return g;
+}
+
+// Unlit: fairy wings glow a little, and their back is as bright as their front (lit, the side
+// turned away from the sun was a dark maroon blot).
+let wingMaterial = null;
+const wingMat = () => (wingMaterial ??= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+const WING_COLS = [[0xff2f8c, 0xff9fd0], [0x8a52ff, 0xc4adff]]; // forewing, hindwing: rim, middle
+
+/** One flat lobe of a wing: a teardrop from the root (origin) along +x, lighter in the middle. */
+function wingLobe(len, wid, [rim, mid]) {
+  const n = 18, cm = new THREE.Color(mid), cr = new THREE.Color(rim);
+  const pos = [len * 0.55, 0, 0], col = [cm.r, cm.g, cm.b], idx = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const x = len * 0.5 * (1 + Math.cos(t)), y = Math.sin(t) * wid * 0.5 * (0.4 + 0.6 * (1 + Math.cos(t)) / 2);
+    pos.push(x, y, (y * y) / wid * 0.9 + (x * x) / len * 0.18); // cupped and curled a little: it never shows only its edge
+    col.push(cr.r, cr.g, cr.b);
+    idx.push(0, 1 + i, 1 + ((i + 1) % n));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Fairy wings for one side (sd = 1 left, -1 right) in a frame x = out, y = up, z = forward:
+ * a big pink lobe up and back, a smaller lilac one out and forward, in one plane that leans out
+ * 45° and back, so it faces the side, the sky and the front about equally (it shows from
+ * every direction). The inner group flutters (userData.flap, model.js).
+ */
+function wingSide(sd, L) {
+  const hinge = new THREE.Group(), flap = new THREE.Group();
+  hinge.add(flap);
+  const e = 0.8, sg = 0.7;
+  const S = new V3(sd * Math.cos(e), Math.sin(e), 0), Vv = new V3(0, Math.sin(sg), -Math.cos(sg));
+  for (const [phi, len, wid, cols] of [[0.45, L, L * 0.62, WING_COLS[0]], [-0.55, L * 0.74, L * 0.5, WING_COLS[1]]]) {
+    const D = S.clone().multiplyScalar(Math.cos(phi)).addScaledVector(Vv, Math.sin(phi));
+    const P = S.clone().multiplyScalar(-Math.sin(phi)).addScaledVector(Vv, Math.cos(phi));
+    const m = mesh(wingLobe(len, wid, cols), wingMat());
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(D, P, new V3().crossVectors(D, P)));
+    flap.add(m);
+  }
+  flap.userData.flap = sd * 0.2;
+  return hinge;
+}
+
+const BODY = {
+  cape(model) {
+    const m = new THREE.SkinnedMesh(capeSheet(model).geometry(), sheetMat());
+    m.castShadow = true;
+    m.frustumCulled = false;
+    model.mesh.add(m);
+    m.bind(model.mesh.skeleton, model.mesh.bindMatrix); // the dinosaur's own bones
+    return [m];
+  },
+  wings(model) { // on the shoulders, beside plates or a sail
+    const A = model.built.anchors.body, bones = model.built.bones;
+    const s = lerp(A.sHip, A.sChest, 0.72), c = clearance(backBumps(model), s - 0.03, s + 0.03);
+    const r = A.at(s, 0).r, R = (r.w + r.ht) / 2;
+    const th = Math.min(Math.max(0.5, c.gap + 0.2), c.side - 0.2);
+    return [1, -1].map((sd) => {
+      const S = A.at(s, sd * th, c.lift + R * 0.02);
+      const [bone] = S.w.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const w = wingSide(sd, Math.max(R * 2, c.high * 1.45, A.L * 0.18)); // bigger than the plates or the sail beside them
+      w.position.copy(S.p).sub(bones[bone].pos);
+      w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(1, 0, 0), S.up, S.tan));
+      model.bones[bone].add(w);
+      return w;
+    });
+  },
+};
+
+/** Stand-ins for the pocket pictures. */
+const BODY_PREVIEW = {
+  cape: capeHanging,
+  wings() {
+    const g = new THREE.Group();
+    for (const sd of [1, -1]) { const w = wingSide(sd, 0.5); w.position.x = sd * 0.05; g.add(w); }
+    g.add(mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0xffd23f), [0, 0.02, 0], [0, 0, 0], [1, 1, 1.6]));
+    return g;
+  },
+};
+
+// Glasses: the frame colour, the lens tint (none = clear) and the shape of each lens.
+const GLASSES = {
+  glasses: { frame: 0xe8425a },
+  shades: { frame: 0x22222a, tint: 0x20242c },
+  stars: { frame: 0xffcf3f, tint: 0x20242c, shape: 'star' },
+  hearts: { frame: 0xff2d7a, tint: 0xff5ca3, opacity: 0.78, shape: 'heart' }, // pink heart-shaped sunglasses
+};
+
+/** A heart outline round the origin, point down, about 2r wide. */
+function heartPoints(r, n = 26) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    pts.push(new THREE.Vector2((x / 16) * r * 1.08, ((y + 2.5) / 15) * r));
+  }
+  return pts;
+}
+
+function buildGlasses(model, kind) {
+  const G = GLASSES[kind] ?? GLASSES.glasses;
   const g = new THREE.Group();
   const eyes = model.built.eyes;
-  const frame = M(frameHex, { roughness: 0.35 });
-  const lens = tinted ? M(0x20242c, { roughness: 0.15, transparent: true, opacity: 0.82 }) : M(0xcfeaff, { roughness: 0.1, transparent: true, opacity: 0.25 });
+  const frame = M(G.frame, { roughness: 0.35 });
+  const lens = G.tint ? M(G.tint, { roughness: 0.15, transparent: true, opacity: G.opacity ?? 0.82 }) : M(0xcfeaff, { roughness: 0.1, transparent: true, opacity: 0.25 });
+  const star = G.shape === 'star', heart = G.shape === 'heart';
   const tops = [];
   for (const e of eyes) {
     const r = e.r * 1.45;
     const grp = new THREE.Group();
     grp.position.copy(e.pos).addScaledVector(e.dir, e.r * 0.72);
     grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(e.dir, new V3(), new V3(0, 1, 0)));
-    grp.add(mesh(new THREE.TorusGeometry(r, r * 0.16, 8, star ? 5 : 22), frame, [0, 0, 0], [0, 0, star ? Math.PI / 10 : 0]));
-    grp.add(mesh(new THREE.CircleGeometry(r, star ? 5 : 22), lens, [0, 0, 0], [0, 0, star ? Math.PI / 10 : 0]));
+    if (heart) {
+      const pts = heartPoints(r * 1.12);
+      const curve = new THREE.CatmullRomCurve3(pts.map((q) => new V3(q.x, q.y, 0)), true);
+      grp.add(mesh(new THREE.TubeGeometry(curve, 40, r * 0.17, 6, true), frame));
+      grp.add(mesh(new THREE.ShapeGeometry(new THREE.Shape(pts), 2), lens));
+    } else {
+      grp.add(mesh(new THREE.TorusGeometry(r, r * 0.16, 8, star ? 5 : 22), frame, [0, 0, 0], [0, 0, star ? Math.PI / 10 : 0]));
+      grp.add(mesh(new THREE.CircleGeometry(r, star ? 5 : 22), lens, [0, 0, 0], [0, 0, star ? Math.PI / 10 : 0]));
+    }
     g.add(grp);
     tops.push(grp.position.clone().add(new V3(0, r * 0.9, 0)));
   }
@@ -209,17 +509,20 @@ function buildGlasses(model, tinted, frameHex, star = false) {
 export const OUTFITS = {
   party: { slot: 'hat' }, cowboy: { slot: 'hat' }, crown: { slot: 'hat' }, tophat: { slot: 'hat' },
   cap: { slot: 'hat' }, flower: { slot: 'hat' }, propeller: { slot: 'hat' }, pirate: { slot: 'hat' },
-  glasses: { slot: 'eyes' }, shades: { slot: 'eyes' }, stars: { slot: 'eyes' },
+  chef: { slot: 'hat' }, viking: { slot: 'hat' },
+  glasses: { slot: 'eyes' }, shades: { slot: 'eyes' }, stars: { slot: 'eyes' }, hearts: { slot: 'eyes' },
   bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
+  cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const STARTER_OUTFITS = ['party', 'glasses', 'bow'];
 
 /** Attach the given outfit ({hat, eyes, neck}) to a model, replacing what it wore. */
 export function applyOutfit(model, outfit) {
-  for (const o of model.attachments ?? []) o.parent?.remove(o);
+  for (const o of model.attachments ?? []) { o.parent?.remove(o); o.traverse((c) => c.geometry?.dispose()); } // (materials are shared)
   model.attachments = [];
   model.spinners = [];
+  model.flappers = [];
   if (!outfit) return;
   const A = model.built.anchors;
   if (outfit.hat && HATS[outfit.hat]) {
@@ -233,7 +536,7 @@ export function applyOutfit(model, outfit) {
     model.attachments.push(h);
   }
   if (outfit.eyes && OUTFITS[outfit.eyes]?.slot === 'eyes') {
-    const g = outfit.eyes === 'shades' ? buildGlasses(model, true, 0x22222a) : outfit.eyes === 'stars' ? buildGlasses(model, true, 0xffcf3f, true) : buildGlasses(model, false, 0xe8425a);
+    const g = buildGlasses(model, outfit.eyes);
     model.B.head.add(g);
     model.attachments.push(g);
   }
@@ -248,18 +551,18 @@ export function applyOutfit(model, outfit) {
     n.position.copy(a.pos).addScaledVector(up, n.userData.centreY ?? 0);
     model.bones[a.bone].add(n);
     model.attachments.push(n);
-  }
-  for (const o of model.attachments) o.traverse((c) => { if (c.userData.spin) model.spinners.push(c); });
+  } else if (outfit.neck && BODY[outfit.neck]) model.attachments.push(...BODY[outfit.neck](model));
+  for (const o of model.attachments) o.traverse((c) => { if (c.userData.spin) model.spinners.push(c); if (c.userData.flap) model.flappers.push(c); });
 }
 
 /** Stand-alone preview object for the wardrobe thumbnails. */
 export function outfitPreview(id) {
   const slot = OUTFITS[id]?.slot;
   if (slot === 'hat') return HATS[id]();
-  if (slot === 'neck') return NECK[id]({ w: 0.3, ht: 0.3, hb: 0.3 });
+  if (slot === 'neck') return NECK[id] ? NECK[id]({ w: 0.3, ht: 0.3, hb: 0.3 }) : BODY_PREVIEW[id]();
   if (slot === 'eyes') {
     const fake = { built: { eyes: [1, -1].map((s) => ({ side: s, pos: new V3(s * 0.22, 0, 0), dir: new V3(s * 0.25, 0, 1).normalize(), r: 0.13 })) } };
-    return id === 'shades' ? buildGlasses(fake, true, 0x22222a) : id === 'stars' ? buildGlasses(fake, true, 0xffcf3f, true) : buildGlasses(fake, false, 0xe8425a);
+    return buildGlasses(fake, id);
   }
   return new THREE.Group();
 }
