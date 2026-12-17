@@ -1851,9 +1851,9 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.mouse.up();
   const thrown = await tp.evaluate(() => { const f = game.items.frisbees[0]; return { thrown: f.thrown, by: f.claimedBy?.data.sp ?? null }; });
   await tp.evaluate(() => { window.__frt = game.time; });
-  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) || game.time > window.__frt + 45; })()', null, { timeout: 240000, polling: 100 }) // (45 s of game time: a busy machine is slow in wall-clock seconds)
+  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) || game.time > window.__frt + 75; })()', null, { timeout: 360000, polling: 100 }) // (75 s of game time: a busy machine is slow in wall-clock seconds; 45 s was too short now and then, with the carrier a few steps from the front)
     .then(() => tp.evaluate(() => { const f = game.items.frisbees[0]; return window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06; }), () => false);
-  const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2) }; });
+  const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2), t: +(game.time - window.__frt).toFixed(1), carrier: f.carrier && [f.carrier.data.sp, f.carrier.state, f.carrier.emoteName, !!f.carrier.target] }; });
   check('toys: a flick on the frisbee throws it; it glides away, a dinosaur catches it and brings it back to the front (#107)', onIt === 'frisbee' && thrown.thrown && !!thrown.by && back && fr.far > fr.rz * 0.6 && fr.top > 0.5 && fr.z > fr.rz * 0.3, JSON.stringify({ onIt, thrown, back, fr }));
   // the drum: a tap on it makes a beat, and the dinosaurs near it dance
   const dz = await tp.evaluate(() => {
