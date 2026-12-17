@@ -525,7 +525,7 @@ export class Hud {
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
     const pw = (kind) => G.wishes.list.find((x) => x.kind === kind)?.item ?? null;
-    if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want }); }
+    if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want, on: G.items.isOut(id) }); } // (on: out in the park, like a worn hat: #107)
     if (cat === 'place') {
       // (the places themselves are areas now: the windows down the left edge)
       const want = pw('place');
@@ -924,12 +924,13 @@ export class Hud {
   /**
    * A decoration that made room goes home: its picture flies from where it stood (x, y on screen) in an arc into
    * the decorations tile, which gives a little pop. Off screen or with the tile hidden it just goes (#115).
+   * cat 'toys': a toy goes home into the toys tile the same way (the toy cap, #107).
    */
-  flyHome(id, x, y) {
-    const tile = this.cats.place, r = tile.getBoundingClientRect();
-    if (!r.width) return;
+  flyHome(id, x, y, cat = 'place') {
+    const tile = this.cats[cat], r = tile?.getBoundingClientRect();
+    if (!r?.width) return;
     const s = el('div', 'fly');
-    s.append(copyCanvas(this.game.icons.decor(id)));
+    s.append(copyCanvas(cat === 'toys' ? this.game.icons.item(id) : this.game.icons.decor(id)));
     this.layer.append(s);
     const tx = r.left + r.width / 2, ty = r.top + r.height / 2, mx = (x + tx) / 2, my = Math.min(y, ty) - Math.max(60, window.innerHeight * 0.12);
     const finish = () => { s.remove(); pop(tile); this.game.audio.sfx('plop', { gain: 0.5 }); };

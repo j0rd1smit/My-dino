@@ -1008,6 +1008,12 @@ export class Game {
     } else if (id === 'stick') {
       this.items.spawnStick(pos);
       this.audio.sfx('whoosh');
+    } else if (id === 'frisbee') { // thrown at once, and caught (#107)
+      this.items.spawnFrisbee(pos, fan && !fan.busy && !fan.frozen ? fan : null);
+      this.audio.sfx('whoosh');
+    } else if (id === 'drum') { // it drops in with a beat, next to the one that wished for it (#107)
+      this.items.spawnDrum(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null));
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.party();
     }
@@ -1710,7 +1716,8 @@ export class Game {
           this.audio.sfx('pop', { gain: 0.7 });
         }
         else if (it.kind === 'stick') { this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again
-        else if (it.kind === 'ball') this._startFlick(P, 'ball'); // thrown when the finger lets go (#50)
+        else if (it.kind === 'ball' || it.kind === 'frisbee') this._startFlick(P, it.kind); // thrown when the finger lets go (#50, #107)
+        else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
         return;
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
@@ -1751,7 +1758,7 @@ export class Game {
       this._decorChanged();
       return;
     }
-    if (P.kind === 'ball' || P.kind === 'vball') { this._flick(P); return; }
+    if (P.kind === 'ball' || P.kind === 'vball' || P.kind === 'frisbee') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
@@ -1858,6 +1865,7 @@ export class Game {
     }
     if (len < 0.03) { sx = rand(-0.3, 0.3); sy = -1; } // a tap: away into the park
     const [dx, dz] = this._screenToGround(sx, sy);
+    if (P.kind === 'frisbee') { if (this.items.flickFrisbee(dx, dz, clamp(0.3 + 0.3 * power, 0.3, 1.05))) this.audio.sfx('whoosh'); return; } // (#107)
     const [speed, up] = this._throwSpeed(clamp(0.3 + 0.3 * power, 0.3, 1.05));
     if (this.items.throwBall(dx, dz, speed, up)) this.audio.sfx('whoosh');
   }

@@ -420,6 +420,7 @@ export class Actor {
     if (tramp && (this.cool.tramp ?? 0) <= 0 && (D.needs.fun < 0.95 || Math.random() < 0.6)) { this._goBounce(tramp); return; }
     const ball = G.items.findToy(this);
     if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
+    if (G.items.goDrum?.(this)) return; // off to play the drum (now and then: #107, items.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
     const r = Math.random();
@@ -859,8 +860,9 @@ export class Actor {
         P.tailWag = 1;
         // (not out of the air the moment it leaves the hand: it has to fly first)
         if (b.age > 0.8 && this.distTo(b.pos) < this.reach + b.radius + 0.3 && b.pos.y < Math.max(this.model.dims.height * this.model.scale * 0.8, b.radius + 0.25)) { // (lying or rolling: a baby gets it too)
-          // straight back with it, or first a game of its own (#68: ballplay.js)
-          if (!startBallPlay(this, b)) { b.carrier = this; b.claimedBy = null; this._carryHome(b, 'ball'); }
+          // straight back with it, or first a game of its own (#68: ballplay.js); the frisbee (#107) is caught, with a jump if it is still in the air
+          if (b.type === 'frisbee' && b.pos.y > 0.35) this.play('hop', true);
+          if (b.type !== 'ball' || !startBallPlay(this, b)) { b.carrier = this; b.claimedBy = null; this._carryHome(b, b.type); }
         }
         break;
       }

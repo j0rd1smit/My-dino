@@ -276,6 +276,13 @@ export class AudioSys {
       case 'whistle': this._tone(t, 1300, 2100, 0.18, 0.2 * g); this._tone(t + 0.2, 1700, 2500, 0.25, 0.2 * g); break;
       case 'bonk': this._tone(t, 300, 130, 0.13, 0.4 * g, 'triangle'); this._noise(t, 0.05, 900, 1, 0.22 * g); this._tone(t + 0.09, 660, 880, 0.12, 0.12 * g); break;
       case 'heal': [659, 784, 988, 1319].forEach((f, i) => this._bell(t + i * 0.08, f, 0.6, 0.15 * g)); break;
+      case 'drum': // the toy drum (#107): boom, boom, tak – boom, boom, tak, the dance's two bounces a second
+        for (const [dt, k] of [[0, 'b'], [0.25, 'b'], [0.5, 't'], [1, 'b'], [1.25, 'b'], [1.5, 't']]) {
+          if (k === 'b') { this._tone(t + dt, 150, 55, 0.3, 0.5 * g, 'sine'); this._noise(t + dt, 0.06, 500, 0.8, 0.25 * g); }
+          else { this._noise(t + dt, 0.07, 2600, 1.2, 0.3 * g, 'bandpass'); this._tone(t + dt, 420, 300, 0.07, 0.14 * g, 'triangle'); }
+        }
+        break;
+      case 'drumhit': this._tone(t, 150, 55, 0.3, 0.45 * g, 'sine'); this._noise(t, 0.06, 500, 0.8, 0.22 * g); break; // one boom
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;

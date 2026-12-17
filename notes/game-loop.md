@@ -44,7 +44,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
-| play | ball / stick / bubbles | gives it that toy | it plays alone |
+| play | ball / stick / bubbles / trampoline / frisbee / drum | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
@@ -339,6 +339,50 @@ children spread their time over up to four places. That is the owner's design an
 game last longer (#101 asked for that); the hatching of the species, which drives the early
 game, did not slow down. One run each, so noisy.
 
+## Toys, and the toy cap (#107)
+
+The owner (#101): "I like more toys that release incrementally … I really want them to have more
+things to do. But we do have to put a hard limit on the number of items in the field … They should
+also release incrementally." So new toys come one at a time as gifts (rungs of `UNLOCK_ORDER`), and
+the park never holds more than a few of them.
+
+- **The cap: 3 toys lying in the park at once** (the ball counts), **at most 2 of them big standing
+  ones** (the trampoline, the drum). Bubbles and the music are moments, not things, and do not count.
+- **One too many: the new one lands first**, and about 0.6 s after it has landed the toy left
+  **untouched longest** (its `idle` clock: no throw, no bounce, no beat, nobody using it) **goes home**:
+  it hops, and its picture flies in an arc into the toys tile, which pops (the same verb as a
+  decoration in a full park, #115). Never a puff (that means "gone"): it is still in the pocket, one tap
+  brings it back. Cause first, then its consequence.
+- **Never one in use or wished for**: carried, chased, thrown, in the air, rolling, a dinosaur on it or
+  on its way to it, a beat still going, under a finger, or the picture in a wish bubble. If every
+  other one is in use the park holds one more for a while, and the first one to be free goes home.
+- A tap on a toy that is already out does what it did (throws the stick or the frisbee again, moves
+  the trampoline or the drum) and sends nothing home.
+- **Tidying up by itself goes home too**: a ball nobody touched for 90 s, any other toy after 120 s
+  (it used to puff away).
+- In the toy pocket the toys that are out have the yellow "on" fill, like a worn hat (for a grown-up;
+  a child loses nothing by it).
+
+**The frisbee** (flicked like the ball): taken out of the pocket it is thrown at once from the
+child's side, gliding into the park, and a dinosaur runs after it (the one that wished for it
+first). It floats while it is fast (about 1–1.5 s in the air, a metre up) and slides a little where
+it lands; a dinosaur that reaches it in the air catches it with a jump, and brings it back to the
+front in its mouth, held up by the rim. There a flick (any way, any length; a tap is a short throw)
+sends it off again, a little further than the same flick sends the ball. Every throw is fetched.
+
+**The drum**: it drops into the park with a beat. A tap on it (or a dinosaur that runs into it, or
+one that comes to play it now and then: one in 40–80 s, never one with a wish) is a beat: the drum
+squashes and booms (boom, boom, tak, twice), a ring and notes go out, and **the dinosaurs near it
+(4.5 m) dance**; if nobody is near, the nearest free one dances where it stands, so a tap always
+does something. Every tap is a boom at once; the pattern does not pile up under a drum roll. Only
+those standing about, sitting or strolling dance (never one on its way to its food, playing, or in a
+squabble). Its free-play star is the dance's (36 s cool-down per dinosaur, the park-wide 30 s clock).
+
+Both can be wished for (a play wish): bringing it out pays the wish (the frisbee's throw; the drum
+dropping in, or a tap on the drum). The drum was chosen over the other #101 ideas (kite, tug rope,
+slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
+park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
+
 ## Night and nobody there: what waits
 
 **The night is for sleeping** (#62, owner after his first bedtime on a phone: "even before my
@@ -385,7 +429,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
-| later gift boxes | more toys, hats, decorations, the other places | | |
+| later gift boxes | more toys (trampoline, stick; then the frisbee and the drum, #107), hats, decorations, the other places | | |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
 case he does not get a step he will be stuck … there should always be multiple points to

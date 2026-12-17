@@ -30,7 +30,7 @@ src/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
     world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
     fx.js             pooled sprite particles, ground ripples, thought bubbles
-    items.js          food, toys (ball, bubbles, trampoline, stick), the doctor's things
+    items.js          food, toys (ball, bubbles, trampoline, stick, frisbee, drum) and the toy cap, the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
     weather.js        rain showers: the cloud band, rain over the picture, puddles in the place's colours, the rainbow (#9, #10, #74)
     garden.js         thirsty flowers (a bed or the poop-flower row) and the watering can (#10)
@@ -303,7 +303,8 @@ their place when the paddock grows. Up to `MAX_COPIES` (3) of a kind, `MAX_DECOR
 all; when full, the oldest copy of that kind moves instead (never a "no"). A new kind in a full park:
 one of the others **goes home** (`Decor._roomFor`, `_goHome`, #115): a copy of the kind with the most copies,
 the oldest of those, never one in a hand or in use and never the only one of a resident's favourite thing
-(`Favourites.wanted`); its picture flies in an arc into the decorations tile (`Hud.flyHome`). Never a puff,
+(`Favourites.wanted`); its picture flies in an arc into the decorations tile (`Hud.flyHome`; with `cat` 'toys' the
+same for a toy, #107). Never a puff,
 which in this game means "gone" (it is still in the pocket). Before, the oldest was dropped silently, a
 favourite pond too.
 
@@ -1010,6 +1011,40 @@ where the dinosaur faces: one still turning round sent it back into the park), 1
 by the dribblers (`waitT`; its `idle` clock only starts after that, or the dribblers never
 took it and it vanished 90 s later). Nobody fetched it in 25 s: it is just a ball again. A fresh
 ball from the tray lands near the front.
+
+**The frisbee (#107)** is a second thrown-and-fetched toy on the ball's paths: `Frisbee` has the ball's
+fields (`thrown`, `claimedBy`, `carrier`, `waitT`, `throw`, `drop`; `puppet` always null), `Items.throwToy`
+is `throwBall` for any such toy (picks the fetcher, marks a wish for that toy as brought),
+`findThrownBall` returns the thrown ball or frisbee, and the actor's `fetchball` → `carry` states do the rest
+(`startBallPlay` is skipped for anything but the ball; a frisbee still above 0.35 m is caught with a `hop`;
+`_carryHome(b, b.type)` pays a frisbee wish). Its flight is `frisbeeStep` (lift grows with speed, so it
+floats while it is fast and sinks gently; then a short slide), and `Items.frisbeeSpeed(dist)` finds the
+throw speed for a distance by running that same step (a bisection over a short simulation), so the
+flick (`Game._flick` → `Items.flickFrisbee`, `share` × the park's depth × 1.15) lands the same in every
+park. It keeps to the park in the air too (the thrown ball's soft edge), bounces off the trampoline with
+the ball's own `_tramp` / `_gap`, and is drawn as a group (tilt, carry pose) holding the spinning disc.
+Taken from the pocket (`spawnFrisbee`) it is thrown at once from the front edge to a spot in the park.
+
+**The drum (#107)** stands in the park (`Drum`, a big toy): it falls in, and on landing it adds itself to
+`Game.obstacles` (walked round like a waiting present; `remove` takes it out again) and plays a beat.
+`Items.drumBeat(d, by)`: squash, a ripple, notes, `sfx('drum')` (the pattern, at most every 1.7 s; in
+between `drumhit`, one boom) and a dance (`play('dance', true)`, idle 4.4 s) for every free dinosaur within
+`DRUM_NEAR` (idle, sit, or a walk without food in view; not asleep, frozen, scripted, watching a close-up,
+sore, or dancing already); nobody near: the nearest free one. Only in the park (`mode === 'play'`). A tap
+on it is `items.pick` kind `drum` (ray at 0.3 m up) → `wishes.brought('drum')` + `drumBeat`; a running
+dinosaur that touches it plays it (`Drum.update`, at most every 12 s); `Items.goDrum(a)` (asked in
+`Actor.think` before the favourite thing) now and then sends one to play it.
+
+**The toy cap (#107).** `TOY_CAP` 3 and `BIG_CAP` 2 (items.js). `Items.toysOut()` lists ball, frisbee,
+stick, trampoline and drum (not bubbles). Every spawn calls `_out(toy)`: the newest. `_capCheck` (every
+frame in `Items.update`) waits until the newest has landed (`landed`, `flying`, `_air`; at most 4 s) and
+0.6 s more, then sends home the toy with the biggest `idle` that is not the newest and not `_inUse`:
+`carrier`, `claimedBy`, `puppet`, `user`, `visitor`, `thrown`, `flying`, not landed, a beat going,
+moving or in the air, an actor whose `toy` it is **and whose state is a playing one** (`PLAYING`:
+`a.toy` is often left over after a game ends), a play wish for its type, or a finger on it
+(`Game.pointers` kind). `goHome(t)` removes the toy at once and leaves a `Hop` (a clone of its mesh) that
+hops for 0.4 s and then calls `Hud.flyHome(type, x, y, 'toys')`; `Items.homed` counts them (tests). The
+old idle clean-up (ball 90 s, others 120 s) goes through `goHome` too, and also skips one in use.
 In the close-up a swipe that starts on the ball in the hand (#68: the ball is a park game) is
 not catch but `_throwFromCloseUp`: any way, at least 0.15 of the shorter side of the screen (or
 half that and fast). Only from the ball (`_nearBall`, 0.14 of the screen round it) and never

@@ -1151,3 +1151,19 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
 - The real-mouse double tap in the #98 step failed under load: two `page.mouse.click`s 120 ms apart arrived more
   than 450 ms apart. Every rhythm test now fires its taps inside the page on the moved-on clock.
 
+## The toy cap, the frisbee and the drum (#107, December 2026)
+
+- **`Actor.toy` is often stale.** The ball's `play` state (and others) end with `setState('idle')`
+  without clearing `toy`, so "some dinosaur has this as its toy" said the ball was in use for ever and
+  the cap sent the drum home instead. Ask for the state as well (`PLAYING` in items.js), as `_myTurn`
+  does for the trampoline (#69).
+- **A toy's flying picture looks just like the toy.** The pocket pictures are renders of the same mesh,
+  so a screenshot of "goes home" paused early in the arc seems to show the toy still standing there.
+  Pause the `.fly` animation past its middle (`currentTime` ≈ 700 of 1100 ms) to see it on its way.
+- **The scratchpad is shared with builders working in parallel.** Another session's `shots.mjs` in the
+  same folder overwrote ours between two runs (and ran against its own server). Keep scripts in a
+  folder of your own (`scratchpad/<topic>-work/`).
+- A test that needs dinosaurs to keep their hands off the toys sets `a.frozen = true` (no `_behave`) and
+  unfreezes them for the step that needs a fetcher; it cannot race a dinosaur that happens to fetch the
+  stick or bounce on the trampoline.
+

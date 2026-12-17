@@ -90,7 +90,7 @@ export class Icons {
     return this._cached('item:' + type, () => {
       const m = makeItemMesh(type);
       m.castShadow = false;
-      return this.snapshot(m, { dir: type === 'fish' || type === 'meat' ? [0.15, 0.3, 1] : type === 'plaster' ? [0.15, 1, 0.45] : [0.5, 0.45, 1] });
+      return this.snapshot(m, { dir: type === 'fish' || type === 'meat' ? [0.15, 0.3, 1] : type === 'plaster' ? [0.15, 1, 0.45] : type === 'frisbee' ? [0.25, 0.9, 1] : [0.5, 0.45, 1] });
     });
   }
 
@@ -305,7 +305,7 @@ export class Icons {
 
   /** Canvas for anything a thought bubble or button may ask for by name. */
   get(name) {
-    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'plaster', 'medicine', 'poop', 'toothbrush', 'sponge', 'can'].includes(name)) return this.item(name);
+    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'frisbee', 'drum', 'plaster', 'medicine', 'poop', 'toothbrush', 'sponge', 'can'].includes(name)) return this.item(name);
     return this.symbol(name);
   }
 }

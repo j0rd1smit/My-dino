@@ -1624,6 +1624,83 @@ await state('(game.hud.closeOverlay(), 1)');
   await ctx.close();
 }
 
+// toys (#107): the toy cap (one toy too many: the one left untouched longest goes home into the toys tile, never one in
+// use or wished for, never with a puff), the frisbee (a flick throws it, a dinosaur catches it and brings it back) and
+// the drum (a tap: the dinosaurs near it dance)
+{
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const tp = await ctx.newPage();
+  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.length >= 2 && game.mode === "play"', null, { timeout: 60000 });
+  await tp.evaluate(() => {
+    game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
+    for (const a of game.actors) { a.data.ouch = null; a.frozen = true; } // (nobody takes a toy while the cap is checked)
+    for (const id of ['frisbee', 'drum']) if (!game.save.unlocked.includes(id)) game.save.unlocked.push(id);
+    game.items.clear();
+    // (the log of what went home and what puffed: a puff means "gone", a toy going home never puffs)
+    const I = game.items, home = I.goHome.bind(I), puff = game.fx.puff.bind(game.fx), fly = game.hud.flyHome.bind(game.hud);
+    window.__home = []; window.__puffs = []; window.__fly = [];
+    I.goHome = (t) => { window.__home.push({ type: t.type, at: game.time, drumLanded: !!I.drums[0]?.landed, frisLanded: !!I.frisbees[0] && !I._air(I.frisbees[0]) }); return home(t); };
+    game.fx.puff = (p, ...r) => { window.__puffs.push([p.x, p.z]); return puff(p, ...r); };
+    game.hud.flyHome = (...r) => { window.__fly.push(r[3] ?? 'place'); return fly(...r); };
+    game.useItem('ball'); game.useItem('trampoline'); game.useItem('stick');
+  });
+  await tp.waitForFunction('(() => { const I = game.items; return I.balls[0] && !I._air(I.balls[0]) && I.balls[0].vel.length() < 0.3 && I.tramps[0]?.landed && !I.sticks[0]?.flying; })()', null, { timeout: 20000, polling: 100 });
+  // one toy too many: the drum. The trampoline was left untouched longest, so it goes home (after the drum has landed)
+  const cap = await tp.evaluate(() => new Promise((ok) => {
+    const I = game.items, t = I.tramps[0], tp0 = [t.pos.x, t.pos.z], h0 = I.homed, n0 = I.toysOut().length;
+    I.balls[0].idle = 50; t.idle = 80; I.sticks[0].idle = 20;
+    window.__home.length = 0; window.__puffs.length = 0; window.__fly.length = 0;
+    game.useItem('drum');
+    const t0 = game.time, i = setInterval(() => { if ((I.homed > h0 && window.__fly.length) || game.time - t0 > 12) { clearInterval(i); setTimeout(() => ok({ n0, n: I.toysOut().length, out: I.toysOut().map((x) => x.type).sort().join(' '), homed: I.homed - h0, home: window.__home, fly: window.__fly, puffNear: window.__puffs.filter(([x, z]) => Math.hypot(x - tp0[0], z - tp0[1]) < 1).length, flyEl: !!game.hud.layer.querySelector('.fly canvas') }), 0); } }, 30);
+  }));
+  check('toys: one toy too many (the drum), the toy untouched longest (the trampoline) goes home after the drum has landed, into the toys tile, no puff; 3 toys stay (#107)',
+    cap.n0 === 3 && cap.n === 3 && cap.homed === 1 && cap.home[0]?.type === 'trampoline' && cap.home[0].drumLanded && cap.out === 'ball drum stick' && cap.fly[0] === 'toys' && cap.puffNear === 0, JSON.stringify(cap));
+  // never one in use or wished for: the stick is the oldest now but a dinosaur wishes for it, the frisbee is new and in the air: the ball goes
+  const used = await tp.evaluate(() => new Promise((ok) => {
+    const I = game.items, a = game.actors[0], h0 = I.homed;
+    I.balls[0].idle = 40; I.sticks[0].idle = 90; I.drums[0].idle = 10; I.drums[0].beatT = 0;
+    game.wishes.start(a, 'play', 'stick').actT = 1e9;
+    window.__home.length = 0;
+    game.useItem('frisbee');
+    const t0 = game.time, i = setInterval(() => { if (I.homed > h0 || game.time - t0 > 12) { clearInterval(i); ok({ n: I.toysOut().length, out: I.toysOut().map((x) => x.type).sort().join(' '), home: window.__home }); } }, 30);
+  }));
+  await tp.evaluate(() => { game.wishes.list.forEach((w) => game.wishes._end(w, false, true)); });
+  check('…never one that is wished for (the stick): the next one untouched longest goes (the ball), once the frisbee has landed', used.n === 3 && used.home.length === 1 && used.home[0].type === 'ball' && used.home[0].frisLanded && used.out === 'drum frisbee stick', JSON.stringify(used));
+  // the frisbee: lying at the front, a flick up the screen throws it; it glides, a dinosaur catches it and brings it back
+  await tp.evaluate(() => {
+    const I = game.items, f = I.frisbees[0], B = game.world.bounds;
+    for (const s of I.sticks) s.remove(); // (no stick to fetch first)
+    f.thrown = false; f.claimedBy = null; f.vel.set(0, 0, 0); f.pos.set(0, 0.04, B.rz * 0.45); f.waitT = 0;
+    for (const a of game.actors) { a.frozen = false; a.stop(); a.setState('idle'); a.idleFor = 1e9; a.cool.tramp = 1e9; }
+  });
+  await tp.waitForTimeout(300); // (a few frames: the frisbee lies still where it was put)
+  const [fx, fy] = await tp.evaluate(() => { const p = game.items.frisbees[0].pos.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; });
+  const onIt = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, [fx, fy]);
+  await tp.evaluate(() => { const f = game.items.frisbees[0]; window.__fr = { p0: f.pos.clone(), far: 0, top: 0, carriers: [] }; window.__fri = setInterval(() => { const R = window.__fr; R.far = Math.max(R.far, Math.hypot(f.pos.x - R.p0.x, f.pos.z - R.p0.z)); if (f.thrown && !f.carrier) R.top = Math.max(R.top, f.pos.y); if (f.carrier && !R.carriers.includes(f.carrier.data.sp)) R.carriers.push(f.carrier.data.sp); }, 30); });
+  await tp.mouse.move(fx, fy); await tp.mouse.down();
+  for (let i = 1; i <= 6; i++) await tp.mouse.move(fx, fy - i * 60); // (a long flick: a short one is a short throw)
+  await tp.mouse.up();
+  const thrown = await tp.evaluate(() => { const f = game.items.frisbees[0]; return { thrown: f.thrown, by: f.claimedBy?.data.sp ?? null }; });
+  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06; })()', null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2) }; });
+  check('toys: a flick on the frisbee throws it; it glides away, a dinosaur catches it and brings it back to the front (#107)', onIt === 'frisbee' && thrown.thrown && !!thrown.by && back && fr.far > fr.rz * 0.6 && fr.top > 0.5 && fr.z > fr.rz * 0.3, JSON.stringify({ onIt, thrown, back, fr }));
+  // the drum: a tap on it makes a beat, and the dinosaurs near it dance
+  const dz = await tp.evaluate(() => {
+    const I = game.items, d = I.drums[0];
+    for (const f of I.frisbees) f.remove();
+    game.actors.forEach((a, k) => { a.stop(); a.emote?.end?.(a); a.emote = null; a.emoteQueue.length = 0; a.pos.set(d.pos.x + (k - 1) * 1.6, 0, d.pos.z - 1.8); a.setState('idle'); a.idleFor = 1e9; });
+    window.__dn = I.danced ?? 0; d.beatT = 0;
+    const p = d.pos.clone().setY(0.3).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight];
+  });
+  const onDrum = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, dz);
+  await tp.mouse.click(...dz);
+  const drum = await tp.evaluate(() => ({ danced: (game.items.danced ?? 0) - window.__dn, dancing: game.actors.filter((a) => a.emoteName === 'dance' && a.emote).length, n: game.actors.length, hit: +game.items.drums[0].hit.toFixed(2) }));
+  check('toys: a tap on the drum makes a beat and the dinosaurs near it dance (#107)', onDrum === 'drum' && drum.danced >= 2 && drum.dancing >= 2 && errs.length === 0, JSON.stringify({ onDrum, drum, errs }));
+  await ctx.close();
+}
+
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();
 process.exit(failed ? 1 : 0);

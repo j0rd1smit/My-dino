@@ -77,6 +77,38 @@ const BUILDERS = {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.add(leg, M4([Math.cos(a) * 0.74, 0.13, Math.sin(a) * 0.74], [1, 1, 1]), () => grey); }
     mat.dispose(); rim.dispose(); leg.dispose();
   },
+  frisbee(b) { // a flying disc (#107): bright orange with a white ring and a yellow star, so it reads from across the room; centred on its middle
+    const orange = col(0xff7a2f), rim = col(0xe0521a), white = col(0xffffff), yellow = col(0xffd23f);
+    const disc = new THREE.CylinderGeometry(1, 1, 1, 28);
+    b.add(disc, M4([0, 0, 0], [0.27, 0.05, 0.27]), (v) => { const r = Math.hypot(v.x, v.z); return r > 0.92 ? rim : r > 0.55 && r < 0.72 ? white : orange; });
+    const rimT = new THREE.TorusGeometry(0.265, 0.025, 6, 28);
+    b.add(rimT, M4([0, -0.01, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), () => rim);
+    for (let i = 0; i < 5; i++) { // a five-pointed star on top
+      const a0 = (i / 5) * Math.PI * 2, a1 = a0 + Math.PI / 5, a2 = a0 - Math.PI / 5, y = 0.027;
+      const tip = new V3(Math.sin(a0) * 0.13, y, Math.cos(a0) * 0.13), l = new V3(Math.sin(a1) * 0.055, y, Math.cos(a1) * 0.055), r = new V3(Math.sin(a2) * 0.055, y, Math.cos(a2) * 0.055), c = new V3(0, y, 0);
+      b.tri(c, l, tip, yellow); b.tri(c, tip, r, yellow);
+    }
+    disc.dispose(); rimT.dispose();
+  },
+  drum(b) { // a toy drum (#107): red with a yellow zigzag, blue rims and a pale skin to bang on; it stands on the grass
+    const red = col(0xe8433f), yellow = col(0xffd23f), blue = col(0x2f6fe0), skin = col(0xfff2d6), wood = col(0xc98a4b), tip = col(0xffffff);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 24);
+    b.add(cyl, M4([0, 0.27, 0], [0.38, 0.46, 0.38]), () => red);
+    for (let i = 0; i < 12; i++) { // the zigzag round the middle: yellow triangles, points up and down in turn
+      const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2, am = (a0 + a1) / 2, R = 0.385, up = i % 2 ? 0.37 : 0.17, dn = i % 2 ? 0.17 : 0.37;
+      const p = (a, y) => new V3(Math.sin(a) * R, y, Math.cos(a) * R);
+      b.tri(p(a0, dn), p(a1, dn), p(am, up), yellow);
+    }
+    b.add(cyl, M4([0, 0.505, 0], [0.36, 0.012, 0.36]), () => skin);
+    const tor = new THREE.TorusGeometry(0.39, 0.04, 6, 24);
+    for (const y of [0.05, 0.49]) b.add(tor, M4([0, y, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), () => blue);
+    const stick = new THREE.CylinderGeometry(0.018, 0.022, 0.42, 6);
+    for (const [x, z, ry] of [[0.08, 0.06, 0.5], [-0.06, 0.1, -0.35]]) { // two drumsticks lying across the top
+      b.add(stick, M4([x, 0.54, z], [1, 1, 1], [0, ry, Math.PI / 2]), () => wood);
+      b.add(ico, M4([x + Math.cos(ry) * 0.21, 0.54, z - Math.sin(ry) * 0.21], [0.04, 0.04, 0.04]), () => tip);
+    }
+    cyl.dispose(); tor.dispose(); stick.dispose();
+  },
   // ---- the doctor's things (see dino/care.js): a plaster for a bump, a spoon of syrup for the sniffles ----
   plaster(b) { // two crossed strips with a soft pad, a little bent so it hugs a snout
     const strip = col(0xf6cfa4), edge = col(0xe9b382), pad = col(0xfff6ea), heart = col(0xff6f8f);
@@ -195,7 +227,13 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum'];
+/**
+ * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
+ * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum). One more
+ * taken out: it lands first, then the one left untouched longest goes home into the toys tile (Items._capCheck).
+ */
+export const TOY_CAP = 3, BIG_CAP = 2;
 export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
 
 let UID = 1;
@@ -633,6 +671,179 @@ class Stick {
   remove() { this.gone = true; this.items.game.scene.remove(this.mesh); }
 }
 
+/**
+ * The frisbee's flight (#107): it floats while it is fast (lift grows with its speed), sinks slowly, and slides a
+ * little where it lands. One step of it, used by the frisbee and by Items.frisbeeSpeed (which works out how hard to
+ * throw it for a distance, so the same flick sends it as far in every park).
+ */
+const FRIS = { drag: 0.3, lift: 2.4, g: 13, slide: 3.5, h: 0.04 };
+function frisbeeStep(p, v, dt) {
+  const sp = Math.hypot(v.x, v.z);
+  if (p.y > FRIS.h + 0.006 || v.y > 0) {
+    v.y -= (FRIS.g - Math.min(10, FRIS.lift * sp)) * dt;
+    if (v.y < 0) v.y *= Math.exp(-dt * 2 * Math.min(1, sp / 4)); // (it sinks gently while it still glides)
+    const f = Math.exp(-dt * FRIS.drag); v.x *= f; v.z *= f;
+  } else { const f = Math.exp(-dt * FRIS.slide); v.x *= f; v.z *= f; v.y = 0; p.y = FRIS.h; }
+  p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+  if (p.y < FRIS.h) { p.y = FRIS.h; if (v.y < -2.5) v.y *= -0.25; else v.y = 0; }
+}
+
+/**
+ * The frisbee (#107): flicked like the ball, it glides further and floats a little; a dinosaur runs after it, catches it
+ * (with a jump, if it is still in the air) and brings it back to the front. It uses the ball's ways: thrown / claimedBy /
+ * carrier / drop, Items.throwToy and the dinosaurs' fetchball and carry states (no ball games with it: dino/ballplay.js).
+ */
+class Frisbee {
+  constructor(items, pos) {
+    this.items = items; this.type = 'frisbee';
+    this.radius = 0.27;
+    this.pos = pos.clone(); this.pos.y = FRIS.h; this.vel = new V3();
+    this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ';
+    this.disc = makeItemMesh('frisbee'); this.obj.add(this.disc);
+    this.gone = false; this.age = 0; this.idle = 0; this.spin = 0; this.flying = false;
+    this.thrown = false; this.claimedBy = null; this.carrier = null; this.waitT = 0; this.puppet = null;
+    items.game.scene.add(this.obj);
+  }
+
+  get mesh() { return this.obj; }
+
+  throw(dx, dz, speed, up) {
+    this.pos.y = Math.max(this.pos.y, 0.9); // (from the hand)
+    this.vel.set(dx * speed, up, dz * speed);
+    this.thrown = true; this.claimedBy = null; this.carrier = null; this.idle = 0; this.waitT = 0; this.age = 0; this.spin = 16;
+  }
+
+  /** Brought back: put down at the child's feet, ready for the next throw. */
+  drop(a) {
+    this.carrier = null; this.thrown = false; this.claimedBy = null;
+    const c = a.game.camera.position, dx = c.x - this.pos.x, dz = c.z - this.pos.z, l = Math.hypot(dx, dz) || 1;
+    this.vel.set(dx / l * 1.0, 1.2, dz / l * 1.0);
+    this.idle = 0; this.waitT = 15; this.spin = 4;
+  }
+
+  update(dt) {
+    const g = this.items.game, w = g.world;
+    this.age += dt; this.waitT -= dt;
+    const c = this.claimedBy;
+    if (c && (c.removed || c.toy !== this || c.state !== 'fetchball')) this.claimedBy = null;
+    if (this.carrier) {
+      const a = this.carrier;
+      if (a.removed || a.toy !== this || a.state !== 'carry') { this.carrier = null; this.vel.set(0, 0, 0); }
+      else { // held by its rim, the disc standing up in front of the mouth
+        const s = Math.min(1, Math.max(0.55, a.model.scale * 1.1));
+        a.mouthPos(this.pos);
+        this.pos.x += Math.sin(a.heading) * this.radius * 0.7 * s; this.pos.z += Math.cos(a.heading) * this.radius * 0.7 * s;
+        this.pos.y = Math.max(this.radius * s, this.pos.y - 0.02);
+        this.obj.position.copy(this.pos); this.obj.rotation.set(0, a.heading, Math.PI / 2); this.obj.scale.setScalar(s);
+        return;
+      }
+    }
+    if (this.thrown && this.age > 25 && !this.claimedBy) this.thrown = false; // nobody came: just a frisbee again
+    frisbeeStep(this.pos, this.vel, dt);
+    for (const t of this.items.tramps) { Ball.prototype._tramp.call(this, t); Ball.prototype._gap.call(this, t); } // (off the trampoline's mat and rim, like the ball)
+    if (this.pos.y < FRIS.h) this.pos.y = FRIS.h;
+    // the edge of the park, also in the air: it stays in to be fetched
+    const rx = w.bounds.rx - this.radius, rz = w.bounds.rz - this.radius;
+    const k = (this.pos.x * this.pos.x) / (rx * rx) + (this.pos.z * this.pos.z) / (rz * rz);
+    if (k > 1) {
+      const nx = this.pos.x / (rx * rx), nz = this.pos.z / (rz * rz), nl = Math.hypot(nx, nz) || 1, s = 1 / Math.sqrt(k);
+      this.pos.x *= s; this.pos.z *= s;
+      const vn = (this.vel.x * nx + this.vel.z * nz) / nl;
+      if (vn > 0) { this.vel.x -= 1.2 * vn * nx / nl; this.vel.z -= 1.2 * vn * nz / nl; this.vel.x *= 0.5; this.vel.z *= 0.5; }
+    }
+    const sp = Math.hypot(this.vel.x, this.vel.z), air = this.pos.y > FRIS.h + 0.01;
+    this.spin *= Math.exp(-dt * (air ? 0.2 : 3));
+    this.disc.rotation.y += this.spin * dt;
+    // a little wobble in the air, flat on the grass
+    const tilt = air ? 0.12 * Math.sin(this.age * 5) : 0;
+    this.obj.rotation.set(tilt, 0, air ? 0.1 * Math.cos(this.age * 4) : 0);
+    this.obj.scale.setScalar(1);
+    this.idle = sp < 0.15 && !air && this.waitT <= 0 ? this.idle + dt : 0;
+    this.obj.position.copy(this.pos);
+  }
+
+  remove() { this.gone = true; this.items.game.scene.remove(this.obj); }
+}
+
+/** A dinosaur in one of these states is playing with its `toy` (the toy cap leaves that one alone, #107). */
+const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate'];
+
+/** Dinosaurs this close to the drum dance when it is played (#107). */
+const DRUM_NEAR = 4.5;
+
+/**
+ * The drum (#107): it stands in the park. A tap on it, or a dinosaur that bumps it (or comes to play it now and then),
+ * makes a beat: it boings, rings and notes go out, and the dinosaurs near it dance. Nothing to get right.
+ */
+class Drum {
+  constructor(items, pos) {
+    this.items = items; this.type = 'drum'; this.big = true;
+    this.pos = pos.clone(); this.pos.y = 0;
+    this.radius = 0.42;
+    this.mesh = makeItemMesh('drum');
+    this.y = 3.5; this.vy = 0; this.landed = false;
+    this.idle = 0; this.hit = 0; this.beatT = 0; this.bumpT = 0; this.gone = false; this.pop = 0.01; this.visitor = null;
+    this.ob = { pos: this.pos, radius: 0.45, drum: true }; // (walked round, like a present: Actor)
+    items.game.scene.add(this.mesh);
+  }
+
+  update(dt) {
+    const G = this.items.game;
+    if (!this.landed) {
+      this.vy -= 18 * dt; this.y += this.vy * dt;
+      if (this.y <= 0) { this.y = 0; this.landed = true; G.fx.puff(this.pos.clone().setY(0.15), 5); G.obstacles?.push(this.ob); this.items.drumBeat(this); }
+    }
+    this.pop += (1 - this.pop) * Math.min(1, dt * 9);
+    this.hit *= Math.exp(-dt * 9);
+    this.beatT -= dt; this.bumpT -= dt;
+    if (this.visitor && (this.visitor.removed || this.visitor.state !== 'walk')) this.visitor = null;
+    this.idle = this.beatT > 0 || this.visitor ? 0 : this.idle + dt;
+    // a dinosaur that runs into it plays it (once in a while: not a drum roll every time one passes)
+    if (this.landed && this.bumpT <= 0 && G.mode === 'play') {
+      for (const a of G.actors) {
+        if (a.asleep || a.frozen || a.removed || !a.run || a.speed < 1) continue; // (running into it, not strolling past)
+        if (a.distTo(this.pos) < this.radius + a.radius * 0.7 + 0.12) { this.bumpT = 12; this.items.drumBeat(this, a); break; }
+      }
+    }
+    const s = this.pop, h = this.hit;
+    this.mesh.position.set(this.pos.x, this.y + 0.06 * h, this.pos.z);
+    this.mesh.scale.set(s * (1 + 0.1 * h), s * (1 - 0.16 * h), s * (1 + 0.1 * h));
+  }
+
+  remove() {
+    this.gone = true;
+    const G = this.items.game;
+    G.scene.remove(this.mesh);
+    if (G.obstacles) { const i = G.obstacles.indexOf(this.ob); if (i >= 0) G.obstacles.splice(i, 1); }
+  }
+}
+
+/** A toy going home (#107): its copy hops up where it lay, then its picture flies into the toys tile (Hud.flyHome). */
+class Hop {
+  constructor(items, toy) {
+    this.items = items; this.type = toy.type; this.t = 0; this.gone = false;
+    const src = toy.mesh;
+    this.mesh = src.clone(); // (shared geometry: a cheap copy, in the same pose)
+    this.y0 = src.position.y; this.s0 = src.scale.x || 1;
+    items.game.scene.add(this.mesh);
+  }
+
+  update(dt) {
+    const G = this.items.game;
+    this.t += dt;
+    const u = Math.min(1, this.t / 0.4);
+    this.mesh.position.y = this.y0 + Math.sin(Math.PI * Math.min(1, u * 1.2)) * 0.5; // a happy little hop…
+    this.mesh.scale.setScalar(this.s0 * (1 + 0.15 * Math.sin(Math.PI * u)));
+    if (u >= 1) { // …and from the top of it, its picture flies home
+      const p = this.mesh.position.clone().project(G.camera);
+      if (p.z < 1) G.hud?.flyHome?.(this.type, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 'toys');
+      this.remove();
+    }
+  }
+
+  remove() { this.gone = true; this.items.game.scene.remove(this.mesh); }
+}
+
 export class Items {
   constructor(game) {
     this.game = game;
@@ -641,7 +852,12 @@ export class Items {
     this.bubbles = [];
     this.tramps = [];
     this.sticks = [];
+    this.frisbees = [];
+    this.drums = [];
+    this.hops = []; // toys on their way home (#107)
     this.poops = [];
+    this.homed = 0; // how many toys went home (tests)
+    this.capT = 0; this.capWait = 0; this.newest = null; // the cap waits for the newest toy to land first (#107)
     this.flowers = []; // the row at the back of the park: one flower for every pile he cleaned up (save.flowers)
     this.droop = 0; this.droopCur = 0; // 0 fresh … 1 thirsty: the whole row hangs its heads (world/garden.js)
   }
@@ -714,6 +930,7 @@ export class Items {
     this.clearSpot(p, 0.85, 1.1);
     this.tramps = [new Trampoline(this, p)];
     this._wake(0.4, 1.4);
+    this._out(this.tramps[0]);
     return this.tramps[0];
   }
 
@@ -725,6 +942,7 @@ export class Items {
     if (this.sticks.length) this.sticks[0].throwTo(p); else this.sticks.push(new Stick(this, p));
     for (const a of this.game.actors) if (!a.busy) { a.lookTarget = this.sticks[0].pos; a.lookTime = 3; }
     this._wake(0.9, 1.5);
+    this._out(this.sticks[0]);
     return this.sticks[0];
   }
 
@@ -737,25 +955,28 @@ export class Items {
     return t && !t.gone && t.landed && (!t.user || t.user === actor) ? t : null;
   }
 
-  /** A ball the child threw, if nobody else is already running after it (#50). */
+  /** A ball (or the frisbee) the child threw, if nobody else is already running after it (#50, #107). */
   findThrownBall(actor) {
-    const b = this.balls[0];
-    return b && !b.gone && b.thrown && !b.carrier && (!b.claimedBy || b.claimedBy === actor) ? b : null;
+    for (const b of [this.balls[0], this.frisbees[0]]) if (b && !b.gone && b.thrown && !b.carrier && (!b.claimedBy || b.claimedBy === actor)) return b;
+    return null;
   }
 
   /**
    * The child flicked the ball (#50): it flies the way of the flick, and one dinosaur runs after it:
    * the one given (from a close-up), else one that wishes for the ball, else the nearest free one.
    */
-  throwBall(dx, dz, speed, up, fetcher = null) {
-    const G = this.game, b = this.balls[0];
+  throwBall(dx, dz, speed, up, fetcher = null) { return this.throwToy(this.balls[0], dx, dz, speed, up, fetcher); }
+
+  /** The same for any toy that is thrown and fetched: the ball, the frisbee (#107). */
+  throwToy(b, dx, dz, speed, up, fetcher = null) {
+    const G = this.game;
     if (!b || b.gone) return null;
     b.throw(dx, dz, speed, up);
-    G.wishes.brought('ball'); // the child brought it into play: a wish for the ball can be fulfilled
+    G.wishes.brought(b.type); // the child brought it into play: a wish for it can be fulfilled
     if (!fetcher) {
       const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'tobounce', 'bounce', 'hopoff', 'carry', 'tiff', 'fav']; // (not off the trampoline through its rim: #69) // (a little gesture is no reason not to run)
       const free = G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !BLOCKED.includes(a.state));
-      const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ball'; });
+      const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === b.type; });
       fetcher = wish ?? free.reduce((m, a) => (!m || a.distTo(b.pos) < m.distTo(b.pos) ? a : m), null);
     }
     if (fetcher) fetcher._goFetchBall(b);
@@ -795,7 +1016,163 @@ export class Items {
       b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); b.age = 0; b.idle = 0;
     } else this.balls.push(new Ball(this, p));
     for (const a of this.game.actors) if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(0.2, 0.9));
+    this._out(this.balls[0]);
     return this.balls[0];
+  }
+
+  /**
+   * How hard to throw the frisbee (from hand height, `up` upwards) for it to glide and slide `dist` metres: worked out
+   * with its own flight (frisbeeStep), so it lands where the same flick would send the ball, a little further.
+   */
+  frisbeeSpeed(dist, up = 1.5) {
+    const reach = (s) => {
+      const p = new V3(0, 0.9, 0), v = new V3(s, up, 0);
+      for (let t = 0; t < 8; t += 1 / 30) { frisbeeStep(p, v, 1 / 30); if (p.y <= FRIS.h + 0.006 && Math.abs(v.x) < 0.05) break; }
+      return p.x;
+    };
+    let lo = 0.5, hi = 14;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (reach(m) < dist) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+
+  /**
+   * The frisbee out of the toy box (#107): it is thrown at once from the child's side of the park, gliding to a spot (pos,
+   * or one in the park), and a dinosaur runs to catch it (the one that wished for it first). A second tap throws it again.
+   */
+  spawnFrisbee(pos = null, fetcher = null) {
+    const w = this.game.world, b = w.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-b.rx * 0.5, b.rx * 0.5), 0, rand(-b.rz * 0.5, b.rz * 0.1));
+    w.clamp(p, 0.8);
+    let f = this.frisbees[0];
+    if (!f) { f = new Frisbee(this, new V3(p.x * 0.3, 0, b.rz * 0.85)); this.frisbees.push(f); }
+    f.carrier = null;
+    f.pos.set(p.x * 0.3, 0.9, b.rz * 0.85); // (from the child's side)
+    const dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz) || 1;
+    this.throwToy(f, dx / d, dz / d, this.frisbeeSpeed(d), 1.5, fetcher);
+    this._out(f);
+    return f;
+  }
+
+  /** A flick on the frisbee (#107): `share` of the park's depth, like the ball (Game._flick), and a little further. */
+  flickFrisbee(dx, dz, share) {
+    const f = this.frisbees[0];
+    if (!f || f.gone || f.carrier) return null;
+    const dist = 2 * this.game.world.bounds.rz * share * 1.15;
+    return this.throwToy(f, dx, dz, this.frisbeeSpeed(dist), 1.5);
+  }
+
+  /** The drum out of the toy box (#107): it drops into the park (at pos, or a free spot) with a beat. A second tap moves it. */
+  spawnDrum(pos = null) {
+    const b = this.game.world.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-b.rx * 0.45, b.rx * 0.45), 0, rand(-b.rz * 0.35, b.rz * 0.3));
+    for (const d of this.drums) d.remove();
+    this.drums = [];
+    this.clearSpot(p, 0.45, 0.9);
+    this.drums = [new Drum(this, p)];
+    for (const a of this.game.actors) if (!a.busy && !a.asleep) { a.lookTarget = this.drums[0].pos; a.lookTime = 3; }
+    this._out(this.drums[0]);
+    return this.drums[0];
+  }
+
+  /**
+   * A beat on the drum (#107): a tap, a bump, or a dinosaur playing it (by). It squashes and booms, rings and notes go out,
+   * and the dinosaurs near it dance; if nobody is near, the nearest one that is free dances where it is (never nothing).
+   */
+  drumBeat(d, by = null) {
+    const G = this.game;
+    if (!d || d.gone || !d.landed) return false;
+    d.hit = 1; d.idle = 0;
+    G.fx.ripple(d.pos, 0xffe27a, 2.2);
+    G.fx.notes(d.pos.clone().setY(0.9), 2);
+    // (a toddler's drum roll: every tap is a boom at once, but the boom-boom-tak pattern does not pile up)
+    if (G.time - (d.patAt ?? -9) > 1.7) { G.audio.sfx('drum'); d.patAt = G.time; } else G.audio.sfx('drumhit');
+    d.beatT = Math.max(d.beatT, 4.2);
+    // (who dances: those standing about, sitting or strolling; never one on its way to its food, playing, or in a squabble)
+    const ok = (a) => a.state === 'idle' || a.state === 'sit' || (a.state === 'walk' && !a.food);
+    const free = G.mode !== 'play' ? [] : G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !a.watching && !a.data.ouch && ok(a) && !(a.emote && a.emoteName === 'dance'));
+    let near = free.filter((a) => a === by || a.distTo(d.pos) < DRUM_NEAR);
+    if (!near.length && free.length) near = [free.reduce((m, a) => (a.distTo(d.pos) < m.distTo(d.pos) ? a : m))];
+    for (const a of near) {
+      a.stop(); a.setState('idle'); a.idleFor = 4.4; a.facePoint(d.pos);
+      a.play('dance', true);
+      a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.2);
+      if (!G.wishes.did(a, 'play', 'drum')) a.reward('play', 1, 36);
+    }
+    this.danced = (this.danced ?? 0) + near.length; // (tests)
+    return true;
+  }
+
+  /** Now and then a dinosaur with nothing to do goes and plays the drum itself (Actor: when it looks for something to do). */
+  goDrum(a) {
+    const d = this.drums[0];
+    const G = this.game;
+    if (!d || d.gone || !d.landed || d.visitor || d.beatT > 0 || G.mode !== 'play' || G.wishes.of(a) || (this.drumT ?? 0) > G.time || Math.random() > 0.3) return false;
+    this.drumT = G.time + rand(40, 80); // (a beat now and then, not a band that never stops)
+    d.visitor = a;
+    const dir = new V3(a.pos.x - d.pos.x, 0, a.pos.z - d.pos.z);
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+    dir.normalize();
+    a.lookTarget = d.pos; a.lookTime = 4;
+    a.goTo(d.pos.clone().addScaledVector(dir, d.radius + a.reach * 0.7 + 0.1), { arrive: 0.3, then: () => {
+      d.visitor = null;
+      a.facePoint(d.pos); a.setState('idle'); a.idleFor = 1;
+      this.drumBeat(d, a); // (it dances to its own beat)
+    } });
+    return true;
+  }
+
+  // ------------------------------------------------------------ the toy cap (#107)
+  /** The toys lying in the park (bubbles and music are moments, not things). */
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums].filter((t) => !t.gone); }
+
+  /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
+  isOut(id) { return this.toysOut().some((t) => t.type === id); }
+
+  /** A toy was taken out (or thrown again): the newest one, and the cap is looked at once it has landed. */
+  _out(t) { this.newest = t; this.capT = this.capWait = 0; }
+
+  /** Still in the air (the ball, the frisbee)? */
+  _air(t) { return !!t.vel && t.pos.y > (t.type === 'ball' ? t.radius : FRIS.h) + 0.05; }
+
+  /**
+   * Is this toy being played with, or wished for? Then it never goes home: carried, chased, a dinosaur on it or on its
+   * way to it, in the air, still rolling, under a finger, or the picture in a wish bubble.
+   */
+  _inUse(t) {
+    const G = this.game;
+    if (t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
+    if (t.vel && (t.vel.length() > 0.3 || this._air(t))) return true;
+    if (G.actors.some((a) => !a.removed && a.toy === t && PLAYING.includes(a.state))) return true; // (a.toy may be left over from a game that ended)
+    if (G.wishes?.list.some((w) => w.kind === 'play' && w.item === t.type)) return true;
+    for (const P of G.pointers?.values() ?? []) if (P.kind === t.type) return true;
+    return false;
+  }
+
+  /**
+   * One toy too many: once the newest has landed (and a moment after, cause first), the one left untouched longest that
+   * is not in use goes home. If every other one is in use the park holds one more for a while, and the first to be
+   * free goes. The big standing ones have a cap of their own.
+   */
+  _capCheck(dt) {
+    const out = this.toysOut(), big = out.filter((t) => t.big || t.type === 'trampoline');
+    const over = big.length > BIG_CAP ? big : out.length > TOY_CAP ? out : null;
+    if (!over) { this.capT = this.capWait = 0; return; }
+    const n = this.newest;
+    this.capWait += dt;
+    if (n && !n.gone && this.capWait < 4 && (n.landed === false || n.flying || this._air(n))) return; // (the new one lands first)
+    if ((this.capT += dt) < 0.6) return;
+    let best = null;
+    for (const t of over) if (t !== n && !this._inUse(t) && (!best || t.idle > best.idle)) best = t;
+    if (best) this.goHome(best);
+  }
+
+  /** A toy goes home (#107): it hops, and its picture flies into the toys tile. Never a puff: that means "gone". */
+  goHome(t) {
+    if (!t || t.gone) return;
+    this.hops.push(new Hop(this, t));
+    this.game.audio.sfx('pop', { gain: 0.6 });
+    t.remove();
+    this.homed++;
   }
 
   spawnBubbles(pos = null, n = 9) {
@@ -842,8 +1219,8 @@ export class Items {
   /** Ray pick for touch: returns { kind, item } or null. */
   pick(ray) {
     let best = null, bt = 1e9;
-    const test = (item, r, kind) => {
-      _v.subVectors(item.pos, ray.origin);
+    const test = (item, r, kind, at = item.pos) => {
+      _v.subVectors(at, ray.origin);
       const t = _v.dot(ray.direction);
       if (t < 0) return;
       const d2 = _v.lengthSq() - t * t;
@@ -851,6 +1228,8 @@ export class Items {
     };
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone && !b.carrier) test(b, BALL_PICK, 'ball');
+    for (const f of this.frisbees) if (!f.gone && !f.carrier) test(f, 0.62, 'frisbee');
+    for (const d of this.drums) if (!d.gone && d.landed) test(d, 0.75, 'drum', _w.copy(d.pos).setY(0.3));
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
@@ -869,22 +1248,22 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
-    // a ball nobody has touched for a long while rolls away to keep the park tidy
-    const b = this.balls[0];
-    if (b && b.idle > 90) { this.game.fx.puff(b.pos, 6); b.remove(); }
-    for (const t of [...this.tramps, ...this.sticks]) if (t.idle > 120) { this.game.fx.puff(t.pos.clone().setY(0.3), 6); t.remove(); }
+    this._capCheck(dt);
+    // a toy nobody has touched for a long while goes home to keep the park tidy (the ball after 90 s, the others after 120 s)
+    for (const t of this.toysOut()) if (t.idle > (t.type === 'ball' ? 90 : 120) && !this._inUse(t)) this.goHome(t);
   }
 
   clear() {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = [];
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.hops = [];
+    this.newest = null;
   }
 }
 
