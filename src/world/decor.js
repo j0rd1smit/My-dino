@@ -519,7 +519,7 @@ export class Decor {
     let it = null;
     if ((far && this.has(id)) || this.count(id) >= MAX_COPIES || this.list.length >= MAX_DECOR) {
       it = this.list.find((o) => o.id === id) ?? null;
-      if (!it) { this._drop(this.list.find((o) => !o.far) ?? this.list[0]); }
+      if (!it) this._goHome(this._roomFor()); // the park is full: one of the others goes home to the pocket (#115)
       else if (far) { this.poke(it); return it; }
       else { // the oldest one hops over (and becomes the newest)
         G.fx.puff(it.pos.clone().setY(0.6), 5);
@@ -536,6 +536,31 @@ export class Decor {
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = it.pos; a.lookTime = 3; }
     G.favourites?.placed(it); // somebody's favourite thing? It comes to use it (and a wish for it is done)
     return it;
+  }
+
+  /**
+   * The park holds MAX_DECOR and a new kind comes in: which one makes room? A copy of the kind with the most
+   * copies, the oldest of those; never one in a hand or in use, never the last one of somebody's favourite thing.
+   */
+  _roomFor() {
+    const F = this.game.favourites;
+    const ok = (o) => !o.far && !o.held && !o.user && !(this.count(o.id) === 1 && F?.wanted(o.id));
+    let best = null, bn = 0;
+    for (const o of this.list) if (ok(o) && this.count(o.id) > bn) { best = o; bn = this.count(o.id); } // (the list is oldest first)
+    return best ?? this.list.find((o) => !o.far && !o.held) ?? this.list.find((o) => !o.far) ?? this.list[0];
+  }
+
+  /**
+   * One goes home: it hops up and its picture flies into the decorations tile (it is still there, in the
+   * pocket: nothing is lost). Never a puff, which in this game means "gone" (UX review, #115).
+   */
+  _goHome(it) {
+    if (!it) return;
+    const G = this.game, p = it.obj.position.clone().setY(0.6).project(G.camera);
+    G.audio.sfx('pop', { gain: 0.6 });
+    if (p.z < 1) G.hud.flyHome?.(it.id, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight);
+    this.homed = (this.homed ?? 0) + 1; // (tests)
+    this._drop(it);
   }
 
   /** Tidy one away. */

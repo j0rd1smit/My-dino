@@ -300,7 +300,12 @@ names its trick, `far` = stands behind the park, `low` = flat). `Decor.list` hol
 ones: `{ id, obj, pos, u, v, solid, held, … }`. Positions are stored as fractions of the
 paddock (`u = x / rx`, `v = z / rz`, up to 1.3 out, not in front of the fence), so they keep
 their place when the paddock grows. Up to `MAX_COPIES` (3) of a kind, `MAX_DECOR` (16) in
-all; when full, the oldest copy moves instead (never a "no").
+all; when full, the oldest copy of that kind moves instead (never a "no"). A new kind in a full park:
+one of the others **goes home** (`Decor._roomFor`, `_goHome`, #115): a copy of the kind with the most copies,
+the oldest of those, never one in a hand or in use and never the only one of a resident's favourite thing
+(`Favourites.wanted`); its picture flies in an arc into the decorations tile (`Hud.flyHome`). Never a puff,
+which in this game means "gone" (it is still in the pocket). Before, the oldest was dropped silently, a
+favourite pond too.
 
 - tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
 - finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`

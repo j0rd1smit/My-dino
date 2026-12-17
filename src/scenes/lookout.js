@@ -175,7 +175,7 @@ export class Lookout {
       G.ringT = 0;
       if (!a.asleep && !a.busy && !a.script && !a.data.ouch) { a.stop(); a.setState('idle'); a.idleFor = 2.6; a.faceCamera(); a.play('wave', true); }
       else if (a.asleep) G.fx.zzz(a.bubbleAnchor());
-      if (pay) a.reward('spot', 1, 0);
+      if (pay) a.reward('spot', 1, 180); // (free play: under the park's one-star-per-30-s clock like every other, FREE_STAR)
       return;
     }
     // remembered for good (a page of things found can be made from this one day)

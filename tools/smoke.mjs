@@ -1524,6 +1524,19 @@ await state('(game.hud.closeOverlay(), 1)');
   // everything unlocked: no gift box at all (never one with nothing in it); the stars stay in the meter, for whatever a later version adds
   await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
   await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
+  // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
+  const home = await tp.evaluate(() => {
+    const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log'];
+    const fav = ids.find((id) => F.wanted(id)), others = ids.filter((id) => !F.wanted(id)), fresh = others.pop();
+    const arr = fav ? [{ id: fav, u: 0, v: -0.6 }] : [];
+    for (let k = 0; arr.length < 16 && k < 40; k++) { const id = others[k < 6 ? Math.floor(k / 3) : 2 + ((k - 6) % (others.length - 2))]; if (id) arr.push({ id, u: ((arr.length % 6) - 2.5) * 0.25, v: -0.9 + Math.floor(arr.length / 6) * 0.4 }); }
+    D.load(arr);
+    const favIt = D.list.find((o) => o.id === fav) ?? null, victim = D.list.find((o) => o.id === others[0]), h0 = D.homed ?? 0;
+    D.add(fresh);
+    return { n0: arr.length, n: D.list.length, fav: fav ?? null, favKept: !favIt || D.list.includes(favIt), victimGone: !D.list.includes(victim), homed: (D.homed ?? 0) - h0, fly: !!game.hud.layer.querySelector('.fly canvas'), fresh: D.has(fresh) };
+  });
+  check('a full park and a new decoration: one of the three of a kind goes home, its picture flies into the tile, a favourite thing stays (#115)', home.n0 === 16 && home.n === 16 && home.favKept && home.victimGone && home.homed === 1 && home.fly && home.fresh, JSON.stringify(home));
   const st0 = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded * 2, game._checkMeter(), game.save.stars));
   await tp.waitForTimeout(2500);
   const none = await tp.evaluate(() => ({ present: !!game.present, flying: !!game.presentFlying, pending: game.here.pending, stars: game.save.stars }));
@@ -1533,7 +1546,14 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
   await tp.waitForTimeout(3500);
   const old = await tp.evaluate(() => ({ present: !!game.present, pend: Object.values(game.save.areas).filter((A) => A?.pending).length, stars: game.save.stars, rewards: game.save.rewards, need: game.starsNeeded }));
-  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === 2 * old.need, JSON.stringify({ st0, none, old }));
+  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === old.need /* (two boxes back, but the meter keeps one box's worth: #112) */, JSON.stringify({ st0, none, old }));
+  // a newer version brings one more thing to an old save that kept a big pile of stars: one gift box, then the usual pace (no flood, #112)
+  await tp.evaluate(() => { game.save.unlocked = game.save.unlocked.filter((u) => u !== 'pirate'); game.save.stars = 1000; game.persist(); });
+  await tp.reload({ waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  await tp.waitForFunction('game.present || game.presentFlying || game.time > 8', null, { timeout: 60000, polling: 200 }); // (game time: the meter looks 2.5 s after the start)
+  const back = await tp.evaluate(() => ({ box: !!game.present || !!game.presentFlying || !!game.here.pending, stars: game.save.stars, need: game.starsNeeded }));
+  check('…an old save with 1,000 stars and one new thing gets one gift box, not a flood of them', back.box && back.stars < back.need, JSON.stringify(back));
   await ctx.close();
 }
 

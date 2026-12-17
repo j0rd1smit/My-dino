@@ -61,7 +61,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     S.dinos.forEach((d, i) => { if (d.xp >= 20) mark('dinosaur ' + (i + 1) + ' is a kid'); if (d.xp >= xpAdult) mark('dinosaur ' + (i + 1) + ' is adult'); });
     if (S.flowers > 0) mark('first pile scooped');
     // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?")
-    if (G._nextRewardKind() === 'party') B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
+    if (G._nextUnlock() === null) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
     if (new Set(S.dinos.map((d) => d.sp)).size >= nSpecies) {
       B.marks['every species hatched'] ??= +(B.t / 60).toFixed(2);
       if (S.dinos.every((d) => (d.xp ?? 0) >= xpAdult)) B.marks['every dinosaur grown up'] ??= +(B.t / 60).toFixed(2); // (in every area)
@@ -122,12 +122,12 @@ for (const name of profilesArg.split(',')) {
     await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20`, { waitUntil: 'load' });
     await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${SPECIES_N}, ${XP_ADULT})`);
-    await page.waitForFunction('window.__bot.done', null, { timeout: 20 * 60000, polling: 1000 });
+    await page.waitForFunction('window.__bot.done', null, { timeout: (10 + MINUTES * 0.12) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones) */);
     const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips })');
-    // the longest stretch without any event, and how many 4-minute sessions had none
+    // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
     const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
     let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
-    let empty = 0; for (let s = 0; s + 240 <= MINUTES * 60; s += 240) if (!out.events.some((e) => e >= s && e < s + 240)) empty++;
+    const W = (SESSION || 5) * 60; let empty = 0; for (let s = 0; s + W <= MINUTES * 60; s += W) if (!out.events.some((e) => e >= s && e < s + W)) empty++;
     results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
     await page.close();
     console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
@@ -143,7 +143,7 @@ console.log(`| milestone | ${results.map((r) => r.name).join(' | ')} |`);
 console.log(`| --- | ${results.map(() => '---:').join(' | ')} |`);
 for (const k of keys) console.log(`| ${k} | ${results.map((r) => r.marks[k] ?? '–').join(' | ')} |`);
 console.log(`| longest stretch without an event (min) | ${results.map((r) => r.gap).join(' | ')} |`);
-console.log(`| 4-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
+console.log(`| ${SESSION || 5}-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
 console.log(`| seconds time stood still (no touch for a minute, #64) | ${results.map((r) => r.still).join(' | ')} |`);
 console.log(`| trips to another area | ${results.map((r) => r.trips).join(' | ')} |`);
 console.log('');

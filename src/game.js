@@ -286,6 +286,9 @@ export class Game {
     else {
       this._gather();
       this._sweepEmptyBoxes(); // (an old save: a dance-party box, or a box waiting elsewhere with nothing left to put in it)
+      // (stars kept while everything was unlocked: a newer version with new gifts pays one box at once, then the usual
+      // pace; without this a meter of 1,000 stars would hand out fifty boxes in a row, #112)
+      if (this.save.stars > this.starsNeeded) { this.save.stars = this.starsNeeded; this.persist(); }
       this.after(2.5, () => this._checkMeter());
       this.after(1, () => this._whistleDue()); // (an older park: the whistle comes once there is somebody elsewhere)
     }

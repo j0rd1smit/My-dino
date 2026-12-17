@@ -892,6 +892,28 @@ export class Hud {
     a.onfinish = land; a.oncancel = land;
   }
 
+  /**
+   * A decoration that made room goes home: its picture flies from where it stood (x, y on screen) in an arc into
+   * the decorations tile, which gives a little pop. Off screen or with the tile hidden it just goes (#115).
+   */
+  flyHome(id, x, y) {
+    const tile = this.cats.place, r = tile.getBoundingClientRect();
+    if (!r.width) return;
+    const s = el('div', 'fly');
+    s.append(copyCanvas(this.game.icons.decor(id)));
+    this.layer.append(s);
+    const tx = r.left + r.width / 2, ty = r.top + r.height / 2, mx = (x + tx) / 2, my = Math.min(y, ty) - Math.max(60, window.innerHeight * 0.12);
+    const finish = () => { s.remove(); pop(tile); this.game.audio.sfx('plop', { gain: 0.5 }); };
+    if (!s.animate) { finish(); return; }
+    const a = s.animate([
+      { transform: `translate(${x}px, ${y}px) scale(1.3)`, opacity: 1 },
+      { transform: `translate(${x}px, ${y - 30}px) scale(1.5) rotate(-10deg)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(${mx}px, ${my}px) scale(1.2) rotate(8deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${tx}px, ${ty}px) scale(0.6) rotate(0deg)`, opacity: 1 },
+    ], { duration: 1100, easing: 'ease-in-out' });
+    a.onfinish = finish; a.oncancel = finish;
+  }
+
   /** A star flies from a point on screen into the meter. */
   flyStar(x, y, done) {
     const s = el('div', 'fly', svgIcon('star'));

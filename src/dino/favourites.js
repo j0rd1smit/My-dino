@@ -411,6 +411,9 @@ export class Favourites {
     this._v = new V3();
   }
 
+  /** Is this kind of decoration the favourite thing of somebody who lives here? */
+  wanted(id) { return this.game.actors.some((a) => !a.removed && favouriteOf(a.data.sp) === id); }
+
   /** This dinosaur's favourite thing in the park, if one is free: the nearest. */
   thing(actor) {
     const id = favouriteOf(actor.data.sp);
