@@ -105,7 +105,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -422,6 +422,7 @@ export class Actor {
     const ball = G.items.findToy(this);
     if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
     if (G.items.goDrum?.(this)) return; // off to play the drum (now and then: #107, items.js)
+    if (G.items.goKite?.(this)) return; // off for a run with the kite (now and then, by itself: no pay; #107, items.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
     if (D.outfit?.hat === 'headphones' && Math.random() < 0.2) { this.play('bop'); this.setState('idle'); this.idleFor = rand(3.4, 4.5); return; } // listening to its music (emotes.js)
@@ -882,6 +883,7 @@ export class Actor {
         break;
       }
       case 'ballplay': ballPlayStep(this, dt, P); break;
+      case 'tokite': case 'kite': G.items.kiteStep(this, dt, P); break; // the kite (#107): on its way to the spool, running a loop with it
       case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
@@ -995,7 +997,7 @@ export class Actor {
         turnTo = round ? Math.atan2(round[0], round[1]) : Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
         want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow * this.paceK, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate' && this.state !== 'game') {
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate' && this.state !== 'game' && this.state !== 'kite') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }

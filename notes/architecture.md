@@ -31,7 +31,7 @@ src/
     props.js          procedural plants, rocks, hills (vertex-coloured triangle soup)
     world.js          World: sky, light, ground, scenery, themes, day/night, camera framing
     fx.js             pooled sprite particles, ground ripples, thought bubbles
-    items.js          food, toys (ball, bubbles, trampoline, stick, frisbee, drum) and the toy cap, the doctor's things
+    items.js          food, toys (ball, bubbles, trampoline, stick, frisbee, drum, kite) and the toy cap, the doctor's things
     decor.js          decorations: put anywhere, dragged about, tidied into the toy box
     weather.js        rain showers: the cloud band, rain over the picture, puddles in the place's colours, the rainbow (#9, #10, #74)
     garden.js         thirsty flowers (a bed or the poop-flower row) and the watering can (#10)
@@ -323,6 +323,16 @@ lights. `poke()` also sets `userData.kick = 1` for animations that play the tric
 the waterfall's gush); `userData.pickY` raises the touch target; `userData.dispose()` frees a decoration's own
 materials and textures when it goes.
 
+Second block of the gift ladder (#106): `userData.tick(o, t, dt, night, wind)` also gets `wind` =
+`world.gloom` (0..1, a rain cloud): the windmill's sails turn faster under it. A tick may set
+`userData.sfx` to a sound name: `Decor.update` plays it (only in mode `play`) and clears it; the bird
+bath's birds tweet on landing that way. The bird bath's two birds (`bird()` helper, `userData.birds`
+for tests) are a small state machine (`away` → `in` (an arc) → `sit` (hops, dips, turns) → `out`); a
+kick (tap, or a dinosaur drinking) or night sends them off, and none come at night. The tent's two
+flaps are hinged on the door edges (`quaternion.setFromAxisAngle` about the slanted edge), open a
+little from the start (so the pocket picture shows the dark door), wide while `userData.open` is set
+(the baby inside) or for 2.2 s after a tap. `BATH_Y`/`BATH_R` and `TENT` are exported for the visits.
+
 - tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
 - finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`
   (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),
@@ -334,6 +344,7 @@ materials and textures when it goes.
   (0.76) of the paddock instead of `REACH`, also when loaded from an older save: a pond that
   stood on the rim slides in. `it.user` = the dinosaur using it right now (`random()` skips it,
   and `Actor._move` does not push that dinosaur off a solid thing it stands on).
+- The bird bath and the tent are in `INSIDE_IDS` too: the visits (`VISITS` in favourites.js) need room round them.
 - The seven newer models are built with `soup(g, (b) => …)`: one `GeoBuf` (props.js) =
   one mesh = one draw call. `mound()` makes slabs, boulders and puddles. Sizes the acts need
   are exported (`TREE_TIERS`, `SUNROCK_TOP`, `ROARROCK_TOP`, `LOG_R`, `LOG_LEN`).
@@ -368,6 +379,15 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   picked up, moved or tidied away. `_end` frees the claim and runs `def.end` (props such as
   the fish). `tap()`, `pet()` and `follow()` leave a dinosaur in state `fav` alone, like one
   that is eating, so a toddler's hand does not cut every act short.
+- **Drop-by visits (#106)**: decorations that are nobody's favourite can have a little visit of their own
+  in `VISITS` (same shape as `ACTS`, plus `can(M, a, it)`): the bird bath (a grown-up whose mouth reaches
+  over the rim drinks: head down, laps, splash, a happy hop) and the tent (a stage-0 baby that fits crawls
+  in, turns round hidden, peeks out of the door, looks left and right, giggles, hops out; `it.user.fav.boo`
+  set by a tap on the tent jumps to the hop out). `go()` falls back to `_dropBy(actor)` when no favourite is
+  due: its own clock (`cool.dropBy`, 15–40 s after loading, then 6–14 s between tries, 40–75 s after a visit),
+  35 % per try, the nearest within 7 m that `can`. `_dropBy(actor, it)` forces one (tests). They run on the
+  favourite machinery (`_visit`, `behave`, `update`'s releases, `_end`), so they are just as unstickable, and
+  they pay nothing.
 - **Putting the thing in the park**: `Decor.add` → `favourites.placed(it)`: a `place` wish for
   it is done (`wishes.did`), and its dinosaur comes at once (`cool.fav = 0`, `favNow`).
 
@@ -1067,8 +1087,29 @@ on it is `items.pick` kind `drum` (ray at 0.3 m up) → `wishes.brought('drum')`
 dinosaur that touches it plays it (`Drum.update`, at most every 12 s); `Items.goDrum(a)` (asked in
 `Actor.think` before the favourite thing) now and then sends one to play it.
 
+**The kite (#107)** (`Kite`, `Items.kites`): phases `drop` (it flutters down, 1.6 s) → `lie` → `fly` (on a
+runner) → `down` (1.8 s float) → `lie`. Its `obj` sits at the sail; the spool (in the runner's mouth:
+`mouthPos`), the string (a quadratic curve) and the tail (a rope chain that streams with the speed and flutters)
+are `InstancedMesh`es of unit cylinders (`segM` stretches one between two points) with `frustumCulled = false`,
+redrawn every frame relative to the sail. In the air the sail sits `L` behind and above the runner's heading
+(`L` from the park depth, elevation 0.3 → 1.05 rad as it rises) and is lowered (up to 5 tries) while its top
+would project above 0.86 of the screen: a sideways phone sees less sky. `spawnKite` (pocket tap or drag;
+another one out already: that one is tapped) drops it in the front half and marks `byChild` + `wantRun`;
+`tapKite` on a lying one sends the nearest free one (`_kiteFree`: idle/sit/walk/follow, no food in view, not
+asleep, frozen, scripted, sore, watching, outside or growing; the fan of a kite wish first), in the air it is
+a roll. `_kiteSend` claims it (`tokite`: walk to the spool, 12 s timeout), `_kiteUp` starts the flight (state
+`kite`, `a.kiteLoop` = an ellipse in the park) and pays **only if `byChild`** (a kite wish through
+`wishes.did`, else `reward('play', 1, 36)`). `kiteStep` steers 0.75 rad ahead on the loop and ends after
+about one lap (or 16 s, or 3 s without progress) with `Kite.land`: the spool drops at the runner's feet, the
+kite glides to 1.2 m behind it, and `Items.kiteT` blocks a self-run for 30–60 s. `Items.goKite(a)` (asked in
+`Actor.think` after `goDrum`): 30 % of the time, at most every 45–90 s, a free one takes the lying kite by
+itself (`byChild` false: no pay). `Kite.update` lets go (`letGo` → `down`) the moment the runner is removed,
+frozen, asleep, out of state `kite`, has a script, an ouch, is growing, the mode is not `play` (close-up) or it
+is night; a claim is dropped the same way. Night and area switches `clear()` the toys; nothing is saved.
+`pick` is generous: lying, 1.0 m round the sail and 0.65 m round the spool; in the air 1.1 m round the sail.
+
 **The toy cap (#107).** `TOY_CAP` 3 and `BIG_CAP` 2 (items.js). `Items.toysOut()` lists ball, frisbee,
-stick, trampoline and drum (not bubbles). Every spawn calls `_out(toy)`: the newest. `_capCheck` (every
+stick, trampoline, drum and kite (not bubbles). Every spawn calls `_out(toy)`: the newest. `_capCheck` (every
 frame in `Items.update`) waits until the newest has landed (`landed`, `flying`, `_air`; at most 4 s) and
 0.6 s more, then sends home the toy with the biggest `idle` that is not the newest and not `_inUse`:
 `carrier`, `claimedBy`, `puppet`, `user`, `visitor`, `thrown`, `flying`, not landed, a beat going,
