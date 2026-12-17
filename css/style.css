@@ -159,6 +159,13 @@ svg { width: 100%; height: 100%; display: block; }
 .pocket .item.on { background: radial-gradient(circle at 40% 30%, #fff7c2, #ffd54a); box-shadow: 0 4px 0 #d8a400; }
 .pocket .item.box { background: radial-gradient(circle at 40% 30%, #e9b679, #b47a40); border-color: #f6d3a3; box-shadow: 0 4px 0 #7a4f26; }
 .pocket .item.plain svg { opacity: .55; }
+/* something new (#106): a little four-pointed twinkle in the corner of its picture and of its tile. Not a star (a star
+   means "you earned a star"), not the yellow ring (that one wants something): it twinkles twice, then stays still. */
+.pocket .item.new { position: relative; }
+.pocket .item.new::after, .tile.new::after { content: ""; position: absolute; right: -7%; top: -7%; width: 36%; height: 36%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 30%, #ffe27a 60%, #ffb800); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: twinkle 1.1s ease-in-out 2; }
+@keyframes twinkle { 50% { transform: scale(1.4) rotate(45deg); } }
 /* the close-up: who else can come, as faces down the left edge between the star meter and the door (the one here
    has the yellow ring). Hud.update sets top and max-height; more than fit make a second column (#92: they were a row
    along the top, right over the dinosaur's head). */

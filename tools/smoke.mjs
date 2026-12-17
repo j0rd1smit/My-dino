@@ -1280,7 +1280,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const mash = await taps([80, 80]); await page.waitForTimeout(700);
   const soon = await taps([460, 80]); await page.waitForTimeout(700);
   const drum = await taps([293, 293]); await page.waitForTimeout(700); // (a steady 3 taps a second: the review's case)
-  await page.mouse.click(...at); await page.waitForTimeout(120); await page.mouse.click(...at);
+  await taps([120]); // (a real double tap, on the same clock: two mouse clicks 120 ms apart arrived more than 450 ms apart on a busy machine)
   await until('game.mode === "visit"', 8000).catch(() => {});
   const opened = await state('JSON.stringify(window.__ov)');
   await state('(game.openVisit = window.__ov0, 1)');
@@ -1524,8 +1524,24 @@ await state('(game.hud.closeOverlay(), 1)');
   // everything unlocked: no gift box at all (never one with nothing in it); the stars stay in the meter, for whatever a later version adds
   await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
   await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  // the gifts of milestone 4's first block (#106): every outfit on every dinosaur here (each slot, then a frame), and every decoration
+  // put out, by day and by night (the lanterns glow), with no error
+  const block = await tp.evaluate(async () => {
+    const { applyOutfit } = await import('/src/dino/outfits.js'), errs = [], O = { cape: 'neck', chef: 'hat', hearts: 'eyes', viking: 'hat', wings: 'neck' };
+    for (const a of game.actors) for (const [id, slot] of Object.entries(O)) { try { a.data.outfit[slot] = id; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); } catch (e) { errs.push(`${a.data.sp}/${id}: ${e.message}`); } }
+    const D = ['lanterns', 'fossil', 'swing', 'waterfall', 'hedge'];
+    for (const id of D) { try { game.decor.add(id); } catch (e) { errs.push(`${id}: ${e.message}`); } }
+    for (const it of game.decor.list) if (D.includes(it.id)) game.decor.poke?.(it);
+    return { errs, out: D.filter((id) => game.decor.has(id)).length, unlocked: ['cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge'].every((id) => game.save.unlocked.includes(id)) };
+  });
+  await tp.evaluate(() => game.setNight(true));
+  const night = await tp.waitForFunction('game.night && game.world.night > 0.9', null, { timeout: 60000, polling: 200 }).then(() => true, () => false); // (the lanterns lit)
+  await tp.evaluate(() => game.setNight(false));
+  await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
+  check('the first block of new gifts (#106): five outfits on every dinosaur, five decorations out and tapped, by day and night, no error', block.errs.length === 0 && block.out === 5 && block.unlocked && night && errs.length === 0, JSON.stringify({ ...block, night, page: errs }));
   // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
   // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
+  await tp.evaluate(() => { game.wishes.off = true; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); }); // (no "where is my pond?" wish in front of the pocket: review)
   const home = await tp.evaluate(() => {
     const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log'];
     const fav = ids.find((id) => F.wanted(id)), others = ids.filter((id) => !F.wanted(id)), fresh = others.pop();
@@ -1537,6 +1553,23 @@ await state('(game.hud.closeOverlay(), 1)');
     return { n0: arr.length, n: D.list.length, fav: fav ?? null, favKept: !favIt || D.list.includes(favIt), victimGone: !D.list.includes(victim), homed: (D.homed ?? 0) - h0, fly: !!game.hud.layer.querySelector('.fly canvas'), fresh: D.has(fresh) };
   });
   check('a full park and a new decoration: one of the three of a kind goes home, its picture flies into the tile, a favourite thing stays (#115)', home.n0 === 16 && home.n === 16 && home.favKept && home.victimGone && home.homed === 1 && home.fly && home.fresh, JSON.stringify(home));
+  // something new (#106): first in its pocket with a twinkle, and its tile twinkles too, until he has used it; "nothing" in the
+  // dress-up pocket always sits at the end of the first handful
+  const fresh = await tp.evaluate(() => {
+    const H = game.hud; game.save.fresh = ['log']; H.refreshNew(); H.foldPocket?.();
+    const tile0 = H.cats.place.classList.contains('new');
+    H.openPocket('place');
+    const first = H.pocket.querySelector('.item'), out = { tile0, first: first?.dataset.id, firstNew: first?.classList.contains('new') };
+    H._use('log'); H.refreshTray();
+    Object.assign(out, { after: [...game.save.fresh], tile1: H.cats.place.classList.contains('new'), stillNew: !!H.pocket.querySelector('.item.new') });
+    H.foldPocket?.();
+    return out;
+  });
+  check('…a new thing is first in its pocket with a twinkle on it and on its tile, and loses it once used', fresh.tile0 && fresh.first === 'log' && fresh.firstNew && !fresh.after.includes('log') && !fresh.tile1 && !fresh.stillNew, JSON.stringify(fresh));
+  await tp.waitForFunction('game.mode === "visit" || (game.openVisit(game.actors.find((x) => !x.asleep) ?? null), false)', null, { timeout: 60000, polling: 500 }); // (tries until somebody is awake)
+  const nothing = await tp.evaluate(() => { const H = game.hud; H.openPocket('dress'); const ids = [...H.pocket.querySelectorAll('.item')].map((b) => b.dataset.id); return { ids, N: H._pocketN() }; });
+  check('…in a full dress-up pocket "nothing" is the last picture of the first handful, then the box', nothing.ids.length === nothing.N + 1 && nothing.ids[nothing.N - 1] === 'none' && nothing.ids[nothing.N] === '#box', JSON.stringify(nothing));
+  await tp.evaluate(() => game.closeVisit());
   const st0 = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded * 2, game._checkMeter(), game.save.stars));
   await tp.waitForTimeout(2500);
   const none = await tp.evaluate(() => ({ present: !!game.present, flying: !!game.presentFlying, pending: game.here.pending, stars: game.save.stars }));
@@ -1546,7 +1579,7 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
   await tp.waitForTimeout(3500);
   const old = await tp.evaluate(() => ({ present: !!game.present, pend: Object.values(game.save.areas).filter((A) => A?.pending).length, stars: game.save.stars, rewards: game.save.rewards, need: game.starsNeeded }));
-  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === old.need /* (two boxes back, but the meter keeps one box's worth: #112) */, JSON.stringify({ st0, none, old }));
+  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === 2 * old.need /* (everything still unlocked: the stars are kept, #112) */, JSON.stringify({ st0, none, old }));
   // a newer version brings one more thing to an old save that kept a big pile of stars: one gift box, then the usual pace (no flood, #112)
   await tp.evaluate(() => { game.save.unlocked = game.save.unlocked.filter((u) => u !== 'pirate'); game.save.stars = 1000; game.persist(); });
   await tp.reload({ waitUntil: 'load' });

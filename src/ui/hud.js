@@ -262,6 +262,7 @@ export class Hud {
    */
   refreshOpen() {
     const G = this.game;
+    this.refreshNew();
     for (const key of OPEN_KEYS) { const b = this._openBtn(key); if (b && key !== 'visit') b.hidden = !G.opened(key); }
     this.cats.dress.hidden = !G.opened('dress') || !G.outfitsOwned.length;
     this._ledge();
@@ -442,11 +443,14 @@ export class Hud {
     if (!b || b.hidden || b.dataset.room !== this.room) return false;
     this.foldPocket();
     this.open = id; this.page = page;
+    if (this._seq) delete this._seq[id]; // (a fresh order for this opening: new things and the last used in front)
     this.root.dataset.open = id;
     b.classList.add('on');
     b.classList.remove('fresh');
     this._W = innerWidth; this._H = innerHeight; // (a rebuild under the finger would lose the tap: only a real resize rebuilds)
     this._fillTray(id);
+    // (a new thing shown in three openings and never used is not new any more: the twinkle goes the next time)
+    for (const b of this.pocket.querySelectorAll('.item.new')) { const k = b.dataset.id; if (((this._seen ??= {})[k] = (this._seen[k] ?? 0) + 1) > 3) G.notNew(k); }
     this.pocket.classList.remove('hidden', 'still');
     this._placePocket();
     G.audio.sfx('pop', { gain: 0.6 });
@@ -493,16 +497,30 @@ export class Hud {
   _pocketN() {
     const H = this.root.clientHeight || innerHeight, u = this.cats.food.offsetWidth || this.cats.eat.offsetWidth || 72;
     const rows = Math.floor((H - this.meter.getBoundingClientRect().bottom - 24 - u * 0.32) / (u * 1.2));
-    return Math.max(3, Math.min(5, 2 * rows - 1));
+    return Math.max(3, Math.min(isPhone() ? 5 : 7, 2 * rows - 1)); // (a tablet: four rows, seven pictures; a phone stays at five: the pocket would cover the dinosaur, #106)
   }
 
-  /** What a pocket holds, in order: the wished-for thing first, the newest next, then the rest. */
+  /**
+   * What a pocket holds, in order (UX review for milestone 4, #106): the wished-for thing first, then the things
+   * that are new to him (newest first, with a twinkle), then the last few he used from this pocket (so a favourite
+   * stays near the front without counting), then the rest. The order is worked out when the pocket opens and kept
+   * while it is open (`_seq`): nothing moves under his finger, only a wish puts its thing in front.
+   */
   _pocketItems(cat) {
     const G = this.game, I = G.icons, out = [];
-    const U = G.save.unlocked;
-    const newest = (ids) => ids.reduce((n, id) => (U.indexOf(id) > U.indexOf(n ?? '') ? id : n), null);
-    const order = (ids, want) => { const front = [want, newest(ids)].filter((x, i, f) => x && ids.includes(x) && f.indexOf(x) === i); return [...front, ...ids.filter((x) => !front.includes(x))]; };
-    const add = (id, pic, o = {}) => out.push({ id, pic, ...o });
+    const fresh = G.save.fresh ?? [];
+    const order = (ids, want) => {
+      let seq = this._seq?.[cat];
+      if (!seq) {
+        const recent = this._recent?.[cat] ?? [];
+        const front = [...fresh, ...recent].filter((x, i, f) => ids.includes(x) && f.indexOf(x) === i);
+        seq = [...front, ...ids.filter((x) => !front.includes(x))];
+        (this._seq ??= {})[cat] = seq;
+      }
+      const all = [...seq.filter((x) => ids.includes(x)), ...ids.filter((x) => !seq.includes(x))];
+      return want && all.includes(want) ? [want, ...all.filter((x) => x !== want)] : all;
+    };
+    const add = (id, pic, o = {}) => out.push({ id, pic, ...o, fresh: fresh.includes(id) });
     const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
@@ -529,7 +547,8 @@ export class Hud {
     }
     if (cat === 'dress') {
       const o = a?.data.outfit ?? {}, want = w?.kind === 'outfit' ? w.item : null;
-      for (const id of order(G.outfitsOwned, want)) add(id, I.outfit(id), { on: o[OUTFITS[id].slot] === id, want: id === want });
+      const SLOT = { hat: 0, eyes: 1, neck: 2 }, mine = G.outfitsOwned.map((id, i) => [id, i]).sort((x, y) => (SLOT[OUTFITS[x[0]].slot] ?? 3) - (SLOT[OUTFITS[y[0]].slot] ?? 3) || x[1] - y[1]).map((x) => x[0]); // (by kind: one box tap shows the glasses)
+      for (const id of order(mine, want)) add(id, I.outfit(id), { on: o[OUTFITS[id].slot] === id, want: id === want });
       add('none', svgIcon('none'), { cls: 'plain' });
     }
     return out;
@@ -537,6 +556,7 @@ export class Hud {
 
   _fillTray(cat) {
     const all = this._pocketItems(cat), N = this._pocketN();
+    if (cat === 'dress' && all.length > N + 1) { const i = all.findIndex((x) => x.id === 'none'); if (i >= 0) all.splice(N - 1, 0, ...all.splice(i, 1)); } // ("nothing": always the last of the first handful, never on the fifth page)
     this.pocket.innerHTML = '';
     this.pocket.dataset.cat = cat;
     this.tray.dataset.need = this.game.visit?.actor?.needsCare ?? '';
@@ -546,7 +566,7 @@ export class Hud {
     const shown = pages > 1 ? all.slice(this.page * N, this.page * N + N) : all;
     this.pocket.classList.toggle('one', shown.length + (pages > 1) < 2); // (a single picture: no empty second column)
     for (const it of shown) {
-      const b = el('button', `item ${it.cls ?? ''}${it.want ? ' want' : ''}${it.on ? ' on' : ''}`);
+      const b = el('button', `item ${it.cls ?? ''}${it.want ? ' want' : ''}${it.on ? ' on' : ''}${it.fresh ? ' new' : ''}`);
       b.dataset.id = it.id;
       if (typeof it.pic === 'string') b.innerHTML = it.pic; else b.append(copyCanvas(it.pic));
       this._bindItem(b, it.id, !!it.drag);
@@ -576,6 +596,7 @@ export class Hud {
   /** The close-up has begun (or moved to another dinosaur). */
   enterVisit() {
     this.page = 0; // (the next dinosaur's wished-for thing is on the first handful)
+    this._seq = null;
     this._need = this.game.visit?.actor?.needsCare ?? '';
     this._fillFaces();
     this.refreshVisit();
@@ -757,8 +778,15 @@ export class Hud {
     this.heldEl.style.setProperty('--hy', `${P.top + P.height / 2}px`);
   }
 
+  /** He used this one: no longer new, and one of the last used of its pocket. */
+  _used(id) {
+    if (this.open && id !== 'none') { const r = ((this._recent ??= {})[this.open] ??= []); r.splice(0, r.length, id, ...r.filter((x) => x !== id).slice(0, 2)); }
+    this.game.notNew(id);
+  }
+
   _use(id) {
     const G = this.game, V = G.visit;
+    this._used(id);
     switch (this.open) {
       case 'food': G.hold(id); break; // food is taken in the hand first: who gets it?
       case 'toys': G.useItem(id); break;
@@ -804,6 +832,7 @@ export class Hud {
         if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
       }
       if (id === 'catch' && this.open === 'play') { this._use(id); return; } // (else: a toss, as a tap – or nothing, for a sore one)
+      if (overPark) this._used(id); // (dragged out: used, as a tap is)
       if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
       else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };
@@ -911,6 +940,38 @@ export class Hud {
       { transform: `translate(${mx}px, ${my}px) scale(1.2) rotate(8deg)`, opacity: 1, offset: 0.6 },
       { transform: `translate(${tx}px, ${ty}px) scale(0.6) rotate(0deg)`, opacity: 1 },
     ], { duration: 1100, easing: 'ease-in-out' });
+    a.onfinish = finish; a.oncancel = finish;
+  }
+
+  /** A tile has a twinkle in its corner while its pocket holds something new (#106). */
+  refreshNew() {
+    const G = this.game, F = G.save.fresh ?? [];
+    const has = { toys: G.toysOwned, place: G.decorOwned, dress: G.outfitsOwned };
+    for (const [cat, ids] of Object.entries(has)) this.cats[cat]?.classList.toggle('new', F.some((x) => ids.includes(x)));
+    if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', F.includes(b.dataset.id));
+  }
+
+  /**
+   * Something new came out of a gift box: a small copy of its picture flies from the middle of the screen into the
+   * tile it lives in (outfits: the door, the close-up is where dress-up is), which pops: "the new thing lives in there".
+   */
+  flyNew(id, pic) {
+    const G = this.game, tile = G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door;
+    const r = tile?.getBoundingClientRect();
+    this.refreshNew();
+    if (!r?.width || !pic) return;
+    const s = el('div', 'fly');
+    s.append(copyCanvas(pic));
+    this.layer.append(s);
+    const x = innerWidth / 2, y = innerHeight * 0.45, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+    const finish = () => { s.remove(); pop(tile); G.audio.sfx('plop', { gain: 0.5 }); };
+    if (!s.animate) { finish(); return; }
+    const a = s.animate([
+      { transform: `translate(${x}px, ${y}px) scale(0.3)`, opacity: 0 },
+      { transform: `translate(${x}px, ${y}px) scale(1.6)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${(x + tx) / 2}px, ${Math.min(y, ty) - 60}px) scale(1.3) rotate(-8deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(${tx}px, ${ty}px) scale(0.6)`, opacity: 1 },
+    ], { duration: 1300, easing: 'ease-in-out' });
     a.onfinish = finish; a.oncancel = finish;
   }
 

@@ -730,6 +730,7 @@ export class DinoModel {
   }
 
   dispose() {
+    for (const o of this.attachments ?? []) o.traverse((c) => c.geometry?.dispose()); // (outfits: the cape and wings are this model's own)
     this.mesh.geometry.dispose();
     this.skinMat.map.dispose();
     this.skinMat.dispose();

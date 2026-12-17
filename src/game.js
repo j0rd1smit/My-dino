@@ -66,6 +66,8 @@ const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1;
 export const UNLOCK_ORDER = [
   'look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
+  // milestone 4 (#106), APPEND ONLY from here: a park at rung 24 goes on at 25. An outfit and a decoration in turn.
+  'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
 ];
 
 export class Game {
@@ -287,8 +289,13 @@ export class Game {
       this._gather();
       this._sweepEmptyBoxes(); // (an old save: a dance-party box, or a box waiting elsewhere with nothing left to put in it)
       // (stars kept while everything was unlocked: a newer version with new gifts pays one box at once, then the usual
-      // pace; without this a meter of 1,000 stars would hand out fifty boxes in a row, #112)
-      if (this.save.stars > this.starsNeeded) { this.save.stars = this.starsNeeded; this.persist(); }
+      // pace; without this a meter of 1,000 stars would hand out fifty boxes in a row, #112. Only then: stars earned
+      // while a box waited unopened, or in a close-up, are his (review). allDone is new: a save from before it counts
+      // as "everything" when it had the first ladder's 24 things.)
+      const done = this.save.allDone ?? UNLOCK_ORDER.slice(0, 24).every((u) => this.save.unlocked.includes(u));
+      if (done && this._nextUnlock() && this.save.stars > this.starsNeeded) this.save.stars = this.starsNeeded;
+      this.save.allDone = !this._nextUnlock();
+      this.persist();
       this.after(2.5, () => this._checkMeter());
       this.after(1, () => this._whistleDue()); // (an older park: the whistle comes once there is somebody elsewhere)
     }
@@ -784,8 +791,9 @@ export class Game {
       this._landPresent(pending, false, pos);
       return;
     }
-    // (everything unlocked: no gift box. The stars stay in the meter, so a later version with new things pays them out)
-    if (this.save.stars < this.starsNeeded || !this._nextUnlock()) return;
+    // (everything unlocked: no gift box. The stars stay in the meter, so a later version with new things pays one box: Game.start)
+    if (!this._nextUnlock()) { this.save.allDone = true; return; }
+    if (this.save.stars < this.starsNeeded) return;
     const kind = 'gift'; // (a new dinosaur is not bought with stars: see _eggDue)
     const pending = { kind, sp: [] };
     this.save.stars = Math.max(0, this.save.stars - this.starsNeeded);
@@ -880,10 +888,23 @@ export class Game {
     this.after(3, () => this._checkMeter());
   }
 
+  /** Something he has not used yet is no longer new (he used it, or it was shown three times): its twinkle goes. */
+  notNew(id) {
+    const F = this.save.fresh;
+    if (!F?.includes(id)) return;
+    F.splice(F.indexOf(id), 1);
+    this.persistSoon();
+    this.hud.refreshNew();
+  }
+
   /** A gift box was opened: hand out what was inside. */
   applyUnlock(id) {
     if (!id) { this.party(); return; }
     if (!this.save.unlocked.includes(id)) this.save.unlocked.push(id);
+    if (OUTFITS[id] || TOY_IDS.includes(id) || DECOR_IDS.includes(id)) { // new to him: in front of its pocket with a twinkle, until he has used it (#106)
+      this.save.fresh = [id, ...(this.save.fresh ?? []).filter((x) => x !== id)].slice(0, 12);
+      this.after(2.4, () => this.hud.flyNew(id, OUTFITS[id] ? this.icons.outfit(id) : DECOR_IDS.includes(id) ? this.icons.decor(id) : id === 'bubbles' || id === 'music' ? null : this.icons.item(id)));
+    }
     if (id === 'look') { // his own binoculars: the button arrives, and the dinosaurs are curious
       this.openUp('look');
       for (const a of this.actors) if (!a.asleep && !a.busy) { a.faceCamera(); a.play('peek'); }

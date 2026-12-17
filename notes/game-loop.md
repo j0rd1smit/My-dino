@@ -287,8 +287,10 @@ to arrive, and after the last gift no more boxes come (stars keep counting).
 keen child) until everything is unlocked. Grow toward it by adding things that arrive over
 time (milestone 4: gifts, toys, tricks, sights, visitors, species), never by slowing the stars
 or growing, and keep the "sessions with nothing new" number from rising. A save that kept stars
-while everything was unlocked starts with at most one box's worth (`Game.start`): a newer version
-with new gifts then hands out one box and goes on at the usual pace, not fifty in a row. Spotting a
+while everything was unlocked (`save.allDone`; a save from before that flag counts when it has the first
+ladder's 24 things) starts with at most one box's worth once a newer version brings new gifts
+(`Game.start`): one box, then the usual pace, not fifty in a row. Any other park keeps every star (stars
+earned while a box waits unopened are his). Spotting a
 dinosaur with the binoculars pays like any other free play (under the 30 s clock, `FREE_STAR`), so
 looking round cannot pay more than answering wishes. Re-measure after each
 piece of milestone 4 and update this table.

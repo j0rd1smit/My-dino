@@ -221,7 +221,12 @@ held sideways). Sheets: `dev/lab.html?grid=1&trick=sit&t=2.2&rot=30&pitch=15` (a
 ## Outfits (`outfits.js`)
 
 Built procedurally at "unit head" size and fitted with the anchors from build.js, so every
-piece fits every species. Three slots: `hat`, `eyes`, `neck`. `applyOutfit(model, outfit)`
+piece fits every species. Three slots: `hat`, `eyes`, `neck`. The cape and the wings (#106) use the
+neck slot and are fitted to the body surface (`anchors.body`, from build.js): they skin to the
+dinosaur's own bones, so the cape bends when it lies, sleeps or sits up, and they keep clear of plates,
+sails, feathers and armour by themselves (a slit for the plates and the sail, lifted over armour).
+Anything with `userData.flap` flutters (model.js). `dev/pocket.html?px=96&ids=…` shows pocket pictures
+at the size the pocket draws them. `applyOutfit(model, outfit)`
 re-attaches after a rebuild (growth). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
 After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.

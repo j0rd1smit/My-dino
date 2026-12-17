@@ -214,6 +214,8 @@ export function sanitize(raw) {
   s.area = AREA_IDS.includes(raw.area) ? raw.area : 'valley';
   s.areas = {};
   if (raw.areas && typeof raw.areas === 'object') for (const id of AREA_IDS) if (raw.areas[id] && typeof raw.areas[id] === 'object') s.areas[id] = { decor: decor(raw.areas[id].decor), pending: pending(raw.areas[id].pending) };
+  if (typeof raw.allDone === 'boolean') s.allDone = raw.allDone; // (everything was unlocked: Game.start, #112)
+  s.fresh = [...new Set((Array.isArray(raw.fresh) ? raw.fresh : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 12); // (new things he has not used yet: a twinkle, #106)
   s.found = [...new Set((Array.isArray(raw.found) ? raw.found : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 60);
   if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 64)) s.tips[k] = Number(v) || 0;
   s.night = !!raw.night;
@@ -357,6 +359,7 @@ export const LINK_IDS = [
   'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log',
   'ball', 'bubbles', 'music',
   'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
+  'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

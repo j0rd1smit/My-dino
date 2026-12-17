@@ -1124,3 +1124,30 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   - **An age limit must allow for a slow frame.** The first limit (0.6 s overdue) dropped every
     double tap in software WebGL, where one frame takes about 0.7 s: what `step()` sees as "late" is
     at least one frame. It is 3 s now; the case it guards against is minutes.
+
+## Milestone 4, first block of gifts (December 2026)
+
+- `Material.clone()` does not copy `onBeforeCompile`: a cloned glow material (the lanterns) glowed white
+  everywhere. Make a fresh material each time instead.
+- Flat outfit parts (fairy wings) must not take the park's lighting: the side turned from the sun showed
+  as a dark maroon blot. And a flat wing is invisible edge-on, so it is cupped and tilted.
+- `tools/pace.mjs` silently hung for every run after a renamed game method (`_nextRewardKind`); it reads
+  game internals, so grep tools/ when renaming anything in game.js.
+- Software GL runs game time well behind the wall clock: a step that waits "3.5 s" for something that
+  happens 2.5 s of *game* time after a reload can miss it. Wait on `game.time` or the state itself.
+- Design sub-agents in parallel (pace, UX, realism, behaviour) and builder sub-agents in worktrees (one per
+  catalogue: outfits, decorations) worked well; builders must use their own server port (the main one
+  serves the main checkout) and keep screenshots one at a time while a suite runs.
+
+- A new species (or any module) can be prototyped without touching the repo: a Playwright script serves
+  scratch copies of `src/dino/species.js` and `build.js` with `page.route()` in place of the real ones, then
+  screenshots the lab. Used for the Pachycephalosaurus and Iguanodon designs (#111).
+- Designs that live only in the scratchpad are lost with the container: post them on their issue (done for
+  #21, #106, #108, #110, #111, #112).
+- Review of the first block (December 2026): the first version of the stars clamp cut the meter on *every* load,
+  so stars a child earned while a gift box waited unopened were lost after a reload. A rule written for one case
+  (everything unlocked) must be gated on that case. Also: "shown three times" counted page flips and refreshes
+  instead of openings, and a thing dragged out of a pocket never counted as used.
+- The real-mouse double tap in the #98 step failed under load: two `page.mouse.click`s 120 ms apart arrived more
+  than 450 ms apart. Every rhythm test now fires its taps inside the page on the moved-on clock.
+

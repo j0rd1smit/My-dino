@@ -307,6 +307,13 @@ the oldest of those, never one in a hand or in use and never the only one of a r
 which in this game means "gone" (it is still in the pocket). Before, the oldest was dropped silently, a
 favourite pond too.
 
+A decoration's own animation gets the smoothed night value (`world.night`, 0 by day to 1 at night) from
+`Decor.update`: the lanterns (#106) glow in their own colour at night with soft halos and a light patch on the
+ground, made only on the first night (so the pocket picture and the gift box never show them), and no real
+lights. `poke()` also sets `userData.kick = 1` for animations that play the trick themselves (the swing's push,
+the waterfall's gush); `userData.pickY` raises the touch target; `userData.dispose()` frees a decoration's own
+materials and textures when it goes.
+
 - tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
 - finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`
   (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),
@@ -584,8 +591,14 @@ hand shows a rail tile from the left (`pointAt(…, side)`, `.hand.side`; from a
 tile over it): `_pointAtBtn` for arrivals and `pointAtCat`.
 
 `openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
-`_pocketItems(id)`: the wished-for thing first, then the newest (`save.unlocked` order), then
-the rest; at most `_pocketN()` (3–5) and a `#box` item that shows the next handful (`page`).
+`_pocketItems(id)`: the wished-for thing first, then the new ones (`save.fresh`, newest first: set by
+`Game.applyUnlock`, cleared by `Game.notNew` when he uses one or after three showings), then the last three
+used from that pocket (`hud._recent`, this session only), then the catalogue (outfits by slot). That order is
+taken once per opening (`hud._seq`, dropped by `openPocket` and a new close-up) so nothing moves under a finger;
+only a wish puts its thing in front. At most `_pocketN()` (3–5 on a phone, up to 7 on a tablet) and a `#box`
+item that shows the next handful (`page`); in dress-up "nothing" sits at index N−1. Tiles and pictures with
+something new carry `.new` (a twinkle drawn by CSS, `hud.refreshNew`), and `hud.flyNew` flies a new gift's
+picture into its tile (outfits into the door).
 `.pocket` is a grid two pictures wide; `_pocketN()` is how many rows fit under the top row (three
 on any screen so far: five pictures and the box). `_placePocket` puts it left of the rail, level with
 its tile (its middle at the tile's middle, but never above the buttons along the top and never off
