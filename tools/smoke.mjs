@@ -1645,6 +1645,30 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.evaluate(() => game.setNight(false));
   await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
   check('the first block of new gifts (#106): five outfits on every dinosaur, five decorations out and tapped, by day and night, no error', block.errs.length === 0 && block.out === 5 && block.unlocked && night && errs.length === 0, JSON.stringify({ ...block, night, page: errs }));
+  // the gift ladder's second block (#106): the bird bath (birds come and go, a grown-up drinks), the windmill (a poke spins
+  // it fast) and the tent (a baby crawls in and peeks out: see the tent step), put out, tapped, by day and night, no error
+  const block2 = await tp.evaluate(() => {
+    const errs = [], D = ['birdbath', 'windmill', 'tent'], W = () => game.decor.list.find((o) => o.id === 'windmill');
+    for (const id of D) { try { game.decor.add(id); } catch (e) { errs.push(`${id}: ${e.message}`); } }
+    const r0 = W()?.obj.children.find((c) => c.name === 'sails')?.rotation.z ?? null;
+    for (const it of game.decor.list) if (D.includes(it.id)) { try { game.decor.poke(it); } catch (e) { errs.push(`poke ${it.id}: ${e.message}`); } }
+    window.__w0 = { r0, t: game.time };
+    // a grown-up stops by the bird bath for a drink (asked now and then by itself; here at once)
+    const F = game.favourites, bath = game.decor.list.find((o) => o.id === 'birdbath');
+    for (const a of game.actors) { a.data.ouch = null; a.stop(); a.setState('idle'); }
+    const a = game.actors.find((x) => F._dropBy(x, bath)); window.__v0 = F.visits; window.__drinker = a ?? null;
+    return { errs, out: D.filter((id) => game.decor.has(id)).length, drinker: a?.data.sp ?? null };
+  });
+  const drank = await tp.waitForFunction('(window.__drinker && !window.__drinker.fav && game.favourites.visits > window.__v0) || game.time > window.__w0.t + 40', null, { timeout: 240000, polling: 200 })
+    .then(() => tp.evaluate(() => game.favourites.visits > window.__v0 && !!window.__drinker && window.__drinker.state !== 'fav'), () => false);
+  const spun = await tp.evaluate(() => { const s = game.decor.list.find((o) => o.id === 'windmill')?.obj.children.find((c) => c.name === 'sails'); return s ? Math.abs(s.rotation.z - window.__w0.r0) : 0; });
+  await tp.evaluate(() => game.setNight(true));
+  const night2 = await tp.waitForFunction('game.night && game.world.night > 0.9', null, { timeout: 60000, polling: 200 }).then(() => true, () => false);
+  const birdsAway = await tp.waitForFunction('(() => { const b = game.decor.list.find((o) => o.id === "birdbath"); return !b || !b.obj.userData.birds || b.obj.userData.birds.every((x) => x.st === "away"); })()', null, { timeout: 60000, polling: 200 }).then(() => true, () => false);
+  await tp.evaluate(() => game.setNight(false));
+  await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
+  check('the second block of gifts (#106): bird bath, windmill and tent out and tapped (the sails spin), a grown-up drinks at the bird bath, by day and night (the birds have gone to bed), no error',
+    block2.errs.length === 0 && block2.out === 3 && !!block2.drinker && drank && spun > 3 && night2 && birdsAway && errs.length === 0, JSON.stringify({ ...block2, drank, spun: +spun.toFixed(1), night2, birdsAway, page: errs }));
   // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
   // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
   await tp.evaluate(() => { game.wishes.off = true; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); }); // (no "where is my pond?" wish in front of the pocket: review)
@@ -1807,6 +1831,91 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.mouse.click(...dz);
   const drum = await tp.evaluate(() => ({ danced: (game.items.danced ?? 0) - window.__dn, dancing: game.actors.filter((a) => a.emoteName === 'dance' && a.emote).length, n: game.actors.length, hit: +game.items.drums[0].hit.toFixed(2) }));
   check('toys: a tap on the drum makes a beat and the dinosaurs near it dance (#107)', onDrum === 'drum' && drum.danced >= 2 && drum.dancing >= 2 && errs.length === 0, JSON.stringify({ onDrum, drum, errs }));
+  await ctx.close();
+}
+
+// the kite (#107): brought, a free dinosaur takes the string and runs a loop with it high up, then puts it down on the grass;
+// it pays once, for the bringing (a dinosaur taking it for a run by itself pays nothing); a tap on it lying sends one off
+// again, and the runner lets go the moment it is called away (the whistle): the kite comes down, nobody is left holding it
+{
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const tp = await ctx.newPage();
+  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.length >= 2 && game.mode === "play"', null, { timeout: 60000 });
+  await tp.evaluate(() => {
+    game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
+    for (const a of game.actors) a.data.ouch = null;
+    if (!game.save.unlocked.includes('kite')) game.save.unlocked.push('kite');
+    game.items.clear();
+    const rw = game.reward.bind(game); window.__pays = [];
+    game.reward = (a, kind, ...r) => { window.__pays.push([a.data.sp, kind, game.items.kites[0]?.phase ?? null]); return rw(a, kind, ...r); };
+    window.__kt = { top: 0, runners: [] };
+    window.__kti = setInterval(() => { const k = game.items.kites[0], R = window.__kt; if (!k) return; if (k.phase === 'fly') R.top = Math.max(R.top, k.k.y); if (k.carrier && !R.runners.includes(k.carrier.data.sp)) R.runners.push(k.carrier.data.sp); }, 30);
+    game.useItem('kite'); window.__k0 = game.time;
+  });
+  const flew = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (k && k.phase === "lie" && !k.carrier && !k.claimedBy && game.items.kiteFlights >= 1) || game.time > window.__k0 + 45; })()', null, { timeout: 240000, polling: 100 })
+    .then(() => tp.evaluate(() => ({ ...window.__kt, top: +window.__kt.top.toFixed(2), flights: game.items.kiteFlights, phase: game.items.kites[0]?.phase, pays: window.__pays.filter((p) => p[1] === 'play'), holding: game.actors.filter((a) => a.state === 'kite' || a.state === 'tokite' || a.toy === game.items.kites[0]).length })), () => null);
+  check('toys: the kite brought, a dinosaur runs a loop with it high on its string and puts it down on the grass; paid once, for the bringing (#107)',
+    !!flew && flew.flights === 1 && flew.runners.length === 1 && flew.top > 1.5 && flew.phase === 'lie' && flew.holding === 0 && flew.pays.length === 1 && flew.pays[0][0] === flew.runners[0], JSON.stringify(flew));
+  // by itself (a dinosaur finds the kite lying there and takes it for a run): a flight, and nothing paid
+  const self = await tp.evaluate(() => {
+    const I = game.items, a = game.actors.find((x) => I._kiteFree(x)); window.__pays.length = 0;
+    if (!a) return { a: null };
+    I.kiteT = 0; const r = Math.random; Math.random = () => 0; let ok; try { ok = I.goKite(a); } finally { Math.random = r; }
+    window.__f0 = I.kiteFlights; window.__k0 = game.time;
+    return { a: a.data.sp, ok };
+  });
+  const selfDone = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (game.items.kiteFlights > window.__f0 && k.phase === "lie" && !k.carrier) || game.time > window.__k0 + 45; })()', null, { timeout: 240000, polling: 100 })
+    .then(() => tp.evaluate(() => ({ flights: game.items.kiteFlights - window.__f0, pays: window.__pays.filter((p) => p[1] === 'play').length })), () => null);
+  check('…a dinosaur flying it by itself pays nothing (#107)', self.ok && !!selfDone && selfDone.flights === 1 && selfDone.pays === 0, JSON.stringify({ self, selfDone }));
+  // a tap on the lying kite sends a dinosaur off with it; the whistle calls it away mid-run: it lets go and the kite comes down
+  const kz = await tp.evaluate(() => { game.items.kiteT = game.time + 1e6; window.__pays.length = 0; for (const a of game.actors) a.cool.play = 0; /* (the first run's cool-down: a dinosaur pays for play once a while) */ const p = game.items.kites[0].pos.clone().setY(0.1).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; });
+  const onKite = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, kz);
+  await tp.mouse.click(...kz);
+  await tp.evaluate(() => { window.__k0 = game.time; });
+  const up = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (k.phase === "fly" && k.carrier && k.carrier.stateT > 1) || game.time > window.__k0 + 30; })()', null, { timeout: 240000, polling: 50 })
+    .then(() => tp.evaluate(() => { const k = game.items.kites[0]; window.__runner = k.carrier; return k.phase === 'fly' && !!k.carrier; }), () => false);
+  await tp.evaluate(() => { game.callAll(); window.__k0 = game.time; });
+  const let_ = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return k.phase === "lie" || game.time > window.__k0 + 10; })()', null, { timeout: 120000, polling: 50 })
+    .then(() => tp.evaluate(() => { const k = game.items.kites[0], a = window.__runner; return { phase: k.phase, carrier: !!k.carrier, runner: a?.state, toy: !!a?.toy, pays: window.__pays.filter((p) => p[1] === 'play').length, t: +(game.time - window.__k0).toFixed(1) }; }), () => null);
+  await tp.evaluate(() => clearInterval(window.__kti));
+  check('…a tap on the lying kite sends a dinosaur off with it (paid); called away by the whistle it lets go, and the kite comes down (#107)',
+    onKite === 'kite' && up && !!let_ && let_.phase === 'lie' && !let_.carrier && let_.runner !== 'kite' && !let_.toy && let_.pays === 1 && errs.length === 0, JSON.stringify({ onKite, up, let_, errs }));
+  await ctx.close();
+}
+
+// the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
+// while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep
+{
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const tp = await ctx.newPage();
+  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
+  await tp.goto(base + '/?try=play-together&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.some((a) => a.stage === 0) && game.mode === "play"', null, { timeout: 60000 });
+  const tent = await tp.evaluate(() => {
+    game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
+    game.decor.load([]);
+    const it = game.decor.add('tent'), baby = game.actors.find((a) => a.stage === 0), F = game.favourites;
+    for (const a of game.actors) { a.data.ouch = null; if (a !== baby) a.frozen = true; }
+    baby.stop(); baby.setState('idle');
+    window.__baby = baby; window.__v0 = F.visits; window.__t0 = game.time; window.__in = 0;
+    window.__ti = setInterval(() => { if (baby.fav && baby.fav.t > 1.2 && baby.fav.t < 1.8) window.__in++; }, 30);
+    return { ok: F._dropBy(baby, it), sp: baby.data.sp };
+  });
+  // the first visit plays to its end by itself
+  const peeked = await tp.waitForFunction('(window.__baby.fav && window.__baby.fav.t > 3) || game.time > window.__t0 + 40', null, { timeout: 240000, polling: 50 }).then(() => tp.evaluate(() => !!window.__baby.fav), () => false);
+  const whole = await tp.waitForFunction('(game.favourites.visits > window.__v0 && !window.__baby.fav) || game.time > window.__t0 + 60', null, { timeout: 240000, polling: 100 })
+    .then(() => tp.evaluate(() => ({ visits: game.favourites.visits - window.__v0, state: window.__baby.state, hidden: window.__in > 0, open: game.decor.list[0].obj.userData.open ?? 0 })), () => null);
+  // again, and a tap on the tent while it peeks: out it comes, at once
+  await tp.evaluate(() => { const b = window.__baby; b.stop(); b.setState('idle'); b.cool.dropBy = 0; window.__ok2 = game.favourites._dropBy(b, game.decor.list[0]); window.__t0 = game.time; });
+  await tp.waitForFunction('(window.__baby.fav && window.__baby.fav.t > 2.6) || game.time > window.__t0 + 40', null, { timeout: 240000, polling: 50 });
+  await tp.evaluate(() => { game.decor.poke(game.decor.list[0]); window.__t1 = game.time; });
+  const boo = await tp.waitForFunction('!window.__baby.fav || game.time > window.__t1 + 10', null, { timeout: 120000, polling: 50 })
+    .then(() => tp.evaluate(() => ({ ok2: window.__ok2, out: !window.__baby.fav, t: +(game.time - window.__t1).toFixed(1), state: window.__baby.state })), () => null);
+  await tp.evaluate(() => clearInterval(window.__ti));
+  check('the tent (#106): a baby crawls in, peeks out of the door and hops out again; a tap on the tent while it peeks brings it out at once',
+    tent.ok && peeked && !!whole && whole.visits === 1 && whole.state !== 'fav' && whole.hidden && whole.open === 0 && !!boo && boo.ok2 && boo.out && boo.t < 2 && errs.length === 0, JSON.stringify({ tent, peeked, whole, boo, errs }));
   await ctx.close();
 }
 

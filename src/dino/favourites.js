@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -402,6 +402,103 @@ const ACTS = {
 /** The decorations that are somebody's favourite thing (they are earned by growing up, not found in gift boxes). */
 export const FAVOURITE_IDS = Object.keys(ACTS);
 
+/**
+ * Little visits to decorations that are nobody's favourite (#106): a drink at the bird bath, a baby's peekaboo in the
+ * tent. The same machinery as the acts above (the states tofav / fav, `it.user`, let go whatever happens: update()),
+ * asked now and then by go() when no favourite thing is due (`_dropBy`). Watching pays nothing.
+ *   can(M, a, it)   may this one go there now (big enough, small enough, a spot it can stand on)?
+ */
+const tentDir = (it) => new V3(Math.sin(it.obj.rotation.y), 0, Math.cos(it.obj.rotation.y)); // where its door looks
+/** A baby's front (snout) and back (tail) from where it stands, in metres. */
+const ends = (a) => { const s = a.model.scale, d = a.model.dims; return [d.front * s, (d.length - d.front) * s]; };
+export const VISITS = {
+  /** Anybody whose mouth reaches the water: the birds fly off, it laps three times, and a happy "ah". */
+  birdbath: {
+    can: (M, a) => a.mouthPos(M._v).y > BATH_Y - 0.05,
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, BATH_R + 0.05 + a.reach * 0.9),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const water = (F.water ??= it.pos.clone().setY(BATH_Y + 0.04));
+      if (once(F, 'shoo', 0)) it.obj.userData.kick = 1; // (the birds fly off: they come back later)
+      a.lookTarget = water; a.lookTime = 0.3;
+      F.hd = clamp01((F.hd ?? 0) + (a.mouthPos(M._v).y - (BATH_Y + 0.07)) * dt * 3); // head down until the mouth is at the water
+      P.headDown = t < 3.0 ? F.hd : 0; P.tailWag = 0.5;
+      if (t > 0.7 && t < 2.9) {
+        const u = (t - 0.7) / 0.55, n = Math.floor(u);
+        P.jaw = u - n < 0.45 ? 0.35 : 0.05;
+        if (n > (F.laps ?? -1) && n < 4) { F.laps = n; G.audio.sfx('plop', { gain: 0.3 }); G.fx.drops(M._v.copy(water).setY(BATH_Y + 0.1), 4, { speed: 0.5, up: 0.9 }); }
+      }
+      if (once(F, 'ah', 3.0)) { a.say('happy'); a.play(Math.random() < 0.5 ? 'giggle' : 'hop', true); }
+      return t > 3.5;
+    },
+  },
+
+  /**
+   * A baby small enough for it: it crawls in, turns round inside (the dark door hides it), lies down with its head out
+   * and peeks at the child, giggles, and hops out again. About six seconds; never one that is busy, wished-for or sore
+   * (go). A tap on the tent while it is in there: out it comes at once (Decor.poke sets `F.boo`).
+   */
+  tent: {
+    can(M, a, it) {
+      const [fr, bk] = ends(a), D = TENT.d, f = tentDir(it), W = M.game.world;
+      if (a.stage > 0 || a.model.dims.height * a.model.scale > 0.95 || fr + bk > 1.65) return false;
+      const ok = (d) => { const p = it.pos.clone().addScaledVector(f, d); return W.clamp(p.clone(), a.radius * 0.6).distanceTo(p) < 0.05; };
+      return ok(D + fr + 0.1) && ok(D + bk + 0.3);
+    },
+    spot(M, a, it, F) {
+      const [fr, bk] = ends(a), D = TENT.d, f = tentDir(it);
+      F.f = f;
+      F.door = it.pos.clone().addScaledVector(f, D + fr + 0.1); // the snout at the door
+      F.inn = it.pos.clone().addScaledVector(f, ((D - bk - 0.05) + (fr - D + 0.05)) / 2); // all of it inside
+      F.peek = it.pos.clone().addScaledVector(f, Math.min(D + 0.35 - fr, D - bk * 0.5)); // turned round: the head out of the door (the rest inside)
+      F.out = it.pos.clone().addScaledVector(f, D + bk + 0.3); // out, its tail past the door
+      F.face = Math.atan2(-f.x, -f.z);
+      return F.door.clone();
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it;
+      if (F.boo && F.t > 2.3 && F.t < 5.0) F.t = 5.0; // a tap on the tent: "boo!", out it comes
+      const t = F.t, out = F.face + Math.PI;
+      it.obj.userData.open = 1; // (the flaps fly open while somebody is in there)
+      const at = (p) => { a.pos.x = p.x; a.pos.z = p.z; F.spot.copy(a.pos); };
+      if (once(F, 'in', 0)) { G.audio.sfx('pop', { gain: 0.35 }); a.say('giggle'); }
+      if (t < 1.1) { // in it crawls, head first
+        const k = ramp(t, 0, 1.1);
+        at(M._v.lerpVectors(F.door, F.inn, k * k * (3 - 2 * k)));
+        P.crouch = 0.6 * ramp(t, 0, 0.4); P.tailWag = 0.8;
+        return false;
+      }
+      if (t < 1.9) { // turns round in there (out of sight)
+        const k = ramp(t, 1.1, 1.9);
+        a.heading = F.face + Math.PI * k * k * (3 - 2 * k);
+        P.crouch = 0.6;
+        return false;
+      }
+      a.heading = out;
+      if (t < 2.4) { at(M._v.lerpVectors(F.inn, F.peek, ramp(t, 1.9, 2.4))); P.crouch = 0.6 - 0.2 * ramp(t, 1.9, 2.4); return false; }
+      if (t < 5.0) { // peekaboo: lying down, the head out of the door, a look round, a look at the child, a giggle
+        at(F.peek); P.crouch = 0.4; P.tailWag = 0.6; P.lookPitch -= 0.1;
+        const side = Math.sin((t - 2.4) * 2.2);
+        if (t < 3.6) { a.lookTarget = (F.look ??= new V3()).set(F.peek.x + Math.cos(out) * side * 2, 0.4, F.peek.z - Math.sin(out) * side * 2); a.lookTime = 0.2; P.headTilt = 0.25 * side; } // (left, right …)
+        else { a.lookTarget = G.camera.position; a.lookTime = 0.3; }
+        if (once(F, 'peek', 3.6)) a.play('peek', true);
+        if (once(F, 'gig', 4.3)) { a.say('giggle'); G.fx.hearts(a.bubbleAnchor(), 1); }
+        return false;
+      }
+      if (once(F, 'boo', 5.0)) { a.say('happy'); G.audio.sfx('whoosh', { gain: 0.6 }); }
+      const k = ramp(t, 5.0, 5.55);
+      leap(a, F.peek, F.out, k, 0, 0, a.hopHeight * 0.8);
+      F.spot.copy(a.pos);
+      P.crouch = 0.4 * (1 - k); P.armWave = 0.8; P.tailLift = 0.7; P.jaw = 0.4;
+      if (k < 1) return false;
+      G.fx.puff(M._v.set(a.pos.x, 0.1, a.pos.z), 3, 0xffffff, 0.4);
+      a.play('giggle', true);
+      return true;
+    },
+    end(M, F) { F.it.obj.userData.open = 0; },
+  },
+};
+
 export class Favourites {
   constructor(game) {
     this.game = game;
@@ -434,13 +531,35 @@ export class Favourites {
   go(actor) {
     const G = this.game;
     if (this._puddle(actor)) return true; // a puddle after the rain: everybody loves a wallow
-    if ((actor.cool.fav ?? 1) > 0 || G.night || G.mode === 'reward' || G.growShow || G.wishes.of(actor) || actor.data.ouch || actor.script || actor.growing) return false;
-    const it = this.thing(actor);
-    if (!it) return false;
+    if (G.night || G.mode === 'reward' || G.growShow || G.wishes.of(actor) || actor.data.ouch || actor.script || actor.growing) return false;
+    const it = (actor.cool.fav ?? 1) > 0 ? null : this.thing(actor);
+    if (!it) return this._dropBy(actor); // (nothing of its own due: a drink at the bird bath, a peek out of the tent?)
     if (!actor.favNow && Math.random() < 0.35) { actor.cool.fav = rand(5, 12); return false; } // not this minute
     actor.favNow = false;
     actor.cool.fav = rand(...EVERY);
     return this._visit(actor, it, ACTS[it.id]);
+  }
+
+  /**
+   * Now and then (a chance about every ten seconds, then not for a minute) a drop-by at a decoration with a visit
+   * (VISITS): the nearest one it can use. `it` given (tests): that one, now, if it can.
+   */
+  _dropBy(actor, it = null) {
+    const G = this.game;
+    if (G.mode !== 'play' || actor.watching || actor.outside || actor.frozen || actor.asleep) return false;
+    if (!it) {
+      if ((actor.cool.dropBy ??= rand(15, 40)) > 0) return false;
+      actor.cool.dropBy = rand(6, 14);
+      if (Math.random() > 0.35) return false;
+      let bd = 7;
+      for (const o of G.decor.list) {
+        const d = actor.distTo(o.pos);
+        if (VISITS[o.id] && d < bd && !o.held && !o.user && o.pop > 0.9 && VISITS[o.id].can(this, actor, o)) { bd = d; it = o; }
+      }
+      if (!it) return false;
+    } else if (!VISITS[it.id] || it.held || (it.user && it.user !== actor) || !VISITS[it.id].can(this, actor, it)) return false;
+    actor.cool.dropBy = rand(40, 75);
+    return this._visit(actor, it, VISITS[it.id]);
   }
 
   /**

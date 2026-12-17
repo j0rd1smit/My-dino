@@ -95,6 +95,31 @@ function waterTex() {
   return waterTexture;
 }
 /**
+ * A little garden bird for the bird bath (beak to +z, feet at y = 0): a round body, a head with a beak and two eyes, a
+ * tail, and two wings in groups of their own that flap (`userData.s`: the side). Cartoon size, so it reads from afar.
+ */
+function bird(parent, body, breast, wing) {
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; parent.add(g); // (yaw, then a nod: the dip)
+  const beak = col(0xffa02e), eye = col(0x222026), legs = col(0xd08a3a);
+  const inner = new THREE.Group(); inner.scale.setScalar(1.35); g.add(inner);
+  soup(inner, (b) => {
+    b.add(ICO, M4([0, 0.075, 0], [0.065, 0.058, 0.085]), (v) => (v.y < 0.1 && v.z > -0.2 ? breast : body));
+    b.add(ICO, M4([0, 0.14, 0.06], [0.046, 0.044, 0.046]), (v) => (v.y < -0.3 && v.z > 0.2 ? breast : body));
+    b.add(ICO0, M4([0, 0.135, 0.112], [0.013, 0.013, 0.028]), () => beak);
+    for (const s of [-1, 1]) b.add(ICO0, M4([s * 0.033, 0.152, 0.088], [0.011, 0.012, 0.011]), () => eye);
+    b.add(ICO0, M4([0, 0.095, -0.1], [0.032, 0.011, 0.055], [0.45, 0, 0]), () => wing); // the tail, cocked up
+    for (const s of [-1, 1]) b.add(ICO0, M4([s * 0.022, 0.014, 0.012], [0.007, 0.02, 0.007]), () => legs);
+  }).castShadow = false;
+  const wings = [-1, 1].map((s) => {
+    const w = new THREE.Group(); w.position.set(s * 0.05, 0.095, 0); w.userData.s = s; inner.add(w);
+    soup(w, (b) => b.add(ICO0, M4([s * 0.03, 0, -0.012], [0.036, 0.009, 0.058]), () => wing)).castShadow = false;
+    return w;
+  });
+  return { g, wings };
+}
+const _bb = new V3();
+
+/**
  * A faceted mound / slab / boulder: rings [radius, y] from the ground up, closed with a flat
  * top. wob(angle, ring) pushes the outline in and out; sz squashes it front to back.
  */
@@ -530,6 +555,202 @@ const BUILD = {
     return g;
   },
 
+  // ---- the gift ladder, second block (#106): each alive in a small way ----
+
+  /**
+   * A stone bird bath. Now and then a little bird flies in, sits on the rim, hops along it and dips in for a splash; a tap
+   * (or a dinosaur that comes for a drink: dino/favourites.js VISITS) sends them off. No birds at night.
+   */
+  birdbath() {
+    const g = new THREE.Group();
+    const lo = col(0x8f897d), hi = col(0xcfc8b8), rim = col(0xd8d1c1), rimD = col(0xa9a294), moss = col(0x79a84e), water = col(0x7fd3f2), deep = col(0x3c9fd6), peb = col(0x968b7e);
+    const Y = BATH_Y, R = BATH_R;
+    soup(g, (b) => {
+      // a round foot, a slim stem and a wide shallow bowl, all one stone
+      mound(b, [[0.33, 0], [0.31, 0.07], [0.19, 0.1], [0.11, 0.17], [0.09, Y - 0.25], [0.12, Y - 0.12], [R - 0.04, Y - 0.04], [R + 0.03, Y + 0.02]], 10,
+        (i, j) => mixc(lo, hi, i / 7 + ((j * 7) % 3) * 0.05), (a, i) => (i > 5 ? 0 : 0.04 * Math.sin(a * 3 + i)));
+      b.add(new THREE.TorusGeometry(1, 0.11, 5, 18), M4([0, Y + 0.025, 0], [R, R, 0.42], [Math.PI / 2, 0, 0]), (v) => (v.z < 0 ? rim : rimD)); // its lip
+      b.add(ICO, M4([0.3, Y + 0.05, -0.3], [0.1, 0.03, 0.06], [0, 0.78, 0]), () => moss); // (on the lip)
+      for (const [x, z, r] of [[0.42, 0.18, 0.08], [-0.38, 0.3, 0.06], [0.12, -0.42, 0.07]]) b.add(ICO0, M4([x, 0.04, z], [r, r * 0.6, r], [0, x * 4, 0]), () => peb);
+    });
+    soup(g, (b) => { // the water
+      for (let k = 0; k < 16; k++) { const a0 = (k / 16) * Math.PI * 2, a1 = ((k + 1) / 16) * Math.PI * 2, r = R - 0.03; b.tri(new V3(0, Y + 0.03, 0), new V3(Math.cos(a1) * r, Y + 0.03, Math.sin(a1) * r), new V3(Math.cos(a0) * r, Y + 0.03, Math.sin(a0) * r), deep, water, water); }
+    }, wetMat).castShadow = false;
+    const splash = soup(g, (b) => { for (let k = 0; k < 5; k++) { const a = k * 1.26; b.add(ICO0, M4([Math.cos(a) * 0.09, (k % 2) * 0.04, Math.sin(a) * 0.09], [0.022, 0.03, 0.022]), () => col(0xe4f6ff)); } });
+    splash.castShadow = false; splash.visible = false;
+    const kinds = [[0x8a5a3a, 0xff8a3d, 0x6b4428], [0x4f8fe0, 0xffd23f, 0x2f62b0]]; // a robin and a blue tit (body, breast, wings)
+    const birds = kinds.map(([c, br, w], k) => {
+      const B = bird(g, col(c), col(br), col(w));
+      return { ...B, st: k ? 'away' : 'sit', t: 0, wait: k ? 5 : 0, sitFor: 9, ang: k ? 2.4 : -0.9, act: 1.2, hop: null, dip: 0, from: new V3(), to: new V3() };
+    });
+    const rimAt = (a, out) => out.set(Math.cos(a) * (R - 0.01), Y + 0.07, Math.sin(a) * (R - 0.01));
+    let splT = 0;
+    const doSplash = (p) => { splash.position.set(p.x * 0.85, Y + 0.04, p.z * 0.85); splash.visible = true; splT = 0; };
+    const place = (B) => { rimAt(B.ang, B.g.position); B.g.rotation.y = Math.atan2(-Math.cos(B.ang), -Math.sin(B.ang)) + B.face; }; // facing the water (face: a little turn)
+    birds.forEach((B) => { B.face = 0; if (B.st === 'sit') place(B); else B.g.visible = false; });
+    g.userData.birds = birds; // (tests: where each bird is)
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      dt = Math.min(dt, 0.05);
+      const kick = o.userData.kick; o.userData.kick = 0;
+      if (kick) doSplash(_bb.set(0, 0, 0));
+      for (const B of birds) {
+        B.t += dt;
+        if (B.st === 'away') {
+          B.g.visible = false;
+          if ((B.wait -= dt) > 0 || night > 0.3) continue;
+          B.ang = Math.random() * Math.PI * 2; B.face = 0;
+          if (birds.some((o2) => o2 !== B && o2.st !== 'away' && Math.abs(Math.atan2(Math.sin(o2.ang - B.ang), Math.cos(o2.ang - B.ang))) < 1)) B.ang += Math.PI; // (not on top of the other one)
+          const d = Math.random() * Math.PI * 2;
+          rimAt(B.ang, B.to); B.from.set(B.to.x + Math.cos(d) * 2.6, B.to.y + 1.8, B.to.z + Math.sin(d) * 2.6);
+          B.st = 'in'; B.t = 0; B.g.visible = true;
+        }
+        if (B.st === 'in' || B.st === 'out') { // flying: an arc, wings a blur
+          const k = Math.min(1, B.t / 1.1), e = B.st === 'in' ? 1 - (1 - k) * (1 - k) : k * k;
+          B.g.position.lerpVectors(B.from, B.to, e); B.g.position.y += Math.sin(k * Math.PI) * 0.3;
+          B.g.rotation.y = Math.atan2(B.to.x - B.from.x, B.to.z - B.from.z);
+          for (const w of B.wings) w.rotation.z = w.userData.s * (0.2 + 0.9 * Math.abs(Math.sin(B.t * 38)));
+          if (k >= 1) {
+            if (B.st === 'in') { B.st = 'sit'; B.t = 0; B.sitFor = 7 + Math.random() * 9; B.act = 0.6; place(B); o.userData.sfx = 'tweet'; }
+            else { B.st = 'away'; B.wait = 9 + Math.random() * 16; }
+          }
+          continue;
+        }
+        // sitting on the rim: a hop along it, a dip in the water (splash!), a look round
+        const leave = kick || night > 0.3 || B.t > B.sitFor;
+        if (leave) {
+          B.from.copy(B.g.position); const d = Math.random() * Math.PI * 2;
+          B.to.set(B.from.x + Math.cos(d) * 2.8, B.from.y + 1.9, B.from.z + Math.sin(d) * 2.8);
+          B.st = 'out'; B.t = 0; B.hop = null;
+          continue;
+        }
+        B.act -= dt; B.dip = Math.max(0, B.dip - dt);
+        if (B.act < 0 && !B.hop) {
+          B.act = 1 + Math.random() * 1.6;
+          const r = Math.random();
+          if (r < 0.4) B.hop = { a0: B.ang, a1: B.ang + (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.4), t: 0 };
+          else if (r < 0.75) { B.dip = 0.5; doSplash(B.g.position); }
+          else B.face = (Math.random() - 0.5) * 2.2;
+        }
+        if (B.hop) {
+          B.hop.t += dt;
+          const k = Math.min(1, B.hop.t / 0.28);
+          B.ang = B.hop.a0 + (B.hop.a1 - B.hop.a0) * k;
+          place(B); B.g.position.y += Math.sin(k * Math.PI) * 0.07;
+          if (k >= 1) B.hop = null;
+        } else place(B);
+        const dip = Math.sin(Math.PI * Math.min(1, (0.5 - B.dip) / 0.5)) * (B.dip > 0 ? 1 : 0);
+        B.g.rotation.x = 0.7 * dip; // head down into the water…
+        for (const w of B.wings) w.rotation.z = w.userData.s * (dip > 0.3 ? 0.6 * Math.abs(Math.sin(B.t * 30)) : 0); // …and a flutter of the wings
+      }
+      if (splash.visible) {
+        splT += dt;
+        const k = splT / 0.5;
+        splash.scale.setScalar(0.6 + k * 1.2); splash.position.y = Y + 0.04 + Math.sin(Math.min(1, k) * Math.PI) * 0.12;
+        if (k >= 1) splash.visible = false;
+      }
+    };
+    g.userData.poke = 'birds';
+    g.userData.pickY = 0.45;
+    return g;
+  },
+
+  /** A small windmill: a striped tower with a red cap and four coloured sails that turn slowly (faster under a rain cloud). A tap spins them fast. */
+  windmill() {
+    const g = new THREE.Group();
+    const wall = col(0xf6f1e6), wallD = col(0xe6dcc8), roof = col(0xe8423f), roofD = col(0xc23532), stone = col(0x8b8f96), stoneL = col(0xaab0b8), door = col(0x3f7fe0), doorD = col(0x2f5fb0), win = col(0xffd96a), wood = col(0x7a4f2c), white = col(0xffffff);
+    const HY = 1.2, HZ = 0.43; // the hub
+    soup(g, (b) => {
+      mound(b, [[0.52, 0], [0.5, 0.07], [0.43, 0.1], [0.35, 1.12], [0.33, 1.16]], 8, (i, j) => (i < 2 ? (j % 2 ? stone : stoneL) : j % 2 ? wall : wallD));
+      mound(b, [[0.43, 1.1], [0.39, 1.22], [0.25, 1.42], [0.03, 1.62]], 8, (i, j) => (j % 2 ? roof : roofD), () => 0, 1, [0, 0, 0]); // the cap
+      b.add(BOX, M4([0, 0.27, 0.42], [0.24, 0.38, 0.05]), (v) => (v.x > 0.3 ? doorD : door)); // a blue door with a round top
+      b.add(new THREE.CylinderGeometry(1, 1, 1, 10, 1, false, -Math.PI / 2, Math.PI), M4([0, 0.46, 0.42], [0.12, 0.05, 0.12], [Math.PI / 2, 0, 0]), () => door);
+      b.add(BOX, M4([0, 0.78, 0.38], [0.17, 0.17, 0.04]), () => win); // a little window with its cross
+      b.add(BOX, M4([0, 0.78, 0.402], [0.025, 0.17, 0.01]), () => white);
+      b.add(BOX, M4([0, 0.78, 0.402], [0.17, 0.025, 0.01]), () => white);
+      stick(b, new V3(0, HY, 0.2), new V3(0, HY, HZ + 0.05), 0.05, wood); // the axle
+      for (const [x, z, c] of [[0.34, 0.36, 0xff6f91], [-0.38, 0.32, 0xffd23f]]) { b.add(ICO, M4([x, 0.08, z], [0.16, 0.09, 0.11]), (v) => mixc(col(0x2f7a35), col(0x6fc24e), v.y + 0.5)); for (let k = 0; k < 3; k++) b.add(ICO0, M4([x - 0.07 + k * 0.07, 0.17, z + 0.03 * (k % 2)], [0.035, 0.03, 0.035]), () => col(c)); } // two flower bushes by the door
+    });
+    const sails = new THREE.Group(); sails.name = 'sails';
+    sails.position.set(0, HY, HZ + 0.06);
+    g.add(sails);
+    soup(sails, (b) => {
+      const cols = [0xf0362a, 0xffc21a, 0x1f7fff, 0x26b84a];
+      cols.forEach((c, k) => {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4, d = new V3(Math.cos(a), Math.sin(a), 0), n = new V3(-Math.sin(a), Math.cos(a), 0), C = col(c), CL = mixc(C, col(0xffffff), 0.12);
+        const p = (r, w) => d.clone().multiplyScalar(r).addScaledVector(n, w);
+        stick(b, p(0.04, 0), p(0.94, 0), 0.025, wood);
+        b.quad(p(0.2, 0.03), p(0.92, 0.03), p(0.92, 0.27), p(0.2, 0.27), CL, C, C, CL);
+        for (const r of [0.45, 0.7]) stick(b, p(r, 0.03), p(r, 0.27), 0.012, white);
+        stick(b, p(0.2, 0.27), p(0.92, 0.27), 0.012, white);
+      });
+      b.add(ICO, M4([0, 0, 0.03], [0.09, 0.09, 0.07]), () => roof);
+    });
+    let boost = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0, wind = 0) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; boost = Math.max(boost, 11); }
+      boost *= Math.exp(-dt * 0.7);
+      sails.rotation.z -= dt * (0.7 + 2.6 * wind + boost);
+    };
+    g.userData.poke = 'windmill';
+    g.userData.pickY = 1.0;
+    return g;
+  },
+
+  /**
+   * A little striped camping tent with its flaps tied half open. A tap throws them open (and a giggle comes out); a baby
+   * dinosaur now and then crawls in, peeks out and comes out again (dino/favourites.js VISITS). The door is dark inside,
+   * so what is in the tent is hidden.
+   */
+  tent() {
+    const g = new THREE.Group();
+    const { w: W, h: H, d: D } = TENT;
+    const s1 = col(0xff6b4a), s2 = col(0xfff2d8), backC = col(0xf0b23a), dark = col(0x2c2530), peg = col(0x7a4f2c), rope = col(0xf3d891), mat = col(0x5f9f4a), pole = col(0xffffff), flagC = col(0xffd23f);
+    soup(g, (b) => {
+      const N = 7;
+      for (const s of [-1, 1]) for (let k = 0; k < N; k++) { // the two sides, striped from the ridge to the grass
+        const z0 = -D + (2 * D * k) / N, z1 = -D + (2 * D * (k + 1)) / N, c = k % 2 ? s2 : s1;
+        b.quad(new V3(0, H, z0), new V3(0, H, z1), new V3(s * W, 0, z1), new V3(s * W, 0, z0), c, c, c, c);
+      }
+      b.tri(new V3(-W, 0, -D), new V3(W, 0, -D), new V3(0, H, -D), backC);
+      b.tri(new V3(-W * 0.97, 0.005, D - 0.04), new V3(W * 0.97, 0.005, D - 0.04), new V3(0, H * 0.97, D - 0.04), dark); // inside: dark
+      b.quad(new V3(-W - 0.05, 0.01, D + 0.42), new V3(W + 0.05, 0.01, D + 0.42), new V3(W + 0.05, 0.01, -D - 0.05), new V3(-W - 0.05, 0.01, -D - 0.05), mat); // a ground sheet with a porch
+      stick(b, new V3(0, H - 0.02, -D - 0.02), new V3(0, H - 0.02, D + 0.02), 0.03, pole); // the ridge pole
+      for (const z of [-1, 1]) {
+        stick(b, new V3(0, H, z * D), new V3(0, 0, z * (D + 0.55)), 0.012, rope); // guy ropes to a peg
+        b.add(ICO0, M4([0, 0.04, z * (D + 0.55)], [0.035, 0.07, 0.035]), () => peg);
+        for (const s of [-1, 1]) b.add(ICO0, M4([s * (W + 0.06), 0.03, z * (D - 0.05)], [0.03, 0.05, 0.03]), () => peg);
+      }
+      stick(b, new V3(0, H, D + 0.02), new V3(0, H + 0.42, D + 0.02), 0.014, pole); // a flagpole
+    });
+    const flag = new THREE.Group(); flag.position.set(0, H + 0.4, D + 0.02); g.add(flag);
+    soup(flag, (b) => { b.tri(new V3(0, 0, 0), new V3(0, -0.16, 0), new V3(0, -0.08, -0.26), flagC); });
+    // the two flaps, each hinged on its edge of the door (pivot at the bottom corner)
+    const len = Math.hypot(W, H), flaps = [-1, 1].map((s) => {
+      const f = new THREE.Group(); f.position.set(s * W, 0, D + 0.005); g.add(f);
+      soup(f, (b) => {
+        b.tri(new V3(0, 0, 0), new V3(-s * W, H, 0), new V3(-s * W, 0, 0), s1, s1, s2);
+        stick(b, new V3(0, 0.002, 0.004), new V3(-s * W, H, 0.004), 0.015, s2); // its hem
+      });
+      return { f, s, axis: new V3(-s * W / len, H / len, 0) };
+    });
+    let ang = 0.8, openT = 0;
+    for (const F of flaps) F.f.quaternion.setFromAxisAngle(F.axis, F.s * ang); // (open from the start: the pocket picture and the gift show the door)
+    g.userData.open = 0;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; openT = 2.2; }
+      openT -= dt;
+      const want = openT > 0 || o.userData.open ? 1.75 : 0.8 + 0.07 * Math.sin(t * 1.7); // (wide open: they stand out to the front, the door all dark)
+      ang += (want - ang) * Math.min(1, dt * (want > ang ? 7 : 2.2));
+      for (const F of flaps) F.f.quaternion.setFromAxisAngle(F.axis, F.s * ang); // (outwards: the left one the other way round)
+      flag.rotation.y = 0.35 * Math.sin(t * 3.1) + 0.15 * Math.sin(t * 7.3);
+    };
+    g.userData.poke = 'tent';
+    g.userData.pickY = 0.5;
+    return g;
+  },
+
   // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
 
   /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
@@ -664,6 +885,10 @@ const BUILD = {
 export const TREE_TOP = 4.25, TREE_TIERS = [1.55, 2.55, 3.72]; // heights of the leaf whorls: baby, kid, grown-up Brachiosaurus
 export const SUNROCK_TOP = 0.18, ROARROCK_TOP = 0.52; // how high one stands on them
 export const LOG_R = 0.36, LOG_LEN = 1.7;
+/** The bird bath's water level and the bowl's radius (a dinosaur drinks there: favourites.js VISITS). */
+export const BATH_Y = 0.6, BATH_R = 0.42;
+/** The tent's half width, ridge height and half depth (a baby crawls in: favourites.js VISITS). The door faces +z. */
+export const TENT = { w: 0.8, h: 1.08, d: 0.85 };
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
@@ -671,7 +896,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -680,7 +905,7 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
  * inside the paddock, where the dinosaurs can walk: never out on the rim.
  */
 const INSIDE = 0.76;
-const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log']);
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
 
 /**
  * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
@@ -935,11 +1160,20 @@ export class Decor {
     else if (kind === 'glow') { G.audio.sfx('star'); G.fx.sparkle(top.setY(1.55), 10, 0.45); }
     else if (kind === 'dust') { G.audio.sfx('tap'); G.audio.sfx('star', { delay: 0.15 }); G.fx.puff(it.pos.clone().setY(0.3), 6, 0xead6ac, 0.7); G.fx.sparkle(top.setY(1.1), 8, 0.4); }
     else if (kind === 'swing') { G.audio.sfx('whoosh'); G.audio.sfx('whoosh', { delay: 0.6, gain: 0.5 }); }
+    else if (kind === 'birds') { G.audio.sfx('plop', { gain: 0.6 }); G.audio.sfx('tweet', { delay: 0.1 }); G.fx.drops(it.pos.clone().setY(BATH_Y + 0.1), 8, { speed: 0.9, up: 1.6, spread: 0.3 }); } // (the birds fly off: its tick)
+    else if (kind === 'windmill') { G.audio.sfx('whoosh'); G.audio.sfx('whoosh', { delay: 0.3, gain: 0.7 }); G.audio.sfx('whoosh', { delay: 0.6, gain: 0.5 }); G.fx.stars(top.setY(1.3), 3); }
+    else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
+      const F = it.user?.fav, a = F?.it === it ? it.user : null;
+      if (a) { a.say('giggle'); F.boo = true; } else G.audio.voice('chirp', 0, 'giggle');
+      G.audio.sfx('pop', { gain: 0.5 });
+      G.fx.stars(it.pos.clone().setY(0.9).addScaledVector(_w.set(Math.sin(it.obj.rotation.y), 0, Math.cos(it.obj.rotation.y)), TENT.d), 3);
+    }
     else { G.audio.sfx(kind === 'wobble' ? 'wobble' : 'boing'); G.fx.stars(top, 3); }
   }
 
   update(dt, time) {
     const night = this.game.world.night; // (0 day … 1 night, smoothed: the lanterns glow)
+    const wind = this.game.world.gloom ?? 0; // (0 … 1 under a rain cloud: the windmill turns faster)
     for (const it of this.list) {
       const o = it.obj;
       it.pop += ((it.away ? 0.5 : 1) - it.pop) * Math.min(1, dt * 9);
@@ -951,7 +1185,8 @@ export class Decor {
       o.position.y = it.lift;
       const sq = 1 + Math.sin(it.wobT * 16) * (it.wob + (it.held ? 0.25 : 0)) * 0.12;
       o.scale.set(it.pop / Math.sqrt(sq), it.pop * sq, it.pop / Math.sqrt(sq));
-      o.userData.tick?.(o, time, dt, night);
+      o.userData.tick?.(o, time, dt, night, wind);
+      if (o.userData.sfx) { if (this.game.mode === 'play') this.game.audio.sfx(o.userData.sfx, { gain: 0.6 }); o.userData.sfx = null; } // (a sound a tick asks for: a bird lands)
     }
   }
 }

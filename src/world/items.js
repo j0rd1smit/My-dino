@@ -19,6 +19,38 @@ function build(name, fn) {
   return geoCache.get(name);
 }
 
+/** The kite's sail (#107): a diamond in the x/y plane (nose up, at +y), facing +z. */
+const KITE = { up: 0.62, down: 0.92, half: 0.6 }; // (big: it has to read from across the room, high above the park)
+const BOW_COLS = [0xff4f8a, 0xffd23f, 0x3fa9ff];
+/** A matrix that stretches a unit cylinder from a to c (radius r). */
+const _sd = new V3(), _sm = new V3(), _ss = new V3(), _sq = new THREE.Quaternion(), _sY = new V3(0, 1, 0);
+function segM(a, c, r, out = new THREE.Matrix4()) {
+  const d = _sd.subVectors(c, a), len = d.length() || 1e-4;
+  return out.compose(_sm.copy(a).addScaledVector(d, 0.5), _sq.setFromUnitVectors(_sY, d.normalize()), _ss.set(r, len, r));
+}
+function kiteSail(b) {
+  const { up: U, down: D, half: W } = KITE;
+  const top = new V3(0, U, 0), bot = new V3(0, -D, 0), l = new V3(-W, 0, 0), r = new V3(W, 0, 0), c = new V3(0, 0, 0);
+  const red = col(0xf0362a), yellow = col(0xffc21a), blue = col(0x1f7fff), green = col(0x26b84a), white = col(0xffffff), spar = col(0x7a4f2c);
+  b.tri(c, top, l, red); b.tri(c, r, top, yellow); b.tri(c, l, bot, blue); b.tri(c, bot, r, green);
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 5);
+  b.add(cyl, segM(new V3(0, U, 0.02), new V3(0, -D, 0.02), 0.022), () => spar); // the cross of sticks
+  b.add(cyl, segM(new V3(-W, 0, 0.02), new V3(W, 0, 0.02), 0.022), () => spar);
+  for (const [p, q] of [[top, l], [l, bot], [bot, r], [r, top]]) b.add(cyl, segM(p.clone().setZ(0.008), q.clone().setZ(0.008), 0.018), () => white); // a white hem
+  for (const z of [1, -1]) { // a big friendly face in the middle, on both sides (he sees it from behind as often as from the front): white, two eyes, a smile
+    b.add(ico, M4([0, 0.05, 0.03 * z], [0.16, 0.16, 0.02]), () => white);
+    for (const x of [-0.055, 0.055]) b.add(ico, M4([x, 0.095, 0.05 * z], [0.024, 0.032, 0.012]), () => col(0x262220));
+    for (let i = 0; i < 5; i++) { const a = -0.7 + i * 0.35; b.add(ico, M4([Math.sin(a) * 0.08, 0.06 - Math.cos(a) * 0.075, 0.05 * z], [0.016, 0.016, 0.01]), () => col(0x262220)); }
+  }
+  cyl.dispose();
+}
+/** A bow on the kite's tail, tied across it at p (local y = along the tail). */
+function kiteBow(b, p, c, k = 1) {
+  const C = col(c), D2 = C.clone().multiplyScalar(0.8);
+  for (const s of [-1, 1]) { b.tri(p, p.clone().add(new V3(s * 0.13 * k, 0.06 * k, 0)), p.clone().add(new V3(s * 0.13 * k, -0.06 * k, 0)), C, D2, D2); b.tri(p, p.clone().add(new V3(s * 0.13 * k, -0.06 * k, 0)), p.clone().add(new V3(s * 0.13 * k, 0.06 * k, 0)), C, D2, D2); }
+  b.add(ico, M4([p.x, p.y, p.z], [0.03 * k, 0.03 * k, 0.03 * k]), () => C);
+}
+
 const BUILDERS = {
   fern(b) {
     const dark = col(0x2f7a35), light = col(0x7fd05a);
@@ -109,6 +141,24 @@ const BUILDERS = {
     }
     cyl.dispose(); tor.dispose(); stick.dispose();
   },
+  kiteSail(b) { kiteSail(b); }, // the kite's sail on its own (#107): it flies with a tail, a string and a spool of their own (Kite)
+  kite(b) { // the pocket picture: the sail, its tail with three bows in a wave, and a little string
+    kiteSail(b);
+    const rope = col(0xffffff), cyl = new THREE.CylinderGeometry(1, 1, 1, 5);
+    const pts = []; for (let i = 0; i <= 6; i++) pts.push(new V3(0.17 * Math.sin(i * 0.95), -KITE.down - i * 0.2, 0.01));
+    for (let i = 1; i < pts.length; i++) b.add(cyl, segM(pts[i - 1], pts[i], 0.014), () => rope);
+    [2, 4, 6].forEach((i, k) => kiteBow(b, pts[i], BOW_COLS[k], 1.7));
+    cyl.dispose();
+  },
+  kiteSpool(b) { // a wooden handle with the string wound round it (in a mouth while the kite flies); along x
+    const wood = col(0xc98a4b), dark = col(0x9a6532), string = col(0xffffff), red = col(0xe8433f);
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+    b.add(cyl, M4([0, 0, 0], [0.055, 0.3, 0.055], [0, 0, Math.PI / 2]), () => wood);
+    b.add(cyl, M4([0, 0, 0], [0.075, 0.17, 0.075], [0, 0, Math.PI / 2]), () => string);
+    for (const x of [-0.12, 0.12]) b.add(cyl, M4([x, 0, 0], [0.11, 0.035, 0.11], [0, 0, Math.PI / 2]), (v) => (Math.abs(v.y) > 0.3 ? dark : red));
+    cyl.dispose();
+  },
+  ...Object.fromEntries([0, 1, 2].map((k) => ['kiteBow' + k, (b) => kiteBow(b, new V3(0, 0, 0), BOW_COLS[k], 1.4)])),
   // ---- the doctor's things (see dino/care.js): a plaster for a bump, a spoon of syrup for the sniffles ----
   plaster(b) { // two crossed strips with a soft pad, a little bent so it hugs a snout
     const strip = col(0xf6cfa4), edge = col(0xe9b382), pad = col(0xfff6ea), heart = col(0xff6f8f);
@@ -227,7 +277,7 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite'];
 /**
  * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
  * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum). One more
@@ -766,7 +816,7 @@ class Frisbee {
 }
 
 /** A dinosaur in one of these states is playing with its `toy` (the toy cap leaves that one alone, #107). */
-const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate'];
+const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite'];
 
 /** Dinosaurs this close to the drum dance when it is played (#107). */
 const DRUM_NEAR = 4.5;
@@ -818,6 +868,208 @@ class Drum {
   }
 }
 
+/**
+ * The kite (#107). He brings it (it floats down onto the grass) or taps it where it lies, and a free dinosaur picks the
+ * spool up in its mouth and runs a loop with the kite flying high behind it on a curved string, its tail of bows
+ * fluttering; then it puts it down and the kite glides back onto the grass. Its phases: 'drop' (floating down from the
+ * sky), 'lie', 'fly' (a `carrier` runs with it), 'down' (gliding down after a flight). The runner is let go of the moment
+ * anything else has it (a stroke, a close-up, the whistle, the night …): `update` checks every frame. Nothing is saved.
+ * Everything is drawn in one group at the sail (`obj`, no turn or scale: the toy cap's Hop copies it): the sail, the tail
+ * (a little chain that trails in the wind), its bows, the string (a curve) and the spool.
+ */
+const _kp = new V3();
+const KITE_STR = 16, KITE_TAIL = 10, KITE_SEG = 0.22, KITE_SPOOL = 1.2;
+const kiteLine = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
+const kiteTailMat = new THREE.MeshStandardMaterial({ color: 0xff8ab0, roughness: 0.8, metalness: 0 });
+const KCYL = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
+const _kq = new THREE.Quaternion(), _kr = new THREE.Quaternion(), _km = new THREE.Matrix4(), _kM = new THREE.Matrix4(), _kv = new V3(), _kw = new V3(), _kx = new V3(), _UP = new V3(0, 1, 0), _Z = new V3(0, 0, 1);
+class Kite {
+  constructor(items, pos) {
+    this.items = items; this.type = 'kite'; this.radius = 0.6;
+    this.pos = pos.clone().setY(0); // where it lies (the sail's middle, on the grass)
+    this.dir = new V3(0, 0, 1); // on the grass: from the sail to the spool
+    this.k = new V3(pos.x, 3.4, pos.z); // the sail, in the air or on the grass
+    this.s = new V3(pos.x, 3.4, pos.z + 0.4); // the spool
+    this.q = new THREE.Quaternion(); // the sail's turn
+    this.phase = 'drop'; this.t = 0; this.age = 0; this.idle = 0; this.gone = false; this.wob = 0; this.trick = 0;
+    this.carrier = null; this.claimedBy = null; this.byChild = false; this.fan = null; this.wantRun = false;
+    this.from = { k: this.k.clone(), s: this.s.clone(), q: new THREE.Quaternion() };
+    this.obj = new THREE.Group();
+    this.sail = makeItemMesh('kiteSail'); this.obj.add(this.sail);
+    this.spool = makeItemMesh('kiteSpool'); this.obj.add(this.spool);
+    this.line = new THREE.InstancedMesh(KCYL, kiteLine, KITE_STR); this.line.frustumCulled = false; this.obj.add(this.line);
+    this.tailLine = new THREE.InstancedMesh(KCYL, kiteTailMat, KITE_TAIL); this.tailLine.frustumCulled = false; this.obj.add(this.tailLine);
+    this.bows = [3, 6, 9].map((i, k) => { const m = makeItemMesh('kiteBow' + k); m.castShadow = false; m.userData.i = i; this.obj.add(m); return m; });
+    this.tail = []; for (let i = 0; i <= KITE_TAIL; i++) this.tail.push(new V3(pos.x, 3.4 - KITE.down - i * KITE_SEG, pos.z));
+    this._lay();
+    this.q.copy(this.groundQ).premultiply(_kq.setFromAxisAngle(new V3(1, 0, 0), -1.2)); // (it comes down standing up, and lies down as it lands)
+    this.from.q.copy(this.q);
+    items.game.scene.add(this.obj);
+  }
+
+  get mesh() { return this.obj; }
+  get landed() { return this.phase !== 'drop'; }
+  get flying() { return this.phase === 'fly' || this.phase === 'down'; }
+
+  /** Where it lies: the spool KITE_SPOOL in front of the sail (along `dir`), both inside the park; and the sail's turn there. */
+  _lay() {
+    const W = this.items.game.world;
+    W.clamp(this.pos, 0.8);
+    this.spoolAt = W.clamp(this.pos.clone().addScaledVector(this.dir, KITE_SPOOL), 0.5).setY(0.06);
+    this.dir.subVectors(this.spoolAt, this.pos).setY(0);
+    if (this.dir.lengthSq() < 1e-4) this.dir.set(0, 0, 1);
+    this.dir.normalize();
+    this.groundQ = new THREE.Quaternion().setFromRotationMatrix(_km.lookAt(_kv.copy(this.pos).add(_UP), this.pos, _kw.copy(this.dir).negate())); // flat, face up, nose away from the spool
+  }
+
+  /** Down onto the grass at p (a toss from the pocket, or put somewhere else): it floats down from above. */
+  drop(p) {
+    this.pos.copy(p).setY(0);
+    this.dir.set(0, 0, 1);
+    this._lay();
+    this.k.set(p.x + 0.3, 3.4, p.z - 0.2); this.s.set(p.x, 3.0, p.z + 0.4);
+    this.from.k.copy(this.k); this.from.s.copy(this.s);
+    this.q.copy(this.groundQ).premultiply(_kq.setFromAxisAngle(new V3(1, 0, 0), -1.2)); this.from.q.copy(this.q);
+    this.phase = 'drop'; this.t = 0; this.idle = 0;
+  }
+
+  /** The flight is over (or the runner was taken away): the kite glides down behind where it was, the spool drops. */
+  land() {
+    const a = this.carrier, W = this.items.game.world;
+    this.carrier = null;
+    const sp = a && !a.removed ? new V3(a.pos.x + Math.sin(a.heading) * a.reach * 0.6, 0, a.pos.z + Math.cos(a.heading) * a.reach * 0.6) : this.s.clone().setY(0);
+    W.clamp(sp, 0.5);
+    const back = _kv.set(this.k.x - sp.x, 0, this.k.z - sp.z);
+    if (back.lengthSq() < 1e-4) back.set(0, 0, -1);
+    back.normalize();
+    this.pos.copy(sp).addScaledVector(back, KITE_SPOOL);
+    this.dir.copy(back).negate();
+    this._lay();
+    this.from.k.copy(this.k); this.from.s.copy(this.s); this.from.q.copy(this.q);
+    this.phase = 'down'; this.t = 0; this.idle = 0;
+    this.items.kiteT = Math.max(this.items.kiteT ?? 0, this.items.game.time + rand(30, 60)); // (nobody takes it for a run by itself straight away)
+    this.items.game.audio.sfx('flutter', { gain: 0.6 });
+  }
+
+  /** Let go of the runner (whatever it is doing now) and come down. */
+  letGo() {
+    const a = this.carrier;
+    if (a && a.toy === this) { a.toy = null; if (a.state === 'kite') { a.stop(); a.setState('idle'); a.idleFor = 1; } }
+    this.land();
+  }
+
+  update(dt) {
+    const G = this.items.game;
+    this.age += dt; this.t += dt;
+    this.wob = Math.max(0, this.wob - dt * 2); this.trick = Math.max(0, this.trick - dt * 1.4);
+    // let go the moment anything else has the runner, or the one on its way to it (a stroke, a close-up, the whistle, night …)
+    const a = this.carrier, c = this.claimedBy;
+    if (a && (a.removed || a.frozen || a.asleep || a.state !== 'kite' || a.toy !== this || a.script || a.data.ouch || a.growing || G.mode !== 'play' || G.night)) this.letGo();
+    if (c && (c.removed || c.frozen || c.asleep || c.state !== 'tokite' || c.toy !== this || c.script || G.mode !== 'play' || this.phase !== 'lie')) {
+      this.claimedBy = null; this.byChild = false;
+      if (c.toy === this) { c.toy = null; if (c.state === 'tokite') { c.stop(); c.setState('idle'); c.idleFor = 0.5; } }
+    }
+    const k = this.k, s = this.s;
+    let sag = 0, wind = 0; // how much the string hangs; how much the tail streams in the wind
+    if (this.phase === 'fly' && this.carrier) {
+      const r = this.carrier, up = Math.min(1, this.t / 1.6), e = up * up * (3 - 2 * up);
+      r.mouthPos(s);
+      const B = G.world.bounds, fx = Math.sin(r.heading), fz = Math.cos(r.heading), sw = Math.sin(this.age * 1.3) * 0.3;
+      let L = Math.min(4.2, Math.max(2.6, B.rz)) * (0.35 + 0.65 * e), el = 0.3 + 0.75 * e;
+      for (let i = 0; i < 5; i++) { // high, but never off the top of the screen (a sideways phone sees less sky): lower it till it shows
+        _kv.set(s.x - fx * L * Math.cos(el) + fz * sw, s.y + L * Math.sin(el) + Math.sin(this.age * 2.3) * 0.12, s.z - fz * L * Math.cos(el) - fx * sw);
+        if (_kp.copy(_kv).setY(_kv.y + KITE.up).project(G.camera).y < 0.86) break;
+        el *= 0.8; L *= 0.92;
+      }
+      k.lerp(_kv, Math.min(1, dt * 2.4));
+      _km.lookAt(s, k, _UP); _kq.setFromRotationMatrix(_km); // the sail faces the string, nose up …
+      _kq.multiply(_kr.setFromAxisAngle(_Z, 0.2 * Math.sin(this.age * 2.1) + this.trick * Math.PI * 2)); // … and rocks a little (a whole roll for a trick)
+      this.q.slerp(_kq, Math.min(1, dt * 6));
+      sag = 0.14; wind = 1;
+      this.idle = 0;
+    } else if (this.phase === 'drop' || this.phase === 'down') { // floating down onto the grass, rocking like a leaf
+      const T = this.phase === 'drop' ? 1.6 : 1.8, u = Math.min(1, this.t / T), e = 1 - (1 - u) * (1 - u);
+      const sx = Math.sin(this.t * 4) * 0.25 * (1 - u);
+      k.lerpVectors(this.from.k, _kv.copy(this.pos).setY(0.04), e); k.x += sx * this.dir.z; k.z -= sx * this.dir.x;
+      s.lerpVectors(this.from.s, this.spoolAt, Math.min(1, this.t / (this.phase === 'drop' ? 1.3 : 0.45)));
+      this.q.slerpQuaternions(this.from.q, this.groundQ, e);
+      sag = 0.14 * (1 - u); wind = 1 - u;
+      this.idle = 0;
+      if (u >= 1) {
+        const first = this.phase === 'drop';
+        this.phase = 'lie'; this.t = 0;
+        G.audio.sfx('flutter', { gain: 0.5 }); G.fx.puff(_kv.copy(this.pos).setY(0.1), 3, 0xffffff, 0.5);
+        if (first && this.wantRun) { this.wantRun = false; this.items._kiteRun(this, this.fan); }
+      }
+    } else { // lying on the grass
+      k.copy(this.pos).setY(0.04 + this.wob * 0.25 * Math.abs(Math.sin(this.age * 14)));
+      s.copy(this.spoolAt);
+      this.q.copy(this.groundQ);
+      this.idle = this.claimedBy ? 0 : this.idle + dt;
+    }
+    this._draw(sag, wind, dt);
+  }
+
+  /** Put the sail, the string, the spool and the tail where they are now (all relative to the sail: `obj` stands there). */
+  _draw(sag, wind, dt) {
+    const k = this.k, s = this.s, o = this.obj;
+    o.position.copy(k);
+    this.sail.quaternion.copy(this.q);
+    // the string: a curve from the spool to the middle of the sail, hanging a little (lying: a gentle bend in the grass)
+    const d = k.distanceTo(s), mid = _kx.addVectors(k, s).multiplyScalar(0.5);
+    if (sag > 0) mid.y -= sag * d; else { mid.x += this.dir.z * 0.12; mid.z -= this.dir.x * 0.12; }
+    let px = s.x, py = s.y, pz = s.z;
+    for (let i = 1; i <= KITE_STR; i++) {
+      const u = i / KITE_STR, a0 = (1 - u) * (1 - u), a1 = 2 * u * (1 - u), a2 = u * u;
+      const x = a0 * s.x + a1 * mid.x + a2 * k.x, y = Math.max(0.02, a0 * s.y + a1 * mid.y + a2 * k.y), z = a0 * s.z + a1 * mid.z + a2 * k.z;
+      this.line.setMatrixAt(i - 1, segM(_kv.set(px - k.x, py - k.y, pz - k.z), _kw.set(x - k.x, y - k.y, z - k.z), 0.02, _kM));
+      px = x; py = y; pz = z;
+    }
+    this.line.instanceMatrix.needsUpdate = true;
+    // the spool: across the mouth (crosswise to the runner), or lying in the grass across the string
+    this.spool.position.subVectors(s, k);
+    const h = this.carrier ? this.carrier.heading : Math.atan2(this.dir.x, this.dir.z);
+    this.spool.rotation.set(0, h, 0);
+    // the tail: a chain from the bottom tip of the sail; in the wind it streams away from the string and flutters
+    const T = this.tail;
+    T[0].set(0, -KITE.down, 0).applyQuaternion(this.q).add(k);
+    const down = _kv.set(k.x - s.x, 0, k.z - s.z);
+    if (down.lengthSq() < 1e-4) down.copy(this.dir).negate(); else down.normalize();
+    const side = _kw.set(down.z, 0, -down.x);
+    for (let i = 1; i <= KITE_TAIL; i++) {
+      const f = Math.sin(this.age * 9 - i * 0.9) * 0.4 * wind * (i / KITE_TAIL);
+      let tx, ty, tz;
+      if (wind > 0.01) { tx = down.x * 0.7 * wind + side.x * f; ty = -1 + 0.55 * wind; tz = down.z * 0.7 * wind + side.z * f; } // (in the air)
+      else { tx = this.dir.x + side.x * 0.45 * Math.sin(i * 0.7); ty = 0; tz = this.dir.z + side.z * 0.45 * Math.sin(i * 0.7); } // (on the grass: a wavy line towards the spool's side)
+      const n = Math.hypot(tx, ty, tz) || 1, P = T[i], Q = T[i - 1];
+      _kx.set(Q.x + (tx / n) * KITE_SEG, Q.y + (ty / n) * KITE_SEG, Q.z + (tz / n) * KITE_SEG);
+      P.lerp(_kx, Math.min(1, dt * 12));
+      P.sub(Q).setLength(KITE_SEG).add(Q); // (a string does not stretch)
+      if (P.y < 0.03) P.y = 0.03;
+    }
+    for (let i = 1; i <= KITE_TAIL; i++) this.tailLine.setMatrixAt(i - 1, segM(_kv.subVectors(T[i - 1], k), _kw.subVectors(T[i], k), 0.018, _kM));
+    this.tailLine.instanceMatrix.needsUpdate = true;
+    for (const m of this.bows) { // tied across the tail, fluttering
+      const i = m.userData.i, A = T[i - 1], B = T[i];
+      const along = _kv.subVectors(A, B).normalize(), across = _kw.crossVectors(along, _UP);
+      if (across.lengthSq() < 1e-4) across.set(1, 0, 0);
+      across.normalize();
+      _km.makeBasis(across, along, _kx.crossVectors(across, along));
+      m.quaternion.setFromRotationMatrix(_km);
+      m.rotateY(Math.sin(this.age * 7 + i) * 0.5 * Math.max(0.2, wind));
+      m.position.subVectors(B, k);
+    }
+  }
+
+  remove() {
+    this.gone = true;
+    const a = this.carrier, c = this.claimedBy;
+    for (const x of [a, c]) if (x && x.toy === this) { x.toy = null; if (x.state === 'kite' || x.state === 'tokite') { x.stop(); x.setState('idle'); x.idleFor = 1; } }
+    this.carrier = this.claimedBy = null;
+    this.items.game.scene.remove(this.obj);
+  }
+}
+
 /** A toy going home (#107): its copy hops up where it lay, then its picture flies into the toys tile (Hud.flyHome). */
 class Hop {
   constructor(items, toy) {
@@ -854,6 +1106,7 @@ export class Items {
     this.sticks = [];
     this.frisbees = [];
     this.drums = [];
+    this.kites = [];
     this.hops = []; // toys on their way home (#107)
     this.poops = [];
     this.homed = 0; // how many toys went home (tests)
@@ -1123,9 +1376,135 @@ export class Items {
     return true;
   }
 
+  // ------------------------------------------------------------ the kite (#107)
+  /**
+   * The kite out of the toy box: it floats down onto the grass (at pos, or a spot in the front half), and once it lies
+   * there a free dinosaur runs with it (the one that wished for it first). Brought by him: the flight pays. Already out:
+   * put somewhere else it floats down there; else it is a tap on it (Items.tapKite).
+   */
+  spawnKite(pos = null, fan = null) {
+    const B = this.game.world.bounds;
+    let k = this.kites[0];
+    if (k && (k.phase === 'fly' || (!pos && k.phase === 'lie'))) { if (fan && k.phase === 'lie' && !k.claimedBy) k.fan = fan; this.tapKite(k, fan); return k; }
+    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.4, B.rx * 0.4), 0, rand(-B.rz * 0.15, B.rz * 0.35));
+    this.clearSpot(p, 0.7, 1.0);
+    if (k) k.drop(p); else { k = new Kite(this, p); this.kites.push(k); }
+    if (k.claimedBy) { const c = k.claimedBy; k.claimedBy = null; if (c.toy === k) { c.toy = null; c.stop(); c.setState('idle'); c.idleFor = 0.5; } }
+    k.byChild = true; k.fan = fan; k.wantRun = true;
+    this.game.audio.sfx('flutter', { gain: 0.6 });
+    for (const a of this.game.actors) if (!a.busy && !a.asleep) { a.lookTarget = k.k; a.lookTime = 2.5; }
+    this._out(k);
+    return k;
+  }
+
+  /**
+   * A tap on the kite. Lying on the grass: the nearest free dinosaur runs with it (paid: he did that); one is on its way
+   * already, or nobody is free: it flutters. In the air: a roll (a trick, no pay). Never nothing.
+   */
+  tapKite(k, fan = null) {
+    const G = this.game;
+    if (!k || k.gone) return false;
+    k.idle = 0;
+    if (k.phase === 'fly') { k.trick = 1; G.audio.sfx('whoosh'); G.audio.sfx('flutter', { gain: 0.5, delay: 0.2 }); return true; }
+    k.wob = 1; G.audio.sfx('flutter', { gain: 0.7 });
+    if (k.phase !== 'lie') { k.byChild = true; k.wantRun = k.phase === 'drop' || k.wantRun; return true; }
+    k.byChild = true;
+    if (k.claimedBy) return true; // (somebody is on its way already: it pays when it takes off)
+    if (!this._kiteRun(k, fan)) k.byChild = false;
+    return true;
+  }
+
+  /** May this one run with the kite now? Awake, free, not in a game, not sore, not eating or busy with something. */
+  _kiteFree(a) {
+    const G = this.game;
+    return !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.watching && !a.outside && !a.growing && G.zone?.owner !== a
+      && ['idle', 'sit', 'walk', 'follow'].includes(a.state) && !(a.food && !a.food.gone);
+  }
+
+  /** Send a dinosaur for the kite: the fan if it can, else the nearest free one. Returns it (null: nobody free). */
+  _kiteRun(k, fan = null) {
+    const G = this.game;
+    if (!k || k.gone || k.phase !== 'lie' || k.claimedBy || G.mode !== 'play' || G.night) return null;
+    const free = G.actors.filter((a) => this._kiteFree(a));
+    const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'kite'; });
+    const a = fan && free.includes(fan) ? fan : wish ?? free.reduce((m, o) => (!m || o.distTo(k.spoolAt) < m.distTo(k.spoolAt) ? o : m), null);
+    if (!a) return null;
+    this._kiteSend(k, a);
+    return a;
+  }
+
+  _kiteSend(k, a) {
+    k.claimedBy = a; k.fan = null;
+    a.stop(); a.toy = k;
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; } // (straight off: no hop first)
+    const dir = _v.set(a.pos.x - k.spoolAt.x, 0, a.pos.z - k.spoolAt.z);
+    if (dir.lengthSq() < 0.01) dir.copy(k.dir);
+    dir.normalize();
+    const p = k.spoolAt.clone().setY(0).addScaledVector(dir, a.reach * 0.85);
+    a.lookTarget = k.spoolAt; a.lookTime = 3;
+    a.say('chirp');
+    a.goTo(p, { run: true, arrive: 0.22, state: 'tokite', then: () => this._kiteUp(k, a) });
+  }
+
+  /** It has the spool in its mouth: off it runs, a loop round the park, and the kite climbs behind it. */
+  _kiteUp(k, a) {
+    const G = this.game, B = G.world.bounds;
+    if (k.gone || k.claimedBy !== a || k.phase !== 'lie' || a.toy !== k) { if (a.toy === k) a.toy = null; a.setState('idle'); a.idleFor = 0.5; return; }
+    k.claimedBy = null; k.carrier = a; k.phase = 'fly'; k.t = 0;
+    k.from.k.copy(k.k);
+    a.setState('kite');
+    const L = a.kiteLoop = { cx: 0, cz: B.rz * 0.05, rx: Math.min(4, Math.max(1.2, B.rx * 0.55)), rz: Math.min(2.6, Math.max(0.8, B.rz * 0.45)), dir: 1, acc: 0, last: 0, best: 0, at: 0 };
+    L.last = Math.atan2((a.pos.z - L.cz) / L.rz, (a.pos.x - L.cx) / L.rx);
+    const tx = -Math.sin(L.last) * L.rx, tz = Math.cos(L.last) * L.rz; // the way round, ahead of where it faces
+    if (tx * Math.sin(a.heading) + tz * Math.cos(a.heading) < 0) L.dir = -1;
+    a.target = new V3(); a.run = true; a.arriveR = 0.05; a.onArrive = null;
+    G.audio.sfx('whoosh'); G.audio.sfx('flutter', { delay: 0.3 });
+    a.say('happy');
+    a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.25);
+    if (k.byChild) { k.byChild = false; if (!G.wishes.did(a, 'play', 'kite')) a.reward('play', 1, 36); } // (he brought it or tapped it; one that took it by itself is watched: no pay)
+    this.kiteFlights = (this.kiteFlights ?? 0) + 1; // (tests)
+  }
+
+  /** Called by Actor._behave in the states 'tokite' (on its way to the spool) and 'kite' (running with it). */
+  kiteStep(a, dt, P) {
+    const G = this.game, k = a.toy;
+    P.tailWag = 1;
+    if (a.state === 'tokite') {
+      if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) { k.claimedBy = null; k.byChild = false; } a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
+      return;
+    }
+    if (!k || k.gone || k.type !== 'kite' || k.carrier !== a || !a.kiteLoop) { a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
+    P.jaw = 0.18; P.lookPitch = -0.12; P.tailLift = 0.5; P.armWave = 0.3;
+    const L = a.kiteLoop, th = Math.atan2((a.pos.z - L.cz) / L.rz, (a.pos.x - L.cx) / L.rx);
+    let d = th - L.last; d = Math.atan2(Math.sin(d), Math.cos(d)); L.last = th;
+    L.acc += d * L.dir;
+    if (L.acc > L.best + 0.25) { L.best = L.acc; L.at = a.stateT; } // (getting somewhere)
+    const ta = th + L.dir * 0.75;
+    a.target = G.world.clamp(a.target.set(L.cx + Math.cos(ta) * L.rx, 0, L.cz + Math.sin(ta) * L.rz), a.radius * 0.6);
+    a.run = true; a.arriveR = 0.05;
+    // round once (or as far as it gets: never stuck, never for long), then it puts it down
+    if (L.acc > Math.PI * 1.85 || a.stateT > 16 || a.stateT - L.at > 3) {
+      k.land();
+      a.toy = null; a.kiteLoop = null;
+      a.stop(); a.setState('idle'); a.idleFor = 2.4; a.faceCamera();
+      a.play('cheer', true); a.play('hop');
+      G.fx.stars(a.bubbleAnchor(), 3);
+    }
+  }
+
+  /** Now and then a dinosaur with nothing to do takes the kite for a run by itself (Actor.think). It pays nothing. */
+  goKite(a) {
+    const k = this.kites[0], G = this.game;
+    if (!k || k.gone || k.phase !== 'lie' || k.claimedBy || G.mode !== 'play' || G.night || G.wishes.of(a) || !this._kiteFree(a) || (this.kiteT ?? 0) > G.time || Math.random() > 0.3) return false;
+    this.kiteT = G.time + rand(45, 90);
+    k.byChild = false;
+    this._kiteSend(k, a);
+    return true;
+  }
+
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
-  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums].filter((t) => !t.gone); }
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites].filter((t) => !t.gone); }
 
   /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
   isOut(id) { return this.toysOut().some((t) => t.type === id); }
@@ -1232,6 +1611,7 @@ export class Items {
     for (const b of this.balls) if (!b.gone && !b.carrier) test(b, BALL_PICK, 'ball');
     for (const f of this.frisbees) if (!f.gone && !f.carrier) test(f, 0.62, 'frisbee');
     for (const d of this.drums) if (!d.gone && d.landed) test(d, 0.75, 'drum', _w.copy(d.pos).setY(0.3));
+    for (const k of this.kites) if (!k.gone) { if (k.phase === 'lie') { test(k, 1.0, 'kite', _w.copy(k.pos).setY(0.1)); test(k, 0.65, 'kite', _w.copy(k.spoolAt).setY(0.1)); } else test(k, 1.1, 'kite', k.k); } // (generous: the sail or the spool; in the air the sail)
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
@@ -1250,7 +1630,7 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.hops, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     this._capCheck(dt);
@@ -1262,9 +1642,9 @@ export class Items {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.hops]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.hops = [];
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.hops = [];
     this.newest = null;
   }
 }

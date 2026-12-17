@@ -1034,6 +1034,10 @@ export class Game {
       this.together.end('toy');
       this.items.spawnDrum(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null));
       this.audio.sfx('whoosh');
+    } else if (id === 'kite') { // it floats down onto the grass, and a dinosaur runs with it (the one that wished for it first; #107)
+      this.together.end('toy');
+      this.items.spawnKite(pos, fan && !fan.busy && !fan.frozen ? fan : null);
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
       this.party();
@@ -1740,6 +1744,7 @@ export class Game {
         else if (it.kind === 'stick') { this.together.end('toy'); this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again (a game makes way: somebody runs for it)
         else if (it.kind === 'ball' || it.kind === 'frisbee') this._startFlick(P, it.kind); // thrown when the finger lets go (#50, #107)
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
+        else if (it.kind === 'kite') { this.together.end('toy'); this.wishes.brought('kite'); this.items.tapKite(it.item); } // somebody runs with it; in the air a roll (#107)
         return;
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }

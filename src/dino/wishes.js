@@ -44,7 +44,7 @@ const INTRO_TIME = 40;
 /** Seconds of play after which a button is there whatever happened (never stuck on a step). */
 const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420, place: 600 };
 /** Toys a dinosaur can wish for (if they are in the toy box). */
-const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum'];
+const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite'];
 
 export class Wishes {
   constructor(game) {

@@ -1246,3 +1246,21 @@ A fresh reviewer read #21, #107 and #108 together, after both were merged. What 
   while something is held or another pocket is open.
 - **Watching pays nothing, also for new things**: a trick learned by itself in the close-up and a drum a
   dinosaur plays by itself paid xp and stars. Only what he does pays.
+
+## Second block of gifts: bird bath, windmill, tent, kite (#106, #107, December 2026)
+
+- **A per-dinosaur `cool[kind]` hides the second pay in a test.** `Actor.reward` returns early while that
+  dinosaur's `cool.play` runs (36 s for the kite), so the same runner flying it again right after paid
+  nothing: correct, but a test step that expects a pay must clear `a.cool.play` first.
+- **High things leave a sideways phone through the top.** The kite at a fixed height flew off the top of
+  844×390 while it was fine on a tablet. Projecting the target with the camera and lowering it until it is
+  below 0.86 of the screen (a few tries a frame, no allocation) keeps it in view on every screen.
+- **Pocket pictures and the gift box render the model unticked.** The tent's flaps only opened in `tick`,
+  so its picture showed a closed tent without a door; set the resting pose at build time too.
+- **A thing seen from behind needs its face on both sides.** The kite faces its runner, so from the
+  camera one mostly saw its back: the smiley face is on both sides now.
+- **Non-favourite visits reuse the favourite machinery** (`VISITS`, `_dropBy`): `_visit`, `update`'s
+  releases and `_end` already make them unstickable (a stroke, a call, a close-up or the night ends them).
+- **Self-pickup needs a cool-down from the landing, not from the last self-pickup.** The first kite test
+  showed the runner grabbing the kite again the moment it landed: `Kite.land` now blocks a self-run for
+  30–60 s.
