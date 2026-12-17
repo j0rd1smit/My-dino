@@ -49,10 +49,11 @@ never touched.
 ignores them. On the way: all 8 species have hatched after 1 to 1¾ hours, all 24 gifts are
 there after 2¼ hours (keen) to 5 (ignoring), and every dinosaur is grown up after 2½–4½ hours
 (dinosaurs only grow in the place he is playing in). In 15 minutes a day that is 1½ to 3 weeks.
-After that the presents are parties, and the park is a place to care for and play with the
+After that no more gift boxes come, and the park is a place to care for and play with the
 family he has. Measured with `node tools/pace.mjs 300 1` (simulated children playing in 5-minute
 sessions and moving between the places, December 2026, one run each); a real child may well be
-slower. Ideas to make it last longer: issue #101.
+slower. The aim is about 10 hours for a keen child, by adding more that arrives over time
+(milestone "4 · Longer play", #112).
 
 **Install as an app:** "Add to Home Screen" in Safari or Chrome. It then runs full screen
 and offline.
