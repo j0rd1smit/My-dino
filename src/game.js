@@ -11,6 +11,7 @@ import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
+import { Together } from './dino/together.js';
 import { Wishes } from './dino/wishes.js';
 import { Favourites } from './dino/favourites.js';
 import { Mud } from './dino/mud.js';
@@ -142,6 +143,7 @@ export class Game {
     this.squabble = null;
     this.careK = Math.max(1, Math.min(60, Number(this.params.get('care')) || 1)); // ?care=N: N times as often (for tests)
     this.tiffT = rand(140, 220) / this.careK; this.coldT = rand(300, 480) / this.careK; this.ouchCool = 120 / this.careK;
+    this.together = new Together(this); // now and then they play a game of their own: tag, follow the leader (dino/together.js, #21)
     this.mic = new Mic(() => this.callAll(true));
     this.raycaster = new THREE.Raycaster();
 
@@ -257,6 +259,7 @@ export class Game {
     // properly, or its dinosaur stays frozen and the camera zone stays (seen in the merged smoke test, December 2026)
     if (this.mode === 'visit' && mode !== 'visit' && this.visit.actor) { this.visit.close(); this.ringT = 3; this._endCloseUp(); }
     this.mode = mode;
+    if (mode !== 'play') this.together?.end('mode'); // (a close-up, the binoculars, a present's scene: before the audience is gathered)
     this.hud.setMode(mode);
     if (mode !== 'play' && mode !== 'visit') this._dropPointers();
   }
@@ -523,6 +526,7 @@ export class Game {
   _detach(a) {
     this.wishes.quiet(a); this.fx.clearBubble(a);
     if (this.squabble && (this.squabble.a === a || this.squabble.b === a)) this.squabble.cancel();
+    this.together.drop(a);
     if (a.data.ouch) a.heal(false);
     a.data.ouch = null; a.data.plaster = 0; // (healed while he was away: nothing waits sad for him)
     if (this.selected === a) this.select(null);
@@ -538,6 +542,7 @@ export class Game {
     const S = this.save;
     this.here.decor = this.decor.toSave();
     this.select(null);
+    this.together.arrived(); // (the game ends here; in the other place the first one comes after a minute or so)
     for (const a of [...this.actors]) { this._detach(a); a.dispose(); }
     this.actors.length = 0;
     this.squabble?.cancel?.(); this.squabble = null;
@@ -645,6 +650,7 @@ export class Game {
    */
   _grow(actor) {
     if (actor.removed) return;
+    if (actor.script?.soft) this.together.end('grow'); // (a game gives a player up at once: the show is never held up by it)
     // (not at night: a growing-up show wakes the park, it waits for the morning – #62)
     if (actor.frozen || actor.script || this.growShow || this.rewards.active || this.presentFlying || this.mode !== 'play' || this.night || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
     const st = stageForXp(actor.data.xp);
@@ -662,6 +668,7 @@ export class Game {
     const d = dinoText(actor.data.sp);
     this.hud.showBanner(actor, d.name, t('growing', { name: d.name }));
     this.speech.say(t('growing', { name: d.say }));
+    this.together.end('show'); // (the players are free again: they step back and watch too)
     this.makeRoom(actor, 8);
   }
 
@@ -997,25 +1004,32 @@ export class Game {
       this.audio.sfx('whoosh');
       this._tip('food');
     } else if (id === 'ball') {
+      this.together.end('toy'); // (a toy he brings beats a game of their own: they are free to play with it)
       const ball = this.items.spawnBall(pos ?? this._inFrontOf(fan, 1.2));
       if (fan && !fan.busy && !fan.frozen) fan._goPlay(ball);
       this.audio.sfx('whoosh');
     } else if (id === 'bubbles') {
+      this.together.end('toy');
       this.items.spawnBubbles(pos ?? this._inFrontOf(fan, 0.6), 9);
       this.audio.sfx('pop', { gain: 0.6 });
     } else if (id === 'trampoline') {
+      this.together.end('toy');
       this.items.spawnTrampoline(pos);
       this.audio.sfx('whoosh');
     } else if (id === 'stick') {
+      this.together.end('toy');
       this.items.spawnStick(pos);
       this.audio.sfx('whoosh');
     } else if (id === 'frisbee') { // thrown at once, and caught (#107)
+      this.together.end('toy');
       this.items.spawnFrisbee(pos, fan && !fan.busy && !fan.frozen ? fan : null);
       this.audio.sfx('whoosh');
     } else if (id === 'drum') { // it drops in with a beat, next to the one that wished for it (#107)
+      this.together.end('toy');
       this.items.spawnDrum(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null));
       this.audio.sfx('whoosh');
     } else if (id === 'music') {
+      this.together.end('toy');
       this.party();
     }
     if (!FOOD_IDS.includes(id)) this._tip('toys');
@@ -1108,7 +1122,7 @@ export class Game {
     const f = this.items.spawnFood(id, p, a);
     this.audio.sfx('whoosh');
     this._tip('food'); this._tip('give');
-    if (!a.asleep && !a.frozen && !a.script && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) {
+    if (!a.asleep && !a.frozen && (!a.script || a.script.soft) && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) { // (food he gives takes a player out of a game: together.js)
       if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
       a.stop(); a.setState('idle'); a.idleFor = 0.75; a.facePoint(f.pos);
       a.lookTarget = f.pos; a.lookTime = 3;
@@ -1141,6 +1155,7 @@ export class Game {
       this._clearHeld();
       this.items.clear();
       this.squabble?.cancel();
+      this.together.end('night');
       for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
     }
     this.persistSoon();
@@ -1326,7 +1341,7 @@ export class Game {
     const v = new V3();
     const taken = [];
     for (const o of this.actors) {
-      if (o === star || o.removed || o.asleep || o.script) continue;
+      if (o === star || o.removed || o.asleep || (o.script && !o.script.soft)) continue; // (a game has ended in setMode already)
       // spots round the star: off the picture is best, else as far back in it as possible
       let best = null, bs = -Infinity;
       for (let i = 0; i < 24; i++) {
@@ -1547,7 +1562,7 @@ export class Game {
     const free = this.actors.filter((a) => !a.busy && !a.removed && !a.growing && !a.data.ouch && ['idle', 'walk', 'sit'].includes(a.state));
     if (this.tiffT <= 0) {
       this.tiffT = 20 / this.careK; // nobody free just now: try again soon
-      if (!this.squabble && free.length >= 2 && this.wishes.asked < this.wishes.max) {
+      if (!this.squabble && !this.together.on && free.length >= 2 && this.wishes.asked < this.wishes.max) {
         const a = pick(free);
         const b = free.filter((o) => o !== a).reduce((m, o) => (a.distTo(o.pos) < a.distTo(m.pos) ? o : m));
         // mostly about something: two that eat the same thing, and one snack drops between them
@@ -1559,7 +1574,7 @@ export class Game {
     if (this.coldT <= 0) {
       this.coldT = 30 / this.careK;
       // the sniffles: also for a park with one dinosaur (but not in a child's very first minutes)
-      if (!sore && !this.squabble && this.ouchCool <= 0 && this.save.rewards >= 1 && free.length && this.wishes.asked < this.wishes.max && pick(free).hurt('cold')) this.coldT = rand(540, 840) / this.careK;
+      if (!sore && !this.squabble && !this.together.on && this.ouchCool <= 0 && this.save.rewards >= 1 && free.length && this.wishes.asked < this.wishes.max && pick(free).hurt('cold')) this.coldT = rand(540, 840) / this.careK;
     }
   }
 
@@ -1716,7 +1731,7 @@ export class Game {
           this.held = { id, t: 0 }; this.hud.setHeld(id);
           this.audio.sfx('pop', { gain: 0.7 });
         }
-        else if (it.kind === 'stick') { this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again
+        else if (it.kind === 'stick') { this.together.end('toy'); this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again (a game makes way: somebody runs for it)
         else if (it.kind === 'ball' || it.kind === 'frisbee') this._startFlick(P, it.kind); // thrown when the finger lets go (#50, #107)
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
         return;
@@ -1786,7 +1801,7 @@ export class Game {
     const now = performance.now(), last = this._dinoTap;
     const calm = !(last?.a === a && now - last.t < 600);
     this._dinoTap = P.petted ? null : { a, t: now, calm };
-    if (!this._visitDue && !P.petted && last?.a === a && last.calm && now - last.t < 450 && P.down > last.t && this.save.open.visit && !a.asleep && !a.script) {
+    if (!this._visitDue && !P.petted && last?.a === a && last.calm && now - last.t < 450 && P.down > last.t && this.save.open.visit && !a.asleep && (!a.script || a.script.soft)) { // (a game is soft: a double tap on a player opens its close-up too)
       this._visitDue = { a, at: now + 400 }; // (opened in step(), on the clock: game time crawls on a slow device. Any finger that goes down meanwhile calls it off: _down)
       this._dinoTap.calm = false;
     }
@@ -2019,6 +2034,7 @@ export class Game {
     this.sights.update(dt);
     this.lookout.update(dt);
     this._careStep(dt);
+    this.together.update(dt);
     this.wishes.update(dt);
     this.favourites.update(dt);
     this.mud.update(dt);
@@ -2035,7 +2051,7 @@ export class Game {
     }
     if (this._visitDue && performance.now() >= this._visitDue.at) { // a double tap with no third tap after it (#100; _bindInput)
       const a = this._visitDue.a, late = performance.now() - this._visitDue.at > 3000; this._visitDue = null; // (late: the page was hidden or the phone turned upright meanwhile: not minutes later. Not tighter: a slow frame can take 0.7 s)
-      if (!late && this.mode === 'play' && !this.night && !this.held && !a.removed && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); }
+      if (!late && this.mode === 'play' && !this.night && !this.held && !a.removed && !a.asleep && (!a.script || a.script.soft) && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); }
     }
     if (this._whistleWait && this.mode === 'play' && !this.night && !this.travelling && !this.here.pending && !this.present && !this.presentFlying && !this.rewards.active && !this.growShow) { this._whistleWait = false; this._whistleDue(); }
     if (this.arrivals.length && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) { // one new button at a time

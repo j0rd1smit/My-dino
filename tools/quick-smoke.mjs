@@ -17,6 +17,8 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
+// no game of their own accord (#21: a tag in the middle of a step pulls its dinosaurs away)
+await page.addInitScript(() => { const i = setInterval(() => { const T = window.game?.together; if (!T) return; T.off = true; clearInterval(i); }, 20); });
 page.on('pageerror', (e) => errors.push(`${e.message} (after "${lastCheck}")`));
 page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
 const state = (js) => page.evaluate(js);

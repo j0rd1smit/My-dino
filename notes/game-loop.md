@@ -416,6 +416,57 @@ tap on a nest and walking away is not a hatch without him (lead's decision after
 review). A hidden tab already pauses everything. A child who
 plays touches far more often than once a minute, so the pace did not change ("Re-measured" under Pace, above).
 
+## They play together: games while he watches (#21)
+
+The owner: "i still really like this that they are playing and interacting more with each other
+to keep it lively when you are just watching." The first slice is built (`src/dino/together.js`):
+**tag** and **follow the leader**, and joining with a tap. Tug of war and the ball together
+are the next slice.
+
+**When a game comes.** The first about a minute to a minute and a half after the park opens
+(and after a reload, or arriving in another area), then every one and a half to two and a half
+minutes after the last one ended. One question decides it, `together.canStart()`, which
+returns the reason it may not (for tests and for whoever tunes it):
+- **the stage is someone else's**: another mode (close-up, reward, binoculars), night,
+  travelling, a growing-up show, a present waiting or flying in, a squabble;
+- **a wish is fresh**: a wish, a sore dinosaur or a pile younger than **30 s** holds a game
+  back; an older one does not (owner: an ignored wish must not stop the park from living),
+  and a wish that is **due** (its gap nearly over) also holds it back, so a game never steals
+  the moment a wish would come;
+- **he is choosing**: food in his hand, a pocket open, the whistle's faces out, a page open;
+- **rain**;
+- **nobody there**: after **five minutes without a touch** no new game starts (owner). Before
+  that games come while nobody touches, though time stands still after one minute (#64): a
+  game is the park living, not progress. After five minutes the park quietens down;
+- **fewer than two free** dinosaurs.
+A blocked game asks again 5 s later; no pair that can play, 10 s later. A dinosaur with a wish
+(old or new), a bump, food or a ball never plays: with **only two dinosaurs** a game comes only
+between wishes, and a child who ignores every wish (one lives 90 s, the next comes 15–35 s
+after) sees few games. Bigger families play more. (Open: should one with an old wish join a
+game, its bubble along? Not built: the bubble would run about the park.)
+
+**While a game runs no new wish starts** (wishes.js waits), no squabble or cold. Wishes and
+games take turns: a game is at most about 45 s (tag) or 50 s (follow), and the next wish comes
+after it.
+
+**Anything he does wins.** Food, a toy (he brings it: the game ends and they come for it), the
+whistle, a finger on the ground, a stroke on a player, a double tap (its close-up), a present,
+growing up, the night: the game ends at once, kindly (the one left over cheers or hops, never
+a sad face). A ball he throws is fetched by one who is not playing if there is one, so the
+game can go on; else by a player, which ends it.
+
+**What pays.** Watching pays nothing (a game is never progress by the clock). **Joining pays
+exactly a tap**: the same `reward('tap', 1, 60)`, so the same minute cool-down and the same
+free-star clock as tapping a dinosaur that is not playing; a game never pays more than the park
+around it. A game played to its end gives each player a little fun (+0.1), as a ball would.
+Nothing of a game is saved: a reload is a quiet park, the next game a minute away.
+
+**Toddler rules.** A tap anywhere on a player is a join (no target to hit); taps are
+debounced per player (one join per 0.8 s), so mashing gives one hop at a time; a game always
+ends (a cap per game, an end beat of at most 6 s). Unequal pairs (a grown-up and a baby, or a
+much bigger one) play gently: the big one runs first so the little one is "it" first, and a
+big one only trots, mouth shut.
+
 ## When things arrive (the release schedule)
 
 The first minute used to show eleven buttons. Now the bar grows with him. A button appears

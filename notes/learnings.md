@@ -1167,3 +1167,42 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   unfreezes them for the step that needs a fetcher; it cannot race a dinosaur that happens to fetch the
   stick or bounce on the trampoline.
 
+
+## They play together, first slice (#21, December 2026)
+
+- **A field and a method with the same name.** `Romp` had a method `step()` and a counter
+  `this.step = 0`: the field hides the method, `Actor._behave` found no function and every game
+  let go of its players on the first frame (log `invite`, `end:taken`), with no error. Name
+  counters for what they count (`n`), never after a verb the class also does.
+- **Two taps on the same dinosaur within 450 ms are a double tap**, also in a test and also
+  when they were meant for two roles: in tag the runner that is tapped becomes "it", so "now
+  tap the chaser" tapped the same one again, and its close-up opened 0.4 s later, in the
+  middle of the next step (`end:mode`). Leave 0.6 s between taps on one dinosaur, and clear
+  `game._visitDue` when a step resets the stage.
+- **A moving target may be hidden for a moment.** The runner in a chase is behind the chaser
+  half the time: a tap at "the frame the step looks" missed it. Wait frame by frame inside the
+  page (`requestAnimationFrame`) until a finger reaches it (`_pickActor(_ray(...))`), then tap
+  in that same frame.
+- **Who answers a throw is known at the throw.** A friend standing near the ball had it back
+  and was idle again before the step looked at states; read `ball.claimedBy` right after
+  `throwBall`.
+- **Wrapping a running suite.** A suite that imports another file's steps must hand back the
+  stage as it found it: the together steps save and restore `wishes.off` and every actor's
+  favourite-thing clock, and the boot-time `together.off` init script runs on every page load
+  (an init script is per navigation), so later reloads in the suite stay quiet too.
+- **A present put aside is still in the way.** The suite's trick for "a present waits, but this
+  step is not about it" (`game.present = null`) leaves its entry in `game.obstacles`: in a park
+  of 5 × 3.6 m the box at the front middle left no room for a loop or a walk, and every game
+  quietly refused to start. Put its obstacle aside with it. A step file that runs alone in a
+  scenario can pass while the same steps fail mid-suite: run them once inside the suite too.
+- **"Behind" on a parade is behind on the path, not behind the leader's back.** Round a corner
+  of a triangle (a 120° turn) a follower that is exactly on the breadcrumb trail is beside, even
+  a metre "ahead of", the leader's new heading for a few seconds. The first test measured the
+  heading and failed one run in three; it now measures along the leader's own breadcrumbs. The
+  same corners taught where the row at a stop goes: beside it across the picture only if that is
+  behind it on the next leg and not past it on the way in; else into the corner, between the two
+  legs (they never walk round the leader to get there, and the fence cannot push them ahead).
+  Repeat a geometric step 8–10 times in a scratch loop before trusting it.
+- A game is easiest to read from across the room when it happens in the front half of the park
+  and the others step out of the way and turn to it: a loop at the back was a blur of small
+  dinosaurs, and one bystander in the loop made the chase look like a muddle.

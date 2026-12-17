@@ -209,6 +209,31 @@ export const EMOTES = {
     },
   },
 
+  // ---- playing together (together.js, #21) ----
+  playbow: { // "catch me!": front down, rump and tail up, a wiggle, and a little bounce up again
+    dur: 1.0,
+    start(a) { a.say('giggle'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      const on = bump(u, 0, 0.85);
+      P.bodyPitch = -0.45 * on; P.lookPitch = -0.35 * on; P.tailLift = 1; P.tailWag = 1; P.wiggle = 0.7 * on;
+      P.jaw = 0.25; P.lidL = 0.6; P.armWave = 0.3 * on;
+      a.hopY = u > 0.8 ? Math.sin(((u - 0.8) / 0.2) * Math.PI) * a.hopHeight * 0.5 : 0;
+    },
+  },
+
+  boop: { // a happy nose poke: lean in, the nose touches (mouth shut), bounce back (the game plays the sound and stars)
+    dur: 0.7,
+    tick(a, u) {
+      const P = a.model.pose;
+      const lean = bump(u, 0.05, 0.75);
+      P.bodyPitch = -0.1 * lean; P.lookPitch = 0.22 * lean; P.lidL = 0.6; P.tailWag = 1; P.tailLift = 0.6;
+      P.squash = u > 0.45 && u < 0.6 ? -0.06 : 0;
+      a.lunge = lean;
+    },
+    end(a) { a.lunge = 0; },
+  },
+
   // ---- the not-so-sunny feelings: short, mild, and every one of them ends well ----
   grumble: { // cross: stamp, snort, frown
     dur: 1.5,

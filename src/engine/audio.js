@@ -283,6 +283,7 @@ export class AudioSys {
         }
         break;
       case 'drumhit': this._tone(t, 150, 55, 0.3, 0.45 * g, 'sine'); this._noise(t, 0.06, 500, 0.8, 0.22 * g); break; // one boom
+      case 'boop': this._tone(t, 620, 880, 0.07, 0.22 * g, 'triangle'); this._tone(t + 0.09, 880, 1320, 0.09, 0.2 * g, 'triangle'); break; // a nose poke in a game of tag (#21): two quick rising notes
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
