@@ -281,7 +281,13 @@ sessions; the owner asked for the number in the README):
 | 5-minute sessions with nothing new, of 60 | 14–16 | 26–29 | 36 |
 
 Late in the game it gets quiet: once everybody has hatched, a gift box is all that is left
-to arrive, and after the 24th the presents are parties. Ideas to make it last longer: #101.
+to arrive, and after the last gift no more boxes come (stars keep counting).
+
+**The target** (owner, December 2026, #112): about **10 hours** of focused, optimal play (the
+keen child) until everything is unlocked. Grow toward it by adding things that arrive over
+time (milestone 4: gifts, toys, tricks, sights, visitors, species), never by slowing the stars
+or growing, and keep the "sessions with nothing new" number from rising. Re-measure after each
+piece of milestone 4 and update this table.
 
 The ball is a park game (#68): after a throw the dinosaur sometimes plays on with it by itself
 (a kick, a nose push, a pounce, bouncing it on its nose, a friend joining) and then brings it back

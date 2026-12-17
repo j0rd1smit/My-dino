@@ -30,6 +30,11 @@ Milestones say what comes first:
    arrive one by one, a park that never gets crowded, a guide for parents.
 2. **More to care for** — washing, poop, watering, favourite places, more one-on-one play.
 3. **Later** — agreed in principle, not next (more species, more to find, …).
+4. **Longer play** — toward about 10 hours of focused play until everything is unlocked
+   (owner, December 2026, #101 → #112): a longer gift ladder, more toys with a cap on toys in
+   the park, tricks learned while growing, more to find, visitors, two new species, dinosaurs
+   playing together. New things arrive a little at a time. Rejected for now: a second
+   generation, rare eggs, party surprises, seasons, walks.
 
 Within a milestone, lower issue numbers first unless an issue says it depends on another.
 
