@@ -131,7 +131,11 @@ export async function togetherSteps({ page, state, until, check, alone = false }
     window.__moves = []; window.__ahead = 0; window.__far = 0; window.__n = 0;
     for (const x of [L, f]) { x.__play0 = x.play; x.play = function (n, force) { window.__moves.push([x === L ? 'L' : 'f', n, window.__g?.beat]); return x.__play0.call(this, n, force); }; }
     window.__fi = setInterval(() => { const g = window.__g; if (!g || g.done || g.beat !== 'walk' || g.bt < 1.5) return; window.__n++;
-      const d = f.distTo(L.pos), along = (f.pos.x - L.pos.x) * Math.sin(L.heading) + (f.pos.z - L.pos.z) * Math.cos(L.heading);
+      // (ahead: how far along the leader's own path the follower is past it, from the breadcrumbs. Not ahead in the way
+      // the leader looks: round a corner the one behind on the path is beside it for a moment)
+      const C = g.crumbs, last = C[C.length - 1], Ld = last.d + L.distTo(last); let near = null, nd = 1.2;
+      for (const c of C) { const e = Math.hypot(c.x - f.pos.x, c.z - f.pos.z); if (e < nd) { nd = e; near = c; } }
+      const d = f.distTo(L.pos), along = near ? near.d - Ld : -9;
       if (along > window.__ahead) { const f2 = (v) => [+v.x.toFixed(2), +v.z.toFixed(2)]; window.__ahead = along; window.__aheadAt = { leg: g.leg, bt: +g.bt.toFixed(1), L: f2(L.pos), f: f2(f.pos), h: +L.heading.toFixed(2), to: L.target && f2(L.target), fto: f.target && f2(f.target), route: g.route.map(f2) }; }
       if (d > 4.5) window.__far++; }, 50);
     return __tg.start('follow', [L, f], { stations: 2 }); })()`);

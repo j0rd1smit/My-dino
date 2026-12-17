@@ -656,19 +656,35 @@ function station(g) {
   const left = MOVES.filter((m) => !g.moves.includes(m));
   g.move = pick(left.length ? left : MOVES); g.moves.push(g.move);
   L.target = null;
-  // it turns three-quarters to him, its head towards where it goes next; the young ones come up in a row beside it on
-  // the other side (by its tail), across the picture: nobody hides behind anybody when they copy it, and when it walks
-  // on they are behind it again
+  // it turns three-quarters to him, its head towards where it goes next; the young ones come up in a row beside it
   const dx = L.pos.x - cam.x, dz = L.pos.z - cam.z, dl = Math.hypot(dx, dz) || 1, rx = -dz / dl, rz = dx / dl;
   const next = g.route[(g.leg + 1) % 3], head = (next.x - L.pos.x) * rx + (next.z - L.pos.z) * rz >= 0 ? 1 : -1;
   L.faceTo = Math.atan2(cam.x - L.pos.x, cam.z - L.pos.z) + head * 0.5;
-  let off = L.sepR + L.sepOff + 0.3;
-  g.row = g.line.map((f) => {
-    off += f.radius;
-    const p = new V3(L.pos.x - rx * off * head - (dx / dl) * 0.3, 0, L.pos.z - rz * off * head - (dz / dl) * 0.3);
-    off += f.radius + 0.35;
-    return f._reachable(g.G.world.clamp(p, f.radius + 0.3), 'game');
-  });
+  // where the row goes: behind it on the next leg, and not past it on the way it came (they walked in behind it, so
+  // they never walk round it). Across the picture if that is so (nobody hides behind anybody), else bent into the
+  // corner, between the two legs (also when the fence pushes the row in)
+  let ux = next.x - L.pos.x, uz = next.z - L.pos.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+  const vx = Math.sin(L.heading), vz = Math.cos(L.heading); // (the way it came)
+  const sides = [[-rx * head, -rz * head], [-rx * head - ux - vx, -rz * head - uz - vz], [-ux - vx, -uz - vz], [-ux, -uz]]
+    .map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
+  const rowAt = ([sx, sz]) => {
+    let off = L.sepR + L.sepOff + 0.3;
+    return g.line.map((f) => {
+      off += f.radius;
+      const p = new V3(L.pos.x + sx * off - (dx / dl) * 0.3, 0, L.pos.z + sz * off - (dz / dl) * 0.3);
+      off += f.radius + 0.35;
+      return f._reachable(g.G.world.clamp(p, f.radius + 0.3), 'game');
+    });
+  };
+  const worst = (row, ax, az) => Math.max(...row.map((p) => (p.x - L.pos.x) * ax + (p.z - L.pos.z) * az));
+  g.row = null;
+  let bestS = Infinity;
+  for (const side of sides) {
+    const row = rowAt(side), a = worst(row, ux, uz), b = worst(row, vx, vz);
+    if (a < -0.3 && b < 0.3) { g.row = row; break; }
+    const sc = Math.max(a + 0.3, 0) + Math.max(b - 0.3, 0);
+    if (sc < bestS) { bestS = sc; g.row = row; }
+  }
   g.go('station');
 }
 

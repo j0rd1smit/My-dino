@@ -1179,6 +1179,14 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   of 5 × 3.6 m the box at the front middle left no room for a loop or a walk, and every game
   quietly refused to start. Put its obstacle aside with it. A step file that runs alone in a
   scenario can pass while the same steps fail mid-suite: run them once inside the suite too.
+- **"Behind" on a parade is behind on the path, not behind the leader's back.** Round a corner
+  of a triangle (a 120° turn) a follower that is exactly on the breadcrumb trail is beside, even
+  a metre "ahead of", the leader's new heading for a few seconds. The first test measured the
+  heading and failed one run in three; it now measures along the leader's own breadcrumbs. The
+  same corners taught where the row at a stop goes: beside it across the picture only if that is
+  behind it on the next leg and not past it on the way in; else into the corner, between the two
+  legs (they never walk round the leader to get there, and the fence cannot push them ahead).
+  Repeat a geometric step 8–10 times in a scratch loop before trusting it.
 - A game is easiest to read from across the room when it happens in the front half of the park
   and the others step out of the way and turn to it: a loop at the back was a blur of small
   dinosaurs, and one bystander in the loop made the chase look like a muddle.
