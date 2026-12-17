@@ -754,7 +754,9 @@ export class Items {
     G.wishes.brought('ball'); // the child brought it into play: a wish for the ball can be fulfilled
     if (!fetcher) {
       const BLOCKED = ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'tobounce', 'bounce', 'hopoff', 'carry', 'tiff', 'fav']; // (not off the trampoline through its rim: #69) // (a little gesture is no reason not to run)
-      const free = G.actors.filter((a) => !a.asleep && !a.frozen && !a.script && !a.removed && !BLOCKED.includes(a.state));
+      // (one playing a game of its own (together.js) only if nobody else can: a throw never goes unanswered, and the game makes way)
+      const can = G.actors.filter((a) => !a.asleep && !a.frozen && (!a.script || a.script.soft) && !a.removed && !BLOCKED.includes(a.state));
+      const free = can.some((a) => !a.script) ? can.filter((a) => !a.script) : can;
       const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ball'; });
       fetcher = wish ?? free.reduce((m, a) => (!m || a.distTo(b.pos) < m.distTo(b.pos) ? a : m), null);
     }

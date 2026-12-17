@@ -136,6 +136,7 @@ export class Wishes {
     S.playT = (S.playT ?? 0) + dt * this.K;
     for (const key in LATEST) if (S.playT >= LATEST[key] && !G.opened(key)) { if (key === 'look' && !S.unlocked.includes('look')) S.unlocked.push('look'); G.openUp(key); }
     if (this.off || this.gap > 0 || this.asked >= this.max) return; // (off: a test asks for wishes by hand)
+    if (G.together?.on) return; // (no new wish while they play a game of their own: the gap has run out, so it comes right after, #21)
     if (!this._next()) this.gap = 4;
   }
 

@@ -23,6 +23,7 @@ src/
     actor.js          Actor: one living dinosaur – state machine, needs, movement
     outfits.js        hats / glasses / neck wear, fitted via anchors from build.js
     care.js           squabbles (two-actor script), small ouches, plaster / sore spot on the snout
+    together.js       they play together (#21): the director (when a game may start) and the games (tag, follow the leader)
     favourites.js     each species' favourite thing: who is owed one, the visits, the acts; wallowing in rain puddles
     mud.js            muddy dinosaurs: patches on the bones (anchors.mud), scrubbing, drying off (#9)
     wishes.js         the wish director: who asks for what, when, and what counts as fulfilling it
@@ -270,6 +271,11 @@ new file to `CORE` in `sw.js`.
   default 60, `0` = never: #64). The smoke tests run with `still=0`
   (their steps poke the game from the console, which is no touch) and switch them on in the
   steps about them. `window.game` is exposed for poking from the console.
+  Both smoke scripts switch the dinosaurs' own games off at boot (`together.off`, an init
+  script, #21); the steps about games (`tools/smoke-together.mjs`, imported by `smoke.mjs`)
+  start theirs by hand. `node tools/smoke-together.mjs` runs them alone (about 2 minutes) in
+  the `play-together` scenario, plus the steps that change the park for good (growing up
+  mid-game, a reload mid-game).
 
 **Test scenarios** (owner, December 2026: "example scenarios for testing … scannable with a QR"):
 `dev/scenarios.json` holds ready-made parks (`{ id, title, test, save }`; any save format, the
@@ -1092,6 +1098,49 @@ much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`,
   through `Items.spawnFood` → `squabble.offered(f)`: if one of the two likes it (given to it,
   or the nearer fan), that one gets it, the other the first snack, they make up at once and
   the child gets a star (`clever`). Otherwise the first snack goes to `a` when it ends.
+
+## They play together (`src/dino/together.js`, #21)
+
+- **`Together`** (`game.together`) is the director: a clock (`nextT`: first game 60–90 s after
+  the park opens, an arrival in another area (`arrived()`) or a reload; then 90–150 s after one
+  ends), **`canStart()`** — the one question, returning `''` or the reason (`mode`, `night`,
+  `travelling`, `show`, `present`, `squabble`, `wish`, `wish due`, `choosing`, `rain`,
+  `nobody`, `alone`) — and `free(a)`, who may be claimed (idle / walk / sit, no script, no
+  wish, ouch, food, ball, favourite visit, not the close-up's). `options()` weighs the games
+  that fit (the one played last ×0.25). `start(kind, players, opts)` is also the test hook;
+  `?games=0` switches games off (`together.off`), `?games=N` makes them N times as frequent.
+  `game.step` calls `together.update(dt)` after `_careStep`.
+- **`Romp`** is one game being played, a two-or-more-actor script like `Squabble`:
+  `claim(a)` stops the actor, ends its emote, sets `actor.script = romp`, state `'game'`;
+  `release(a)` clears the script and everything the game set (`paceK`, `lunge`, `jawShut`,
+  `trot`) and goes idle only if the state is still `'game'`. Beats (`invite → boop → ready →
+  chase → caught → … → end` for tag; `call → walk → station → copy → … → end` for follow)
+  are logged in `romp.log` (the tests read it). `Actor._behave` case `'game'` calls
+  `script.step(a, dt, P)`, which drives that one (target, `paceK` speed factor, pose).
+  `romp.soft = true` marks a script that anything may take over: a double tap, `give`, the
+  ball, the audience of a close-up treat a soft-script actor as free.
+- **Interruptions are self-checking** (as in a squabble): `out(a)` is true when an actor's
+  state is no longer `'game'` or its script is not this romp; a taken follower just leaves the
+  line, anything else ends the game (`end('taken')`), and the one left over cheers. The hard
+  stops are checked every frame (`'stage'`: mode, night, travelling, a reward, a growing-up
+  show), a present (`'present'`) and the cap. Explicit calls: `setMode`, `setNight`, `_grow`,
+  a toy in `useItem` or the stick, `_detach` (`together.drop(a)`), `_swapArea`
+  (`together.arrived()`). `Actor.tap/pet` ask `script.touched(a, how)`: a stroke ends it, a
+  tap is a join (`reward('tap', 1, 60)`, debounced 0.8 s per player).
+- **Where**: tag runs round a loop (`loop()`: an ellipse whose 16 sample points keep a margin
+  from the fence; centres on a grid over the front half, plus round any solid decoration near
+  the middle (a chase round the nest); each shrunk until it fits, down to 0.9 m across the
+  short way; up to 3 points may touch a decoration, which they swerve round as always). Follow
+  walks a triangle of three corners, turned in 15° steps until every leg is at least
+  min(2 m, the ellipse's half-width) and the first corner is a real walk away. Both were first
+  sized for a big park and refused every game in the first family's park (3.6 × 2.4 m with two
+  nests): test any placement rule in the smallest park too. Players
+  are moved with `_reachable` targets; `clearField` sends non-players standing on the field
+  to a free spot, and they turn to watch (`watchers`, every 1.5 s).
+- New actor fields (none saved): `paceK` (a speed factor in `_move`), `jawShut` (caps the
+  jaw after the emotes: a big one's trot is never a hunt), `lunge`, `trot`. Emotes `playbow`
+  and `boop`; sfx `boop`. `wishes.update` waits while `together.on`; `_careStep` starts no
+  squabble or cold meanwhile.
 
 ## Wishes and giving (`src/dino/wishes.js`, `Game.hold` / `Game.give`)
 

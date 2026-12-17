@@ -71,7 +71,8 @@ export class Actor {
     this.frozen = false; // true while the hatch / dress-up scenes own this actor
     this.sayCool = 0;
     this.ring = null;
-    this.script = null; // a squabble that is directing this dinosaur (care.js)
+    this.script = null; // a squabble (care.js) or a game with friends (together.js, a soft script) that is directing this dinosaur
+    this.paceK = 1; // how fast it goes, for a game that matches its players' speeds (together.js)
     this.lunge = 0; this.lungeDist = 0;
     this.soreT = 0; this.askT = 1.5;
     if (data.ouch && !CARE[data.ouch]) data.ouch = null;
@@ -104,7 +105,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -228,7 +229,7 @@ export class Actor {
   /** A finger tapped this dino. */
   tap() {
     if (this.frozen) return;
-    if (this.script?.touched(this)) return; // stepping into a squabble makes peace
+    if (this.script?.touched(this, 'tap')) return; // stepping into a squabble makes peace; joining a game (together.js)
     const D = this.data;
     D.needs.love = Math.min(1, D.needs.love + 0.06);
     if (this.asleep) { // sleepy peek, then back to sleep
@@ -251,7 +252,7 @@ export class Actor {
   /** A finger is rubbing this dino (called every frame while it does). */
   pet(dt) {
     if (this.frozen) return;
-    if (this.script?.touched(this)) return;
+    if (this.script?.touched(this, 'pet')) return; // (a game lets go of it: the stroke goes on as always)
     if (this.asleep) { this.petHeartT -= dt; if (this.petHeartT < 0) { this.petHeartT = 0.9; this.game.fx.hearts(this.bubbleAnchor(), 1); } return; }
     if (this.state !== 'pet') {
       if (this.state === 'eat' || this.state === 'fav') return;
@@ -709,6 +710,7 @@ export class Actor {
         if (this.emoteQueue.length) this.play(this.emoteQueue.shift());
       } else this.emote.tick(this, u, dt);
     }
+    if (this.jawShut) P.jaw = Math.min(P.jaw, 0.06); // (a big one playing with a small one: never an open mouth near it, together.js)
 
     this._move(dt);
     this._look(dt);
@@ -757,6 +759,9 @@ export class Actor {
         break;
       case 'tiff': // a squabble is directing this dinosaur (care.js)
         if (!this.script) { this.stop(); this.setState('idle'); this.idleFor = 0.5; } else this.script.pose(this, P, dt);
+        break;
+      case 'game': // playing a game with friends (together.js): the game steers and poses it
+        if (!this.script?.step) { this.stop(); this.setState('idle'); this.idleFor = 0.5; } else this.script.step(this, dt, P);
         break;
       case 'sit':
         P.sit = 1; P.tailWag = 0.3;
@@ -977,8 +982,8 @@ export class Actor {
         const round = this._steer(dx, dz, dist);
         turnTo = round ? Math.atan2(round[0], round[1]) : Math.atan2(dx, dz);
         const align = Math.max(0, Math.cos(angDiff(turnTo, this.heading)));
-        want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
-      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate') {
+        want = Math.min(this.walkSpeed * (this.run && !this.data.ouch ? 2 : 1) * slow * this.paceK, (dist - this.arriveR) * 3 + this.walkSpeed * 0.35) * (0.15 + 0.85 * align * align);
+      } else if (this.state !== 'follow' && this.state !== 'play' && this.state !== 'chase' && this.state !== 'fetchball' && this.state !== 'ballplay' && this.state !== 'ballmate' && this.state !== 'game') {
         const cb = this.onArrive; this.target = null; this.onArrive = null;
         if (cb) cb(); else { this.setState('idle'); this.idleFor = rand(1, 2.5); }
       }

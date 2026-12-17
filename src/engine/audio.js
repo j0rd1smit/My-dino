@@ -276,6 +276,7 @@ export class AudioSys {
       case 'whistle': this._tone(t, 1300, 2100, 0.18, 0.2 * g); this._tone(t + 0.2, 1700, 2500, 0.25, 0.2 * g); break;
       case 'bonk': this._tone(t, 300, 130, 0.13, 0.4 * g, 'triangle'); this._noise(t, 0.05, 900, 1, 0.22 * g); this._tone(t + 0.09, 660, 880, 0.12, 0.12 * g); break;
       case 'heal': [659, 784, 988, 1319].forEach((f, i) => this._bell(t + i * 0.08, f, 0.6, 0.15 * g)); break;
+      case 'boop': this._tone(t, 620, 880, 0.07, 0.22 * g, 'triangle'); this._tone(t + 0.09, 880, 1320, 0.09, 0.2 * g, 'triangle'); break; // a nose poke in a game of tag (#21): two quick rising notes
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;

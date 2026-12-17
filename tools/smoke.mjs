@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+import { togetherSteps } from './smoke-together.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -28,6 +29,9 @@ const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 // no shower of its own accord (the first comes a few minutes in: at test speed in the middle of the
 // stick or the bed, and everybody goes splashing): the rain checks start theirs with start("test")
 await page.addInitScript(() => { const i = setInterval(() => { const W = window.game?.weather; if (!W || W.__held) return; W.__held = true; const start = W.start.bind(W); W.start = (why) => (why === 'test' ? start(why) : false); }, 50); setTimeout(() => clearInterval(i), 120000); });
+// they play together (#21): no game of their own accord in this test (a tag in the middle of a step pulls its
+// dinosaurs away); the steps about games start theirs by hand (tools/smoke-together.mjs)
+await page.addInitScript(() => { const i = setInterval(() => { const T = window.game?.together; if (!T) return; T.off = true; clearInterval(i); }, 20); });
 page.on('pageerror', (e) => errors.push(`${e.message} (after "${lastCheck}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ')})`));
 // CPU=4 npm test  ← run as if on a machine four times slower (CI-only failures can be reproduced this way)
 if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
@@ -35,7 +39,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.t
 const state = (js) => page.evaluate(js);
 // what the park looked like when a wait ran out (so a failure in CI can be understood from its log)
 const DUMP = `(() => { const G = window.game; if (!G) return 'no game'; const f = (v) => [+v.x.toFixed(2), +v.z.toFixed(2)]; const t = G.items.tramps[0], s = G.items.sticks[0];
-  return JSON.stringify({ mode: G.mode, night: G.night, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null,
+  return JSON.stringify({ mode: G.mode, night: G.night, together: G.together?.game ? [G.together.game.kind, G.together.game.beat] : G.together?.off ? 'off' : null, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null,
     actors: G.actors.map((a) => ({ sp: a.data.sp, stage: a.stage, state: a.state, t: +a.stateT.toFixed(1), emote: a.emote ? a.emoteName : null, pos: f(a.pos), target: a.target ? f(a.target) : null, frozen: a.frozen, r: +a.radius.toFixed(2), cool: a.cool })),
     tramp: t ? { pos: f(t.pos), landed: t.landed, user: !!t.user } : null, stick: s ? { pos: f(s.pos), flying: !!s.flying, carrier: !!s.carrier, home: !!s.home } : null,
     piles: G.items.poops.map((p) => [p.phase, +p.age.toFixed(1), ...f(p.pos)]), flowers: G.save.flowers, held: G.held?.id ?? null,
@@ -749,6 +753,10 @@ check('…a star for the clever way, and each gets one', await state('game.save.
 await state('(delete game._checkMeter, game._checkMeter(), 1)');
 await until('game.items.foods.filter((f) => !f.gone).length === 0', 30000).catch(() => {});
 check('…and both snacks are eaten', await state('game.items.foods.filter((f) => !f.gone).length === 0'), await state('JSON.stringify({mode: game.mode, night: game.night, fast: game.fast, bounds: [game.world.bounds.rx, game.world.bounds.rz], foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor && game.actors.indexOf(f.forActor), !!f.claimedBy, f.waitT, +f.pos.x.toFixed(2), +f.pos.z.toFixed(2)]), act: game.actors.map((a) => [a.data.sp, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.target && [+a.target.x.toFixed(2), +a.target.z.toFixed(2)], a.state, !!a.busy, a.asleep, a.frozen, !!a.script, a.data.needs.food.toFixed(2), !!a.food, a.data.ouch ?? null])})'));
+
+// they play together (#21): tag and follow the leader, joining with a tap, and everything that lets go of a game
+await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
+await togetherSteps({ page, state, until, check });
 
 // a rain shower (#9, #10): a puddle on the lawn, a dinosaur wallows in it and comes out muddy; the sponge in the
 // close-up washes it (a star). Drooping flowers: the watering can, touched on the bed, waters them (a star);

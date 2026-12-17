@@ -15,7 +15,7 @@ const N = +nArg, W = +w, H = +h;
 let seed = +seedArg >>> 0;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const base = process.env.BASE || 'http://localhost:8123';
-const url = base + '/?autostart=1&q=1&nosw=1&fast=4' + (process.env.CARE ? `&care=${process.env.CARE}` : ''); // CARE=N: squabbles and ouches N times as often
+const url = base + '/?autostart=1&q=1&nosw=1&fast=4' + (process.env.CARE ? `&care=${process.env.CARE}` : '') + (process.env.GAMES ? `&games=${process.env.GAMES}` : ''); // CARE=N: squabbles and ouches N times as often; GAMES=N: their games (#21)
 
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],

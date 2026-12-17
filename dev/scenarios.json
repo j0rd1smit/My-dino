@@ -1069,5 +1069,74 @@
     }
    ]
   }
+ },
+ {
+  "id": "play-together",
+  "title": "They play together",
+  "test": "A grown-up, a kid and a baby (#21). Opened with &games=10 they start a game of their own every few seconds (tag, follow the leader): can you see from across the room which game it is? Tap a player to join in.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "stick",
+    "roarrock"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 90,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 30,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 6,
+     "area": "valley"
+    }
+   ]
+  }
  }
 ]
