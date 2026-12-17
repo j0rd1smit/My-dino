@@ -682,6 +682,10 @@ export function buildDino(spec) {
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
   };
   for (const k of ['neck', 'back']) anchors[k].pos.sub(bones[anchors[k].bone].pos);
+  // the body surface itself, for outfit pieces that lie on it (the cape, the wings: outfits.js):
+  // at(s, th, lift) = point, normal, ring and bone weights at arc s (0 tail tip … 1 head joint),
+  // angle th round the body (0 = the back midline), lift above the skin; rest pose, design units
+  anchors.body = { sHip, sChest, L: spine.L, sOf, at: (s, th, lift = 0) => surface(s, th, lift) };
   // where a muddy dinosaur has its mud patches (dino/mud.js): flanks, thighs, back, tail and shoulder, both sides mixed
   {
     const at = (s, th) => { const S = surface(s, th); const bone = S.w[0][0]; return { bone, pos: S.p.sub(bones[bone].pos), n: S.n, size: Math.min(S.r.w, S.r.ht) * 0.88 }; };
