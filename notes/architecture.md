@@ -210,7 +210,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   unlocked, openBits, area, lang, flagBits (sound, music, voice, ouch, poop, sideways), found,
   [intro, playT, wishes, flowers], areas (one entry per `AREA_IDS` place, `0` when the save has
   no entry for it, else [decor flat as id, u·50, v·50], pending as [kind, species, id] or 0), dinos flat (8 each: id, sp, seed, ⌊xp·10⌋, area, hat, eyes,
-  neck)]`. The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
+  neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋])]`
+  (a field added at the end: an older game reads the list without it; a link without it gives a kid
+  or grown-up the jump through `sanitize`). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
   damage used to open as a slightly different park). xp travels to a tenth, rounded down, so a
   link never pushes a dinosaur over a stage it has not grown to. Left out (they are this device's, or come back by themselves): needs, ouches,
@@ -915,9 +917,33 @@ limit) is a spin; a stroke starting on the dinosaur, mostly straight down (> 0.1
 a stroke up from the chest to the head is natural petting, and it gave a loud call); it comes
 from its picture and a trick wish only. A loop that starts on the dinosaur is not a spin: the
 review found that stroking it in circles of 0.11 H already spun it, so stroking in circles is
-petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = one of its own tricks, so the bubble shows the picture of what this species does) starts with
+petting (back-and-forth rubbing never turned enough anyway). Wish kind `trick` (item = one of the tricks it knows, `knownTricks`, learned ones too, so the bubble shows the picture of what this dinosaur does) starts with
 chance 0.1 once tricks have been seen (`tips.trick > 0`); the close-up button beckons with its
 picture and `visitCandidate` goes to that dinosaur.
+
+**Tricks learned as it grows (#108).** `TRICKS` adds `jump` and `flop`; `tricksOf(spec)` is still the
+four everyone has from the egg. What a dinosaur knows is `knownTricks(spec, d)`: those four + its save's
+`d.tricks` (ids, in the order it learned them; only `jump` and its species' `learnsOf(spec)` count, so a
+hand-edited save cannot teach a T. rex to roll). `Visit.plays()` uses it; the play pocket puts the wished
+trick first, then the newest learned one (`newestTrick`), then the rest; `d.trickNew` (the one learned and
+not done yet) gives its picture and the play pocket's door the twinkle (`.new`, `Hud.refreshNew`) and
+`autoPocket` opens the play pocket for it; doing it by its picture clears it.
+`dino/learn.js` `Learning` (`game.learning`): `earned(d, before)` (from `Game.reward`) adds the xp
+earned beyond `XP_ADULT` to `d.learn`; `learnDue(spec, d, adult)` is true once `d.learn` passes
+`learnNeed(n)` (`LEARN_AT` = 30, 40, 50 care points: cumulative 30 / 70 / 120) for its next one.
+`step(dt)` looks every 0.5 s (and not within 60 s of the last): in the close-up it calls
+`Visit.trick(kind, { learn: true })` once the dinosaur has been idle 3 s; in the park it plays it on
+an idle or walking grown-up that is not busy, frozen, asleep, watching or wishing (`perform`: frozen,
+a `poseHook` running `trickPose`). Learning starts at `t = -LEARN_TRY` (1.4 s): `trickPose` with
+`t < 0` is `tryPose`, a wobbly little go at it; at the peak `learnFx` (confetti, sparkles, the heal
+sound, the others cheer) and `learned(a, kind)` (push to `d.tricks`, `trickNew`, `persistSoon`,
+`hud.trickLearned`: in the close-up the play pocket opens on page one with it first, in the park its
+picture flies from the dinosaur to the close-up door). The jump is learned in the growing-up show:
+`Game._growStep` calls `learning.stageTrick(a, st)` at 3.4 s of the show of a kid, which adds it and
+plays it (the show waits for it to end). `trickFx` gives the beats (`TRICK_BEATS`: a boing at
+take-off, a dust ring and a bounce at the landing, a drum thump and a little camera shake for a
+stomp; a plop and a giggle for the flop, sparkles when it jumps up). No text anywhere; nothing can
+fail (a picture always plays, learning or not).
 
 **The camera (#19).** `Hud.camBtn` (`.round.small.camera`, in `.top .right` before the
 binoculars) shows only in `visit` mode (CSS) and once the album has arrived (`refreshCamera`,

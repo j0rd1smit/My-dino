@@ -25,7 +25,8 @@ export async function togetherSteps({ page, state, until, check, alone = false }
     const G = game, T = G.together;
     window.__tg = {
       quiet() {
-        G._visitDue = null; T.end('test'); T.off = true; G.wishes.off = true; G.squabble?.cancel(); G.items.clear(); G._clearHeld?.();
+        G._visitDue = null; T.end('test'); T.off = true; if (G.learning) G.learning.nextAt = 1e9; // (no trick is learned meanwhile (#108): one learning would be frozen, and frozen ones do not play)
+         G.wishes.off = true; G.squabble?.cancel(); G.items.clear(); G._clearHeld?.();
         for (const w of [...G.wishes.list]) G.wishes._end(w, false, true);
         for (const a of G.actors) { if (a.removed) continue; a.data.ouch = null; if (a.frozen || a.asleep) continue; a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.setState('idle'); a.idleFor = 30; a.cool.fav = 1e9; }
         window.__st = G.save.stars; window.__xp = G.actors.map((a) => a.data.xp);
@@ -55,10 +56,13 @@ export async function togetherSteps({ page, state, until, check, alone = false }
       clear() { return (!T.game || T.game.done) && G.actors.every((a) => a.removed || (a.state !== 'game' && !(a.script && a.script.soft) && a.paceK === 1 && !a.jawShut)); },
       dump() { return JSON.stringify({ game: T.game && { kind: T.game.kind, beat: T.game.beat, t: +T.game.t.toFixed(1) }, why: T.canStart(), log: window.__log, mode: G.mode, actors: G.actors.map((a) => [a.data.sp, a.stage, a.state, !!a.script, a.paceK, a.emote ? a.emoteName : null]) }); },
     };
-    window.__tgWas = { wishes: G.wishes.off, fav: G.actors.map((a) => a.cool.fav) }; // (given back at the end: the suite goes on)
+    window.__tgWas = { wishes: G.wishes.off, fav: G.actors.map((a) => a.cool.fav), learnAt: G.learning?.nextAt ?? 0 }; // (given back at the end: the suite goes on)
     return 1;
   })()`);
   const dump = () => state('__tg.dump()');
+  // (a trick being learned right now (#108) ends by itself: wait for it, then no more while these steps run)
+  await state('(game.learning && (game.learning.nextAt = 1e9), 1)');
+  await wait('!game.learning?.show', 30000);
 
   // 1. when a game may start: one question with one answer (the reason), and a game comes by itself once nothing holds it
   await state('__tg.quiet()');
@@ -245,7 +249,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
 
   // the rest of the suite: no games of their own, and the meter as it was
   await state(`(__tg.quiet(), game._checkMeter = game._checkMeter0, delete game._checkMeter0, game.wishes.off = window.__tgWas.wishes,
-    game.actors.forEach((a, i) => { a.cool.fav = window.__tgWas.fav[i]; }), 1)`);
+    game.actors.forEach((a, i) => { a.cool.fav = window.__tgWas.fav[i]; }), game.learning && (game.learning.nextAt = window.__tgWas.learnAt), 1)`);
   await state('(() => { const [p, pend, ob] = window.__tgGift ?? []; if (p && !game.present && !game.presentFlying && !game.here.pending) { game.present = p; game.here.pending = pend; game.obstacles.push(...ob); } window.__tgGift = null; return 1; })()');
   if (alone) await aloneSteps({ page, state, until, check, wait, dump });
 }

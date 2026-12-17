@@ -1098,7 +1098,7 @@ export class Items {
       a.stop(); a.setState('idle'); a.idleFor = 4.4; a.facePoint(d.pos);
       a.play('dance', true);
       a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.2);
-      if (!G.wishes.did(a, 'play', 'drum')) a.reward('play', 1, 36);
+      if (!G.wishes.did(a, 'play', 'drum') && !by) a.reward('play', 1, 36); // (a beat he made pays; one a dinosaur made is watched: no pay)
     }
     this.danced = (this.danced ?? 0) + near.length; // (tests)
     return true;

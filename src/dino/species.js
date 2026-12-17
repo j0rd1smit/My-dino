@@ -76,6 +76,7 @@ export const SPECIES = {
     },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     tricks: ['bow', 'sit'], sit: { pitch: 1.0 }, bow: 0.7, // (its arms are far too short to give a paw: it bows; a little deeper than the 0.55 a bow gets by default, owner, #83)
+    learns: ['flop'], // (#108: no roll over – a toothy head upside down, #83; it flops on its side, mouth closed)
     voice: 'roar',
   },
 
@@ -146,6 +147,7 @@ export const SPECIES = {
     scarfAt: 0.78, // neck wear sits at the throat, tucked under the frill
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.6, sink: 0, tuck: 1 }, sit: { pitch: 0.95 },
+    learns: ['flop', 'roll'], jump: { stomp: true, rear: 0.35 }, flop: { flat: true }, // (#108: a grown-up stomps, a big one flops belly down)
     voice: 'bellow',
   },
 
@@ -209,6 +211,7 @@ export const SPECIES = {
     },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 1.0 },
+    learns: ['flop'], jump: { stomp: true, rear: 0.4 }, flop: { flat: true }, // (#108: no roll – it would lie on its plates)
     voice: 'grunt',
   },
 
@@ -272,6 +275,7 @@ export const SPECIES = {
     gait: { f0: 0.6, lift: 0.14 },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 150, out: 0.6, lean: 0.25, rear: 0.3, sink: 0.3 }, sit: { pitch: 0.75 },
+    learns: ['flop'], jump: { stomp: true, rear: 0.22 }, flop: { flat: true }, // (#108: no roll – the neck goes into the ground; 40 t do not jump)
     voice: 'rumble',
   },
 
@@ -347,6 +351,7 @@ export const SPECIES = {
     tailLiftK: 0.15, // …and it stays low: no curling up when roaring
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     tricks: ['roll', 'sit'], sit: { pitch: 0.95 },
+    learns: ['flop'], jump: { stomp: true, rear: 0.5 }, flop: { flat: true }, // (#108: it rolls over already)
     voice: 'grunt',
   },
 
@@ -415,6 +420,7 @@ export const SPECIES = {
     gait: { duty: 0.6, runUp: [2.6, 3.4] }, // walks on four legs, runs on two
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 0.95 },
+    learns: ['flop', 'roll'], // (#108)
     voice: 'honk',
   },
 
@@ -489,6 +495,7 @@ export const SPECIES = {
     gait: { f0: 1.3 },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { arm: [2.0, -0.3, 1.6], rear: 0.5, lean: 0.35, other: 0.2 }, sit: { pitch: 1.0 }, // (the feathered arm held out wide, a wing to shake)
+    learns: ['flop'], // (#108: no roll – on its back the S-neck puts the head into the ground)
     voice: 'chirp',
   },
 
@@ -556,6 +563,7 @@ export const SPECIES = {
     },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { arm: [2.8, 0.4, 1.2], rear: 0.45, lean: 0.25 }, sit: { pitch: 0.9 }, // (a big clawed hand up beside the head)
+    learns: ['flop'], // (#108: no roll – the sail would go into the ground; on its side the sail lies out like a fan)
     voice: 'roar',
   },
 };

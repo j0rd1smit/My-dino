@@ -194,7 +194,7 @@ class Romp {
     const gone = this.players.filter((a) => this.out(a));
     if (gone.length) {
       if (this.kind === 'follow' && !gone.includes(this.players[0]) && this.players.length - gone.length >= 2) {
-        for (const a of gone) { this.release(a); this.players.splice(this.players.indexOf(a), 1); } // (a follower just leaves the line)
+        for (const a of gone) { this.release(a); this.players.splice(this.players.indexOf(a), 1); if (this.line) this.line = this.line.filter((f) => f !== a); } // (a follower just leaves the line: and the row, the copying and the last nuzzle)
       } else { this.end('taken'); return; }
     }
     // 3. a soft finish: a present comes in, or the game has gone on long enough
@@ -315,7 +315,7 @@ const loopAt = (L, th, out = new V3()) => out.set(L.c.x + Math.cos(th) * L.ex, 0
 function clearField(g) {
   const G = g.G;
   for (const o of G.actors) {
-    if (g.players.includes(o) || o.removed || o.asleep || o.busy || o.script || o.frozen || o.watching || !['idle', 'sit', 'walk'].includes(o.state)) continue;
+    if (g.players.includes(o) || o.removed || o.asleep || o.busy || o.script || o.frozen || o.watching || o.food || G.wishes?.of(o) || !['idle', 'sit', 'walk'].includes(o.state)) continue; // (never one on its way to its food or with a wish)
     if (!g.inField(o.pos) && !(o.target && g.inField(o.target))) continue;
     let p = null;
     for (let i = 0; i < 8 && !p; i++) { const q = o._freeSpot(); if (!g.inField(q)) p = q; }

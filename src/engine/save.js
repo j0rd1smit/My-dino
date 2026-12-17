@@ -2,7 +2,7 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?}],
+// { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?}],
 //   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
 //   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], tips:{}, night, flowers, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
@@ -18,6 +18,7 @@
 //   4. tools/save-compat.mjs loads a saved example of every past version
 //      (tools/fixtures/) and fails the build if anything gets lost.
 import { SPECIES } from '../dino/species.js';
+import { XP_KID } from '../dino/growth.js';
 import { dropOldestPhoto } from './photos.js';
 import { slotKey } from './slot.js';
 
@@ -238,8 +239,13 @@ export function sanitize(raw) {
     const clamp01 = (x, def) => (Number.isFinite(+x) ? Math.min(1, Math.max(0, +x)) : def);
     const id = Number(d.id) || maxId + 1;
     maxId = Math.max(maxId, id);
+    // the tricks it learned as it grew (#108; optional, no version): ids in the order it learned them. A kid and a grown-up
+    // know the jump (it comes with becoming a kid), also in a park from before. Unknown ids are kept (a newer game's trick).
+    const xp = Math.max(0, Number(d.xp) || 0);
+    const tricks = [...new Set((Array.isArray(d.tricks) ? d.tricks : []).filter((x) => typeof x === 'string' && /^[a-z]{1,16}$/.test(x)))].slice(0, 12);
+    if (xp >= XP_KID && !tricks.includes('jump')) tricks.unshift('jump');
     s.dinos.push({
-      id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp: Math.max(0, Number(d.xp) || 0),
+      id, sp: d.sp, seed: (Number(d.seed) >>> 0) || 1, xp,
       area: AREA_IDS.includes(d.area) ? d.area : null, // the area it lives in (none: fitAreas finds it one)
       outfit: { hat: o.hat ?? null, eyes: o.eyes ?? null, neck: o.neck ?? null },
       needs: { food: clamp01(n.food, 0.6), fun: clamp01(n.fun, 0.6), love: clamp01(n.love, 0.7) },
@@ -247,6 +253,10 @@ export function sanitize(raw) {
       ouch: d.ouch === 'bump' || d.ouch === 'cold' ? d.ouch : null, plaster: num(d.plaster, 0, 600),
       // the stage he has seen it at: lower than its xp says when a growing-up show was cut off by a reload (optional, #40)
       ...(d.shown != null && Number.isFinite(+d.shown) ? { shown: Math.min(2, Math.max(0, Math.round(+d.shown))) } : {}),
+      // care points earned since it grew up (#108: a new trick every LEARN_AT of them; not its whole xp, so an old grown-up
+      // does not learn everything at once), and a trick it learned and has not done yet (the twinkle on its picture)
+      tricks, learn: Math.round(num(d.learn, 0, 1e5) * 100) / 100,
+      ...(typeof d.trickNew === 'string' && tricks.includes(d.trickNew) ? { trickNew: d.trickNew } : {}),
     });
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);
@@ -361,6 +371,7 @@ export const LINK_IDS = [
   'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
   'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
   'frisbee', 'drum',
+  'jump', 'flop', 'roll', // (tricks learned as it grows, #108)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
@@ -390,6 +401,8 @@ export async function encodeSave(save) {
       return [A.decor.flatMap((d) => [toNum(d.id), Math.round(d.u * UV), Math.round(d.v * UV)]), P ? [toNum(P.kind), P.sp.map(toNum), toNum(P.id ?? null)] : 0];
     }),
     save.dinos.flatMap((d) => [d.id, toNum(d.sp), d.seed, Math.floor(d.xp * 10), AREA_IDS.indexOf(d.area), toNum(d.outfit.hat), toNum(d.outfit.eyes), toNum(d.outfit.neck)]),
+    // (#108: what each learned, in the same order as the dinosaurs; an older game reads the list without it)
+    save.dinos.map((d) => [(d.tricks ?? []).map(toNum), Math.floor((d.learn ?? 0) * 10)]),
   ];
   const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
@@ -401,7 +414,7 @@ export async function encodeSave(save) {
 /** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
 function fromList(L) {
   if (!Array.isArray(L)) throw new Error('not a save code');
-  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos] = L;
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned] = L;
   const s = {
     v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
     open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
@@ -421,6 +434,7 @@ function fromList(L) {
   for (let j = 0; j + 7 < D.length; j += 8) {
     s.dinos.push({ id: D[j], sp: fromNum(D[j + 1]), seed: D[j + 2], xp: D[j + 3] / 10, area: AREA_IDS[D[j + 4]] ?? null, outfit: { hat: fromNum(D[j + 5]), eyes: fromNum(D[j + 6]), neck: fromNum(D[j + 7]) } });
   }
+  if (Array.isArray(learned)) learned.forEach((T, i) => { const d = s.dinos[i]; if (d && Array.isArray(T)) { d.tricks = (Array.isArray(T[0]) ? T[0] : []).map(fromNum).filter(Boolean); d.learn = (Number(T[1]) || 0) / 10; } });
   return s;
 }
 

@@ -87,7 +87,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
-    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', // tricks (#46, #71, #83)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', // tricks (#46, #71, #83, #108)
     // areas (notes/game-loop.md): the whistle calls one over from another place
     come_here: '{name}, come here!',
     cheese: 'Cheese!',
@@ -193,7 +193,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
-    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', // kunstjes (#46, #71, #83)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', // kunstjes (#46, #71, #83, #108)
     // gebieden (notes/game-loop.md): het fluitje roept er een uit een andere plek hierheen
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',

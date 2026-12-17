@@ -1206,3 +1206,43 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
 - A game is easiest to read from across the room when it happens in the front half of the park
   and the others step out of the way and turn to it: a loop at the back was a blur of small
   dinosaurs, and one bystander in the loop made the chase look like a muddle.
+## Tricks learned as it grows (#108, December 2026)
+
+- **A pose on a body lying on its side needs its own look at every channel.** The tail wag is a yaw
+  round the body's own vertical axis; flopped 84° onto its side that axis is horizontal, and the wag
+  swung the whole tail up into the air and down into the ground. Damp the wag towards the hips (only
+  the tip still wags) and let the tail droop instead. Same for the roll: a long S-neck (Velociraptor)
+  upside down puts the head into the ground, which the side views of the lab show and a front view
+  hides — so the raptor learns only the flop.
+- **A heavy grown-up jumping looked wrong at once**: four column legs off the ground read as a
+  cartoon of a 40 t animal. A stomp (front up, down with a thump, dust and a small camera shake) reads
+  as "jump" to a child and as possible to a grown-up.
+- **One eye at a time** needed `setLids` per eye (`wink`): a peeking eye is what turns "lying still"
+  into "pretending"; without it the flop of a T. rex read as dead.
+- **Count learning from growing up, not from xp** (decided up front): with total xp an old grown-up
+  (hundreds of xp) would learn everything in its first minute; `d.learn` starts at 0 for a park from before.
+- **A test that samples a short jump on a timer misses it at `fast=8`**: eight steps run per drawn frame,
+  so a 0.7 s flight fell between two samples (hop measured 0). Wrap the actor's `_place()` (it runs every
+  step) and record the highest `hopY` there.
+- **The trick reward also counts as care**: a check `learn === 70` after learning two tricks failed,
+  because doing the first trick earned a star (and care points) meanwhile; `>= 70` is the rule.
+
+## Review of the play-together and learned-tricks slices (December 2026)
+
+A fresh reviewer read #21, #107 and #108 together, after both were merged. What it taught:
+
+- **Two features that each freeze or move dinosaurs collide in the tests first.** In the full suite the
+  dinosaurs of the play-together steps had earned enough care to learn a trick; a learning moment froze one
+  of the pair and `together.start` refused. The game is right (a dinosaur that is learning does not play),
+  so the steps' quiet stage now holds learning back (`learning.nextAt`) and gives it back at the end. When a
+  feature adds a new reason for a dinosaur to be busy, grep the smoke helpers called `quiet()` / `calm()`.
+- **"Anything he does ends a game" has to hold for every entry point**, not only `give()`: dropping food
+  through the food tile did not end a game, and `clearField` sent the hungry one off the field again and
+  again. Food now ends a game, and the field never turns away one on its way to food or with a wish.
+- **Two lists of the same players drift.** Follow the leader kept `players` and `line`; a follower that left
+  was taken out of one only, and was still made to copy moves while he stroked it.
+- **"Nothing moves under his finger" covers new automatic events too.** A learning moment opened the play
+  pocket while he dragged food from another one, and the held thing vanished. Automatic moments now wait
+  while something is held or another pocket is open.
+- **Watching pays nothing, also for new things**: a trick learned by itself in the close-up and a drum a
+  dinosaur plays by itself paid xp and stars. Only what he does pays.

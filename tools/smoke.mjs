@@ -274,7 +274,7 @@ await state('new Promise((ok) => { const i = setInterval(() => { game.visit.rubb
 check('…rubbing with the brush: foam, a sparkling grin, and the wish is done', await state('!game.visit.brush && game.visit.grinT > 0 && game.wishes.done === window.__wd + 1'));
 // tricks (#46): the pictures always work; a trick wish is done by its picture; a loop or a stroke down does them too
 await state('(() => { const a = game.actors[0]; game.wishes.start(a, "trick", "sit"); window.__wd = game.wishes.done; game.hud.refreshTray?.(); return 1; })()');
-check('tricks: the play pocket opens by itself, it has its own tricks (paw or bow or roll, sit, spin and speak), and the wished one beckons', await state('(() => { const k = game.visit.plays().filter((x) => x !== "catch" && x !== "brush"); return k.length === 4 && k.slice(1).join() === "sit,spin,speak" && ["paw", "bow", "roll"].includes(k[0]) && k.every((x) => game.hud.tray.querySelector(`.item.play[data-id=${x}]`)); })() && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
+check('tricks: the play pocket opens by itself, it has its own tricks (paw or bow or roll, sit, spin and speak), and the wished one beckons', await state('(() => { const k = game.visit.plays().filter((x) => x !== "catch" && x !== "brush"); return k.length >= 4 && k.slice(1, 4).join() === "sit,spin,speak" && ["paw", "bow", "roll"].includes(k[0]) && k.slice(4).every((x) => game.visit.actor.data.tricks.includes(x)) && k.every((x) => game.hud.tray.querySelector(`.item.play[data-id=${x}]`)); })() && !!game.hud.tray.querySelector(".item.play.want[data-id=sit]")'), `(${await state('[...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ")')})`);
 await state('(game.hud._use("paw"), 1)');
 await state('(game.hud._use("sit"), 1)');
 check('…another picture during a trick switches to it', await state('game.visit.trickNow?.kind === "sit"'));
@@ -1097,6 +1097,102 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('a reload in the middle of growing up: it comes back at the size he saw (a baby), the other one as it is', await state(`${tri}.stage === 0 && ${rex}.stage === 1`));
   await until(`${tri}.stage === 1 && !game.growShow && !${tri}.growing`, 90000);
   check('…and its growing-up show is played again; the save now knows he has seen it', await state(`(clearInterval(window.__gsi), window.__gs.includes("triceratops") && !window.__gs.includes("trex") && game.save.dinos.find((d) => d.sp === "triceratops").shown === 1)`), await state('JSON.stringify([...new Set(window.__gs)])'));
+}
+
+
+// tricks learned as it grows (#108): a baby has its four; a kid learns to jump and shows it at the end of its growing-up
+// show; care after growing up teaches a grown-up more, one at a time (in the close-up or in the park), its picture first in
+// the play pocket with a twinkle until it is done once; a trick wish can ask for a learned one; nothing is lost on a
+// reload, and a park from before (no tricks in its save) gives its kids and grown-ups the jump
+{
+  const park = { v: 5, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call'].map((k) => [k, true])), unlocked: ['look'], intro: 9, wishes: 30,
+    area: 'valley', settings: { ouch: false, poop: false }, // (written as an older game wrote it: no tricks, no learn)
+    dinos: [{ id: 1, sp: 'trex', seed: 4, xp: 18, area: 'valley' }, { id: 2, sp: 'parasaurolophus', seed: 5, xp: 100, area: 'valley' }, { id: 3, sp: 'triceratops', seed: 6, xp: 30, area: 'valley' }] };
+  await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(JSON.stringify(park))}), 1)`);
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
+  await until('window.game && window.game.started && game.actors.length === 3');
+  await state('(game.wishes.off = true, game._checkMeter = () => {}, game.weather.rainT = 1e9, 1)'); // (no wish, box or nest gets in the way here)
+  const A = (sp) => `game.actors.find((a) => a.data.sp === "${sp}")`, rex = A('trex'), para = A('parasaurolophus'), tri = A('triceratops');
+  const knows = (a) => `import("./src/dino/tricks.js").then((m) => m.knownTricks(${a}.spec, ${a}.data).join())`;
+  check('tricks (#108): a park from before keeps every trick – the baby its four, the kid and the grown-up the jump too', await state(knows(rex)) === 'bow,sit,spin,speak'
+    && await state(knows(tri)) === 'paw,sit,spin,speak,jump' && await state(knows(para)) === 'paw,sit,spin,speak,jump' && await state(`${para}.data.learn === 0`),
+    `(${await state(knows(rex))} | ${await state(knows(tri))} | ${await state(knows(para))})`);
+  await until('game.mode === "play" && game.actors.every((a) => !a.busy && !a.script)', 30000);
+  await state(`(game.openVisit(${rex}), 1)`);
+  await until(`game.mode === "visit" && game.visit.actor === ${rex}`);
+  await state('(game.hud.openPocket("play"), 1)');
+  check('…a baby has its four tricks in the play pocket, no more', await state('[...game.hud.tray.querySelectorAll(".item.play")].map((b) => b.dataset.id).filter((x) => x !== "catch").sort().join()') === 'bow,sit,speak,spin');
+  await state('(game.closeVisit(), 1)');
+  await until('game.mode === "play"');
+  // the kid's show: it grows, everybody looks … and at the end it jumps (all four feet off the ground), and knows it from now on
+  // (how high it went, read every step: at test speed the whole jump can fall between two drawn frames)
+  await state(`(() => { const a = ${rex}, place = a._place; window.__hop = 0; a._place = function () { if (game.growShow?.trick > 0) window.__hop = Math.max(window.__hop, this.hopY / this.hopHeight); return place.call(this); }; game.reward(a, "test", 3, 0); return 1; })()`);
+  await until(`${rex}.stage === 1 && !game.growShow && !${rex}.growing`, 90000);
+  check('…a kid learns to jump: it jumps at the end of its growing-up show, and the jump is new (a twinkle) until it is done',
+    await state(`(delete ${rex}._place, window.__hop > 0.8 && ${rex}.data.tricks.includes("jump") && ${rex}.data.trickNew === "jump" && !${rex}.frozen && !${rex}.poseHook)`),
+    `(hop ${(await state('window.__hop')).toFixed(2)} × its hop height, ${await state(`JSON.stringify(${rex}.data.tricks)`)}, new: ${await state(`${rex}.data.trickNew`)})`);
+  // care after growing up: 30 points teach the first trick. In the close-up it tries by itself, gets it, and its picture is first in the play pocket, twinkling
+  await state(`(game.reward(${para}, "test", 30, 0), 1)`);
+  check('…care after growing up counts towards the next trick (not the xp it had: an old grown-up does not learn everything at once)', await state(`${para}.data.learn === 30 && ${para}.data.xp === 130`));
+  await state(`(game.idle = 0, game.openVisit(${para}), 1)`);
+  await until(`game.mode === "visit" && game.visit.actor === ${para}`);
+  await until('(game.idle = 0, game.visit.trickNow?.learn === true && game.visit.trickNow.kind === "flop")', 30000);
+  check('…a grown-up learns its next trick in the close-up: it has a go by itself first (flop, the gentle "play dead")', await state('game.visit.trickNow.t < 0.5'));
+  await until(`(game.idle = 0, ${para}.data.tricks.includes("flop"))`, 30000);
+  const row = () => state('JSON.stringify([...game.hud.tray.querySelectorAll(".item")].map((b) => b.dataset.id + (b.classList.contains("new") ? "*" : "") + (b.classList.contains("want") ? "!" : "")))');
+  check('…once it has it: its picture is the first in the play pocket, with the twinkle', await state('game.hud.open === "play" && game.hud.tray.querySelector(".item")?.dataset.id === "flop" && game.hud.tray.querySelector(".item").classList.contains("new") && game.hud.cats.play.classList.contains("new")'), `(${await row()})`);
+  await until('(game.idle = 0, !game.visit.trickNow)', 30000);
+  await state('(game.hud._use("flop"), 1)');
+  check('…its picture does it, and then it is not new any more', await state(`game.visit.trickNow?.kind === "flop" && !game.visit.trickNow.learn && !${para}.data.trickNew && !game.hud.tray.querySelector(".item.new") && !game.hud.cats.play.classList.contains("new")`), `(${await row()})`);
+  await until('(game.idle = 0, !game.visit.trickNow)', 30000);
+  // a trick wish can ask for a learned trick: its picture in the bubble, first in the pocket and beckoning; its picture is the wish done
+  await state(`(() => { window.__wd = game.wishes.done; const w = game.wishes.start(${para}, "trick", "flop"); window.__w = w && [w.item, w.icon === game.icon("flop")]; return 1; })()`);
+  check('…a trick wish for a learned trick: its picture is in the bubble, first in the play pocket, and beckons', await state('JSON.stringify(window.__w)') === '["flop",true]' && await state('game.hud.tray.querySelector(".item")?.dataset.id === "flop" && game.hud.tray.querySelector(".item").classList.contains("want")'), `(${await row()})`);
+  await state('(game.idle = 0, game.hud._use("flop"), 1)');
+  await until('(game.idle = 0, !game.visit.trickNow)', 30000);
+  check('…and doing it is the wish done', await state('game.wishes.done === window.__wd + 1'));
+  // the next trick (40 points more) comes in the park: it stops, has a go, gets it, and its picture flies to the door
+  await state('(game.closeVisit(), 1)');
+  await until('game.mode === "play"');
+  await state(`(game.learning.nextAt = 0, game.reward(${para}, "test", 40, 0), 1)`);
+  await until(`${para}.frozen && game.learning.show?.actor === ${para}`, 60000);
+  check('…the next one it learns in the park: roll over (it learns them one at a time)', await state('game.learning.show.kind === "roll" && game.learning.show.learn'));
+  await until(`${para}.data.tricks.includes("roll") && !game.learning.show && !${para}.frozen`, 60000);
+  check('…it got it: it knows it from now on, and it is new', await state(`${para}.data.trickNew === "roll" && game.learning.due(${para}) === null`));
+  // nothing is lost on a reload
+  await state('(delete game.persist, game.persist(), 1)');
+  await page.reload({ waitUntil: 'load' });
+  await until('window.game && window.game.started && game.actors.length === 3');
+  check('…a reload keeps every trick it learned, and the twinkle', await state(knows(para)) === 'paw,sit,spin,speak,jump,flop,roll' && await state(knows(rex)) === 'bow,sit,spin,speak,jump' && await state(`${para}.data.trickNew === "roll" && ${para}.data.learn >= 70`),
+    `(${await state(knows(para))} | ${await state(knows(rex))})`);
+  // every new pose is big enough to see, on every species (measured on the models): a jump leaves the ground (a kid always; a
+  // heavy grown-up stomps instead: its front goes up and its hind feet stay down); a flop lies it on its side (a big one
+  // belly down, legs splayed) with one eye open; a roll puts the ones that learn it on their back
+  const poses = await state(`(async () => {
+    const { DinoModel } = await import('./src/dino/model.js'), { SPECIES_IDS, SPECIES } = await import('./src/dino/species.js'), T = await import('./src/dino/tricks.js');
+    const bad = [], V = game.camera.position.constructor;
+    for (const id of SPECIES_IDS) for (const st of [1, 2]) {
+      const m = new DinoModel(id, { seed: 3 }, st), w = (b) => b.getWorldPosition(new V());
+      const settle = (set) => { for (const k in m.pose) m.pose[k] = 0; set(m.pose); for (let i = 0; i < 150; i++) m.update(1 / 60); m.group.updateMatrixWorld(true); };
+      settle(() => {});
+      const ch0 = w(m.B.chest).y, hip0 = w(m.B.hips).y, n = id + st, learns = T.learnsOf(SPECIES[id]), hind = m.legs.filter((l) => l.kind === 'hind'), feet0 = hind.map((l) => w(l.footBone).y);
+      if (m.jumpPose.stomp) { settle((P) => { P.rear = 1; }); const up = (w(m.B.chest).y - ch0) / hip0, down = hind.every((l, i) => Math.abs(w(l.footBone).y - feet0[i]) < 0.05 * hip0); if (up < 0.12 || !down) bad.push(n + ' stomp ' + up.toFixed(2) + (down ? '' : ' hind feet up')); }
+      else if (!T.trickPose({}, 'jump', 0.96)) bad.push(n + ' jump');
+      if (m.jumpPose.stomp !== (st === 2 && !!SPECIES[id].jump?.stomp)) bad.push(n + ' stomps?'); // (a kid always jumps)
+      if (learns.includes('flop')) {
+        settle((P) => { P.flop = 1; P.lidU = 1; P.wink = 1; });
+        const up = new V(0, 1, 0).applyQuaternion(m.inner.getWorldQuaternion(m.inner.quaternion.clone())).y, eyes = m.eyes.map((e) => e.upper.rotation.x);
+        const flat = m.flopPose.flat ? (hip0 - w(m.B.hips).y) / hip0 > 0.3 : up < 0.3;
+        const wink = m.eyes.find((e) => e.side < 0).upper.rotation.x < m.eyes.find((e) => e.side > 0).upper.rotation.x - 0.5;
+        if (!flat || !wink) bad.push(n + ' flop ' + [up.toFixed(2), eyes.map((x) => x.toFixed(2))]);
+      }
+      if (learns.includes('roll')) { settle((P) => { P.roll = 1; }); const up = new V(0, 1, 0).applyQuaternion(m.inner.getWorldQuaternion(m.inner.quaternion.clone())).y; if (up > -0.5) bad.push(n + ' roll ' + up.toFixed(2)); }
+      m.dispose();
+    }
+    return bad.join('; ');
+  })()`);
+  check('…the new tricks are big (#108): a jump leaves the ground, a heavy grown-up stomps (front up, hind feet down), a flop lies on its side (a big one belly down) and peeks with one eye, a roll is onto its back', poses === '', `(${poses})`);
 }
 
 // the camera in the close-up (#19): a tap takes a photo of the dinosaur there; it flies into the album, where it fills
