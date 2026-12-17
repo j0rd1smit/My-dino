@@ -36,7 +36,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
       pair() { const L = G.actors.filter((a) => !a.removed).sort((p, q) => p.stage - q.stage || p.radius - q.radius); return [L[0], L[1]]; },
       lead() { const L = G.actors.filter((a) => !a.removed); const top = L.reduce((m, a) => (a.stage > m.stage ? a : m)); return [top, L.filter((a) => a.stage < top.stage).sort((p, q) => q.radius - p.radius)[0]]; },
       // (a game that did not start is a finished one with nothing in its log: the checks fail with that, nothing throws)
-      start(kind, players, opts) { const g = T.start(kind, players, opts); window.__g = g ?? { done: true, log: ['not started: ' + T.canStart()], players: [], extra: new Map(), beat: 'none', its: [] }; window.__log = window.__g.log; return !!g; },
+      start(kind, players, opts) { const g = T.start(kind, players, opts); window.__g = g ?? { done: true, log: ['not started: ' + T.canStart() + ' ' + JSON.stringify((players ?? []).map((a) => [a?.data.sp, a && T.free(a), a?.state, !!a?.frozen, !!a?.script, !!a?.busy, !!a?.watching, !!a?.growing, !!a?.fav, !!a?.mate, !!a?.bp, !!G.wishes.of(a)]))], players: [], extra: new Map(), beat: 'none', its: [] }; window.__log = window.__g.log; return !!g; },
       // where a finger reaches this one (on the canvas, and the game's own picking says it is this one); null if nowhere
       at(a) {
         const V = a.pos.constructor, pts = [a.centre(), ...a.model.hitSpheres().map((s) => new V(s.x, s.y, s.z))];

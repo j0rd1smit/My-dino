@@ -1359,6 +1359,8 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.mode === "play" && !game.present && !game.presentFlying && !game.growShow && !game.rewards.active && game.actors.some((a) => !a.asleep && !a.script && !a.frozen)', 60000);
   // (everybody stands still, and the touch goes where the game's own picking says it reaches that one: another one
   // in front of it, or its middle on screen falling between its legs, made this step fail now and then, #89 helper)
+  await state('(window.__la2 = game.learning?.nextAt ?? 0, game.learning && (game.learning.nextAt = 1e9), 1)'); // (no trick is learned meanwhile, #108: a learning moment freezes the one tapped)
+  await until('!game.learning?.show', 30000).catch(() => {});
   const sp = await state('(() => { window.__wo2 = game.wishes.off; game.wishes.off = true; game.hud.closeTray(); for (const x of game.actors) if (!x.frozen && !x.script) { x.stop(); x.setState(x.asleep ? x.state : "idle"); x.idleFor = 60; } const free = (x) => !x.asleep && !x.script && !x.frozen, onPark = (x) => { const c = x.centre().project(game.camera); return document.elementFromPoint((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight) === game.canvas; }; const a = game.actors.find((x) => free(x) && onPark(x)) ?? game.actors.find(free); a.data.ouch = null; return a.data.sp; })()'); // (one not standing behind a button)
   const who = `game.actors.find((x) => x.data.sp === ${JSON.stringify(sp)})`;
   await page.waitForTimeout(300);
@@ -1387,7 +1389,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await taps([120]); // (a real double tap, on the same clock: two mouse clicks 120 ms apart arrived more than 450 ms apart on a busy machine)
   await until('game.mode === "visit"', 8000).catch(() => {});
   const opened = await state('JSON.stringify(window.__ov)');
-  await state('(game.openVisit = window.__ov0, 1)');
+  await state('(game.openVisit = window.__ov0, game.learning && (game.learning.nextAt = window.__la2), 1)');
   check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum, opened }));
   check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp, at, why: await state(`({ present: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow, night: game.night, visit: game.save.open.visit, under: document.elementFromPoint(${at[0]}, ${at[1]})?.className?.baseVal ?? document.elementFromPoint(${at[0]}, ${at[1]})?.className })`) }));
   await state('(game.closeVisit(), game.wishes.off = window.__wo2, delete game._checkMeter, 1)');
