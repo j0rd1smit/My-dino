@@ -1151,6 +1151,21 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
 - The real-mouse double tap in the #98 step failed under load: two `page.mouse.click`s 120 ms apart arrived more
   than 450 ms apart. Every rhythm test now fires its taps inside the page on the moved-on clock.
 
+## Milestone 4, second block of outfits (#106, December 2026)
+
+- The hat anchor only knew the top of the head; anything that reaches round the head (headphones) needs the
+  skull's section and the eye. The cups had to go *behind* the eye, and on the Parasaurolophus and the
+  Brachiosaurus that is well behind the hat, where the crest is higher: a band at the hat's height went through
+  the crest. `anchors.hat.crown(dz)` gives the hat height anywhere along the head.
+- A piece fixed in the neck's frame points wherever the neck points: on an upright neck "below the throat"
+  is forward. Hang things in the standing dinosaur's frame (`neckFrame`), and give a flat piece (the bow tie) a
+  sweep so it never shows only its edge from the side.
+- A sound triggered once a step must be thinned in the audio system, not by each dinosaur: three walkers with
+  bells otherwise ring as a wind chime. `audio._jingle` lets one ting through every 0.7 s (and skips some), and
+  does not count as "loud" for the microphone (like the music).
+- Smoke steps that need a dinosaur to walk can drive it by hand inside one `evaluate` (`a.goTo(...)` then
+  `a.update(1/30)` in a loop): no frame of the game in between, the same on every CPU.
+
 ## The toy cap, the frisbee and the drum (#107, December 2026)
 
 - **`Actor.toy` is often stale.** The ball's `play` state (and others) end with `setState('idle')`

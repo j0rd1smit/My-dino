@@ -252,6 +252,7 @@ export class AudioSys {
 
   sfx(name, o = {}) {
     if (!this.ready) return;
+    if (name === 'jingle') return this._jingle(o.gain ?? 1);
     this.loudUntil = Math.max(this.loudUntil ?? 0, performance.now() + 600 + (o.delay ?? 0) * 1000);
     const t = this.ctx.currentTime + 0.005 + (o.delay ?? 0);
     const g = o.gain ?? 1;
@@ -296,6 +297,22 @@ export class AudioSys {
       case 'scrub': for (let i = 0; i < 4; i++) { this._noise(t + i * 0.12, 0.08, 2200 + i * 300, 2, 0.1 * g, 'bandpass'); } this._tone(t + 0.45, 900, 1500, 0.08, 0.06 * g); break; // sponge squeaks
       default: break;
     }
+  }
+
+  /**
+   * The bell collar's tinkle (#106): a soft high ting, now and then, as a dinosaur wearing it walks.
+   * However many walk, never more than one every 0.7 s, and not every step either; quieter than the
+   * music, and not "loud" for the microphone.
+   */
+  _jingle(g = 1) {
+    const t = this.ctx.currentTime + 0.005;
+    if (t < (this.jingleAt ?? 0) || Math.random() < 0.35) return false;
+    this.jingleAt = t + 0.7;
+    this.jingles = (this.jingles ?? 0) + 1;
+    const f = 2350 * rand(0.96, 1.05);
+    this._bell(t, f, 0.32, 0.045 * g);
+    this._bell(t + 0.06, f * 1.26, 0.26, 0.03 * g);
+    return true;
   }
 
   // -------------------------------------------------------------- music

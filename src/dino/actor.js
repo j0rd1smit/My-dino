@@ -424,6 +424,7 @@ export class Actor {
     if (G.items.goDrum?.(this)) return; // off to play the drum (now and then: #107, items.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
+    if (D.outfit?.hat === 'headphones' && Math.random() < 0.2) { this.play('bop'); this.setState('idle'); this.idleFor = rand(3.4, 4.5); return; } // listening to its music (emotes.js)
     const r = Math.random();
     const others = G.actors.filter((o) => o !== this && !o.busy && !o.asleep);
     if (r < 0.28 || this._crowded()) {
@@ -717,7 +718,16 @@ export class Actor {
     this._look(dt);
     this._place();
     this.model.update(dt);
+    if (this.model.jingle) this._jingle();
     if (this.ring) { this.ring.position.set(this.pos.x, 0.03, this.pos.z); this.ring.scale.setScalar(this.radius * 2.6 * (1 + 0.05 * Math.sin(G.time * 5))); }
+  }
+
+  /** The bell collar (outfits.js) rings softly once a step while it walks or runs in the park; audio.js keeps it rare. */
+  _jingle() {
+    const k = Math.floor(this.model.phase * 2);
+    if (k === this._stepK) return;
+    this._stepK = k;
+    if (this.speed > this.walkSpeed * 0.3 && this.game.mode === 'play' && !this.asleep) this.game.audio.sfx('jingle', { gain: this.stage === 0 ? 1.1 : 1 });
   }
 
   _needs(dt) {

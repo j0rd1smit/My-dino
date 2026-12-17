@@ -135,6 +135,17 @@ export const EMOTES = {
     },
   },
 
+  bop: { // wearing the headphones: head bopping to its own music, eyes half shut, a note now and then (no sound: it is in the headphones)
+    dur: 3.2,
+    tick(a, u, dt) {
+      const P = a.model.pose;
+      const on = bump(u, 0, 1) > 0.25 ? 1 : 0;
+      P.nod = 1.2 * on; P.headTilt = 0.16 * Math.sin(u * TAU * 3) * on; P.lidU = 0.45; P.jaw = 0.12; P.tailWag = 1;
+      a._noteT = (a._noteT ?? 0) - dt;
+      if (a._noteT < 0) { a._noteT = 1.1; a.game.fx.notes(a.bubbleAnchor(), 1); }
+    },
+  },
+
   wake: {
     dur: 2.2,
     start(a) { a.say('yawn', 0.5); },

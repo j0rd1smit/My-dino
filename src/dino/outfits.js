@@ -130,6 +130,94 @@ const HATS = {
     for (const sd of [1, -1]) g.add(mesh(horn, ivory, [sd * 0.28, 0.15, 0.02], [0, sd > 0 ? -0.4 : Math.PI + 0.4, 0.1])); // out, a little forward, curling up
     return g;
   },
+  wizard() { // a tall deep-blue wizard's hat with yellow stars and moons; its tip flops over backwards and bobs as it walks
+    const g = new THREE.Group();
+    const blue = M(0x2c3fb8, { roughness: 0.75 }), yellow = M(0xffd83a, { roughness: 0.4 });
+    const R = 0.37, H = 1.5, h0 = 0.6, r0 = R * (1 - h0 / H);
+    const brim = new THREE.CylinderGeometry(0.6, 0.6, 0.04, 30, 1);
+    const bp = brim.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const d = Math.hypot(bp.getX(i), bp.getZ(i)); bp.setY(i, bp.getY(i) - Math.max(0, d - 0.36) * 0.22); } // the brim droops a little
+    brim.computeVertexNormals();
+    g.add(mesh(brim, blue, [0, 0.03, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(r0, R, h0, 26, 1, true), blue, [0, h0 / 2, 0]));
+    // the floppy top: a cone that bends over backwards, in its own pivot so it can bob
+    const top = new THREE.CylinderGeometry(0.004, r0, H - h0, 26, 12, true);
+    top.translate(0, (H - h0) / 2, 0);
+    const bend = (h) => 2.1 * Math.pow(h / (H - h0), 1.5); // how far it has bent over at height h
+    const centre = [[0, 0, 0]]; // the bent centre line, in steps
+    const N = 48, dh = (H - h0) / N;
+    for (let i = 1; i <= N; i++) { const [y, z] = centre[i - 1], a = bend((i - 0.5) * dh); centre.push([y + Math.cos(a) * dh, z - Math.sin(a) * dh]); }
+    const at = (h) => { const k = Math.min(N, Math.max(0, h / dh)), i = Math.floor(Math.min(k, N - 1)), f = k - i; return [lerp(centre[i][0], centre[i + 1][0], f), lerp(centre[i][1], centre[i + 1][1], f)]; };
+    const tp = top.attributes.position;
+    for (let i = 0; i < tp.count; i++) {
+      const h = tp.getY(i), a = bend(h), [y, z] = at(h), x = tp.getX(i), zz = tp.getZ(i);
+      tp.setXYZ(i, x, y + zz * Math.sin(a), z + zz * Math.cos(a));
+    }
+    top.computeVertexNormals();
+    const tip = new THREE.Group();
+    tip.position.y = h0;
+    tip.add(mesh(top, blue));
+    const [ty, tz] = at(H - h0);
+    for (const ry of [0, Math.PI / 2]) tip.add(mesh(starGeometry(0.11, 0.04), yellow, [0, ty - 0.02, tz - 0.02], [0, ry, 0])); // a star at the very tip (two crossed: it shows from every side)
+    tip.userData.swing = { axis: 'x', rest: 0, k: 0.16, ph: 0.6 };
+    g.add(tip);
+    g.add(mesh(new THREE.TorusGeometry(r0 + 0.012, 0.03, 8, 26), yellow, [0, h0, 0], [Math.PI / 2, 0, 0])); // a band over the seam
+    // stars and moons all round the straight part (the front, the sides and the back)
+    const slope = Math.atan2(R, H);
+    [[0, 0.24, 'star', 0.1], [1.15, 0.33, 'moon', 0.1], [-1.2, 0.17, 'star', 0.085], [2.3, 0.2, 'star', 0.085], [-2.4, 0.33, 'moon', 0.09], [Math.PI, 0.12, 'star', 0.08]].forEach(([az, h, kind, r]) => {
+      const rr = R * (1 - h / H) + 0.006;
+      const m = mesh(kind === 'star' ? starGeometry(r, 0.02) : moonGeometry(r, 0.02), yellow, [Math.sin(az) * rr, h, Math.cos(az) * rr]);
+      m.rotation.set(-slope, az, kind === 'moon' ? 0.5 : az * 0.3, 'YXZ'); // facing out of the cone
+      g.add(m);
+    });
+    return g;
+  },
+  bunnyears() { // two tall white bunny ears, pink inside; one stands up, the other's tip flops over; they bounce as it walks
+    const g = new THREE.Group();
+    const white = M(0xffffff, { roughness: 0.9 }), pink = M(0xff9cc8, { roughness: 0.8 });
+    const lobe = (grp, len, wid, y) => {
+      grp.add(mesh(new THREE.SphereGeometry(0.5, 14, 10), white, [0, y, 0], [0, 0, 0], [wid, len, wid * 0.42]));
+      grp.add(mesh(new THREE.SphereGeometry(0.5, 14, 10), pink, [0, y + len * 0.02, wid * 0.13], [0, 0, 0], [wid * 0.62, len * 0.84, wid * 0.22]));
+    };
+    for (const sd of [1, -1]) {
+      const base = new THREE.Group();
+      base.position.set(sd * 0.19, -0.04, -0.04);
+      base.userData.swing = { axis: 'z', rest: -sd * 0.2, k: 0.08, ph: sd };
+      lobe(base, 0.9, 0.32, 0.4);
+      const tip = new THREE.Group();
+      tip.position.y = 0.78;
+      tip.userData.swing = sd > 0 ? { axis: 'x', rest: -0.12, k: 0.22, ph: 1.5 } : { axis: 'z', rest: 1.5, k: 0.3, ph: 2.2 }; // (the flopped one dangles out sideways)
+      lobe(tip, 0.62, 0.3, 0.27);
+      base.add(tip);
+      g.add(base);
+    }
+    g.add(mesh(new THREE.SphereGeometry(0.11, 10, 8), pink, [0, 0.02, 0.0], [0, 0, 0], [2.6, 0.7, 1])); // where they join, on the head
+    return g;
+  },
+  headphones(f = HEAD) { // big round bright headphones: a cup over each side of the head, the band over the top (fitted: f)
+    const g = new THREE.Group();
+    const cup = M(0x1fb2ff, { roughness: 0.35 }), pad = M(0x2a2f3a, { roughness: 0.9 }), dot = M(0xffd23f, { roughness: 0.35 });
+    const tall = f.topY - f.botY;
+    const cr = Math.min(Math.max(tall * 0.33, 0.2), 0.42), dep = cr * 0.8;
+    const yc = lerp(f.axisY, f.topY, 0.3);
+    const zc = Math.min(-0.04, f.eyeZ - f.eyeR * 1.3 - cr); // behind the eyes, never over them
+    const x = f.hw + dep * 0.42;
+    for (const sd of [1, -1]) {
+      g.add(mesh(new THREE.CylinderGeometry(cr, cr * 0.94, dep, 24), cup, [sd * x, yc, zc], [0, 0, Math.PI / 2]));
+      g.add(mesh(new THREE.TorusGeometry(cr * 0.8, cr * 0.2, 8, 22), pad, [sd * (x - dep * 0.5), yc, zc], [0, Math.PI / 2, 0]));
+      g.add(mesh(new THREE.CylinderGeometry(cr * 0.5, cr * 0.5, 0.03, 20), dot, [sd * (x + dep * 0.5), yc, zc], [0, 0, Math.PI / 2]));
+    }
+    // the band: a squarish arch from cup to cup over the top of the head
+    const y0 = yc + cr * 0.6, y1 = Math.max(f.topY, f.crownY(zc) + 0.05, 0) + 0.12, X = x - dep * 0.1, n = 2.8; // (over a crest too)
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI, c = Math.cos(a), sn = Math.sin(a);
+      pts.push(new V3(X * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), y0 + (y1 - y0) * Math.pow(sn, 2 / n), zc));
+    }
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.055, 8), cup));
+    g.add(mesh(new THREE.BoxGeometry(X * 0.9, 0.07, 0.16), pad, [0, y1 + 0.02, zc])); // the soft pad on top
+    return g;
+  },
 };
 
 /** A cone along +x from the origin that curls up by `bend` radians on the way to its tip. */
@@ -143,6 +231,39 @@ function hornGeometry(len, r, bend) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** A five-pointed star, flat (thickness d) in the xy plane, facing +z. */
+function starGeometry(r, d) {
+  const sh = new THREE.Shape();
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, q = k % 2 ? r * 0.45 : r; sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false });
+  g.translate(0, 0, -d / 2);
+  return g;
+}
+
+/** A crescent moon, flat (thickness d) in the xy plane, facing +z, opening to the right. */
+function moonGeometry(r, d) {
+  const sh = new THREE.Shape(), n = 14;
+  for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (i / n) * Math.PI; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = n - 1; i > 0; i--) { const a = Math.PI / 2 + (i / n) * Math.PI; sh.lineTo(Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.92); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false });
+  g.translate(r * 0.3, 0, -d / 2);
+  return g;
+}
+
+/**
+ * A head for a hat that needs to know it (the headphones): in the hat's own units (base at y = 0,
+ * x sideways, z forward), the skull's half-width hw at the hat, the heights of its axis, top and
+ * bottom, and where the eye is (z, y, radius). This one is a plain round head, for the pocket picture.
+ */
+const HEAD = { hw: 0.42, axisY: -0.3, topY: 0.04, botY: -0.66, eyeZ: 0.3, eyeR: 0.1, crownY: () => 0 };
+function headFit(model, a, k) {
+  const e = model.built.eyes[0], rel = e.pos.clone().sub(a.pos);
+  return {
+    hw: a.w / k, axisY: -a.y / k, topY: (a.top - a.y) / k, botY: -(a.bot + a.y) / k, eyeZ: rel.dot(a.fwd) / k, eyeR: e.r / k,
+    crownY: (z) => (a.crown(z * k) - a.y) / k, // the top of the skull or a crest at z (0 at the hat)
+  };
 }
 
 function ringAroundNeck(a, thick, hex, lift = 1.0) {
@@ -161,7 +282,84 @@ function ringAroundNeck(a, thick, hex, lift = 1.0) {
 // wide as high) and a horse collar on a neck that is nearly the body (Triceratops).
 const pieceSize = (a) => Math.max(Math.min(a.w, (a.ht + a.hb) / 2, (a.head ?? 9) * 0.3), 0.06);
 
+/**
+ * The neck piece's frame (see applyOutfit: x sideways, y the back of the neck, z along it to the
+ * head) and in it the way down and the way forward of the standing dinosaur, for what should hang
+ * down or face the front whichever way the neck points.
+ */
+function neckFrame(a) {
+  const tan = (a.tan ?? new V3(0, 0, 1)).clone().normalize(), up = new V3().crossVectors(tan, new V3(1, 0, 0)).normalize();
+  return { down: new V3(0, -up.y, -tan.y).normalize(), fwd: new V3(0, up.z, tan.z).normalize() };
+}
+
+/** A classic bell (mouth down, its top at the origin) with its clapper. */
+function bellGroup(s) {
+  const g = new THREE.Group();
+  const gold = M(0xffc21f, { metalness: 0.55, roughness: 0.28 });
+  const prof = [[0.001, 0], [0.16, -0.01], [0.27, -0.08], [0.32, -0.25], [0.36, -0.45], [0.46, -0.6], [0.5, -0.66], [0.47, -0.69], [0.001, -0.62]]
+    .map(([r, y]) => new THREE.Vector2(r * s, y * s));
+  g.add(mesh(new THREE.LatheGeometry(prof, 22), gold));
+  g.add(mesh(new THREE.SphereGeometry(0.12 * s, 10, 8), M(0xb8860b, { metalness: 0.5, roughness: 0.4 }), [0, -0.7 * s, 0])); // the clapper
+  g.add(mesh(new THREE.TorusGeometry(0.1 * s, 0.035 * s, 6, 14), gold, [0, 0.06 * s, 0])); // the loop it hangs from
+  return g;
+}
+
+/** A bow tie's wing, from the knot (origin) out along +x: narrow at the knot, wide and round at the end. */
+function bowtieWing(w, h, d) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -h * 0.22);
+  sh.bezierCurveTo(w * 0.45, -h * 0.25, w * 0.6, -h * 0.55, w * 0.9, -h * 0.5);
+  sh.bezierCurveTo(w * 1.06, -h * 0.45, w * 1.06, h * 0.45, w * 0.9, h * 0.5);
+  sh.bezierCurveTo(w * 0.6, h * 0.55, w * 0.45, h * 0.25, 0, h * 0.22);
+  sh.lineTo(0, -h * 0.22);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: d * 0.6, bevelSize: h * 0.06, bevelSegments: 3, curveSegments: 10 });
+  g.translate(0, 0, -d / 2);
+  return g;
+}
+
 const NECK = {
+  bellcollar(a) { // a red collar with a big golden bell under the chin that swings (and rings: actor.js) as it walks
+    const s = pieceSize(a), th = s * 0.17;
+    const g = ringAroundNeck(a, th, 0xd92b3a, 1.02);
+    const F = neckFrame(a);
+    const hang = new THREE.Group(); // at the bottom of the collar, turned so the bell hangs straight down
+    hang.position.set(0, -((a.ht + a.hb) / 2) - th * 1.2, 0);
+    hang.quaternion.setFromUnitVectors(new V3(0, -1, 0), F.down);
+    const swing = new THREE.Group();
+    swing.userData.swing = { axis: 'x', rest: 0, k: 0.35, ph: 0 };
+    swing.userData.jingle = true;
+    const bell = bellGroup(s * 1.6);
+    bell.position.y = -s * 0.1;
+    swing.add(bell);
+    hang.add(swing);
+    g.add(hang);
+    return g;
+  },
+  bowtie(a) { // a big flat blue bow tie with white polka dots, wide at the throat, facing the front
+    const s = pieceSize(a), th = s * 0.07;
+    const g = ringAroundNeck(a, th, 0x1f5fd6, 1.01);
+    const F = neckFrame(a);
+    const blue = M(0x2a6ff0, { roughness: 0.55 }), white = M(0xffffff, { roughness: 0.6 });
+    const W = s * 1.45, H = s * 1.25, D = s * 0.26;
+    const tie = new THREE.Group();
+    // its face looks forward (and a little down); it sits below the throat, clear of the neck
+    const n = F.fwd.clone().addScaledVector(F.down, 0.35).normalize();
+    const along = Math.abs(n.z); // how much it faces along the neck (then it has to hang lower, or half of it is inside)
+    tie.position.set(0, 0, 0).addScaledVector(new V3(0, -1, 0), (a.ht + a.hb) / 2 + th + H * 0.32 * along).addScaledVector(n, D * 0.9);
+    tie.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(1, 0, 0), new V3().crossVectors(n, new V3(1, 0, 0)), n));
+    const dots = [[0.4, 0.12], [0.66, -0.25], [0.86, 0.18], [0.62, 0.3]];
+    for (const sd of [1, -1]) {
+      const wing = new THREE.Group(); // swept back a little round the throat: from the side it shows a face, not an edge
+      wing.rotation.y = sd * 0.45;
+      wing.add(mesh(bowtieWing(W, H, D), blue, [0, 0, 0], [0, sd > 0 ? 0 : Math.PI, 0]));
+      for (const [u, v] of dots) wing.add(mesh(new THREE.CircleGeometry(H * 0.09, 12), white, [sd * u * W, v * H, D * 1.12]));
+      tie.add(wing);
+    }
+    tie.add(mesh(new THREE.SphereGeometry(0.5, 14, 10), blue, [0, 0, D * 0.3], [0, 0, 0], [H * 0.42, H * 0.5, D * 2.2])); // the knot
+    tie.add(mesh(new THREE.CircleGeometry(H * 0.08, 12), white, [0, 0.02 * H, D * 0.3 + D * 1.12]));
+    g.add(tie);
+    return g;
+  },
   bow(a) {
     const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.14, 0xe8425a);
@@ -513,6 +711,7 @@ export const OUTFITS = {
   glasses: { slot: 'eyes' }, shades: { slot: 'eyes' }, stars: { slot: 'eyes' }, hearts: { slot: 'eyes' },
   bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
   cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
+  wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat' }, bowtie: { slot: 'neck' },
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const STARTER_OUTFITS = ['party', 'glasses', 'bow'];
@@ -523,15 +722,17 @@ export function applyOutfit(model, outfit) {
   model.attachments = [];
   model.spinners = [];
   model.flappers = [];
+  model.swingers = [];
+  model.jingle = false;
   if (!outfit) return;
   const A = model.built.anchors;
   if (outfit.hat && HATS[outfit.hat]) {
-    const h = HATS[outfit.hat]();
-    const a = A.hat;
+    const a = A.hat, k = a.size * 1.15;
+    const h = HATS[outfit.hat](headFit(model, a, k));
     h.position.copy(a.pos);
     const right = new V3().crossVectors(a.up, a.fwd).normalize();
     h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, a.up, a.fwd));
-    h.scale.setScalar(a.size * 1.15);
+    h.scale.setScalar(k);
     model.bones[a.bone].add(h);
     model.attachments.push(h);
   }
@@ -552,7 +753,12 @@ export function applyOutfit(model, outfit) {
     model.bones[a.bone].add(n);
     model.attachments.push(n);
   } else if (outfit.neck && BODY[outfit.neck]) model.attachments.push(...BODY[outfit.neck](model));
-  for (const o of model.attachments) o.traverse((c) => { if (c.userData.spin) model.spinners.push(c); if (c.userData.flap) model.flappers.push(c); });
+  for (const o of model.attachments) o.traverse((c) => {
+    if (c.userData.spin) model.spinners.push(c);
+    if (c.userData.flap) model.flappers.push(c);
+    if (c.userData.swing) model.swingers.push(c); // (it dangles: model.js)
+    if (c.userData.jingle) model.jingle = true; // (a bell: it rings as it walks, actor.js)
+  });
 }
 
 /** Stand-alone preview object for the wardrobe thumbnails. */

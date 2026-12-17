@@ -1645,6 +1645,38 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.evaluate(() => game.setNight(false));
   await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
   check('the first block of new gifts (#106): five outfits on every dinosaur, five decorations out and tapped, by day and night, no error', block.errs.length === 0 && block.out === 5 && block.unlocked && night && errs.length === 0, JSON.stringify({ ...block, night, page: errs }));
+  // the second block's outfits (#106): each on every dinosaur here (with a frame); the bell collar rings as it walks in the park (the
+  // game asks once a step, the sound plays at most one every 0.7 s), never standing in a close-up; the headphones' head bop nods.
+  // The game's own clock is held: the steps drive one dinosaur by hand, in one go (no frame of the game in between).
+  const block2 = await tp.evaluate(async () => {
+    const { applyOutfit } = await import('/src/dino/outfits.js'), errs = [], O = { wizard: 'hat', bellcollar: 'neck', bunnyears: 'hat', headphones: 'hat', bowtie: 'neck' };
+    const before = game.actors.map((a) => ({ ...a.data.outfit }));
+    for (const a of game.actors) for (const [id, slot] of Object.entries(O)) { try { a.data.outfit[slot] = id; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); } catch (e) { errs.push(`${a.data.sp}/${id}: ${e.message}`); } }
+    game.actors.forEach((a, i) => { a.data.outfit = before[i]; applyOutfit(a.model, a.data.outfit); });
+    const a = game.actors.find((x) => !x.asleep && !x.frozen), A = game.audio, asked = [], sfx = A.sfx;
+    a.data.outfit = { hat: null, eyes: null, neck: 'bellcollar' }; applyOutfit(a.model, a.data.outfit);
+    A.sfx = function (n, o) { if (n === 'jingle') asked.push(game.mode); return sfx.call(this, n, o); };
+    const played0 = A.jingles ?? 0, t0 = performance.now();
+    const b = game.world.bounds, far = a.pos.clone().set(-Math.sign(a.pos.x || 1) * b.rx * 0.6, 0, -Math.sign(a.pos.z || 1) * b.rz * 0.5);
+    a.stop(); a.goTo(far, { run: true });
+    let walked = 0;
+    for (let i = 0; i < 150 && a.target; i++) { a.update(1 / 30); walked = Math.max(walked, a.speed); }
+    const walking = asked.length, wall = (performance.now() - t0) / 1000, played = (A.jingles ?? 0) - played0;
+    a.stop(); a.setState('idle'); a.idleFor = 30;
+    const shown = game.openVisit(a);
+    for (let i = 0; i < 60; i++) a.update(1 / 30);
+    const closeUp = asked.length - walking;
+    if (game.mode === 'visit') game.closeVisit();
+    A.sfx = sfx;
+    a.data.outfit = { hat: 'headphones', eyes: null, neck: null }; applyOutfit(a.model, a.data.outfit);
+    a.play('bop', true);
+    let nod = 0;
+    for (let i = 0; i < 40; i++) { a.update(1 / 30); nod = Math.max(nod, a.model.cur.nod); }
+    a.data.outfit = before[game.actors.indexOf(a)]; applyOutfit(a.model, a.data.outfit);
+    return { errs, walked: +walked.toFixed(2), walking, played, wall: +wall.toFixed(2), shown, closeUp, nod: +nod.toFixed(2) };
+  });
+  check('the second block\'s outfits (#106): on every dinosaur; the bell rings as it walks, softly rate-limited, not in a close-up; the headphones bop',
+    block2.errs.length === 0 && block2.walking >= 3 && block2.played <= 1 + block2.wall / 0.7 && block2.shown && block2.closeUp === 0 && block2.nod > 0.5 && errs.length === 0, JSON.stringify({ ...block2, page: errs }));
   // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
   // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
   await tp.evaluate(() => { game.wishes.off = true; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); }); // (no "where is my pond?" wish in front of the pocket: review)

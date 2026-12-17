@@ -663,20 +663,25 @@ export function buildDino(spec) {
   const hatT = H.hatT ?? Math.max(0.12, E.t - 0.12);
   const hatR = topAt(hatT);
   // a hat sits on top of a tube crest where one covers that spot of the skull
-  let hatY = hatR.top * 0.92;
-  for (const cr of spec.extras ?? []) {
-    if (cr.type !== 'crest') continue;
-    const [p0, p1, p2] = cr.path;
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
-      const z = a * p0[0] + b * p1[0] + c * p2[0], y = a * p0[1] + b * p1[1] + c * p2[1];
-      const r = lerp(cr.r0, cr.r1, t) * (cr.taper ? lerp(0.3, 1, sstep(0, cr.taper, t)) : 1);
-      if (Math.abs(z - hatT * H.len) < 0.035 * H.len) hatY = Math.max(hatY, (y + r) * 0.94);
+  const crown = (ht) => { // how high a hat sits at ht along the head: on the skull, or on a crest there
+    let y = topAt(ht).top * 0.92;
+    for (const cr of spec.extras ?? []) {
+      if (cr.type !== 'crest') continue;
+      const [p0, p1, p2] = cr.path;
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+        const z = a * p0[0] + b * p1[0] + c * p2[0], y2 = a * p0[1] + b * p1[1] + c * p2[1];
+        const r = lerp(cr.r0, cr.r1, t) * (cr.taper ? lerp(0.3, 1, sstep(0, cr.taper, t)) : 1);
+        if (Math.abs(z - ht * H.len) < 0.035 * H.len) y = Math.max(y, (y2 + r) * 0.94);
+      }
     }
-  }
+    return y;
+  };
+  const hatY = crown(hatT);
   const neckEnd = spine.rings[spine.rings.length - 3];
   const anchors = {
-    hat: { bone: B.head, pos: hl(0, hatY, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone() },
+    hat: { bone: B.head, pos: hl(0, hatY, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone(), w: hatR.w, top: hatR.top, bot: hatR.bot, y: hatY, crown: (dz) => crown(hatT + dz / H.len) },
+    // (w, top, bot: the skull's section at the hat; y: the hat's height over the head's axis; crown(dz): that height dz further forward)
     glasses: { bone: B.head, pos: hl(0, ey, E.t * H.len).sub(headJoint), halfWidth: ex, eyeR: E.r, up: hu.clone(), fwd: hf.clone() },
     neck: (() => { const r = spine.atS(lerp(sChest, 1, spec.scarfAt ?? 0.72)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y, r.z), w: r.w, ht: r.ht, hb: r.hb, head: H.len, tan: new V3(0, r.ty, r.tz) }; })(),
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),

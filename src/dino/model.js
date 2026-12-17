@@ -499,6 +499,8 @@ export class DinoModel {
     const amp = sstep(Math.abs(stride), 0, G.strideMax * 0.25);
     this.phase = (this.phase + f * dt * (veff > 0.01 ? 1 : 0)) % 1;
     const ph = this.phase;
+    // outfit pieces that dangle (outfits.js, userData.swing): a slow sway standing, a swing with every step walking
+    if (this.swingers) for (const o of this.swingers) { const w = o.userData.swing; o.rotation[w.axis] = w.rest + w.k * (0.25 * Math.sin(t * 2.2 + w.ph) + amp * Math.sin(TAU * ph * 2 + w.ph)); }
     const FP = this.flopPose, JP = this.jumpPose, flat = C.flop * FP.flat, fs = C.flop - flat; // (flat: belly down, a lying pose; fs: on its side)
     const lie = Math.max(C.crouch, flat);
     const stand = 1 - lie;

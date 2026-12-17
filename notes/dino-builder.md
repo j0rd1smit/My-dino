@@ -273,7 +273,15 @@ piece fits every species. Three slots: `hat`, `eyes`, `neck`. The cape and the w
 neck slot and are fitted to the body surface (`anchors.body`, from build.js): they skin to the
 dinosaur's own bones, so the cape bends when it lies, sleeps or sits up, and they keep clear of plates,
 sails, feathers and armour by themselves (a slit for the plates and the sail, lifted over armour).
-Anything with `userData.flap` flutters (model.js). `dev/pocket.html?px=96&ids=…` shows pocket pictures
+Anything with `userData.flap` flutters (model.js); anything with `userData.swing = { axis, rest, k, ph }`
+dangles: it sways a little standing and swings once a step walking (the bell, the bunny ears, the wizard hat's
+floppy tip: put the part that moves in its own pivot group, its origin where it hangs from). A hat builder gets the
+head it sits on (`headFit` in outfits.js, in the hat's own units: half-width, the heights of the axis, top and chin,
+where the eye is, and `crownY(z)`, the top of the skull or a crest further along), for pieces that reach down the
+sides (the headphones: the cups go behind the eye, the band over a crest). Neck pieces that must hang down or face
+the front whatever the neck does use `neckFrame(a)`: the standing dinosaur's down and forward in the neck's frame
+(the bell hangs straight down from a Brachiosaurus's upright neck; the bow tie faces the front, swept back a little
+so the side view shows a face, not an edge). `dev/pocket.html?px=96&ids=…` shows pocket pictures
 at the size the pocket draws them. `applyOutfit(model, outfit)`
 re-attaches after a rebuild (growth). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
