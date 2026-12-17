@@ -369,7 +369,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | first gift box (3 stars) | **binoculars** (his favourite): the looking button | early, because he loves them | 4 min |
 | second gift box | a hat → the **dress-up** button | | 7 min |
 | third gift box | a decoration → the **place** button | | 10 min |
-| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52) | things that need two | |
+| the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52; the **whistle** comes with the second place, "Areas") | things that need two | |
 | after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
@@ -439,13 +439,47 @@ architecture, wild variations); the choice:
 - **The baby must not be forgotten**: the eggs come from raising the baby (one baby at a time).
   When the baby lives in another area and there is none here, that area's window gives a short
   wiggle now and then (every 14 s), as a waiting nest's does.
-- **Moving a dinosaur: the album's call** (the owner's "maybe with the call option", #76's
-  button): album cards of dinosaurs in other areas show that place (its picture in the corner,
-  its colours behind the dinosaur). A tap on one is a looking tap (name, fact, a chirp from far
-  away); **when the area he is in has room**, the big button with its face pops into the album's
-  head; a tap on it: "Rex, come here!", the album closes and Rex runs in from the side, cheers,
-  hearts. No room: no button (never a button that cannot work). To move one *away*, he goes to
-  the other area and calls it from there: one gesture for moving, not two.
+- **Moving a dinosaur: the whistle** (owner, after the areas: the album's call took "a seq of 2
+  button" presses, too much for a three-year-old; "a wistle button for calling them … the dinos in
+  the current place will come to the front and dino not yet there will arrive"; a game designer, a
+  UX designer and a critic each drew it up, the critic merged them). A round **whistle** right of
+  the door, only in the park by day. **A tap** whistles and everybody here runs to the front,
+  so it always does something (while its faces are up, a tap folds them instead; during a reward
+  or a grow-up show it only pops: everybody is watching). When somebody lives in another place, a **row of their faces**
+  pops up beside it, along the bottom up to the moon, one by one with a far-away chirp (the first
+  six; more would be a din), shrinking down to 48 px to stay in one row: each
+  face on the painting of its place, grouped by place in the windows' order, never this place's
+  (the whistle already brought those). A baby's face glows. **One clean tap on a face** (one
+  finger, let go on the same face; a palm or a slide calls nobody, but the face still pops and
+  chirps): the row folds, and
+  - **room here**: "Rex, come here!", Rex's window wiggles and Rex comes running in **from the
+    left**, under the windows, cheers, hearts;
+  - **no room here**: he goes to Rex (Rex's place opens out of the face, as from a window), and
+    there everybody is whistled to the front, Rex hops and his name is said. A face never does
+    nothing, also when every place is full late in the game.
+  The row folds on a face, a tap on the park, the door, a tile, the album, a trip, the night, a
+  close-up, a
+  big moment, 12 s without a touch, or a second tap on the whistle (not one within a second: a
+  mashing finger does not open and close it in one go). To move one *away*, he goes to the other
+  place and whistles it over from there. **The album only looks** now: a tap on a card says its
+  name and a fact, chirps, and an away card's little place picture hops ("there it lives").
+  - **When it comes**: the first time he has two places and somebody lives where he is not,
+    right after a trip (or on opening an older park); it pops in with the hand like every new
+    button. A nest or gift waiting in that place comes first (he was just shown the way to it):
+    the whistle arrives once that is opened, and no whistle hand or wiggle shows over a present. Not with the second dinosaur: in one place it would only be a "come here" toy (that is
+    why the megaphone went, #52).
+  - **Teaching it, without words**: the hand on the whistle 2 s after a trip into a place with room
+    while somebody lives elsewhere (at most four times, `tips.whistle`), and on the first face
+    once the row has popped up (at most three, `tips.whistleFace`); both stop once he has called
+    two (`tips.whistleCall`); counted only when the hand really showed. A place with nobody in it:
+    the whistle wiggles every 10 s. The baby elsewhere: its window wiggles (as before) and its face
+    glows in the row; no third reminder.
+- **The windows when there are more places** (owner: "how this menu scale in case we end-up with
+  more than 4 locations"): they shrink to stay in one column between the star meter and the
+  door (down to 50 px; a 844×390 phone fits four at about 54 px) and past that go on in a second
+  column beside the first. Every place keeps its window in the same order, always: the column
+  is his map. A second column would need the camera to keep the park right of it (a `leftInset`
+  like the rail's `rightInset`); with four places that never happens, so it is not built yet.
 - **Presents**: the star meter is shared; a gift box lands where he is, and waits in that area if
   he leaves before opening it (it does not block the meter elsewhere). A favourite-thing present
   comes for a grown-up of the area he is in, so its thing is there with it.

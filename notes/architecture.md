@@ -1276,7 +1276,7 @@ tool, and update `notes/state.md`.**
 
 A new game shows the star meter, the gear and the food button (why and when: `notes/game-loop.md`,
 "When things arrive"). `save.open` holds the buttons that have arrived (`OPEN_KEYS` in
-`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call).
+`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call, wash, whistle; `call` is kept but has no button since #52).
 
 - `Game.opened(key)` asks; `Game.openUp(key)` sets the flag and queues the key in
   `game.arrivals`. `Game.step` hands one arrival every 1.6 s to `hud.arrive(key)`, but only while
@@ -1425,13 +1425,28 @@ change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75,
   meanwhile (a palm; a park pointer older than 8 s is not counted, so a lost one cannot block). Own window → `hopHere()`. `_beckon()` (every second from `update`, at
   most every 14 s per window): the class `call` (a wiggle) on a window whose area has a waiting
   nest, or holds the baby (stage 0) while none lives here.
-- **Moving a dinosaur**: the album marks cards of dinosaurs in other areas (`out`,
-  `data-area` = its background colours, a little picture of the place). A tap on one = a
-  looking tap (name, fact, a far-away chirp); `_homeFor(G.canCallHere(d) ? d : null)` shows the
-  come-here face in the album's head only when there is room here; `_callHome()` →
-  `G.callHere(d)`: `d.area = here` (ouch healed), a new actor just outside the paddock on a
-  side, runs to a free spot, cheers, hearts; `refreshAreas`. From a close-up the close-up ends
-  first. The pointing hand for that button: `_homeHint`, `tips.homeHand` (twice).
+- **Moving a dinosaur: the whistle** (`hud.whistle`, `.bar > .whistle`, open key `whistle`, the
+  last of `OPEN_KEYS` so the link's bit mask keeps its order). `pressWhistle()`: `G.callAll()`
+  (whistle sound, `_gather`, `pulseCall` rings the whistle; a microphone shout still rings the
+  door), then `openCall(away)` when somebody lives elsewhere and no big moment runs. The row is
+  `hud.callRow` (`.callrow`, in the bar, wrap-reverse so a second row goes up), `hud.calling`
+  says it is open. Faces: `_callPic(d)` (the place's painting clipped round, the dinosaur on
+  it). Clean tap as on the windows (`_callDown`; a second finger within 0.9 s or a pointer on the
+  park makes it dirty; > 30 px moved: nothing; no time limit). `callFace(d, f)`:
+  `G.callHere(d, { side: -1 })` (from the left), else `G.goToArea(d.area, faceRect, () =>
+  G.comeForward(d))` (`goToArea` takes a `then`, run after the greeting; `comeForward`
+  whistles everybody to the front, says the name, hops it). `closeCall()` runs from
+  `foldPocket()` (so every pocket, the door, `closeTray`, a mode change and a park touch fold
+  it too: game.js folds on a park touch when `hud.open || hud.calling`) and from `update()` (idle
+  > 12 s, not `play`, night, travelling, a reward, a grow-up show, a present flying). Arrival:
+  `G._whistleDue(trip)` after every trip and 1 s after the start: `openUp('whistle')` when 2+
+  places and somebody elsewhere, but not while a nest or gift waits here (`here.pending`, a present, a reward: `_whistleWait`, and `step()` asks again once it is opened); else on a trip into a place with room the hand
+  (`hud.pointWhistle()`, `tips.whistle` < 4, stops at `tips.whistleCall` ≥ 2). The album has no
+  call any more (`homeBtn`, `_homeFor`, `_homeHint`, `_callHome`, `tips.homeHand` are gone); an
+  away card's badge pops on a tap.
+- **Window size**: `update()` sets `--win` on `.areas` = clamp((room − gaps) / n, 50 px,
+  max(56 px, .92u)), room = from under the star meter to above the door; flex-wrap gives a
+  second column past that (no `leftInset` yet: four places never need it).
 - **Save rules** (`fitAreas`, migration 4 → 5, the link): see "Save format" above.
 - **A lane through the trees** (`MEADOW_AT`, `inLane` in world.js, kept from the meadow): from a
   small park the tree ring hid the ridge almost everywhere. `_buildScenery` builds every tree as

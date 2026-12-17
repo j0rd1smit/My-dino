@@ -286,6 +286,7 @@ export class Game {
     else {
       this._gather();
       this.after(2.5, () => this._checkMeter());
+      this.after(1, () => this._whistleDue()); // (an older park: the whistle comes once there is somebody elsewhere)
     }
   }
 
@@ -467,15 +468,43 @@ export class Game {
   }
 
   /** Go to another area: its window opens over the screen, and behind it the place and its dinosaurs come (ui/hud.js iris). */
-  goToArea(id, from = null) {
+  goToArea(id, from = null, then = null) {
     if (!this.canTravel(id)) return false;
     this.travelling = true;
     this.hud.closeTray();
     this._clearHeld();
     this._dropPointers();
     this.audio.sfx('whoosh');
-    this.hud.iris(id, from, () => this._swapArea(id), () => { this.travelling = false; this._greet(); this.after(1.5, () => this._checkMeter()); });
+    this.hud.iris(id, from, () => this._swapArea(id), () => {
+      this.travelling = false; this._greet(); this.after(1.5, () => this._checkMeter());
+      then?.();
+      this._whistleDue(true);
+    });
     return true;
+  }
+
+  /**
+   * The whistle arrives the first time he has two places and somebody lives where he is not (right after a
+   * trip, or on opening an older park). Later, the first times he is in a place with room while somebody
+   * lives elsewhere, the hand shows it (counted only when it showed; it stops once he has called two).
+   */
+  _whistleDue(trip = false) {
+    const S = this.save, T = S.tips, elsewhere = S.dinos.some((d) => d.area !== S.area);
+    if (this.areasOwned.length < 2 || !elsewhere) return;
+    // a nest or a gift waiting here comes first (he was just shown the way to it): the whistle arrives once it is opened
+    if (!this.opened('whistle') && (this.here.pending || this.present || this.presentFlying || this.rewards.active)) { this._whistleWait = true; return; }
+    if (this.openUp('whistle')) return;
+    if (trip && this.roomIn(S.area) > 0 && (T.whistle ?? 0) < 4 && (T.whistleCall ?? 0) < 2) this.after(2, () => { if (this.hud.pointWhistle()) this._tip('whistle'); });
+  }
+
+  /** Called with the whistle into a place without room: there it runs to the front with everybody, hops, and its name is said. */
+  comeForward(d) {
+    const a = this.actors.find((x) => x.data === d);
+    if (!a || this.mode !== 'play' || this.night) return;
+    this.audio.sfx('whistle');
+    this._gather();
+    this.speech.say(t('come_here', { name: dinoText(d.sp).say }));
+    this.after(1.6, () => { if (!a.removed && !a.asleep) { a.faceCamera(); a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 2); } });
   }
 
   /** Let go of a dinosaur that leaves the park: whatever was going on with it ends (a wish, a squabble, its bubble, the ring …). */
@@ -534,17 +563,17 @@ export class Game {
     this.audio.sfx('pop', { gain: 0.5 });
   }
 
-  /** Can this one, living in another area, be called over here? Only when there is room (no room: no button, never a "no"). */
+  /** Can this one, living in another area, be called over here? Only when there is room (no room: the whistle's face takes him there instead). */
   canCallHere(d) {
     return !!d && d.area !== this.save.area && this.started && ['play', 'visit'].includes(this.mode) && !this.night && !this.travelling && this.roomIn(this.save.area) > 0;
   }
 
-  /** The album's come-here button: it moves to this area and runs in from the side, to a cheer. */
-  callHere(d) {
+  /** Called with the whistle (a face of its row): it moves to this area and runs in from the side (the whistle's: the left, under the windows), to a cheer. */
+  callHere(d, { side = Math.random() < 0.5 ? -1 : 1 } = {}) {
     if (!this.canCallHere(d)) return false;
     if (this.mode === 'visit') this.closeVisit();
     d.area = this.save.area; d.ouch = null; d.plaster = 0;
-    const b = this.world.bounds, side = Math.random() < 0.5 ? -1 : 1;
+    const b = this.world.bounds;
     const a = this._spawn(d, new V3(side * (b.rx + 2.5), 0, rand(-0.3, 0.4) * b.rz));
     a.heading = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     a._place(); a.model.snap();
@@ -1070,7 +1099,7 @@ export class Game {
     if (fromMic) this.touched(); // (a shout is playing too)
     if (this.mode !== 'play' || !this.started) return;
     if (!fromMic) this.audio.sfx('whistle');
-    this.hud.pulseCall();
+    this.hud.pulseCall(fromMic);
     this._gather();
   }
 
@@ -1605,7 +1634,7 @@ export class Game {
     const ray = this._ray(e.clientX, e.clientY);
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
-    if (this.mode === 'play' && this.hud.open && !this.held) this.hud.foldPocket(); // a touch on the park folds the open pocket (#52)
+    if (this.mode === 'play' && (this.hud.open || this.hud.calling) && !this.held) this.hud.foldPocket(); // a touch on the park folds the open pocket (#52), and the whistle's faces
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0, down: performance.now() };
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
@@ -1935,6 +1964,7 @@ export class Game {
         this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
       }
     }
+    if (this._whistleWait && this.mode === 'play' && !this.night && !this.travelling && !this.here.pending && !this.present && !this.presentFlying && !this.rewards.active && !this.growShow) { this._whistleWait = false; this._whistleDue(); }
     if (this.arrivals.length && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) { // one new button at a time
       this.arriveT -= dt;
       if (this.arriveT <= 0) { this.arriveT = 1.6; this.hud.arrive(this.arrivals.shift()); this.audio.sfx('heal', { gain: 0.6 }); }

@@ -1075,3 +1075,15 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   under keys ending in `@try` (src/engine/slot.js) and the URL turns into `?slot=try`; a reload
   stays in the slot. Anything new that stores data must go through `slotKey`, or a test scenario
   would write into the real park.
+- **The whistle's review (December 2026)** found nothing that loses a park or a dinosaur, and
+  these:
+  - **A new button can steal the lesson before it.** The whistle arrived on the very trip the hand
+    had just taught (fetch the nest), and beckoned over it. A new button now waits while a present
+    waits.
+  - **Every bottom button must respect the big moments.** The whistle gathered everybody during a
+    grow-up show.
+  - **A hand must go with what it points at.** It stayed after the faces folded.
+  - **Two `@keyframes` with one name: the later one wins everywhere.** The binoculars' `ping` had
+    silently replaced the door's ring for weeks.
+  - **A wiggle class that is never taken off outranks every later animation** on that button.
+  - **A guarded tap should still answer.** A refused face now pops and chirps.

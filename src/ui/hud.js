@@ -120,7 +120,14 @@ export class Hud {
     }
     onPress(this.door, () => this._cat('visit'));
     onPress(this.moon, () => this._cat('sleep'));
-    this.bar.append(this.door, this.ledge, this.moon);
+    // the whistle (owner, after the areas): right of the door. A tap: everybody here runs to the front, and the
+    // faces of who lives elsewhere pop up beside it; a tap on a face calls that one here (notes/game-loop.md "Areas")
+    this.whistle = el('button', 'round whistle', svgIcon('whistle'));
+    this.whistle.hidden = true;
+    onPress(this.whistle, () => this.pressWhistle());
+    this.whistle.addEventListener('animationend', (e) => { if (e.animationName === 'want') this.whistle.classList.remove('call'); }); // (the wiggle ends: a press pops it again)
+    this.callRow = el('div', 'callrow hidden');
+    this.bar.append(this.door, this.whistle, this.ledge, this.moon, this.callRow);
     this.tray = this.pocket = el('div', 'pocket hidden'); // (tray: the old name, kept for the tests and the scenes)
     this.page = 0;
     this.faces = el('div', 'faces'); // in the close-up: who else can come (a tap on a face)
@@ -150,6 +157,7 @@ export class Hud {
     for (const [k, v] of Object.entries(L)) this.cats[k].setAttribute('aria-label', t(v));
     this.cats.sleep.setAttribute('aria-label', t(this.game.night ? 'a_wake' : 'a_sleep'));
     this.albumBtn.setAttribute('aria-label', t('a_album'));
+    this.whistle.setAttribute('aria-label', t('a_whistle'));
     this.lookBtn.setAttribute('aria-label', t('a_look'));
     this.camBtn.setAttribute('aria-label', t('a_photo'));
     this.lookExit.setAttribute('aria-label', t('a_look'));
@@ -245,7 +253,7 @@ export class Hud {
   }
 
   /** The button that belongs to a key of the release schedule (save.js OPEN_KEYS). */
-  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
+  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'whistle' ? this.whistle : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
 
   /**
    * Only the buttons that have arrived are there: the ledge grows with the child. A tile that
@@ -312,7 +320,7 @@ export class Hud {
     if (on) { this._placeCan(); this.can.classList.remove('arrive'); void this.can.offsetWidth; this.can.classList.add('arrive', 'want'); }
   }
 
-  _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry && !this.open; } // (not over an open pocket's pictures)
+  _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry && !this.open && !this.calling; } // (not over an open pocket's pictures, nor over the whistle's faces)
 
   /** Beside the drooping flowers, kept on the screen, above the door and the moon and left of the rail. */
   _placeCan() {
@@ -447,6 +455,7 @@ export class Hud {
 
   /** Fold the open pocket (the room stays). */
   foldPocket() {
+    this.closeCall(); // (only one thing unfolded at a time: the whistle's faces go too)
     if (this.game.held) this.game._clearHeld();
     if (this.open) this.cats[this.open]?.classList.remove('on');
     this.open = null;
@@ -902,7 +911,134 @@ export class Hud {
 
   flash() { this.flashEl.classList.remove('go'); void this.flashEl.offsetWidth; this.flashEl.classList.add('go'); }
   /** Everybody was called (a finger held on the ground, or a voice): the door gives a little ring. */
-  pulseCall() { const b = this.door; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+  pulseCall(fromMic = false) { const b = !fromMic && this.whistle.offsetWidth ? this.whistle : this.door; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+
+  // ------------------------------------------------------------- the whistle
+  /**
+   * The whistle (owner, after the areas: "a wistle button for calling them … the dinos in the current place will
+   * come to the front and dino not yet there will arrive"). Every tap: the whistle, and everybody here runs to
+   * the front. When somebody lives in another place, their faces pop up in a row beside it, each on the picture
+   * of its place; one tap on a face calls that one (notes/game-loop.md "Areas").
+   */
+  pressWhistle() {
+    const G = this.game, now = performance.now();
+    if (G.mode !== 'play' || G.night || G.travelling || !G.started) return;
+    if (this.calling) { if (now - this._callT > 1000) { this.closeCall(); G.audio.sfx('pop', { gain: 0.4 }); } return; } // (a second tap folds it, like every tile; not a mashing finger's second tap)
+    if (G.rewards.active || G.growShow) { G.audio.sfx('pop', { gain: 0.3 }); return; } // (a big moment: everybody watches; the other bottom buttons wait too)
+    this.foldPocket();
+    this.hand?.classList.remove('show');
+    G.callAll(false);
+    const away = G.save.dinos.filter((d) => d.area !== G.save.area && G.areasOwned.includes(d.area));
+    if (!away.length || G.rewards.active || G.growShow || G.presentFlying) return;
+    this.openCall(away);
+  }
+
+  /** One face of the row: the place it lives in, painted round, and its face big in front (a baby glows: it must not be forgotten). */
+  _callPic(d) {
+    const G = this.game, I = G.icons, s = 192;
+    const cv = el('canvas'); cv.width = cv.height = s;
+    const g = cv.getContext('2d');
+    g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip();
+    const T = I.theme(d.area), k = T.width;
+    g.drawImage(T, k * 0.1, k * 0.14, k * 0.8, k * 0.72, -s * 0.1, -s * 0.02, s * 1.2, s * 1.04);
+    g.drawImage(I.dino(d.sp, d.seed, stageForXp(d.xp)), -s * 0.04, s * 0.06, s * 1.08, s * 1.08);
+    g.restore();
+    return cv;
+  }
+
+  /** The row of faces beside the whistle: who lives elsewhere, grouped by place (in the windows' order), popping in one by one. */
+  openCall(away) {
+    const G = this.game, row = this.callRow;
+    row.innerHTML = '';
+    const onPark = () => [...G.pointers.values()].some((P) => performance.now() - P.down < 8000);
+    let i = 0, last = null;
+    for (const id of G.areasOwned) for (const d of away.filter((x) => x.area === id)) {
+      if (last && last !== id) row.append(el('span', 'sep'));
+      last = id;
+      const f = el('button', `face${stageForXp(d.xp) === 0 ? ' baby' : ''}`);
+      f.dataset.sp = d.sp; f.dataset.area = d.area;
+      f.setAttribute('aria-label', dinoText(d.sp).name);
+      f.style.animationDelay = `${i * 90}ms`;
+      f.append(this._callPic(d));
+      // a clean tap only, as on the windows: one finger, pressed and let go on the same face (a smear along the row,
+      // or a palm with fingers on the park too, calls nobody); holding still is fine
+      f.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const D = this._callDown;
+        if (D && performance.now() - D.t < 900) { D.dirty = true; return; }
+        this._callDown = { f, p: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dirty: onPark() };
+      });
+      f.addEventListener('pointercancel', () => { this._callDown = null; });
+      f.addEventListener('pointerup', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const D = this._callDown;
+        if (D && D.p !== e.pointerId) { D.dirty = true; return; }
+        this._callDown = null;
+        if (!D || D.f !== f) return;
+        // a palm, a second finger or a slide: nobody comes, but the face still answers (a pop and its far-away chirp: never nothing)
+        if (D.dirty || onPark() || Math.hypot(e.clientX - D.x, e.clientY - D.y) > 30) { pop(f); G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.12, d.seed); return; }
+        this.callFace(d, f);
+      });
+      f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.callFace(d, f); } });
+      row.append(f);
+      const n = i++;
+      setTimeout(() => { if (this.calling && f.isConnected && n < 6) G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.12, d.seed); }, 250 + n * 160); // (each from far away)
+    }
+    this.calling = true; this._callT = performance.now(); this._callDown = null;
+    this.whistle.classList.add('on');
+    row.classList.remove('hidden');
+    // the faces shrink to stay in one row (down to 48 px) rather than cover the front of the park with a second row
+    const u = this.uprobe.getBoundingClientRect().width || 56, gap = u * 0.14, seps = row.querySelectorAll('.sep').length;
+    const size = Math.floor(Math.max(48, Math.min(Math.max(56, u), (row.clientWidth - (i - 1) * gap - seps * (u * 0.3 + gap)) / Math.max(1, i))));
+    row.style.setProperty('--face', `${size}px`);
+    // the hand on the first face, the first times (counted only when it really showed; it stops once he has called two)
+    const T = G.save.tips;
+    if ((T.whistleFace ?? 0) < 3 && (T.whistleCall ?? 0) < 2) {
+      clearTimeout(this._faceHand);
+      this._faceHand = setTimeout(() => {
+        const f = row.querySelector('.face'), r = f?.getBoundingClientRect();
+        if (this.calling && r?.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6)) { G._tip('whistleFace'); this._faceHandOn = true; }
+      }, 400 + i * 90);
+    }
+  }
+
+  /** Fold the row of faces (a face was tapped, the park, another button, a trip, the night, a while). */
+  closeCall() {
+    if (!this.calling) return;
+    this.calling = false; this._callDown = null;
+    clearTimeout(this._faceHand);
+    if (this._faceHandOn) { this._faceHandOn = false; this.hand?.classList.remove('show'); } // (its hand goes with the faces: never a hand at nothing)
+    this.callRow.classList.add('hidden');
+    this.callRow.innerHTML = '';
+    this.whistle.classList.remove('on');
+  }
+
+  /**
+   * A face was tapped: "Rex, come here!" There is room here: it comes running in from the left, under the
+   * windows. No room here: he goes to it (its place opens out of the face), and there it runs to the front.
+   */
+  callFace(d, f) {
+    const G = this.game, r = f.getBoundingClientRect(), from = d.area, txt = dinoText(d.sp);
+    this.closeCall();
+    this.hand?.classList.remove('show');
+    const chirp = () => G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
+    const hopWin = (id) => { const w = this.areasEl.querySelector(`.win[data-area="${id}"]`); if (w) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); } };
+    if (G.callHere(d, { side: -1 })) {
+      G._tip('whistleCall');
+      G.speech.say(t('come_here', { name: txt.say }));
+      chirp(); hopWin(from);
+    } else if (G.goToArea(from, r, () => G.comeForward(d))) {
+      G._tip('whistleCall');
+      chirp();
+    } else { chirp(); hopWin(from); } // (neither, just now: it answers from far away)
+  }
+
+  /** The hand on the whistle (the first times he is in a place with room while somebody lives elsewhere). */
+  pointWhistle() {
+    const G = this.game, b = this.whistle, r = b.getBoundingClientRect();
+    if (!r.width || G.mode !== 'play' || G.night || G.travelling || G.present || G.presentFlying || this.open || this.calling || this.pointing) return false;
+    return this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6);
+  }
   // the microphone's level ring sits round the door now that the megaphone is gone (#52)
   setMic(on) { this.door.classList.toggle('mic', !!on); }
   setMicLevel(v) { if (Math.abs(v - this.micLevel) > 0.02) { this.micLevel = v; this.door.style.setProperty('--lvl', v.toFixed(2)); } }
@@ -937,9 +1073,22 @@ export class Hud {
       const H = this.root.clientHeight || innerHeight, top = Math.round(this.meter.getBoundingClientRect().bottom + 10);
       const d = this.door.getBoundingClientRect(), max = Math.round((d.height ? d.top : H - 8) - 10 - top);
       if (this._winTop !== top || this._winMax !== max) { this._winTop = top; this._winMax = max; this.areasEl.style.top = `${top}px`; this.areasEl.style.maxHeight = `${max}px`; }
+      // one column while it fits (owner: "how this menu scale in case we end-up with more than 4 locations"): the windows
+      // shrink down to 50 px to stay in one column; past that they go on in a second column beside it
+      const n = this.areasEl.children.length, u = this.uprobe.getBoundingClientRect().width || 56, gap = u * 0.16;
+      const size = Math.round(Math.max(50, Math.min(Math.max(56, u * 0.92), (max - (n - 1) * gap) / Math.max(1, n))));
+      if (this._winSize !== size) { this._winSize = size; this.areasEl.style.setProperty('--win', `${size}px`); }
       if ((this._winT = (this._winT ?? 0) + dt) > 1) { this._winT = 0; this._beckon(); }
     }
     if (this.open && (this._W !== innerWidth || this._H !== innerHeight)) { this._W = innerWidth; this._H = innerHeight; this._fillTray(this.open); this._placePocket(); }
+    // the whistle's faces fold by themselves: after a while without a touch, or when the park is not his to call into
+    const G = this.game;
+    if (this.calling && (G.idle > 12 || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.presentFlying)) this.closeCall();
+    // a place with nobody in it: the whistle wiggles now and then (somebody lives elsewhere; it calls them)
+    if (!this.whistle.hidden && !G.actors.length && G.mode === 'play' && !G.night && !this.calling && !G.present && !G.presentFlying && !G.travelling && (this._whT = (this._whT ?? 0) + dt) > 10) {
+      this._whT = 0;
+      if (G.save.dinos.some((d) => d.area !== G.save.area)) { this.whistle.classList.remove('call'); void this.whistle.offsetWidth; this.whistle.classList.add('call'); }
+    }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
   }
@@ -951,7 +1100,6 @@ export class Hud {
     if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
     this.albumIdle = 0;
-    this.albumCalled = false; // (one dinosaur called over per album: a hand on all the cards is not a parade)
     G.audio.sfx('pop');
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay album';
@@ -961,12 +1109,7 @@ export class Hud {
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
     const x = el('button', 'round close', svgIcon('close'));
     onPress(x, () => this.closeOverlay());
-    // #76: calling one over is its own big button (the face of the card he just looked at), never the looking tap itself
-    this.homeBtn = el('button', 'round home hidden');
-    this.homeBtn.setAttribute('aria-label', t('a_home'));
-    onPress(this.homeBtn, () => this._callHome());
-    this.homeBtn.addEventListener('animationend', (e) => { if (e.animationName === 'arrive') { this.homeBtn.classList.remove('arrive'); this._homeHint(); } }); // (then it wiggles, and the hand may show it)
-    head.append(this.homeBtn, this.albumTitle, x);
+    head.append(this.albumTitle, x); // (the album only looks: calling one over is the whistle's, notes/game-loop.md "Areas")
     this.albumGrid = el('div', 'cards');
     sheet.append(head, this.albumGrid);
     this.overlay.append(sheet);
@@ -976,7 +1119,6 @@ export class Hud {
   _fillAlbum() {
     const G = this.game, I = G.icons;
     this.albumGrid.innerHTML = '';
-    this._homeFor(null);
     const jobs = [];
     for (const sp of SPECIES_IDS) {
       const d = G.save.dinos.find((x) => x.sp === sp);
@@ -1001,7 +1143,6 @@ export class Hud {
       onPress(card, () => {
         this.albumIdle = 0;
         if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
-        if (this.albumCalled) return; // somebody is on its way home: the album is about to make way
         // a tap is always a looking tap (#76): the name and a fact, for the ones in another area too
         const txt = dinoText(sp);
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);
@@ -1012,8 +1153,7 @@ export class Hud {
         for (const c of this.albumGrid.children) c.classList.toggle('cur', c === card);
         const a = G.actors.find((o) => o.data === d);
         if (a) G.audio.voice(a.spec.voice, a.stage, 'roar', 0, d.seed);
-        else G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); // (a call from far away)
-        this._homeFor(G.canCallHere(d) ? d : null); // in another area, and there is room here: its face comes into the head of the album, to call it over
+        else { G.audio.voice(SPECIES[sp].voice, stageForXp(d.xp), 'chirp', 0.15, d.seed); pop(card.querySelector('.away')); } // (a call from far away, and its place hops: "there it lives")
       });
       this.albumGrid.append(card);
     }
@@ -1029,58 +1169,6 @@ export class Hud {
     card.classList.add('photo');
     const img = new Image(); img.src = src; img.alt = ''; img.draggable = false;
     pic.replaceChildren(img);
-  }
-
-  /** The big "come here" button in the album's head shows the face of the card from another area he looked at last (null: none). */
-  _homeFor(d) {
-    const b = this.homeBtn, G = this.game;
-    if (!b) return;
-    this.homeD = d;
-    b.classList.toggle('hidden', !d);
-    if (!d) return;
-    if (b.dataset.who !== String(d.id)) {
-      b.dataset.who = String(d.id);
-      const cv = el('canvas'); cv.width = cv.height = 192;
-      cv.getContext('2d').drawImage(G.icons.dino(d.sp, d.seed, stageForXp(d.xp)), -10, -4, 212, 212);
-      this._setPic(b, cv);
-    }
-    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive'); // (then it wiggles: animationend takes `arrive` off)
-    // the hand shows it twice in all, whether he then calls or not: a child who only looks is not nagged (lead's decision on #76)
-    // (once it has popped in: on the end of its `arrive`, or after 2 s where animations do not run)
-    this._handFor = (G.save.tips.homeHand ?? 0) < 2 ? d : null;
-    clearTimeout(this._homeHand);
-    if (this._handFor) this._homeHand = setTimeout(() => this._homeHint(), 2000);
-  }
-
-  /** The pointing hand on the come-home button (twice in all). */
-  _homeHint() {
-    const G = this.game, d = this._handFor, b = this.homeBtn;
-    // still popping in (slow frames): its own animationend comes later and shows the hand then
-    if (d && b.getAnimations?.().some((a) => a.animationName === 'arrive' && a.playState === 'running')) return;
-    this._handFor = null; clearTimeout(this._homeHand);
-    if (!d || !this.albumOpen || this.homeD !== d || (G.save.tips.homeHand ?? 0) >= 2) return;
-    const r = b.getBoundingClientRect();
-    if (r.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6, false, true)) G._tip('homeHand');
-  }
-
-  /** The come-here button: "Rex, come here!", its card comes here too, and the album makes way so he can watch it run in. */
-  _callHome() {
-    const G = this.game, d = this.homeD;
-    this.albumIdle = 0;
-    if (!d || this.albumCalled) return;
-    if (!G.callHere(d)) { this._homeFor(null); return; }
-    this.albumCalled = true;
-    G._tip('home');
-    const txt = dinoText(d.sp);
-    const card = this.albumGrid.querySelector(`.card[data-sp="${d.sp}"]`);
-    card?.classList.remove('out'); card?.querySelector('.away')?.replaceChildren();
-    this.albumTitle.children[0].textContent = txt.name;
-    this.albumTitle.children[1].textContent = '';
-    this.hand?.classList.remove('show');
-    G.speech.say(t('come_here', { name: txt.say }));
-    G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
-    clearTimeout(this.albumBye);
-    this.albumBye = setTimeout(() => { if (this.albumOpen) this.closeOverlay(); }, 700);
   }
 
   closeOverlay() {

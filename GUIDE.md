@@ -55,12 +55,12 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 - A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.
 - A hungry dinosaur always shows the food it wants; the wrong food gets a friendly “no thank you”.
 - New buttons arrive one at a time, and none of them can be missed.
-- Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still; the album calls one over when there is room.
+- Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still. The whistle (bottom left, beside the door) calls everybody here to the front, and shows the faces of who lives elsewhere: tap one and it comes running (no room here: you go to it).
 - A good way to stop: the moon button puts everybody to bed.
 - Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named.
 - Squabbles, little ouches and poop can each be switched off.
 - The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.
-- It works offline and can be put on the home screen. A park moves to another tablet with a QR code.
+- It works offline and can be put on the home screen. A park moves to another tablet with a QR code. On an iPhone or iPad the game on the home screen keeps its own park, apart from Safari: put it on the home screen first, move a park into it with “Save to file” and “Load from file”, and save to a file now and then.
 - Settings: hold the gear in the top right corner for a second.
 
 ## Nederlands
@@ -109,10 +109,10 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 - Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.
 - Een dino met honger laat altijd zien welk eten hij wil; ander eten krijgt een vriendelijk “nee dank je”.
 - Nieuwe knoppen komen één voor één, en je kunt er geen missen.
-- Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil; het album roept er een naar je toe als er plaats is.
+- Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil. Het fluitje (linksonder, naast de deur) roept iedereen hier naar voren, en laat de gezichtjes zien van wie ergens anders woont: tik er een aan en hij komt aanrennen (geen plaats hier: dan ga jij naar hem toe).
 - Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
 - Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd.
 - Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.
 - De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.
-- Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet.
+- Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet. Op een iPhone of iPad heeft het spel op het beginscherm een eigen park, los van Safari: zet het eerst op het beginscherm, verhuis een park erheen met “Opslaan als bestand” en “Bestand laden”, en sla af en toe op als bestand.
 - Instellingen: houd het tandwiel rechtsboven een tel vast.

@@ -57,7 +57,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 | A shout (microphone, opt-in by a grown-up) | All dinos come running to the front |
 | Tap the party hat (in the close-up) | Dress-up: the hats' pocket of the one in the close-up; a face at the top switches dino |
 | Tap the landscape picture | Change the place (valley, beach, snow, desert) and put decorations in the park or take them out (each has its own fixed spot – nothing to aim). Tap a decoration in the park and it does its trick |
-| Tap the book | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes. A tap on a card is always a looking tap (name and fact); cards of dinosaurs in other areas show that place; when the area he is in has room, a tap on one brings a big button with its face into the album's head, which calls it over (#76, areas) |
+| Tap the book | Album: every species; owned ones show what they eat and how grown they are, the others are mystery silhouettes. A tap on a card is always a looking tap (name and fact); cards of dinosaurs in other areas show that place (a tap: its little place picture hops). The album only looks: calling is the whistle's |
+| Tap the whistle (beside the door) | Everybody here comes running to the front; the faces of who lives in another place pop up beside it, each on its place's picture. A tap on a face: it comes running in from the left (no room here: he goes to it). Comes with the second place (notes/game-loop.md, "Areas") |
 | Tap the name banner | The name and a fact are spoken (and shown, for whoever reads along) |
 
 ## Decisions worth remembering

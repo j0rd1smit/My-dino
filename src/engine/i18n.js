@@ -48,7 +48,7 @@ const STR = {
     eats_meat: 'eats meat',
     eats_fish: 'eats fish',
     stage_0: 'baby', stage_1: 'kid', stage_2: 'grown-up',
-    a_food: 'Food', a_toys: 'Toys', a_dress: 'Dress up', a_place: 'Places', a_sleep: 'Sleep', a_wake: 'Wake up', a_album: 'Dinosaur album', a_stars: 'Stars', a_play: 'Play', a_visit: 'Visit a dinosaur', a_look: 'Binoculars', a_water: 'Watering can', a_care: 'Clean and heal', a_home: 'Call it here', a_area: 'Go to this place', a_photo: 'Take a photo',
+    a_food: 'Food', a_toys: 'Toys', a_dress: 'Dress up', a_place: 'Places', a_sleep: 'Sleep', a_wake: 'Wake up', a_album: 'Dinosaur album', a_stars: 'Stars', a_play: 'Play', a_visit: 'Visit a dinosaur', a_look: 'Binoculars', a_water: 'Watering can', a_care: 'Clean and heal', a_whistle: 'Whistle: call them', a_area: 'Go to this place', a_photo: 'Take a photo',
     tagline: 'A gentle dinosaur game for the youngest experts. No reading, no ads.',
     about_open: 'For parents: what is this?',
     about_title: 'For parents',
@@ -64,7 +64,7 @@ const STR = {
     guide_earn: 'What your child earns',
     guide_earns: 'Stars become gift boxes|A wish fulfilled is a star. A full star is a gift box: binoculars, hats, toys, new places.|Care becomes a new egg|Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives. A dinosaur that grows up gets a big blue present: the thing its kind loves most.',
     guide_more: 'Good to know',
-    guide_notes: 'A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.|A hungry dinosaur always shows the food it wants; the wrong food gets a friendly \u201cno thank you\u201d.|New buttons arrive one at a time, and none of them can be missed.|Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still; the album calls one over when there is room.|A good way to stop: the moon button puts everybody to bed.|Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named.|Squabbles, little ouches and poop can each be switched off.|The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.|It works offline and can be put on the home screen. A park moves to another tablet with a QR code.|Settings: hold the gear in the top right corner for a second.',
+    guide_notes: 'A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.|A hungry dinosaur always shows the food it wants; the wrong food gets a friendly \u201cno thank you\u201d.|New buttons arrive one at a time, and none of them can be missed.|Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still. The whistle (bottom left, beside the door) calls everybody here to the front, and shows the faces of who lives elsewhere: tap one and it comes running (no room here: you go to it).|A good way to stop: the moon button puts everybody to bed.|Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named.|Squabbles, little ouches and poop can each be switched off.|The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.|It works offline and can be put on the home screen. A park moves to another tablet with a QR code. On an iPhone or iPad the game on the home screen keeps its own park, apart from Safari: put it on the home screen first, move a park into it with \u201cSave to file\u201d and \u201cLoad from file\u201d, and save to a file now and then.|Settings: hold the gear in the top right corner for a second.',
     guide_ask: 'Things to ask',
     guide_qs: '“What does a T. rex eat?”|“Who is hungry?”|“Who is the smallest?”|“Why are they cross?”|“Can you find the Pteranodon?”|“Shall we put them to bed?”',
     sight_pteranodon: 'Pteranodon', sight_dragonfly: 'Giant dragonfly', sight_volcano: 'Volcano',
@@ -88,7 +88,7 @@ const STR = {
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
     trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', // tricks (#46, #71, #83)
-    // areas (notes/game-loop.md): the album calls one over from another place
+    // areas (notes/game-loop.md): the whistle calls one over from another place
     come_here: '{name}, come here!',
     cheese: 'Cheese!',
     // counting the bounces of a game of catch (#45)
@@ -154,7 +154,7 @@ const STR = {
     eats_meat: 'eet vlees',
     eats_fish: 'eet vis',
     stage_0: 'baby', stage_1: 'kind', stage_2: 'groot',
-    a_food: 'Eten', a_toys: 'Speelgoed', a_dress: 'Verkleden', a_place: 'Plekken', a_sleep: 'Slapen', a_wake: 'Wakker worden', a_album: 'Dino-album', a_stars: 'Sterren', a_play: 'Spelen', a_visit: 'Op bezoek bij een dinosaurus', a_look: 'Verrekijker', a_water: 'Gieter', a_care: 'Wassen en beter maken', a_home: 'Hierheen roepen', a_area: 'Naar deze plek', a_photo: 'Maak een foto',
+    a_food: 'Eten', a_toys: 'Speelgoed', a_dress: 'Verkleden', a_place: 'Plekken', a_sleep: 'Slapen', a_wake: 'Wakker worden', a_album: 'Dino-album', a_stars: 'Sterren', a_play: 'Spelen', a_visit: 'Op bezoek bij een dinosaurus', a_look: 'Verrekijker', a_water: 'Gieter', a_care: 'Wassen en beter maken', a_whistle: 'Fluitje: roep ze', a_area: 'Naar deze plek', a_photo: 'Maak een foto',
     tagline: 'Een lief dinospel voor de allerkleinste kenners. Zonder lezen, zonder reclame.',
     about_open: 'Voor ouders: wat is dit?',
     about_title: 'Voor ouders',
@@ -170,7 +170,7 @@ const STR = {
     guide_earn: 'Wat je kind verdient',
     guide_earns: 'Sterren worden cadeaus|Een vervulde wens is een ster. Een volle ster is een cadeau: een verrekijker, hoedjes, speelgoed, nieuwe plekken.|Zorgen wordt een nieuw ei|Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren. Wordt een dino volwassen, dan krijgt hij een groot blauw cadeau: waar zijn soort het meest van houdt.',
     guide_more: 'Goed om te weten',
-    guide_notes: 'Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.|Een dino met honger laat altijd zien welk eten hij wil; ander eten krijgt een vriendelijk \u201cnee dank je\u201d.|Nieuwe knoppen komen één voor één, en je kunt er geen missen.|Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil; het album roept er een naar je toe als er plaats is.|Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.|Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd.|Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.|De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.|Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet.|Instellingen: houd het tandwiel rechtsboven een tel vast.',
+    guide_notes: 'Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.|Een dino met honger laat altijd zien welk eten hij wil; ander eten krijgt een vriendelijk \u201cnee dank je\u201d.|Nieuwe knoppen komen één voor één, en je kunt er geen missen.|Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil. Het fluitje (linksonder, naast de deur) roept iedereen hier naar voren, en laat de gezichtjes zien van wie ergens anders woont: tik er een aan en hij komt aanrennen (geen plaats hier: dan ga jij naar hem toe).|Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.|Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd.|Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.|De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.|Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet. Op een iPhone of iPad heeft het spel op het beginscherm een eigen park, los van Safari: zet het eerst op het beginscherm, verhuis een park erheen met \u201cOpslaan als bestand\u201d en \u201cBestand laden\u201d, en sla af en toe op als bestand.|Instellingen: houd het tandwiel rechtsboven een tel vast.',
     guide_ask: 'Om te vragen',
     guide_qs: '“Wat eet een T. rex?”|“Wie heeft er honger?”|“Wie is de kleinste?”|“Waarom zijn ze boos?”|“Kun jij de Pteranodon vinden?”|“Zullen we ze naar bed brengen?”',
     sight_pteranodon: 'Pteranodon', sight_dragonfly: 'Reuzenlibel', sight_volcano: 'Vulkaan',
@@ -194,7 +194,7 @@ const STR = {
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
     trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', // kunstjes (#46, #71, #83)
-    // gebieden (notes/game-loop.md): het album roept er een uit een andere plek hierheen
+    // gebieden (notes/game-loop.md): het fluitje roept er een uit een andere plek hierheen
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',
     // de stuiters van een potje overgooien tellen (#45)

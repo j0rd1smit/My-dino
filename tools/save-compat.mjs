@@ -56,8 +56,9 @@ for (const file of files) {
   }
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
   // a park from before version 4 had every button from the start: it keeps them, and never gets an empty first gift
-  // (the buttons there were then; `wash`, the sponge kept in the close-up, came later, #72, and arrives with the first mud)
-  if (v < 4) check(OPEN_KEYS.filter((k) => k !== 'wash').every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
+  // (the buttons there were then; `wash`, the sponge kept in the close-up, came later, #72, and arrives with the first mud;
+  // `whistle` came with the areas' calling and arrives once somebody lives in another place)
+  if (v < 4) check(OPEN_KEYS.filter((k) => k !== 'wash' && k !== 'whistle').every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
   const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
   // (format 5: the park's decorations are in the area he was in; a dinosaur that moved to another area may get a copy of its favourite thing there)
   const kept = (v < 5 ? now.areas[now.area]?.decor : allDecor(now)) ?? [];
