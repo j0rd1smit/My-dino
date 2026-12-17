@@ -1771,8 +1771,10 @@ await state('(game.hud.closeOverlay(), 1)');
   check('in a close-up on a sideways phone the others watch, never from in the trees (#99)', spots.every((s) => s.w && !(s.spot && inTrees(...s.spot)) && !inTrees(...s.pos)), JSON.stringify(spots));
   // a tap on a watcher: through the game's own touch handling, a finger that went down on it and lifted (where it stands
   // on the screen does not matter here: on a phone it is often out of the picture, which is the point)
+  // (one that has got to its spot: one still on its way out of the picture does not wave, by design: game.js _up)
+  await tp.waitForFunction('(game.idle = 0, game.actors.some((x) => x !== game.visit.actor && x.watching && !x.asleep && x.state !== "walk" && x.state !== "called"))', null, { timeout: 120000, polling: 300 }).catch(() => {});
   const wave = await tp.evaluate(() => {
-    const s = game.visit.actor, o = game.actors.find((x) => x !== s && x.watching && !x.asleep);
+    const s = game.visit.actor, o = game.actors.find((x) => x !== s && x.watching && !x.asleep && x.state !== 'walk' && x.state !== 'called');
     if (!o) return { none: true };
     o.emote?.end?.(o); o.emote = null; o.emoteName = null; o.emoteQueue.length = 0;
     const now = performance.now();

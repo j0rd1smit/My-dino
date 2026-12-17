@@ -146,7 +146,12 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   let lead = null;
   if (fol) {
     await wait('window.__g && window.__g.beat === "walk" && window.__g.bt > 0.4', 60000);
-    lead = await state(`(() => { const g = window.__g, ok = g.beat === 'walk' && __tg.tap(g.lead); return { ok, beat: g.beat }; })()`);
+    // (tapped in the page, frame by frame, the moment the leader walks and a finger reaches it: between two calls from here the
+    // game can have moved on to the next corner)
+    lead = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => { const g = window.__g;
+      if (!g || g.done || performance.now() - t0 > 60000) return done({ ok: false, beat: g?.beat });
+      if (g.beat !== 'walk' || g.bt < 0.4 || !__tg.at(g.lead)) return requestAnimationFrame(look);
+      done({ ok: __tg.tap(g.lead), beat: g.beat }); }; look(); })`);
     await wait('window.__g.done', 120000);
   }
   const follow = await state(`(() => { clearInterval(window.__fi); for (const x of game.actors) if (x.__play0) { x.play = x.__play0; delete x.__play0; }
