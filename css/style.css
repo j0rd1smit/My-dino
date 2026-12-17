@@ -439,8 +439,40 @@ svg { width: 100%; height: 100%; display: block; }
   .pg-face { flex-basis: 68px; width: 68px; height: 68px; }
 }
 .qr { display: grid; place-items: center; padding: 8px; }
-.qr canvas { width: min(60vw, 240px); height: auto; border-radius: 12px; image-rendering: pixelated; }
+.qr canvas { width: clamp(160px, min(50vh, 60vw), 240px); width: clamp(160px, min(50dvh, 60vw), 240px); height: auto; border-radius: 12px; image-rendering: pixelated; } /* (never taller than half a sideways phone, never too small to scan) */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* grown-ups' panel on every screen: the QR code with its words and buttons is one block, side by side where there is room;
+   a short (sideways phone) screen gets a slim head, and a wide short one two columns of settings */
+.overlay.parents .btn { min-height: 44px; }
+.row { flex-wrap: wrap; align-content: flex-start; }
+.row .label { flex: 1 1 0; min-width: 0; }
+.row > .note { flex: 1 0 100%; margin: -2px 0 2px; }
+.xfer { display: grid; grid-template-areas: "note" "qr" "act"; }
+.xfer > .note { grid-area: note; }
+.xfer > .qr { grid-area: qr; }
+.xfer > .actions { grid-area: act; }
+@media (min-width: 600px) {
+  .xfer { grid-template-columns: auto 1fr; grid-template-areas: "qr note" "qr act"; grid-template-rows: auto 1fr; column-gap: 18px; align-items: start; margin-top: 8px; }
+  .xfer > .qr { padding: 0; }
+  .xfer > .note { margin: 0 0 10px; }
+  .xfer > .actions { flex-direction: column; align-items: stretch; max-width: 320px; }
+}
+@media (max-height: 500px) {
+  .overlay.parents .head { padding: 5px 10px 5px 16px; }
+  .overlay.parents .sheet { border-radius: 20px; }
+  .overlay.parents .title { font-size: 18px; }
+  .overlay.parents .sheet.text .body { padding: 10px 16px 16px; }
+  .pg-enter { padding: 6px 14px; gap: 12px; margin-bottom: 6px; }
+  .pg-enter .pg-face { flex-basis: 44px; width: 44px; height: 44px; }
+  .pg-enter .pg-lead b { font-size: 16px; }
+  .pg-enter .pg-lead span { font-size: 13px; }
+  .sheet h3 { margin-top: 12px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .overlay.parents .sheet.text:not(.pg) { width: min(100%, 940px); }
+  .overlay.parents .sheet:not(.pg) .body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-content: start; }
+  .overlay.parents .sheet:not(.pg) .body > :not(.row) { grid-column: 1 / -1; }
+}
 
 /* --------------------------------------------------------- start screen */
 #start {

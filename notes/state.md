@@ -81,7 +81,7 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second: language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **the
+Hold the gear for a second (the panel fits every screen: on a sideways phone the settings are in two columns and the QR code has its buttons beside it): language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **the
 photos he took** (a tap saves or shares one: the share sheet on a phone or tablet, a download elsewhere), moving
 the save to another device (link, QR code or file; only the file carries the photos), starting over, **bringing back
 the previous park** (shown once an import, a file or starting over replaced one), version. A second copy of the game on

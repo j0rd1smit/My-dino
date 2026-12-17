@@ -739,6 +739,7 @@ export class Actor {
       case 'walk': case 'called':
         if (this.stateT > 14) {
           this.stop(); this.setState('idle'); this.idleFor = 1;
+          if (this.watching) this.watchSpot = null; // (its spot to watch from cannot be reached: it watches from here, not walk there again and again, #103)
           // on its way to a meal and its spot is taken (a friend, a decoration): close enough, it eats from here; else it lets go
           const f = this.food;
           if (f && !f.gone) { if (this.distTo(f.pos) < this.reach + 1.2) { this.facePoint(f.pos); this.setState('eat'); this.bites = 0; this.biteT = 0.55; } else this.food = null; }

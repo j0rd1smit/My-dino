@@ -975,7 +975,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.area === "beach" && !game.travelling', 20000);
   const before = await state('JSON.stringify(game.livesIn("valley").map((d) => [d.xp, d.needs.food]))'); // (read once there: the valley lives on until the window has closed over it)
   check('a tap on another window goes there: its place, its three dinosaurs, its window marked', await state('game.world.themeId === "beach" && game.actors.length === 3 && game.actors.every((a) => a.data.area === "beach") && document.querySelector(".areas .win.cur").dataset.area === "beach"'), await state(where));
-  await state('(() => { for (const a of game.actors) a.reward("pet", 3, 0); for (let i = 0; i < 200; i++) game.step(0.05); return 1; })()');
+  await state('(() => { for (const a of game.actors) game.reward(a, "pet", 3, 0); for (let i = 0; i < 200; i++) game.step(0.05); return 1; })()'); // (growth here, no stars: Actor.reward's third argument is a cool-down and paid a star, which now and then filled the meter)
   check('…the valley stood still while he was away (nobody grew, nobody got hungrier)', await state('JSON.stringify(game.livesIn("valley").map((d) => [d.xp, d.needs.food]))') === before);
   // the whistle (owner, after the areas): it has arrived (somebody lives elsewhere); a tap calls everybody here to the
   // front and shows the faces of who lives elsewhere, never of this place
@@ -1011,7 +1011,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.mouse.click(...await win('beach'));
   await until('game.save.area === "beach" && !game.travelling', 20000);
   // the nest: the beach is full now, the valley has room: the nest waits in the valley's window, which beckons
-  await state('(delete game._checkMeter, game._checkMeter(), 1)');
+  await state('(game.save.stars = 0, game._updateMeter(), delete game._checkMeter, game._checkMeter(), 1)'); // (an empty meter: this is about the nest, not a gift box)
   await until('game.save.areas.valley?.pending?.kind === "egg"', 10000);
   await page.waitForTimeout(2200);
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
@@ -1268,7 +1268,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.mouse.click(...at); await page.waitForTimeout(700);
   const one = await state('game.mode');
   await page.mouse.click(...at); await page.waitForTimeout(120); await page.mouse.click(...at); await page.waitForTimeout(500);
-  check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp }));
+  check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp, at, why: await state(`({ present: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow, night: game.night, visit: game.save.open.visit, under: document.elementFromPoint(${at[0]}, ${at[1]})?.className?.baseVal ?? document.elementFromPoint(${at[0]}, ${at[1]})?.className })`) }));
   await state('(game.closeVisit(), game.wishes.off = window.__wo2, delete game._checkMeter, 1)');
   await until('game.mode === "play"');
 }

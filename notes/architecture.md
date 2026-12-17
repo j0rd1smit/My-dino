@@ -1272,6 +1272,16 @@ does not start the game). The words must stay neutral ("your child"): the page i
 fails if it is out of date. **When the loop changes: change the words in `i18n.js`, run the
 tool, and update `notes/state.md`.**
 
+**The grown-ups' panel on every screen** (`hud.openParents()`, owner: "clearly designed for
+portrait … the qr code is sometimes larger than screen height"; a designer's proposal, December
+2026): a setting's note sits inside its `.row` (so it stays with it in two columns); the
+transfer note, the QR code and its three buttons are one `.xfer` grid, the code beside its words
+and buttons from 600 px wide. The QR is `clamp(160px, min(50dvh, 60vw), 240px)`: at most half
+a sideways phone, never too small to scan. `max-height: 500px` gives a slim head and a small
+guide card; a sideways phone at least 760 px wide gets the settings in two columns
+(`.sheet:not(.pg) .body` grid; headings, notes and the guide card span both). Buttons are at
+least 44 px high.
+
 ## Buttons that arrive one at a time (`save.open`)
 
 A new game shows the star meter, the gear and the food button (why and when: `notes/game-loop.md`,

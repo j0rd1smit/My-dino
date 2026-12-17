@@ -1340,14 +1340,11 @@ export class Hud {
     row(t('music'), toggle('music'));
     row(t('voice'), toggle('voice'));
     const micNote = el('p', 'note', t('mic_hint'));
-    row(t('mic'), toggle('mic', async (on) => { const ok = await G.setMic(on); S.mic = ok; if (on && !ok) micNote.textContent = t('mic_denied'); }));
-    body.append(micNote);
-    row(t('ouch'), toggle('ouch', () => { G.applySettings(); if (S.ouch === false) G.calmDown(); }));
-    body.append(el('p', 'note', t('ouch_hint')));
+    row(t('mic'), toggle('mic', async (on) => { const ok = await G.setMic(on); S.mic = ok; if (on && !ok) micNote.textContent = t('mic_denied'); })).append(micNote);
+    row(t('ouch'), toggle('ouch', () => { G.applySettings(); if (S.ouch === false) G.calmDown(); })).append(el('p', 'note', t('ouch_hint')));
     row(t('poop'), toggle('poop', () => { G.applySettings(); if (S.poop === false) G.items.clearPoops(); }));
     if (canFullscreen() && isPhone()) { // (#70: only where it does something)
-      row(t('sideways'), toggle('sideways', () => G.applySettings()));
-      body.append(el('p', 'note', t('sideways_hint')));
+      row(t('sideways'), toggle('sideways', () => G.applySettings())).append(el('p', 'note', t('sideways_hint')));
     }
     if (document.documentElement.requestFullscreen) {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
@@ -1369,10 +1366,11 @@ export class Hud {
     }
 
     // transfer
-    body.append(el('h3', '', t('transfer')), el('p', 'note', t('transfer_hint') + (shots.length ? ' ' + t('transfer_photos') : '')));
+    const xfer = el('div', 'xfer'); // (the code, what it is for and its buttons: one block, side by side where there is room)
     const qrBox = el('div', 'qr');
     const actions = el('div', 'actions');
-    body.append(qrBox, actions);
+    xfer.append(el('p', 'note', t('transfer_hint') + (shots.length ? ' ' + t('transfer_photos') : '')), qrBox, actions);
+    body.append(el('h3', '', t('transfer')), xfer);
     let link = '';
     G.persist();
     transferLink(G.save).then((url) => {

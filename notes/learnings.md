@@ -1087,3 +1087,12 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
     silently replaced the door's ring for weeks.
   - **A wiggle class that is never taken off outranks every later animation** on that button.
   - **A guarded tap should still answer.** A refused face now pops and chirps.
+- **A walk that gives up must not be restarted by the same rule (#103).** A watcher whose spot
+  could not be reached gave up after 14 s, went idle, and `think()` sent it straight back to the
+  same spot: in the background of a close-up it walked in place for ever. The give-up now drops
+  the spot (it watches from where it is). Any "go there" with a timeout needs its fallback to
+  change what is asked, not repeat it.
+- **Two `reward()`s with different third arguments.** `Game.reward(a, kind, xp, stars)` takes
+  stars; `Actor.reward(kind, xp, coolTime)` takes a cool-down and pays the free-play star. A
+  test meant "growth, no star" and filled the meter now and then. In a test, use
+  `game.reward(a, kind, xp, 0)`.
