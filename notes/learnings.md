@@ -1096,3 +1096,27 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   stars; `Actor.reward(kind, xp, coolTime)` takes a cool-down and pays the free-play star. A
   test meant "growth, no star" and filled the meter now and then. In a test, use
   `game.reward(a, kind, xp, 0)`.
+- **Play the end of the game, not only the start (owner, December 2026).** With everything
+  unlocked a full meter still sent a gift box, and it opened onto nothing for 3.4 s (the dance
+  came after the box had gone). No test reached that far: the "everything" scenario found it in
+  one go. Every reward path needs something to *see*, also the one for "nothing left". The full
+  suite now opens that box.
+- **In software WebGL a frame can take 700 ms, so tap timing inside the page is not what it
+  says.** Taps sent with `setTimeout` 80 ms apart arrived 700–800 ms apart, so a "double tap"
+  test of #100 could pass or fail for the wrong reason. Timing tests now fire their taps
+  synchronously on a clock that is moved on by hand (`performance.now` plus a growing offset,
+  never backwards). The game itself reads `performance.now()`, never frame time, for tap gaps.
+- **A toddler's tap-tap-tap is not a double tap (#100).** A double tap now opens the close-up
+  0.4 s after the second tap, and only if the first came after a calm moment and no other finger
+  comes down meanwhile. (The first version waited 0.3 s and listened only for a third tap on the same
+  dinosaur: the review showed a steady 3 taps a second, or tap-tap on one and a tap on the next,
+  still opened it. A wait shorter than the double-tap window cannot tell them apart.) The delay is the price of telling the two apart; a deliberate double tap still works.
+- **Review of #99/#100 (December 2026), what it taught:**
+  - **A pending action needs an age limit.** The delayed close-up waited in `step()`, which does not
+    run while the phone is upright or the page hidden: it could have opened minutes later.
+  - **An emote stops a walk.** A wave given to a watcher on its way out of the picture stopped it
+    there, and with the walk give-up it could sit down in the picture. Answer with a sound and a look
+    while it walks; wave only when it is there.
+  - **"Out of the trees" must be measured against the trees.** The first cap (9.2 × 5.6 m round 0)
+    came within 0.6 m of palms on the beach and in the valley (the scenery ring is centred at
+    z = -0.5, and leaves reach in), and the smoke check tested the cap against itself.

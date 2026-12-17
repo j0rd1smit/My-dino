@@ -112,7 +112,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
-  catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead.
+  catalogues; the favourite things are not in it). When everything is unlocked the box throws a dance party instead: a party ball (`makePartyBall`, bright tiles) rises out of it with confetti and fast music, then `Game.party()` (never an empty box: the owner opened one in the "everything" scenario).
 - At most one present stands in the park (`game.present`, `game.here.pending` = `save.areas[save.area].pending`); a nest that is
   due waits until the gift box has been opened, and the other way round. Every area keeps its own
   waiting present; at most one nest waits in all areas together (`_eggDue`). A nest that does
@@ -788,7 +788,7 @@ side if the fence is in the way; the nest's obstacle shares its position and mov
 close-up through `Game._endCloseUp()`.
 
 **The audience (#43).** `Game.gatherAudience(star)` (after the last `_closeUp`, from `openVisit`,
-`_visitTo` – a face on the left edge or a tap on another dinosaur; after their second `frame()`, #82) gives every other awake dinosaur `watching = star` and a
+`_visitTo` – a face on the left edge; a tap on another dinosaur only gets a wave back since #99; after their second `frame()`, #82) gives every other awake dinosaur `watching = star` and a
 `watchSpot`: 24 spots on rings round the star, scored with a camera copy put where the
 close-up camera is going (`world.camFocus`). Best is a spot where the edge of its body nearest
 the star (half its length: it faces the star) projects off the picture; otherwise the spot
@@ -797,6 +797,19 @@ star for 5–10 s at a time (a busy one, eating, comes when done). `Game.reward`
 watchers cheer or hop when the star earns a star. `Game.dismissAudience()` (in `_endCloseUp`,
 and before re-gathering) stands them up. With a big dinosaur the camera is far back and there
 may be no spot out of the picture inside the park: then they sit behind it (never in front).
+**Outside the fence (#99, owner).** The spots may lie up to `WATCH_OUT` = 2.5 m outside the fence
+(`world.clamp(p, margin, out)`: never past 8.6 × 5 m, a body's width short of the scenery ring at about 1.06 × (9.4, 6.2) m round z = -0.5). `Actor.roam` is that
+allowance while `watching`, and for up to 12 s after (`outside`, refreshed every frame while it watches),
+so `_reachable` and the per-frame fence pull let it stand there. `dismissAudience` sends one that is
+outside back in (`Actor.comeBackIn`: a walk to the nearest spot inside; also when `think()` finds its star gone); once inside, or after 12 s, the fence holds again.
+On a phone held sideways the park is too small for grown-ups to leave the picture inside it.
+A spot whose straight walk crosses the strip between camera and star scores 4 less (the strip is kept
+clear, so it would get stuck), and a watcher's walk gives up only when it stops moving on (moved less
+than 0.4 m in 3 s, after 6 s; 40 s at most: `Actor._stuck`), not after the usual 14 s: a spot outside
+is further away. Known limit (measured on 844 × 390 with four in the valley, four stars each): one that
+starts right beside the star on the camera's side can still sit in the picture, and so can one that was blocked on its way (another watcher, the star's strip) (walks are straight
+lines, there is no path round the star); before #99 a grown-up covered up to 37 % of the star, after it
+at most about 20 %, mostly behind it, and two of four close-ups were clear.
 
 **The play row (#43).** The close-up tray shows, before the food, one picture per game this
 dinosaur can play (`Visit.plays()`: only what has arrived; a play wish for it beckons with

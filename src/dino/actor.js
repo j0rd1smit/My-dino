@@ -29,6 +29,8 @@ export { XP_KID, XP_ADULT, stageForXp };
 
 /** Seconds between two stars from free play, for the whole park (see reward). */
 export const FREE_STAR = 30;
+/** Metres a close-up's audience may stand outside the fence, out of the picture (#99; capped by the trees: World.clamp). */
+export const WATCH_OUT = 2.5;
 
 export class Actor {
   /**
@@ -147,13 +149,36 @@ export class Actor {
 
   stop() { this.target = null; this.onArrive = null; this.run = false; }
 
+  /** On a walk, but moved less than 0.4 m in the last 3 s? (checked every 3 s; a new walk starts afresh) */
+  _stuck() {
+    const c = this._ck;
+    if (!c || this.stateT < c.t || this.stateT - c.t >= 3) {
+      const moved = c && this.stateT >= c.t ? Math.hypot(this.pos.x - c.x, this.pos.z - c.z) : Infinity;
+      this._ck = { t: this.stateT, x: this.pos.x, z: this.pos.z };
+      return moved < 0.4;
+    }
+    return false;
+  }
+
+  /** Watching is over: if it waited outside the fence, it walks back in (#99). */
+  comeBackIn() {
+    const inside = this.game.world.clamp(this.pos.clone(), this.radius + 0.6);
+    if (this.state === 'idle' && !this.frozen && inside.distanceTo(this.pos) > 0.3) this.goTo(inside, { then: () => { this.setState('idle'); this.idleFor = rand(0.5, 1.5); } });
+  }
+
+  /**
+   * How far outside the fence it may be: the audience of a close-up waits out of the picture, on the
+   * grass beyond the fence (#99), and walks back in when the close-up is over (`outside`, comeBackIn).
+   */
+  get roam() { return this.watching || this.outside ? WATCH_OUT : 0; }
+
   /**
    * p as a spot it can get to: inside the fence, and not on a trampoline unless it is its turn
    * (#69). Pushed off the mat, then back inside the fence – and if that puts it on the mat again
    * (a trampoline by the fence), the nearest spot round the mat that is inside.
    */
   _reachable(p, state = this.state) {
-    const W = this.game.world, m = this.radius * 0.6, t = W.clamp(new V3(p.x, 0, p.z), m);
+    const W = this.game.world, m = this.radius * 0.6, out = this.roam, t = W.clamp(new V3(p.x, 0, p.z), m, out);
     for (const o of this.game.items?.tramps ?? []) {
       if (o.gone || this._myTurn(o, state)) continue;
       let dx = t.x - o.pos.x, dz = t.z - o.pos.z, d = Math.hypot(dx, dz);
@@ -165,11 +190,11 @@ export class Actor {
       for (let i = 0; i < 24; i++) { // round the mat, nearest to where it was asked first
         const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
         const q = new V3(o.pos.x + Math.sin(a) * min, 0, o.pos.z + Math.cos(a) * min);
-        const off = W.clamp(q.clone(), m).distanceTo(q);
+        const off = W.clamp(q.clone(), m, out).distanceTo(q);
         if (off < 0.02) { best = q; break; }
         if (off < bd) { bd = off; best = q; }
       }
-      t.copy(W.clamp(best, m));
+      t.copy(W.clamp(best, m, out));
     }
     return t;
   }
@@ -362,6 +387,7 @@ export class Actor {
         return;
       }
       this.watching = this.watchSpot = null;
+      if (this.outside) { this.setState('idle'); this.comeBackIn(); if (this.target) return; }
     }
     const pile = G.items.poops.find((p) => p.phase === 'sit' && this.distTo(p.pos) < 2.4);
     if (pile && Math.random() < 0.22) { // "pee-yew!"
@@ -737,7 +763,8 @@ export class Actor {
         if (this.stateT > this.idleFor) { this.setState('idle'); this.idleFor = 0.6; }
         break;
       case 'walk': case 'called':
-        if (this.stateT > 14) {
+        // (a watcher's spot may be far, outside the fence: it walks on while it gets closer, and gives up when it stops getting anywhere, #99, #103)
+        if (this.watching ? this.stateT > 40 || (this._stuck() && this.stateT > 6) : this.stateT > 14) {
           this.stop(); this.setState('idle'); this.idleFor = 1;
           if (this.watching) this.watchSpot = null; // (its spot to watch from cannot be reached: it watches from here, not walk there again and again, #103)
           // on its way to a meal and its spot is taken (a friend, a decoration): close enough, it eats from here; else it lets go
@@ -1016,7 +1043,10 @@ export class Actor {
       }
     }
     // stay inside the paddock; glide (not jump) back in if we start outside it
-    if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5); this.pos.lerp(c, Math.min(1, dt * 5)); }
+    // (a watcher may be outside the fence: afterwards it walks back in (Game.dismissAudience); once inside, or after 12 s, the fence holds again)
+    if (this.watching) this.outside = 12;
+    else if (this.outside && ((this.outside -= dt) <= 0 || G.world.clamp(_v.copy(this.pos), this.radius * 0.5).distanceTo(this.pos) < 0.05)) this.outside = 0;
+    if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5, this.roam); this.pos.lerp(c, Math.min(1, dt * 5)); }
     for (const o of G.items.tramps) { // the trampoline is in the way, unless it is your turn on it (#69; after the fence: the trampoline wins)
       if (o.gone || this._myTurn(o) || this.crossing === o || this.asleep) continue;
       let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);

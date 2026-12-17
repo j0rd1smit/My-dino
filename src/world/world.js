@@ -661,8 +661,16 @@ export class World {
   }
 
   /** Clamp a point into the play ellipse (optionally shrunk by a margin). */
-  clamp(p, margin = 0) {
-    const rx = Math.max(0.5, this.bounds.rx - margin), rz = Math.max(0.5, this.bounds.rz - margin);
+  /**
+   * p kept inside the paddock (`margin` metres in from the fence). `out` lets it go that far outside the
+   * fence, but short of the trees (the scenery starts at about 1.06 × (9.4, 6.2) m round z = -0.5, and a
+   * plant's leaves reach further in; 8.6 × 5 keeps a grown-up's body clear of it): the audience of a close-up
+   * waits there (#99).
+   */
+  clamp(p, margin = 0, out = 0) {
+    const ox = out ? Math.max(this.bounds.rx, Math.min(this.bounds.rx + out, 8.6)) : this.bounds.rx;
+    const oz = out ? Math.max(this.bounds.rz, Math.min(this.bounds.rz + out, 5)) : this.bounds.rz;
+    const rx = Math.max(0.5, ox - margin), rz = Math.max(0.5, oz - margin);
     const k = (p.x * p.x) / (rx * rx) + (p.z * p.z) / (rz * rz);
     if (k > 1) { const s = 1 / Math.sqrt(k); p.x *= s; p.z *= s; }
     return p;

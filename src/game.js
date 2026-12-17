@@ -6,7 +6,7 @@ import { Fx } from './world/fx.js';
 import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
-import { Actor } from './dino/actor.js';
+import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
@@ -1279,12 +1279,13 @@ export class Game {
       let best = null, bs = -Infinity;
       for (let i = 0; i < 24; i++) {
         const ang = (i / 24) * Math.PI * 2, R = star.sepR + o.sepR + 1.4 + (i % 3) * 0.9;
-        const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6);
+        const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6, WATCH_OUT); // (outside the fence is fine: #99)
         // (the edge of its body nearest the star must be out of the picture, not just its middle)
         v.set(star.pos.x - p.x, 0, star.pos.z - p.z).normalize().multiplyScalar(o.model.dims.length * o.model.scale * 0.55).add(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
         const off = Math.max(Math.abs(v.x) - 1, v.y - 1, -1 - v.y, v.z > 1 ? 1 : 0);
         const crowd = taken.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9);
-        const score = (off > 0.08 ? 10 + Math.min(off, 1) : (star.pos.z - p.z) * 0.3) + Math.min(crowd, 2) - o.distTo(p) * 0.05;
+        // (and never across the strip between the camera and the star: that strip is kept clear, so it would get stuck on the way, #99)
+        const score = (off > 0.08 ? 10 + Math.min(off, 1) : (star.pos.z - p.z) * 0.3) + Math.min(crowd, 2) - o.distTo(p) * 0.05 - (crosses(o.pos, p, star.pos, F.pos) ? 4 : 0);
         if (score > bs) { bs = score; best = p; }
       }
       taken.push(best);
@@ -1299,6 +1300,7 @@ export class Game {
       if (!o.watching) continue;
       o.watching = o.watchSpot = null;
       if (o.state === 'sit' || o.state === 'walk') { o.stop(); o.setState('idle'); o.idleFor = rand(0.3, 1.2); } // (still on its way to a spot: it must not sit down there after all)
+      o.comeBackIn(); // (it waited outside the fence: back in, #99)
     }
   }
 
@@ -1629,6 +1631,7 @@ export class Game {
   }
 
   _down(e) {
+    this._visitDue = null; // (a finger going down after a double tap: a third tap, or a hand drumming on: no close-up, #100)
     if (!this.started) return;
     this.audio.unlock();
     const ray = this._ray(e.clientX, e.clientY);
@@ -1708,7 +1711,12 @@ export class Game {
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
     if (this.mode === 'visit') {
-      if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); } else if (!a.asleep) { this._visitTo(a); this.audio.sfx('pop'); }
+      if (a === this.visit.actor) { if (!P.petted) this.visit.tap(P.part); }
+      else if (!a.asleep && !P.petted) { // another one: a little wave back (only the faces switch who is in the close-up, #99)
+        this.audio.sfx('pop', { gain: 0.4 });
+        a.lookTarget = this.camera.position; a.lookTime = 1.5;
+        if (!a.emote && a.state !== 'walk' && a.state !== 'called') a.play('wave'); // (not on its way out of the picture: an emote stops the walk, and taps would keep it in the picture)
+      }
       return;
     }
     if ((a.data.ouch || this.wishes.of(a)?.kind === 'wash') && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!") → straight to the close-up, where the plaster (the sponge) is
@@ -1718,10 +1726,17 @@ export class Game {
       if (this.mode === 'visit') return;
     }
     // a second tap on the same dinosaur soon after: its close-up (#93; an extra way in, the door stays; once the door has come)
+    // A double tap opens its close-up, but only a deliberate one (#100): the first tap comes after a calm moment (no tap
+    // on it in the 600 ms before) and no third tap follows within 300 ms. So tap-tap-tap, which a toddler does a lot,
+    // stays a row of hellos. (Only a finger that went down after the first one lifted: two fingers or a flat hand
+    // on it are one pat, not a double tap, #98.)
     const now = performance.now(), last = this._dinoTap;
-    this._dinoTap = P.petted ? null : { a, t: now };
-    // (only a finger that went down after the first one lifted: two fingers or a flat hand on it are one pat, not a double tap, #98)
-    if (!P.petted && last?.a === a && now - last.t < 450 && P.down > last.t && this.save.open.visit && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); return; }
+    const calm = !(last?.a === a && now - last.t < 600);
+    this._dinoTap = P.petted ? null : { a, t: now, calm };
+    if (!this._visitDue && !P.petted && last?.a === a && last.calm && now - last.t < 450 && P.down > last.t && this.save.open.visit && !a.asleep && !a.script) {
+      this._visitDue = { a, at: now + 400 }; // (opened in step(), on the clock: game time crawls on a slow device. Any finger that goes down meanwhile calls it off: _down)
+      this._dinoTap.calm = false;
+    }
     if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
     this.select(a, true);
   }
@@ -1964,6 +1979,10 @@ export class Game {
         this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
       }
     }
+    if (this._visitDue && performance.now() >= this._visitDue.at) { // a double tap with no third tap after it (#100; _bindInput)
+      const a = this._visitDue.a, late = performance.now() - this._visitDue.at > 600; this._visitDue = null; // (late: the page was hidden or the phone turned upright meanwhile: not minutes later)
+      if (!late && this.mode === 'play' && !this.night && !this.held && !a.removed && !a.asleep && !a.script && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); }
+    }
     if (this._whistleWait && this.mode === 'play' && !this.night && !this.travelling && !this.here.pending && !this.present && !this.presentFlying && !this.rewards.active && !this.growShow) { this._whistleWait = false; this._whistleDue(); }
     if (this.arrivals.length && this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) { // one new button at a time
       this.arriveT -= dt;
@@ -2025,4 +2044,9 @@ export class Game {
 }
 
 const _v = new V3(), _side = new V3();
+/** Does the walk a→b (on the ground) cross the line c→d? */
+const crosses = (a, b, c, d) => {
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+};
 const _ndc = new THREE.Vector2();
