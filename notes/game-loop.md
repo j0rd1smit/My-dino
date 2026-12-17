@@ -318,6 +318,15 @@ and the ignoring child: a trip to an empty place is time away from the baby, who
 makes the next egg. Within the targets (second dinosaur in the second session, something new
 within about six minutes, apart from one casual run's 8.2-minute stretch). Watch in the play-test.
 
+**The whole game with the areas** (`node tools/pace.mjs 300 1`, one run per child, 17 December
+2026): every species hatched 64 / 107 / 110 min (keen / casual / ignoring), every gift 131 / 219 /
+298, every dinosaur grown up 154 / 269 / 241; 63 / 89 / 146 trips. Before the areas (README of
+16 December): everything in 2¼–2½ / about 3 / nearly 4 hours. The difference is mostly growing:
+with time standing still elsewhere, a dinosaur only grows while he is in its place, and the
+children spread their time over up to four places. That is the owner's design and it makes the
+game last longer (#101 asked for that); the hatching of the species, which drives the early
+game, did not slow down. One run each, so noisy.
+
 ## Night and nobody there: what waits
 
 **The night is for sleeping** (#62, owner after his first bedtime on a phone: "even before my

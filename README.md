@@ -39,14 +39,15 @@ the park to another device and starting over.
 **Moving to another device:** open the grown-ups panel and scan the QR code with the other
 device (or copy the link / save a file). Progress is stored in the browser of each device.
 
-**How long it lasts:** about **2¼ to 3¾ hours of play** until everything is unlocked: 2¼–2½
-hours for a child who answers every wish, about 3 for one who answers half, nearly 4 for one
-who mostly ignores them. On the way: all 8 species have hatched after 1¼–1¾ hours, all 24 gifts
-are there after 2 hours (keen) to 3½ (ignoring), and every dinosaur is grown up after 2¼–3
-hours. In 15 minutes a day that is 1½ to 2½ weeks. After that the presents are parties, and
-the park is a place to care for and play with the family he has. Measured with
-`node tools/pace.mjs 300 1` (simulated children playing in 5-minute sessions, December 2026);
-a real child may well be slower. Ideas to make it last longer: issue #101.
+**How long it lasts:** about **2½ to 5 hours of play** until everything is unlocked: about
+2½ hours for a child who answers every wish, 4½ for one who answers half, 5 for one who mostly
+ignores them. On the way: all 8 species have hatched after 1 to 1¾ hours, all 24 gifts are
+there after 2¼ hours (keen) to 5 (ignoring), and every dinosaur is grown up after 2½–4½ hours
+(dinosaurs only grow in the place he is playing in). In 15 minutes a day that is 1½ to 3 weeks.
+After that the presents are parties, and the park is a place to care for and play with the
+family he has. Measured with `node tools/pace.mjs 300 1` (simulated children playing in 5-minute
+sessions and moving between the places, December 2026, one run each); a real child may well be
+slower. Ideas to make it last longer: issue #101.
 
 **Install as an app:** "Add to Home Screen" in Safari or Chrome. It then runs full screen
 and offline.
