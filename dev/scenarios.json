@@ -1,0 +1,1063 @@
+[
+ {
+  "id": "new",
+  "title": "A new game",
+  "test": "The very start: the egg, the first hatch, the first buttons arriving one at a time.",
+  "save": {
+   "v": 5
+  }
+ },
+ {
+  "id": "baby-grows",
+  "title": "One baby, about to grow up",
+  "test": "Answer one or two wishes: it grows up to a kid (the show), and a nest with eggs lands next to it.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "toys": true,
+    "visit": true
+   },
+   "unlocked": [],
+   "stars": 1,
+   "rewards": 1,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 19,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "valley-full",
+  "title": "The valley full, the baby about to grow",
+  "test": "Four in the valley, the youngest almost a kid. When it grows, the nest does not fit: it flies into a new window (the beach opens) and waits there, glowing, with the hand pointing. Tap the window to go there and open it.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 90,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 85,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 60,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "velociraptor",
+     "seed": 31,
+     "xp": 19,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "nest-waiting",
+  "title": "A nest waits in the beach",
+  "test": "The valley is full; the beach window glows with a nest in it. Go there, the nest lands, open it.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [],
+     "pending": {
+      "kind": "egg",
+      "sp": [
+       "spinosaurus",
+       "parasaurolophus",
+       "ankylosaurus"
+      ]
+     }
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 90,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 85,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 60,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "velociraptor",
+     "seed": 31,
+     "xp": 30,
+     "area": "valley"
+    },
+    {
+     "id": 5,
+     "sp": "brachiosaurus",
+     "seed": 38,
+     "xp": 40,
+     "area": "beach"
+    }
+   ]
+  }
+ },
+ {
+  "id": "call-over",
+  "title": "Two places: call one over",
+  "test": "You are in the beach with two dinosaurs; four live in the valley. Open the album and call one from the valley over here. Also: travel with the windows, and see the valley stand still.",
+  "save": {
+   "v": 5,
+   "area": "beach",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "roarrock",
+       "u": 0.8,
+       "v": -0.9
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [
+      {
+       "id": "pinwheel",
+       "u": -0.7,
+       "v": -1.0
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 95,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 85,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 70,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "velociraptor",
+     "seed": 31,
+     "xp": 45,
+     "area": "valley"
+    },
+    {
+     "id": 5,
+     "sp": "brachiosaurus",
+     "seed": 38,
+     "xp": 40,
+     "area": "beach"
+    },
+    {
+     "id": 6,
+     "sp": "ankylosaurus",
+     "seed": 45,
+     "xp": 12,
+     "area": "beach"
+    }
+   ]
+  }
+ },
+ {
+  "id": "gift-waiting",
+  "title": "A gift box waits",
+  "test": "An unopened gift box stands in the park: tap it. (Inside: the next thing in the list.)",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": {
+      "kind": "gift",
+      "sp": []
+     }
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 45,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 25,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "meter-full",
+  "title": "The star meter one star short",
+  "test": "One wish answered and the meter is full: a gift box flies out of the meter into the park.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline"
+   ],
+   "stars": 8,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 45,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 25,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 8,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "ouches",
+  "title": "Two little ouches",
+  "test": "One has a bump (wants a plaster) and one a cold (wants medicine): help them in the close-up.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 50,
+     "area": "valley",
+     "ouch": "bump"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 30,
+     "area": "valley",
+     "ouch": "cold"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 10,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "night",
+  "title": "Night time",
+  "test": "The park at night: they sleep in their beds; the windows and the album sleep too. Tap the sun to make it morning.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach"
+   ],
+   "stars": 1,
+   "rewards": 4,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 50,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 30,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 10,
+     "area": "beach"
+    }
+   ],
+   "night": true
+  }
+ },
+ {
+  "id": "big-family",
+  "title": "All eight, in three places",
+  "test": "Every species, spread over the valley, the beach and the snow, with decorations and favourite things. Travel around, call them over, dress them up.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades",
+    "pinwheel",
+    "scarf",
+    "crown",
+    "stick",
+    "mushrooms",
+    "snow",
+    "flower",
+    "medal",
+    "tophat",
+    "sandcastle",
+    "roarrock",
+    "ferns",
+    "sunrock",
+    "tree",
+    "log"
+   ],
+   "stars": 3,
+   "rewards": 16,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "roarrock",
+       "u": 0.9,
+       "v": -0.9
+      },
+      {
+       "id": "ferns",
+       "u": -0.9,
+       "v": -0.7
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [
+      {
+       "id": "sandcastle",
+       "u": 0.6,
+       "v": -1.0
+      },
+      {
+       "id": "tree",
+       "u": -0.8,
+       "v": -1.0
+      }
+     ],
+     "pending": null
+    },
+    "snow": {
+     "decor": [
+      {
+       "id": "log",
+       "u": 0.2,
+       "v": -1.1
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 120,
+     "area": "valley",
+     "outfit": {
+      "hat": "cowboy"
+     }
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 100,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 90,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "brachiosaurus",
+     "seed": 31,
+     "xp": 85,
+     "area": "beach",
+     "outfit": {
+      "neck": "scarf"
+     }
+    },
+    {
+     "id": 5,
+     "sp": "parasaurolophus",
+     "seed": 38,
+     "xp": 82,
+     "area": "snow"
+    },
+    {
+     "id": 6,
+     "sp": "velociraptor",
+     "seed": 45,
+     "xp": 60,
+     "area": "beach"
+    },
+    {
+     "id": 7,
+     "sp": "ankylosaurus",
+     "seed": 52,
+     "xp": 35,
+     "area": "beach"
+    },
+    {
+     "id": 8,
+     "sp": "spinosaurus",
+     "seed": 59,
+     "xp": 5,
+     "area": "snow"
+    }
+   ]
+  }
+ },
+ {
+  "id": "everything",
+  "title": "Everything unlocked",
+  "test": "The late game: every gift opened, every dinosaur grown up, all four places. A full meter now throws a dance party.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades",
+    "pinwheel",
+    "scarf",
+    "crown",
+    "stick",
+    "mushrooms",
+    "snow",
+    "flower",
+    "medal",
+    "tophat",
+    "sandcastle",
+    "desert",
+    "stars",
+    "snowman",
+    "cap",
+    "flowers",
+    "rainbow",
+    "propeller",
+    "pirate",
+    "roarrock",
+    "ferns",
+    "sunrock",
+    "tree",
+    "mud",
+    "log",
+    "grass",
+    "pond"
+   ],
+   "stars": 19,
+   "rewards": 30,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "roarrock",
+       "u": 0.9,
+       "v": -0.9
+      },
+      {
+       "id": "rainbow",
+       "u": -0.2,
+       "v": -1.3
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [
+      {
+       "id": "pond",
+       "u": 0.7,
+       "v": -1.0
+      },
+      {
+       "id": "tree",
+       "u": -0.8,
+       "v": -1.0
+      }
+     ],
+     "pending": null
+    },
+    "snow": {
+     "decor": [
+      {
+       "id": "snowman",
+       "u": 0.6,
+       "v": -1.0
+      }
+     ],
+     "pending": null
+    },
+    "desert": {
+     "decor": [
+      {
+       "id": "sunrock",
+       "u": 0.0,
+       "v": -1.1
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 150,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 150,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 150,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "brachiosaurus",
+     "seed": 31,
+     "xp": 150,
+     "area": "beach"
+    },
+    {
+     "id": 5,
+     "sp": "ankylosaurus",
+     "seed": 38,
+     "xp": 150,
+     "area": "beach"
+    },
+    {
+     "id": 6,
+     "sp": "parasaurolophus",
+     "seed": 45,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 7,
+     "sp": "velociraptor",
+     "seed": 52,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 8,
+     "sp": "spinosaurus",
+     "seed": 59,
+     "xp": 150,
+     "area": "desert"
+    }
+   ],
+   "found": [
+    "pteranodon",
+    "dragonfly",
+    "volcano",
+    "moon",
+    "turtle",
+    "longnecks"
+   ]
+  }
+ },
+ {
+  "id": "old-meadow",
+  "title": "A park from before the areas (format 4)",
+  "test": "A save of the old game with the far meadow: seven dinosaurs, three of them out in the meadow, an unopened gift. It should open with four here, the others in the next place, nobody lost, the gift still there.",
+  "save": {
+   "v": 4,
+   "theme": "beach",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach"
+   ],
+   "stars": 2,
+   "rewards": 5,
+   "pending": {
+    "kind": "gift",
+    "sp": []
+   },
+   "decor": [
+    {
+     "id": "balloons",
+     "u": 0.21,
+     "v": -1.24
+    },
+    {
+     "id": "pinwheel",
+     "u": -0.6,
+     "v": -1.0
+    }
+   ],
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 1,
+     "xp": 90,
+     "in": true,
+     "since": 1765000000000
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 6,
+     "xp": 80,
+     "in": false,
+     "since": 1765000001000
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 11,
+     "xp": 60,
+     "in": true,
+     "since": 1765000002000
+    },
+    {
+     "id": 4,
+     "sp": "brachiosaurus",
+     "seed": 16,
+     "xp": 50,
+     "in": false,
+     "since": 1765000003000
+    },
+    {
+     "id": 5,
+     "sp": "ankylosaurus",
+     "seed": 21,
+     "xp": 40,
+     "in": true,
+     "since": 1765000004000
+    },
+    {
+     "id": 6,
+     "sp": "parasaurolophus",
+     "seed": 26,
+     "xp": 30,
+     "in": false,
+     "since": 1765000005000
+    },
+    {
+     "id": 7,
+     "sp": "velociraptor",
+     "seed": 31,
+     "xp": 10,
+     "in": true,
+     "since": 1765000006000
+    }
+   ]
+  }
+ }
+]

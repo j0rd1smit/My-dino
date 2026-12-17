@@ -89,7 +89,7 @@ export class Hud {
     // full screen on and off, for a grown-up: press and hold, then let go (owner: the switch in the panel was too hidden)
     this.fullBtn = el('button', 'round tiny full', `<span class="hold"></span>${svgIcon('full')}`);
     this.fullBtn.hidden = !canFullscreen();
-    holdToAct(this.fullBtn, () => toggleFullscreen(), { onShort: () => this._tip(t('hold_hint')) });
+    holdToAct(this.fullBtn, () => toggleFullscreen(), { onShort: () => this._tip(t('hold_hint')), quick: () => !isFullscreen() }); // (owner: a tap goes full screen; only leaving it needs the hold)
     document.addEventListener('fullscreenchange', () => { this.fullBtn.innerHTML = `<span class="hold"></span>${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; });
     this._bindGear();
     // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
@@ -645,7 +645,8 @@ export class Hud {
         this._winDown = null;
         if (!D || D.dirty || onPark() || D.id !== id || Math.hypot(e.clientX - D.x, e.clientY - D.y) > 24 || performance.now() - D.t > 900) return;
         pop(w);
-        if (id === G.save.area) G.hopHere(); else if (G.goToArea(id, w.getBoundingClientRect())) G._tip('area');
+        const nest = G.save.areas[id]?.pending?.kind === 'egg';
+        if (id === G.save.area) G.hopHere(); else if (G.goToArea(id, w.getBoundingClientRect())) { G._tip('area'); if (nest) G._tip('nestGo'); } // (nestGo: he found a waiting nest; the reminder hand stops after three)
       });
       w.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (id === G.save.area) G.hopHere(); else G.goToArea(id, w.getBoundingClientRect()); } });
       this.areasEl.append(w);
@@ -676,6 +677,10 @@ export class Hud {
       if (id === G.save.area) continue;
       if (G.save.areas[id]?.pending?.kind === 'egg' || (!here && G.livesIn(id).some(baby))) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); }
     }
+    // the hand too, the first times (owner, after the areas: "he really needs to learn that"): every other beckon,
+    // until he has gone to a waiting nest three times; counted only when the hand really showed
+    const T = G.save.tips, nest = [...this.areasEl.children].find((w) => w.dataset.area !== G.save.area && G.save.areas[w.dataset.area]?.pending?.kind === 'egg');
+    if (nest && (this._beckHand = !this._beckHand) && (T.nestAway ?? 0) < 8 && (T.nestGo ?? 0) < 3 && !this.pointing && !this.open && !G.rewards.active && !G.present && !G.presentFlying && !G.travelling && this._pointWin(nest.dataset.area)) G._tip('nestAway');
   }
 
   /** The nest of an area that was full flies from the meter to the window of the area with room, and waits there. */

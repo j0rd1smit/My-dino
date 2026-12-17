@@ -19,14 +19,15 @@
 //      (tools/fixtures/) and fails the build if anything gets lost.
 import { SPECIES } from '../dino/species.js';
 import { dropOldestPhoto } from './photos.js';
+import { slotKey } from './slot.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
-const KEY = 'my-dino-save-v1';
-const BACKUP = 'my-dino-save-backup';
+const KEY = slotKey('my-dino-save-v1'); // (a test scenario plays in a slot of its own: engine/slot.js)
+const BACKUP = slotKey('my-dino-save-backup');
 /** The park that was here before an import, a file or "start over" replaced it (save review, December 2026). */
-const REPLACED = 'my-dino-save-replaced';
+const REPLACED = slotKey('my-dino-save-replaced');
 /** Stored text that could not be read: kept aside, never thrown away. */
-const UNREADABLE = 'my-dino-save-unreadable';
+const UNREADABLE = slotKey('my-dino-save-unreadable');
 /**
  * Two copies of the game on one device (two tabs; the installed app and a browser tab) share the
  * slot. Every write carries a fresh id `w`; a page only writes over the save it read or wrote

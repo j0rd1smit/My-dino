@@ -429,8 +429,10 @@ architecture, wild variations); the choice:
 - **A nest that does not fit** (the area he is in is full): it flies from the star meter into the
   window of the first area with room (opening the next place if none has room), and waits
   there; that window shows the nest and beckons (the "wanted" glow) until he goes there. There
-  it lands like any nest. The first two times the hand points at that window
-  (`tips.nestAway`). A nest never goes to an area where a gift box waits (one present per area);
+  it lands like any nest. The hand points at that window when the nest flies in, and
+  again about every half minute while it waits, until he has found a waiting nest three times
+  (owner, after the areas: "maybe also those hand pointers as a reminder or at least the first few
+  times. he really needs to learn that"; `tips.nestGo`, at most eight hands, `tips.nestAway`). A nest never goes to an area where a gift box waits (one present per area);
   if every place is full or waiting, it comes once a box is opened. A new place opened by a gift
   box pops its window in, and the hand shows it (`tips.area`, twice). A nest keeps a place in its area (its baby will live there): nobody can
   be called into that place meanwhile.

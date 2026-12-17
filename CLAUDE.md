@@ -52,6 +52,7 @@ Quick start:
 - `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
 - `npm run check` is the fast browser-free check (syntax, imports, offline file list, EN/NL keys); the deploy runs it too.
 - `npm test` runs the full Playwright smoke test (server must be running; about 6 minutes); `npm run test:quick` the one-minute CI gate.
+- `dev/scenarios.html` (and `/?try=<id>`) opens ready-made parks from `dev/scenarios.json` in a separate test save slot, with QR codes for a real tablet.
 - `node tools/pace.mjs 30 2` plays 30 minutes as a keen, a casual and an ignoring child and prints the minutes to every milestone (fast, no drawing).
 - `node tools/monkey.mjs 200` mashes the screen like a toddler (taps, smears, whole hands) and checks the game survives; slow (~2 s per action in software WebGL).
 - The audience cannot read: never add UI that needs reading, failing, or precise touches.

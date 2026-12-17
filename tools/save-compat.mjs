@@ -82,6 +82,18 @@ for (const file of files) {
   check(Array.isArray(now.found) && same(moved.found, now.found), at('the things found with the binoculars do not survive a transfer link'));
 }
 
+// the test scenarios (dev/scenarios.json, dev/scenarios.html) all open, keep every dinosaur and keep the areas' rules
+{
+  const list = JSON.parse(readFileSync(new URL('../dev/scenarios.json', import.meta.url), 'utf8'));
+  const ids = new Set();
+  for (const sc of list) {
+    check(typeof sc.id === 'string' && /^[a-z0-9-]+$/.test(sc.id) && !ids.has(sc.id) && sc.title && sc.test, `scenario ${sc.id}: needs a unique id (a-z, 0-9, -), a title and what to test`);
+    ids.add(sc.id);
+    const s = sanitize(migrate(JSON.parse(JSON.stringify(sc.save))));
+    check(s.dinos.length === (sc.save.dinos ?? []).length && areasOk(s), `scenario ${sc.id}: does not open as written (${s.dinos.length} of ${(sc.save.dinos ?? []).length} dinosaurs)`);
+  }
+}
+
 // a nest that must move never lands on a gift box waiting in another area (review of the areas), and a present waiting in a
 // place he has not got opens that place (else he could never reach it, and a nest there would stop the eggs for ever)
 {

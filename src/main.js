@@ -2,6 +2,7 @@
 // The first tap matters: browsers only allow sound after a touch.
 import { Game } from './game.js';
 import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
+import { SLOT } from './engine/slot.js';
 import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
@@ -59,7 +60,27 @@ function askImport() {
 // address changed, so read it as a fresh start would (save review, December 2026)
 window.addEventListener('hashchange', () => { if (/[#&]s=/.test(location.hash)) { window.game?.persist(); location.reload(); } });
 
+/**
+ * A test scenario (dev/scenarios.html, ?try=<id>): its park from dev/scenarios.json goes into the
+ * "try" slot (engine/slot.js), never the child's own, and the address becomes ?slot=try so that a
+ * reload plays on from where it was. A small "test" label in a corner says so (for the grown-up).
+ */
+async function tryScenario() {
+  const id = params.get('try');
+  if (id == null) return;
+  try {
+    const list = await fetch(new URL('dev/scenarios.json', location.href), { cache: 'no-cache' }).then((r) => r.json());
+    const sc = list.find((x) => x.id === id);
+    if (sc) { storeSave(JSON.parse(JSON.stringify(sc.save)), { replace: true }); clearPhotos(); } // (the slot's own photos)
+    else console.warn('no scenario', id);
+  } catch (e) { console.warn('scenario could not be loaded', e); }
+  params.delete('try'); params.set('slot', 'try');
+  history.replaceState(null, '', location.pathname + '?' + params + location.hash);
+}
+
 async function boot() {
+  await tryScenario();
+  if (SLOT) { const m = document.createElement('div'); m.className = 'slotmark'; m.textContent = `test · ${SLOT}`; document.body.append(m); }
   let save = loadSave();
   setLang(save?.settings.lang ?? detectLang());
   $('title').textContent = t('title');

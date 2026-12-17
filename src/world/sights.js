@@ -408,13 +408,11 @@ const RIM = [
   { id: 'archaeopteryx', deg: 127, out: 3.1 },
   { id: 'ammonite', deg: 147, out: 2.5 },
 ];
-/** Where round the rim a perch may move to (degrees from its own place): to be seen, and off the gate's way (#89; the gate is on the left). */
+/** Where round the rim a perch may move to (degrees from its own place), nearest first, to be seen (more room towards the back: the left edge holds the areas' windows). */
 const NEAR = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, -36, -42, -48, -54, -60];
-/** How far (m) the middle of the way through the gate keeps from a perch: half the widest grown-up, its lane, a little room. */
 const TURTLE_OUT = 1.75; // the turtle walks in front of them (and behind the decorations, which reach about a metre out)
 
 // the far hill of the long-necks: a long ridge behind the trees, high enough to show above them
-// (the family's far meadow is on it too: world/meadow.js)
 export const RIDGE = { x0: -58, x1: 8, z: -55, w: 13, h: 14 };
 export const ridgeY = (x) => { const s = (x - RIDGE.x0) / (RIDGE.x1 - RIDGE.x0); return RIDGE.h * smooth(s / 0.22) * smooth((1 - s) / 0.22) * (1 + 0.07 * Math.sin(s * 9)); };
 export const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along its back

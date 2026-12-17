@@ -182,9 +182,11 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   because a wrong language should be fixable before the game starts; a stray tap there only
   switches the words, nothing is lost and nothing starts. The second exception: full screen
   on / off (owner, December 2026: "too hidden in the settings menu"), a small grey button top
-  left on the start screen and top right in the park. In the park it is a grown-up button, so it
-  works only when **held** (the ring grows like the gear's, turns yellow when held long enough,
-  and it switches on letting go); a tap does nothing. On the start screen a plain tap switches it
+  left on the start screen and top right in the park. In the park a plain tap goes **into** full
+  screen (owner, December 2026: "i don't think we need a long press to enter only to exit"): a
+  child who taps it by accident only gets a bigger picture. Leaving it needs a **hold** (the ring
+  grows like the gear's, turns yellow when held long enough, and it switches off letting go); a
+  tap in full screen does nothing. On the start screen a plain tap switches it both ways
   (owner, #91: a grown-up starts the game anyway, and a hold there gave no feedback).
 - No external links, no ads, no purchases, nothing that leaves the page.
 - Browser gestures are disabled (zoom, pull-to-refresh, text selection, context menu).

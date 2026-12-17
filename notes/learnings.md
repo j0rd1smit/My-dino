@@ -1057,3 +1057,21 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   bounce is lined up from wherever it stands): 19/20 and 8/8 in a probe that throws the ball
   again and again (`scratchpad`-style probe: seed two grown-ups, `game.ballChoice = { moves:
   ['juggle'] }`, `items.spawnBall()`, `items.throwBall(0, -1, 5, 3, actor)`), against 7/12 before.
+
+## After the areas: scenarios, full screen, reminders (December 2026)
+
+- **A helper that steadies on what you look at fights a slow test.** The binoculars step "a finger
+  slides the view" failed once: the glass steadies on whatever is near its middle when the finger
+  has rested 0.35 s, and in software drawing one frame can take longer than that, so between two
+  steps of the mouse the glass turned back towards a dinosaur, against the finger. The game is right
+  (a real finger sends moves every frame); the step now makes nothing count as seen while it slides.
+  Rule: when a step checks what a finger does, switch off the game's own helpers that move the same
+  thing (aiming, steadying, drifting), or the step measures the race between them.
+- **Removing scenery logic leaves no hole.** Taking the gate and its cleared way out (#89) out of
+  the world builder simply lets trees and rocks grow where the way was: screenshots of all four
+  places at 1180×820, 844×390 and 1728×1000 look whole. The perches' search order still leans away
+  from the left, which now suits the windows down the left edge.
+- **A test save slot keeps tests away from the child's park.** `?try=<id>` writes a ready-made park
+  under keys ending in `@try` (src/engine/slot.js) and the URL turns into `?slot=try`; a reload
+  stays in the slot. Anything new that stores data must go through `slotKey`, or a test scenario
+  would write into the real park.

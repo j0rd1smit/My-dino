@@ -39,6 +39,11 @@ the park to another device and starting over.
 **Moving to another device:** open the grown-ups panel and scan the QR code with the other
 device (or copy the link / save a file). Progress is stored in the browser of each device.
 
+**Trying a situation without playing up to it:** https://jordismit.com/My-dino/dev/scenarios.html
+has ready-made parks (a full valley, a waiting nest, night, everything unlocked, an old save …),
+each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
+never touched.
+
 **How long it lasts:** about **2½ to 5 hours of play** until everything is unlocked: about
 2½ hours for a child who answers every wish, 4½ for one who answers half, 5 for one who mostly
 ignores them. On the way: all 8 species have hatched after 1 to 1¾ hours, all 24 gifts are

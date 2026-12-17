@@ -481,3 +481,6 @@ svg { width: 100%; height: 100%; display: block; }
 @keyframes turn-me { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @keyframes turn-arrow { 0%, 15% { opacity: 1; } 35%, 90% { opacity: 0; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #turn .ph { animation: none; transform: rotate(-90deg); } }
+
+/* a test scenario's own save slot (engine/slot.js): a small label for the grown-up, never in the way */
+.slotmark { position: fixed; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 50; pointer-events: none; font: 600 11px/1.4 system-ui, sans-serif; color: #fff; background: #c2185bcc; padding: 0 8px; border-radius: 6px; }

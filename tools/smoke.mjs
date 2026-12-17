@@ -639,6 +639,9 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
 // binoculars: the view narrows, a finger looks around, and what rests in the middle is named
 check('binoculars come up', await state('(game.openLook(), game.mode)') === 'look' && await state('!!game.world.binoc && document.getElementById("hud").dataset.mode === "look"'));
 await until('game.camera.fov < 20');
+// (nothing counts as seen while the finger slides: in software drawing one frame can take longer than the 0.35 s after
+// which the glass steadies on what is near the middle, and that turned the view back against the finger; restored below)
+await state('(window.__vis = game.lookout._visible, game.lookout._visible = () => false, 1)');
 const yaw0 = await state('game.world.binoc.yaw');
 // (the furthest it went while sliding: a finger that then rests lets the glass steady on what is near the middle, by design)
 await state('(window.__ymax = game.world.binoc.yaw, window.__yi = setInterval(() => { window.__ymax = Math.max(window.__ymax, game.world.binoc?.yaw ?? -9); }, 10), 1)');
@@ -648,6 +651,7 @@ const kinds = await state('JSON.stringify({ ptr: [...game.pointers.values()].map
 await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
 check('…a finger slides the view', await state('(clearInterval(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)}; under the finger: ${under}, ${kinds})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
 await page.mouse.up();
+await state('(game.lookout._visible = window.__vis, 1)');
 await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
   B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 14; game.lookout.idle = -1.5; game.lookout.aim = null; game.idle = 0; })()`); // (idle < 0: as if a finger had just steered there – the glass must not pull back to the dinosaur it was holding)
 await until('game.lookout.said.has("pteranodon")', 20000);
@@ -985,10 +989,15 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.areas.valley?.pending?.kind === "egg"', 10000);
   await page.waitForTimeout(2200);
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
+  // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times)
+  const remind = await state(`(() => { const H = game.hud, T = game.save.tips; H.hand?.classList.remove("show"); H._beckT = 13; H._beckHand = false; const n0 = T.nestAway ?? 0; window.__nestGo = T.nestGo ?? 0; H._beckon();
+    const x = parseFloat(H.hand?.style.left), y = parseFloat(H.hand?.style.top), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
+    return { shown: H.pointing, n: (T.nestAway ?? 0) - n0, near: x > w.left && x < w.right && y > w.top && y < w.bottom }; })()`);
+  check('…while it waits, the hand points at that window again now and then', remind.shown && remind.n === 1 && remind.near, JSON.stringify(remind));
   await page.mouse.click(...await win('valley'));
   await until('game.save.area === "valley" && !game.travelling', 20000);
   await until('game.present && game.present.kind === "egg" && game.present.prop.landed', 20000);
-  check('…there it lands in the park, and the window stops beckoning', await state('!document.querySelector(".areas .win.nest")'));
+  check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.tips.nestGo === window.__nestGo + 1'));
   // a gift box that holds a place: a new area, its window pops in
   await state('(game.applyUnlock("snow"), 1)'); await page.waitForTimeout(800);
   check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow].arrive") && game.areasOwned.includes("snow")'));
@@ -1228,19 +1237,20 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.mode === "play"');
 }
 
-// full screen on and off, for a grown-up (owner, December 2026): a button in the park, where a tap does nothing (a
-// hint) and only a press held for about a second and then let go switches it; on the start screen a plain tap (#91)
+// full screen on and off (owner, December 2026): a button in the park; a tap switches it on (owner, after the areas:
+// "i don't think we need a long press to enter only to exit"), and only a press held for about a second switches it off
+// (a tap then does nothing but a hint); on the start screen a plain tap both ways (#91)
 {
   const fs = () => state('!!document.fullscreenElement');
   const at = await state('(() => { const r = game.hud.fullBtn.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()');
   if (at) {
-    await page.mouse.click(...at); await page.waitForTimeout(600);
-    const tapped = await fs();
-    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+    await page.mouse.click(...at);
     const on = await page.waitForFunction('!!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    await page.mouse.click(...at); await page.waitForTimeout(600);
+    const stays = await fs();
     await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
     const off = await page.waitForFunction('!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
-    check('full screen: a tap on its button does nothing, a long press switches it on, another off', !tapped && on && off, JSON.stringify({ tapped, on, off }));
+    check('full screen: a tap on its button switches it on; a tap does not switch it off, a long press does', on && stays && off, JSON.stringify({ on, stays, off }));
   } else check('full screen: the park has its button', false, '(no button)');
 }
 
@@ -1437,6 +1447,29 @@ await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(300);
 await page.click('.pg-enter'); await page.waitForTimeout(300);
 check('grown-ups panel: the card at the top opens the same page', await state('!!document.querySelector(".sheet.pg .pg-earn")'));
 await state('(game.hud.closeOverlay(), 1)');
+
+// test scenarios (dev/scenarios.html): ?try=<id> opens a ready-made park in a save slot of its own; the child's park is never touched
+{
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const tp = await ctx.newPage();
+  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
+  await tp.goto(base + '/?autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started', null, { timeout: 60000 });
+  const park = () => tp.evaluate(() => { const s = JSON.parse(localStorage.getItem('my-dino-save-v1') || 'null'); return s && JSON.stringify({ d: s.dinos, a: s.area, st: s.stars, u: s.unlocked }); }); // (not t / w: the page that closes saves once more)
+  await tp.evaluate(() => game.persist());
+  const own = await park();
+  await tp.goto(base + '/?try=call-over&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  const got = await tp.evaluate(() => JSON.stringify({ area: game.save.area, here: game.actors.length, all: game.save.dinos.length, url: location.search, mark: document.querySelector('.slotmark')?.textContent ?? null }));
+  const g = JSON.parse(got);
+  check('a test scenario opens its park in a slot of its own, with a small "test" label', g.area === 'beach' && g.here === 2 && g.all === 6 && /slot=try/.test(g.url) && !/try=/.test(g.url.replace('slot=try', '')) && !!g.mark, got);
+  await tp.evaluate(() => game.persist());
+  check('…and the child\'s own park is untouched', !!own && await park() === own);
+  await tp.reload({ waitUntil: 'load' });
+  await tp.waitForFunction('window.game && game.started', null, { timeout: 60000 });
+  check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
+  await ctx.close();
+}
 
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();

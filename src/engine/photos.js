@@ -14,7 +14,9 @@
 // (`headroom`), and when the save cannot be written, save.js asks `dropOldestPhoto()` to make
 // room. A photo that cannot be kept on the device is still shown for this visit.
 
-const KEY = 'my-dino-photos';
+import { slotKey } from './slot.js';
+
+const KEY = slotKey('my-dino-photos'); // (a test scenario has its own: engine/slot.js)
 const PROBE = 'my-dino-photo-probe';
 /** Side of a photo in pixels (square, JPEG). 512 at quality 0.8 is about 20–50 KB as text. */
 export const PHOTO_SIZE = 512;

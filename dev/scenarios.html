@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My Dino – test scenarios</title>
+<style>
+  :root { color-scheme: light; --ink: #23324d; --line: #d7e1ee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #eef4fb; }
+  header, main { max-width: 1300px; margin: 0 auto; padding: 18px clamp(14px, 4vw, 40px) 4px; }
+  h1 { margin: 0 0 6px; font-size: clamp(22px, 4vw, 32px); }
+  header p { margin: 4px 0; max-width: 80ch; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .keys a { padding: 6px 12px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: inherit; text-decoration: none; font-weight: 600; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); padding-bottom: 50px; }
+  article { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  article h2 { margin: 0; font-size: 19px; }
+  article p { margin: 0; }
+  article .id { font: 600 12px ui-monospace, monospace; opacity: .6; }
+  canvas { width: 200px; height: 200px; align-self: center; image-rendering: pixelated; }
+  article a.go { align-self: flex-start; padding: 7px 14px; border-radius: 99px; background: #2e7d32; color: #fff; text-decoration: none; font-weight: 700; }
+  .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 12px; padding: 8px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Test scenarios</h1>
+  <p>Each code opens the game with a ready-made park, to try one situation without playing up to it.
+    Scan it with the tablet's or phone's camera, or tap the button.</p>
+  <p class="warn"><b>Your own park is safe:</b> a scenario plays in a separate test slot (a small pink
+    “test” label shows at the bottom of the screen). Opening a scenario again starts it fresh.
+    To go back to the real park, open the game's normal address (no <code>?slot=</code> in it).</p>
+  <div class="keys"><a id="own" href="../">The real park</a><a id="again" href="../?slot=try">Continue the last scenario</a></div>
+</header>
+<main><div class="grid" id="grid"></div></main>
+<script type="module" src="scenarios.js"></script>
+</body>
+</html>

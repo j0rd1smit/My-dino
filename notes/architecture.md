@@ -271,6 +271,16 @@ new file to `CORE` in `sw.js`.
   (their steps poke the game from the console, which is no touch) and switch them on in the
   steps about them. `window.game` is exposed for poking from the console.
 
+**Test scenarios** (owner, December 2026: "example scenarios for testing … scannable with a QR"):
+`dev/scenarios.json` holds ready-made parks (`{ id, title, test, save }`; any save format, the
+game migrates it), `dev/scenarios.html` shows each with a QR code and a button (published with
+the site: https://jordismit.com/My-dino/dev/scenarios.html). The game's `?try=<id>` loads that park
+into a **save slot of its own** (`src/engine/slot.js`: every storage key of the save and the
+photos gets `@try`; `src/main.js` `tryScenario()`), then turns the address into `?slot=try` so a
+reload plays on; a small pink "test · try" label shows at the bottom. The real park (no `slot`)
+is never touched. save-compat opens every scenario; the smoke test opens one and checks the real
+park. Add a scenario: a new entry in the JSON (an id of a-z, 0-9 and -, a title, what to test).
+
 `node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
 (`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and
 at twenty steps a frame, and prints the minutes of play to every milestone plus the longest
@@ -638,7 +648,9 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   that adds `.armed`, only for the look); on **pointerup** the time held decides (≥ `ms`, 1.3 s)
   and the action runs there, because a browser grants full screen only inside a user activation,
   and on touch that is the release, never a timer. A release under 0.6 s calls `onShort` (the park
-  button shows the `hold_hint` tip). Enter or space on a keyboard acts at once. `toggleFullscreen()`
+  button shows the `hold_hint` tip). `quick()` (optional): when it says yes at pointerdown, a plain
+  tap acts (the park's button: a tap goes **into** full screen, only leaving it needs the hold;
+  owner, after the areas). Enter or space on a keyboard acts at once. `toggleFullscreen()`
   exits when in full screen, otherwise `goSideways()`. `Hud.fullBtn` uses it
   (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where
   `canFullscreen()` is false). `#start .full` from `main.js` is a plain tap (#91), acting on
@@ -1380,8 +1392,11 @@ change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75,
   points); `null` (all full or waiting) = the nest waits until a box is opened. A nest for
   another area is written to that area's `pending` (`{ kind: 'egg', sp }`), and
   `hud.sendNest(id)` flies a nest from the meter into its window (which then has class `nest`:
-  the nest picture, the "wanted" glow); the hand points at it twice (`tips.nestAway`, counted
-  only when the hand really showed). When he arrives,
+  the nest picture, the "wanted" glow); the hand points at it when it flies in, and again with every
+  other beckon (`_beckon`, about every 28 s) while it waits, until he has gone to a waiting nest
+  three times (`tips.nestGo`, counted on the trip) or the hand has shown eight times
+  (`tips.nestAway`, counted only when the hand really showed; never over a pocket, a present or a
+  reward scene, nor while another hand shows). When he arrives,
   `_checkMeter` (1.5 s after the greeting) lands it as usual (`_landPresent`).
 - **Travel**: `canTravel(id)` = started, `play`, by day, no reward scene, no growing-up show,
   no present in the air, not already travelling, another owned area. `goToArea(id, from)`

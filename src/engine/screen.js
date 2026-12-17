@@ -43,18 +43,20 @@ export function toggleFullscreen() {
  * (`.armed`), and the action runs on the release: on a phone a browser allows full screen only from a
  * finger lifting, not from a timer while it is still down. Let go early: `onShort` (a hint), nothing else.
  */
-export function holdToAct(b, action, { ms = 1300, onShort = null } = {}) {
-  let t0 = 0, armed = false, down = false, timer = null;
-  const reset = () => { clearTimeout(timer); timer = null; down = false; armed = false; b.classList.remove('holding', 'armed'); };
+export function holdToAct(b, action, { ms = 1300, onShort = null, quick = null } = {}) {
+  let t0 = 0, armed = false, down = false, timer = null, fast = false;
+  const reset = () => { clearTimeout(timer); timer = null; down = false; armed = false; fast = false; b.classList.remove('holding', 'armed'); };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
-    reset(); down = true; t0 = performance.now(); b.classList.add('holding');
+    reset(); down = true; t0 = performance.now();
+    if (quick?.()) { fast = true; return; } // (quick: this time a plain tap does it, e.g. into full screen; only the way back needs the hold)
+    b.classList.add('holding');
     timer = setTimeout(() => { armed = true; b.classList.add('armed'); }, ms);
   });
   b.addEventListener('pointerup', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!down) return;
-    const held = performance.now() - t0, ok = armed || held >= ms, short = held < 600; // (the time held decides: a busy page can fire the timer late)
+    const held = performance.now() - t0, ok = fast || armed || held >= ms, short = held < 600; // (the time held decides: a busy page can fire the timer late)
     reset();
     if (ok) action(); else if (short) onShort?.();
   });
