@@ -287,6 +287,11 @@ to arrive, and after the last gift no more boxes come (stars keep counting).
 one run): gift box 24 at 127 min, box 34 and "every gift unlocked" at **227 min**, every dinosaur grown up 175,
 every species 69; 27 of 60 five-minute sessions with nothing new (nearly all after minute 227: then nothing comes).
 So about 3¾ hours for a keen child. The frisbee and the drum (#107) make 36 gifts (about 12 minutes more).
+Measured again with 36 gifts and the play-together games (#21) and learned tricks (#108) in (`node tools/pace.mjs 300 1`,
+one run each): keen: box 36 / every gift at **221 min**, every dinosaur grown up 180, every species 74; casual: box 29
+at 283 min, every species 104; ignoring: box 24 at 286 min. Five-minute sessions without an event, of 60: 23 / 24 / 31.
+pace.mjs does not count a learned trick as an event yet. The second block (#106: wizard hat, bird bath, bell collar,
+kite, windmill, bunny ears, tent, headphones, bow tie) makes **45 gifts** (about 55 minutes more for a keen child).
 
 **The target** (owner, December 2026, #112): about **10 hours** of focused, optimal play (the
 keen child) until everything is unlocked. Grow toward it by adding things that arrive over

@@ -332,7 +332,9 @@ check('…the sit is done and so is the wish', await state('game.wishes.done ===
   })()`);
   check('…the tricks are big (#83): a paw goes up more than a leg\'s length, a sit drops the hips and tips the body up, head high; the T. rex bows, the Ankylosaurus rolls over', big === '', `(${big})`);
   // a species that does another trick: its wish, its picture and the chest tap are that trick, never a paw it cannot give
-  await state('(() => { const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); window.__spec = a.spec; a.spec = { ...a.spec, tricks: ["roll", "sit"] }; game.wishes.start(a, "trick", "paw"); window.__wd = game.wishes.done; game.hud.openPocket("play"); return 1; })()');
+  // (game.idle = 0 here too: the check of every species' poses above is long, and the close-up nobody touched for 45 s of
+  // game time closed by itself before the chest tap below)
+  await state('(() => { game.idle = 0; const a = game.actors[0]; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); window.__spec = a.spec; a.spec = { ...a.spec, tricks: ["roll", "sit"] }; game.wishes.start(a, "trick", "paw"); window.__wd = game.wishes.done; game.hud.openPocket("play"); return 1; })()');
   check('…a species that rolls over instead: a wish for a paw becomes its own trick, its picture is in the bubble, the play pocket has it (no paw) and it beckons',
     await state('(() => { const a = game.actors[0], w = game.wishes.of(a); return w?.item === "roll" && w.icon === game.icon("roll") && !game.hud.tray.querySelector(".item.play[data-id=paw]") && !!game.hud.tray.querySelector(".item.play.want[data-id=roll]"); })()'),
     `(${await state('JSON.stringify({ w: game.wishes.of(game.actors[0])?.item, row: [...game.hud.tray.querySelectorAll(".item")].map((x) => x.dataset.id + (x.className.includes("want") ? "!" : "")).join(" ") })')})`);

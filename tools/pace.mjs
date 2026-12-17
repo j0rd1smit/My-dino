@@ -60,6 +60,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     for (let n = 2; n <= G.areasOwned.length; n++) mark('area ' + n + ' opened');
     S.dinos.forEach((d, i) => { if (d.xp >= 20) mark('dinosaur ' + (i + 1) + ' is a kid'); if (d.xp >= xpAdult) mark('dinosaur ' + (i + 1) + ' is adult'); });
     if (S.flowers > 0) mark('first pile scooped');
+    { let n = 0; for (const d of S.dinos) n += (d.tricks ?? []).filter((t) => t !== 'jump').length; for (let i = 1; i <= n; i++) mark('trick learned ' + i); } // (#108: the jump comes with growing up; flop, roll … are learned by care)
     // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?")
     if (G._nextUnlock() === null) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
     if (new Set(S.dinos.map((d) => d.sp)).size >= nSpecies) {
