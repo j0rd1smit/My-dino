@@ -9,10 +9,11 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
 - `?all=1&stage=0` every species in a row at true relative size; `&rot=90` turns them.
 - `?grid=1&pose=sleep` every species in a grid, all drawn the same length (orthographic):
   the quickest way to judge one pose or one change on all eight. `&cols=4 &rot=60 &ids=a,b`.
-- `&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp|roll|bow &t=1.3`
-  freezes a canned pose at time t (no blinking); `paw`, `situp`, `roll`, `bow` are the close-up's
-  tricks at their peak.
-- `&trick=paw|sit|roll|bow &t=1.5` plays a trick's timeline (dino/tricks.js) and freezes it at t;
+- `&pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp|roll|bow|flop|jump|stomp &t=1.3`
+  freezes a canned pose at time t (no blinking); `paw`, `situp`, `roll`, `bow`, `flop` are the
+  close-up's tricks at their peak, `jump` in the air, `stomp` a heavy grown-up's front up (#108).
+- `&trick=paw|sit|roll|bow|jump|flop &t=1.5` plays a trick's timeline (dino/tricks.js) and freezes it at t
+  (`&learn=1`: the learning version, a wobbly try of 1.4 s first);
   `&paw={"ang":120}` / `&sit={"pitch":0.9}` (JSON) is merged over every species' `spec.paw` /
   `spec.sit`: the quick way to compare versions side by side (#83).
 - `&game=1` looks from the game's camera (front, ~20° above, game grass colour);
@@ -202,9 +203,55 @@ for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the
 | Spinosaurus | **paw**: a big clawed hand up beside the head (`arm [2.8, 0.4, 1.2], rear 0.45`) | sits upright (0.9), sail high | arms long enough; a hind foot hid under the belly |
 
 The close-up steps back for every trick but spin (`Visit._wide`) and accounts for how much taller
-the pose is (`sitUp.tall`, `pawPose.tall`, estimated from the solved pose); at the peak it frames
+the pose is (`sitUp.tall`, `pawPose.tall`, `jumpPose.tall`, estimated from the solved pose); at the peak it frames
 again on the pose itself (a sitting Ankylosaurus is twice as tall: its head left the top of a phone
 held sideways). Sheets: `dev/lab.html?grid=1&trick=sit&t=2.2&rot=30&pitch=15` (and `&stage=0`).
+
+### Learned tricks: jump and flop (#108)
+
+A kid learns to **jump** (shown at the end of its growing-up show), a grown-up learns **flop** (a
+gentle "play dead") and, where it can, **roll over**, one at a time (game-loop.md "Tricks learned
+as it grows"). New channels (model.js `RATE`): `jump` (−1 crouch … +1 in the air), `rear` (a heavy
+grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side eye only:
+`setLids(upper, lower, brow, wink)` opens the right eye (side −1) by `wink`, so it peeks).
+
+- **jump** (`trickPose` with `P.jump`): crouch (0.2–0.62 s), off the ground (0.62–1.3 s, hop
+  1.15 × its hop height, clearly bigger than the hop that ends a trick), legs tucked
+  (`jumpPose.tuck`), arms and tail up, a squash on landing. Babies do not jump (they do not know it).
+- **stomp** (`spec.jump = { stomp: true, rear }`, grown-ups only: `jumpPose.stomp` is false for a
+  kid, which jumps like everyone): a 5–40 t animal never has all four feet off the ground. Instead
+  the front comes up by `rear` (the body pitches up round the hips, front feet lifted in front of
+  it, head up proud), held, and comes down with a squash, a dust ring, a drum thump and a small
+  camera shake. Triceratops 0.35, Stegosaurus 0.4, Brachiosaurus 0.22 (its neck already goes up),
+  Ankylosaurus 0.5 (at 0.3 the short-legged tank barely moved).
+- **flop** (`spec.flop = { flat, ang, head, splay, fold }`): it lies down onto its side, the same
+  way it rolls over (`rollPose.side`: belly to the child), `ang` 84°, the head turned back by
+  `head` so the face stays upright, legs folded (`fold`), tail tip still wagging a little (the wag
+  is damped towards the hips and droops: a wag round the vertical axis of a body on its side swung
+  the tail up into the air). Eyes shut with a happy squint, mouth closed; at 2.2 s the camera-side
+  eye pops open (`wink`), a giggle (jaw) and it jumps back up. Never limp or upside down: it must
+  read as "pretending, and enjoying it", not hurt. `flat: true` (the big four-legged ones) is a
+  **pancake** instead: belly down, legs splayed out sideways (`splay`), the neck curled to its right
+  (to the child) — on its side a Triceratops showed its frill edge, a Stegosaurus its plates.
+- **roll** for the ones that learn it: the existing `spec.roll` (#83).
+
+| species | kid | grown-up jump | learns (in order) | not, and why |
+|---|---|---|---|---|
+| T. rex | jump | jump | flop (on its side) | roll: a toothy head upside down (#83). Its calm teeth show with the mouth closed (part of the model) |
+| Triceratops | jump | stomp (0.35) | flop (pancake), roll | |
+| Stegosaurus | jump | stomp (0.4) | flop (pancake) | roll: it would lie on its plates |
+| Brachiosaurus | jump | stomp (0.22) | flop (pancake, neck curled to the child) | roll: the neck goes into the ground |
+| Ankylosaurus | jump | stomp (0.5) | flop (pancake) | roll is already its own trick |
+| Parasaurolophus | jump | jump | flop (on its side), roll | |
+| Velociraptor | jump | jump | flop (on its side) | roll: on its back the S-neck puts the head into the ground (lab, `&trick=roll&s=velociraptor`); the side flop is borderline "a bird lying down", kept because the head stays up and the eye peeks |
+| Spinosaurus | jump | jump | flop (on its side, the sail lies out like a fan) | roll: the sail would go into the ground |
+
+`spec.learns` lists what a grown-up learns, in order (default `['flop', 'roll']`, minus its own
+tricks, at most three). A species' own big trick (the realism notes' "headbutt", "show off the
+crest" …) was meant as a third: none of our eight has a cheap one yet, so each learns one or two.
+Sheets: `dev/lab.html?grid=1&trick=flop&t=2.6&game=1`, `&trick=jump&t=1.0` (`&stage=1` for kids),
+`&pose=stomp&stage=2`; the full smoke test checks a jump leaves the ground, a stomp keeps the hind
+feet down, a flop lies on its side (or belly down) with one eye open, a roll is onto its back.
 
 ## Adding a species
 
@@ -215,6 +262,7 @@ held sideways). Sheets: `dev/lab.html?grid=1&trick=sit&t=2.2&rot=30&pitch=15` (a
 3. Add its name and three true, friendly facts to `i18n.js` (EN and NL).
    Give it `spec.paw` / `spec.sit` (or another first trick in `spec.tricks`) and look at the
    tricks in the real close-up (see "Tricks" above): the full smoke test checks they are big.
+   Decide what it learns as it grows (`spec.learns`, `spec.jump`, `spec.flop`: "Learned tricks").
 4. Nothing else is needed: eggs, album, thumbnails and outfits pick it up automatically.
    Hats fit through `head.hatT` (where on the skull the hat sits) if the default looks off.
 

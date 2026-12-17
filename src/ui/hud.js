@@ -6,6 +6,7 @@ import { FOOD_IDS } from '../world/items.js';
 import { OUTFITS } from '../dino/outfits.js';
 import { CARE_ITEMS } from '../dino/care.js';
 import { TRICKS } from '../scenes/visit.js';
+import { newestTrick } from '../dino/tricks.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS, getLang } from '../engine/i18n.js';
@@ -520,7 +521,7 @@ export class Hud {
       const all = [...seq.filter((x) => ids.includes(x)), ...ids.filter((x) => !seq.includes(x))];
       return want && all.includes(want) ? [want, ...all.filter((x) => x !== want)] : all;
     };
-    const add = (id, pic, o = {}) => out.push({ id, pic, ...o, fresh: fresh.includes(id) });
+    const add = (id, pic, o = {}) => out.push({ id, pic, fresh: fresh.includes(id), ...o });
     const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
     if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
@@ -535,8 +536,13 @@ export class Hud {
     if (cat === 'play') {
       const plays = G.visit.plays().filter((id) => id !== 'brush');
       const want = w?.kind === 'trick' ? w.item : w?.kind === 'play' && w.item === 'ball' ? 'catch' : null;
+      // (#108: the wished-for trick first, then the trick it learned last, then the rest; a trick it has just learned twinkles until it is done once)
+      const newest = a ? newestTrick(a.spec, a.data) : null;
+      let ids = order(plays, null);
+      if (newest && ids.includes(newest)) ids = [newest, ...ids.filter((x) => x !== newest)];
+      if (want && ids.includes(want)) ids = [want, ...ids.filter((x) => x !== want)];
       // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
-      for (const id of order(plays, want)) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch' });
+      for (const id of ids) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
     }
     if (cat === 'care') {
       // clean & heal: the sponge (once washing has come it stays, muddy or not: #72), the toothbrush, and the doctor's things for an ouch
@@ -601,6 +607,7 @@ export class Hud {
     this._fillFaces();
     this.refreshVisit();
     this.autoPocket();
+    this.refreshNew();
   }
 
   /** In the close-up the pocket of what it wants is open already: two taps for a wish, as in the park. */
@@ -610,7 +617,7 @@ export class Hud {
     const w = G.wishes.of(a);
     const id = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care'
       : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play'
-        : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : null;
+        : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : !w && a.data.trickNew ? 'play' : null; // (a trick it has just learned: its picture is waiting, #108)
     if (id && !this.cats[id].hidden) { if (this.open === id) { this.page = 0; this.refreshTray(); } else this.openPocket(id); }
     else if (this.open) this.refreshTray();
   }
@@ -949,22 +956,42 @@ export class Hud {
     const G = this.game, F = G.save.fresh ?? [];
     const has = { toys: G.toysOwned, place: G.decorOwned, dress: G.outfitsOwned };
     for (const [cat, ids] of Object.entries(has)) this.cats[cat]?.classList.toggle('new', F.some((x) => ids.includes(x)));
-    if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', F.includes(b.dataset.id));
+    const nw = G.mode === 'visit' ? G.visit?.actor?.data.trickNew ?? null : null; // (a trick it has just learned: until it has been done once, #108)
+    this.cats.play?.classList.toggle('new', !!nw);
+    if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', this.open === 'play' && TRICKS.includes(b.dataset.id) ? b.dataset.id === nw : F.includes(b.dataset.id));
+  }
+
+  /**
+   * A dinosaur has learned a trick (#108). In its close-up the play pocket opens with the new picture first, twinkling;
+   * in the park the picture pops out of it and flies to the door (the close-up is where tricks are done).
+   */
+  trickLearned(a, kind) {
+    const G = this.game;
+    if (G.mode === 'visit' && G.visit?.actor === a) {
+      if (this._seq) delete this._seq.play;
+      this.page = 0;
+      if (this.open === 'play') { this._fillTray('play'); this._placePocket(); } else this.openPocket('play');
+      this.refreshNew();
+      return;
+    }
+    if (G.mode !== 'play' || a.removed) return;
+    const p = a.bubbleAnchor().project(G.camera);
+    this.flyNew(kind, G.icon(kind), { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight });
   }
 
   /**
    * Something new came out of a gift box: a small copy of its picture flies from the middle of the screen into the
    * tile it lives in (outfits: the door, the close-up is where dress-up is), which pops: "the new thing lives in there".
    */
-  flyNew(id, pic) {
-    const G = this.game, tile = G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door;
+  flyNew(id, pic, from = null) {
+    const G = this.game, tile = TRICKS.includes(id) ? this.door : G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door; // (a trick: from the dinosaur to the door, #108)
     const r = tile?.getBoundingClientRect();
     this.refreshNew();
     if (!r?.width || !pic) return;
     const s = el('div', 'fly');
     s.append(copyCanvas(pic));
     this.layer.append(s);
-    const x = innerWidth / 2, y = innerHeight * 0.45, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+    const x = from?.x ?? innerWidth / 2, y = from?.y ?? innerHeight * 0.45, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
     const finish = () => { s.remove(); pop(tile); G.audio.sfx('plop', { gain: 0.5 }); };
     if (!s.animate) { finish(); return; }
     const a = s.animate([

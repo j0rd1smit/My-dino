@@ -1167,3 +1167,24 @@ Two fresh reviewers (core loop and toddler rules; saves) plus `pace.mjs` and `mo
   unfreezes them for the step that needs a fetcher; it cannot race a dinosaur that happens to fetch the
   stick or bounce on the trampoline.
 
+
+## Tricks learned as it grows (#108, December 2026)
+
+- **A pose on a body lying on its side needs its own look at every channel.** The tail wag is a yaw
+  round the body's own vertical axis; flopped 84° onto its side that axis is horizontal, and the wag
+  swung the whole tail up into the air and down into the ground. Damp the wag towards the hips (only
+  the tip still wags) and let the tail droop instead. Same for the roll: a long S-neck (Velociraptor)
+  upside down puts the head into the ground, which the side views of the lab show and a front view
+  hides — so the raptor learns only the flop.
+- **A heavy grown-up jumping looked wrong at once**: four column legs off the ground read as a
+  cartoon of a 40 t animal. A stomp (front up, down with a thump, dust and a small camera shake) reads
+  as "jump" to a child and as possible to a grown-up.
+- **One eye at a time** needed `setLids` per eye (`wink`): a peeking eye is what turns "lying still"
+  into "pretending"; without it the flop of a T. rex read as dead.
+- **Count learning from growing up, not from xp** (decided up front): with total xp an old grown-up
+  (hundreds of xp) would learn everything in its first minute; `d.learn` starts at 0 for a park from before.
+- **A test that samples a short jump on a timer misses it at `fast=8`**: eight steps run per drawn frame,
+  so a 0.7 s flight fell between two samples (hop measured 0). Wrap the actor's `_place()` (it runs every
+  step) and record the highest `hopY` there.
+- **The trick reward also counts as care**: a check `learn === 70` after learning two tricks failed,
+  because doing the first trick earned a star (and care points) meanwhile; `>= 70` is the rule.

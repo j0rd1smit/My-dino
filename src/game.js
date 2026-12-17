@@ -26,6 +26,7 @@ import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
 import { Visit } from './scenes/visit.js';
+import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
 import { Sights } from './world/sights.js';
 
@@ -127,6 +128,7 @@ export class Game {
     this.icons = new Icons();
     this.rewards = new RewardScene(this);
     this.visit = new Visit(this);
+    this.learning = new Learning(this); // tricks learned as it grows (dino/learn.js, #108)
     this.wishes = new Wishes(this);
     this.favourites = new Favourites(this); // each species' favourite thing: earned by growing up, used by itself (dino/favourites.js)
     this.mud = new Mud(this); // muddy dinosaurs and their wash (dino/mud.js, #9)
@@ -621,7 +623,9 @@ export class Game {
     if (this.still && kind !== 'wish') return; // nobody is playing: nobody grows, no star (#64; a wish he did is paid in full: Wishes._pay)
     const D = actor.data;
     if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
-    D.xp = (D.xp ?? 0) + xp;
+    const before = D.xp ?? 0;
+    D.xp = before + xp;
+    this.learning.earned(D, before); // (care after growing up teaches it tricks, one at a time: #108)
     const st = stageForXp(D.xp);
     if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)
     if (st > actor.stage && !actor.growing) {
@@ -723,7 +727,8 @@ export class Game {
       a.play('cheer', true); a.play('roar');
       for (const o of this.actors) if (o !== a && !o.busy && !o.asleep) o.play('cheer');
     }
-    if (S.t2 > 4.6) {
+    if (S.trick == null && S.t2 > 3.4) S.trick = this.learning.stageTrick(a, S.st); // (a kid has learned to jump: it shows it, #108)
+    if (S.t2 > Math.max(4.6, 3.4 + (S.trick ?? 0))) {
       a.model.group.scale.setScalar(1);
       a.frozen = false; a.growing = false;
       a.setState('idle'); a.idleFor = 1.5;
@@ -2010,6 +2015,7 @@ export class Game {
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
     for (const a of this.actors) a.update(dt);
     this._growStep(dt);
+    this.learning.step(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
     this.beds.update(dt);

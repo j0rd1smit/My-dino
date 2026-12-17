@@ -277,6 +277,46 @@ export class Icons {
         g.fillStyle = '#fbf3dc'; g.beginPath(); g.ellipse(s * 0.5, s * 0.72, s * 0.2, s * 0.07, 0, Math.PI, 0); g.fill(); // the pale belly
         g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.86, s * 0.8, s * 0.026, 0, 7); g.fill(); // eye
       }
+      if (name === 'jump') { // learned as a kid (#108): a dino up in the air, legs tucked, arms up, its shadow far below and lines where it sprang from
+        g.lineJoin = g.lineCap = 'round';
+        g.fillStyle = 'rgba(30,60,30,0.35)'; g.beginPath(); g.ellipse(s * 0.5, s * 0.9, s * 0.2, s * 0.045, 0, 0, 7); g.fill(); // the shadow on the ground
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.035;
+        for (const x of [0.38, 0.5, 0.62]) { g.beginPath(); g.moveTo(s * x, s * 0.66); g.lineTo(s * x, s * 0.8); g.stroke(); } // it sprang up from here
+        g.fillStyle = '#5fb35a'; g.lineWidth = 7;
+        for (const [x, r] of [[0.4, 0.5], [0.56, 0.2]]) { g.save(); g.translate(s * x, s * 0.5); g.rotate(r); g.beginPath(); g.roundRect(-s * 0.05, 0, s * 0.1, s * 0.13, s * 0.045); g.stroke(); g.fill(); g.restore(); } // legs tucked
+        g.beginPath(); // tail up behind … round body … neck up to the head
+        g.moveTo(s * 0.04, s * 0.2); g.quadraticCurveTo(s * 0.2, s * 0.4, s * 0.32, s * 0.4);
+        g.quadraticCurveTo(s * 0.48, s * 0.26, s * 0.64, s * 0.32); g.lineTo(s * 0.7, s * 0.2);
+        g.quadraticCurveTo(s * 0.74, s * 0.08, s * 0.9, s * 0.12); g.quadraticCurveTo(s * 0.98, s * 0.18, s * 0.9, s * 0.25);
+        g.lineTo(s * 0.8, s * 0.27); g.quadraticCurveTo(s * 0.78, s * 0.46, s * 0.66, s * 0.55);
+        g.quadraticCurveTo(s * 0.48, s * 0.62, s * 0.34, s * 0.52); g.quadraticCurveTo(s * 0.2, s * 0.46, s * 0.04, s * 0.2);
+        g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.83, s * 0.16, s * 0.028, 0, 7); g.fill(); // eye
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.06, s * 0.95); g.lineTo(s * 0.94, s * 0.95); g.stroke(); // the ground
+      }
+      if (name === 'flop') { // "play dead", gently (#108): on its side on the ground, legs folded, a smile, one eye shut and one peeking open
+        g.lineJoin = g.lineCap = 'round';
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+        for (const [x, r] of [[0.33, -0.45], [0.53, 0.35]]) { // legs folded, up from the belly (drawn first: the body covers where they join)
+          g.save(); g.translate(s * x, s * 0.66); g.rotate(r);
+          g.beginPath(); g.roundRect(-s * 0.05, -s * 0.15, s * 0.1, s * 0.2, s * 0.045); g.stroke(); g.fill(); // thigh
+          g.beginPath(); g.roundRect(-s * 0.04, -s * 0.2, s * 0.16, s * 0.08, s * 0.04); g.stroke(); g.fill(); // shin, bent over
+          g.restore();
+        }
+        g.beginPath(); // the tail along the ground … the body on its side … the head lying on the ground
+        g.moveTo(s * 0.04, s * 0.74); g.quadraticCurveTo(s * 0.12, s * 0.82, s * 0.22, s * 0.78);
+        g.quadraticCurveTo(s * 0.4, s * 0.5, s * 0.62, s * 0.66); g.quadraticCurveTo(s * 0.7, s * 0.58, s * 0.84, s * 0.6);
+        g.quadraticCurveTo(s * 0.98, s * 0.64, s * 0.96, s * 0.78); g.quadraticCurveTo(s * 0.94, s * 0.88, s * 0.76, s * 0.88);
+        g.lineTo(s * 0.22, s * 0.88); g.quadraticCurveTo(s * 0.1, s * 0.88, s * 0.04, s * 0.74); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fbf3dc'; g.beginPath(); g.ellipse(s * 0.43, s * 0.74, s * 0.17, s * 0.07, 0, Math.PI, 0); g.fill(); // the pale belly
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.025;
+        g.beginPath(); g.arc(s * 0.8, s * 0.7, s * 0.035, 0.2, Math.PI - 0.2); g.stroke(); // one eye shut (⌣) …
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.9, s * 0.69, s * 0.045, 0, 7); g.fill(); // … and one peeking open
+        g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(s * 0.905, s * 0.695, s * 0.022, 0, 7); g.fill();
+        g.beginPath(); g.arc(s * 0.86, s * 0.78, s * 0.05, 0.3, Math.PI - 0.3); g.stroke(); // a smile
+        for (const [x, y, a] of [[0.06, 0.6, -0.6], [0.13, 0.58, 0]]) { g.save(); g.translate(s * x, s * y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.07); g.stroke(); g.restore(); } // the tail tip wags
+        g.drawImage(fxTexture('spark').image, s * 0.86, s * 0.48, s * 0.16, s * 0.16); // (peek!)
+      }
       if (name === 'spin') {
         g.lineCap = 'round';
         const arc = (w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(s * 0.5, s * 0.52, s * 0.3, -Math.PI * 0.35, Math.PI * 1.35); g.stroke(); };

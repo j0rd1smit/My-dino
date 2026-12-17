@@ -3,41 +3,126 @@
 // (it lets go with a bounce). The poses themselves are per species and solved in model.js
 // (spec.paw, spec.sit); this file only says what happens when. Pure: it writes pose targets and
 // returns how high to hop, so the lab can show any moment of it (dev/lab.html?trick=paw&t=1.5).
+//
+// Tricks learned as it grows (#108): a baby knows its four (its two body tricks, spin, speak); it
+// learns to jump when it becomes a kid (it shows it at the end of the growing-up show), and after
+// growing up it learns more, one at a time, from the care it gets (d.learn, LEARN_AT): flop (a gentle
+// "play dead"), roll over where it does not have it and can, in the order of spec.learns. A learned
+// trick is never lost (d.tricks in the save; old saves: sanitize gives a kid and a grown-up the jump).
 
-/** Every trick there is, each a picture in the close-up's play row (#46, speak #71, roll and bow #83). */
-export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow'];
+/** Every trick there is, each a picture in the close-up's play row (#46, speak #71, roll and bow #83, jump and flop #108). */
+export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow', 'jump', 'flop'];
 /** The two body tricks a species does when spec.tricks does not say otherwise. */
 const BODY = ['paw', 'sit'];
 
-/** The tricks this species does, in the play row's order: its two body tricks (spec.tricks), spin and speak. */
+/** The four tricks every baby of this species knows, in the play row's order: its two body tricks (spec.tricks), spin and speak. */
 export function tricksOf(spec) { return [...(spec?.tricks ?? BODY), 'spin', 'speak']; }
 
-/** A trick this species does not do (a wish made elsewhere, a test) → the one it does in its place. */
-export function trickFor(spec, kind) {
+/** The trick a dinosaur learns as it reaches a stage (shown at the end of its growing-up show). */
+export const STAGE_TRICK = { 1: 'jump' };
+/** Care points after growing up (d.learn) for the 1st, 2nd, 3rd learned trick, each counted from the one before (#112's pace plan). */
+export const LEARN_AT = [30, 40, 50];
+
+/** What a grown-up of this species learns after growing up, in that order (spec.learns; default: flop, and roll over if it has not got it). */
+export function learnsOf(spec) {
   const own = tricksOf(spec);
+  return (spec?.learns ?? ['flop', 'roll']).filter((k) => TRICKS.includes(k) && !own.includes(k)).slice(0, LEARN_AT.length);
+}
+
+/** Every trick this dinosaur (d: its save record) knows: its four, then what it learned, in the order it learned them. */
+export function knownTricks(spec, d) {
+  const own = tricksOf(spec), can = new Set([...Object.values(STAGE_TRICK), ...learnsOf(spec)]);
+  return [...own, ...(d?.tricks ?? []).filter((k, i, all) => can.has(k) && !own.includes(k) && all.indexOf(k) === i)];
+}
+
+/** The trick it learned last (null: none yet). */
+export function newestTrick(spec, d) { const k = knownTricks(spec, d); return k.length > 4 ? k[k.length - 1] : null; }
+
+/** Care points (d.learn) it takes to learn the n-th trick after growing up (n from 0). */
+export const learnNeed = (n) => LEARN_AT.slice(0, n + 1).reduce((a, b) => a + b, 0) + Math.max(0, n + 1 - LEARN_AT.length) * LEARN_AT[LEARN_AT.length - 1];
+
+/** The trick this grown-up is ready to learn now (enough care since it grew up), or null. adult: it is grown up. */
+export function learnDue(spec, d, adult = true) {
+  if (!adult || !d) return null;
+  const list = learnsOf(spec), have = d.tricks ?? [];
+  const n = list.filter((k) => have.includes(k)).length, next = list.find((k) => !have.includes(k));
+  return next && (d.learn ?? 0) >= learnNeed(n) ? next : null;
+}
+
+/** A trick this dinosaur does not do (a wish made elsewhere, a test) → the one it does in its place. d: its save record (what it learned). */
+export function trickFor(spec, kind, d = null) {
+  const own = d ? knownTricks(spec, d) : tricksOf(spec);
   if (own.includes(kind)) return kind;
   const i = BODY.indexOf(kind);
   return i >= 0 ? own[i] : own[0];
 }
 
 /** How long each trick takes (seconds of game time). */
-export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4 };
-/** When the pose is reached: the moment of the sparkle ("look, it did it!"). */
-export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2 };
+export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4, jump: 2.9, flop: 4.9 };
+/** When the pose is reached: the moment of the sparkle ("look, it did it!"). Jump: it lands (or stomps); flop: one eye pops open. */
+export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2, jump: 1.3, flop: 2.3 };
+/** Other moments that make a sound or a puff (the close-up and the park both play them): [t, what]. */
+export const TRICK_BEATS = { jump: [[0.62, 'off']], flop: [[0.78, 'plof'], [3.6, 'up']] };
+/** Learning a trick (#108): first it tries, wobbles … then it gets it. Seconds of trying before the trick itself. */
+export const LEARN_TRY = 1.4;
+/** The tricks that are poses written here (trickPose); spin and speak are the close-up's own. */
+export const BODY_TRICKS = ['paw', 'sit', 'roll', 'bow', 'jump', 'flop'];
 
 const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 
 /**
  * Pose targets for a body trick at time t (seconds since it began).
  * @param {object} P pose targets (model.pose)
- * @param {'paw'|'sit'|'roll'|'bow'} kind
- * @param {number} t
- * @param {{ five?: boolean, dur?: number, bow?: number }} o five: the child gave the high five; bow: how far it bows (radians, spec.bow)
+ * @param {'paw'|'sit'|'roll'|'bow'|'jump'|'flop'} kind
+ * @param {number} t (below 0: it is still trying, while it learns it: LEARN_TRY)
+ * @param {{ five?: boolean, dur?: number, bow?: number, stomp?: boolean }} o five: the child gave the high five; bow: how far it bows
+ *   (radians, spec.bow); stomp: a heavy grown-up's jump is a stomp (model.jumpPose.stomp)
  * @returns {number} hop height as a share of the actor's hop height (0 = on the ground)
  */
 export function trickPose(P, kind, t, o = {}) {
+  if (t < 0) return tryPose(P, kind, t + LEARN_TRY);
   const dur = o.dur ?? TRICK_TIME[kind];
   const end = dur - t;
+  if (kind === 'jump' && o.stomp) {
+    // a heavy grown-up does not leave the ground (#108): front up high … BOOM back down, a dust ring … proud
+    const up = ramp(t, 0.25, 0.5) * (t < 1.12 ? 1 : 0);
+    P.rear = up;
+    P.squash = t < 0.25 ? 0.05 * Math.sin((t / 0.25) * Math.PI) : t > 1.3 && t < 1.5 ? -0.1 * Math.sin(((t - 1.3) / 0.2) * Math.PI) : 0;
+    P.lookPitch = -0.18 * up; P.jaw = (0.25 + 0.25 * ramp(t, 0.8, 1.1)) * up; P.tailLift = 0.6 * up;
+    const proud = ramp(t, 1.5, 1.8) * ramp(end, 0.2, 0.5);
+    P.lidL = 0.55 * proud + 0.3 * up; P.tailWag = 1;
+    if (proud > 0) { P.lookPitch = -0.2 * proud; P.jaw = 0.22 * proud; }
+    return 0;
+  }
+  if (kind === 'jump') {
+    // a little bounce … down low (wind-up) … up, legs tucked, arms out, tail up … lands with a squash and a dust puff … proud
+    const air = t > 0.62 && t < 1.3 ? (t - 0.62) / 0.68 : -1;
+    P.jump = t > 0.2 && t < 0.62 ? -1 : air >= 0 ? 1 : t >= 1.3 && t < 1.5 ? -0.6 : 0;
+    P.squash = t < 0.2 ? 0.05 * Math.sin((t / 0.2) * Math.PI) : air >= 0 ? 0.06 * Math.sin(air * Math.PI) : t >= 1.3 && t < 1.48 ? -0.1 * Math.sin(((t - 1.3) / 0.18) * Math.PI) : 0;
+    if (air >= 0) { P.armWave = 1; P.tailLift = 1; P.jaw = 0.4; P.lidL = 0.5; P.lookPitch = -0.15; P.bodyPitch = 0.12 * Math.cos(air * Math.PI); }
+    else if (t > 0.2 && t < 0.62) { P.lookPitch = -0.1; P.tailLift = 0.5; P.lidL = 0.3; }
+    const proud = ramp(t, 1.45, 1.75) * ramp(end, 0.2, 0.5);
+    if (proud > 0) { P.lidL = 0.55 * proud; P.jaw = 0.25 * proud; P.lookPitch = -0.2 * proud; }
+    P.tailWag = 1;
+    return air >= 0 ? Math.sin(air * Math.PI) * 1.15 : 0;
+  }
+  if (kind === 'flop') {
+    // "play dead", the gentle way (#108): a wiggle … plof, over onto its side (a big one: belly down, legs splayed), legs
+    // folded, eyes shut, mouth closed, the tail tip wagging the whole time … one eye pops open (a peek) … giggles … up it bounces
+    const down = t > 0.42 && t < 3.6 ? 1 : 0, shut = ramp(t, 0.55, 0.75) * (1 - ramp(t, 2.95, 3.15));
+    P.flop = down;
+    P.wiggle = t < 0.42 ? 0.8 : 0;
+    P.squash = t < 0.4 ? 0.06 * Math.sin((t / 0.4) * Math.PI) : 0;
+    P.lidU = shut; P.lidL = 0.35 * shut;
+    P.wink = shut * ramp(t, 2.2, 2.3); // (one eye pops open: the one on top, that the child sees)
+    const peek = ramp(t, 2.2, 2.35) * (1 - ramp(t, 3.4, 3.6));
+    P.lookPitch = -0.12 * peek; P.headTilt = 0.15 * peek;
+    P.jaw = t < 0.42 ? 0.2 : t > 2.95 && t < 3.6 ? 0.3 * (0.6 + 0.4 * Math.sin(t * 25)) : 0; // (mouth closed lying there: no teeth, no tongue; a giggle once it is found out)
+    P.tailWag = 1;
+    const proud = ramp(t, 4.2, 4.4) * ramp(end, 0.2, 0.4);
+    if (proud > 0) { P.lidL = 0.55 * proud; P.jaw = 0.25 * proud; P.lookPitch = -0.2 * proud; }
+    return t > 3.8 && t < 4.3 ? Math.sin(((t - 3.8) / 0.5) * Math.PI) * 0.45 : 0;
+  }
   if (kind === 'paw') {
     // ready (a little bounce on the spot) … paw up high, held out to the child with a small wave … down, a hop
     const up = ramp(t, 0.3, 0.75) * ramp(end, 0.75, 1.05);
@@ -81,4 +166,22 @@ export function trickPose(P, kind, t, o = {}) {
     return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.35 : 0;
   }
   return 0;
+}
+
+/**
+ * Learning a trick (#108): before it gets it, it has a go (u: seconds since it began, 0 … LEARN_TRY). A little of the
+ * trick, a wobble, a puzzled tilt of the head, then a determined look: nothing fails, it is just not there yet.
+ */
+function tryPose(P, kind, u) {
+  const wob = ramp(u, 0.5, 0.65) * (1 - ramp(u, 1.05, 1.25));
+  P.bodyRoll = 0.16 * wob * Math.sin(u * 14);
+  P.headTilt = 0.3 * wob;
+  P.lidU = 0.2 * wob; P.brow = -0.4 * wob; P.tailWag = 0.6;
+  P.lookPitch = -0.1 * ramp(u, 1.1, 1.3); P.lidL = 0.3 * ramp(u, 1.1, 1.3); // (and now it knows)
+  const go = ramp(u, 0.1, 0.25) * (1 - ramp(u, 0.45, 0.6));
+  if (kind === 'flop') P.flop = 0.3 * go;
+  else if (kind === 'roll') P.roll = 0.2 * go;
+  else if (kind === 'jump') P.jump = -0.6 * go;
+  else P.squash = -0.05 * go;
+  return kind === 'jump' && u > 0.3 && u < 0.55 ? Math.sin(((u - 0.3) / 0.25) * Math.PI) * 0.18 : 0;
 }

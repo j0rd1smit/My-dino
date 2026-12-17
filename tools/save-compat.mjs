@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS } = await import(resolve(root, 'src/engine/save.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
+const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
+const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
 
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
@@ -53,6 +55,9 @@ for (const file of files) {
     const was = (STAGE_IN[v] ?? stageForXp)(d.xp), is = stageForXp(n.xp);
     check(is === was, at(`${d.sp} was stage ${was} and is now stage ${is} (xp ${d.xp} → ${n.xp})`));
     check(n.xp >= 0 && Number.isFinite(n.xp), at(`${d.sp} has a broken xp value`));
+    // tricks (#108): a baby keeps the four it knows, a kid and a grown-up from before also know the jump
+    const k = knownTricks(SPECIES[n.sp], n);
+    check(tricksOf(SPECIES[n.sp]).every((x) => k.includes(x)) && (is === 0 || k.includes('jump')) && n.learn === 0, at(`${d.sp} (stage ${is}) does not know its tricks: ${k}`));
   }
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
   // a park from before version 4 had every button from the start: it keeps them, and never gets an empty first gift
@@ -81,6 +86,21 @@ for (const file of files) {
   check(moved.area === now.area && same(moved.unlocked, now.unlocked) && moved.stars === now.stars && moved.rewards === now.rewards && moved.nextId === now.nextId, at('the place, the unlocks or the stars do not survive a transfer link'));
   check(same(moved.open, now.open), at('buttons do not survive a transfer link'));
   check(Array.isArray(now.found) && same(moved.found, now.found), at('the things found with the binoculars do not survive a transfer link'));
+  check(moved.dinos.every((d, i) => same(d.tricks, now.dinos[i].tricks)), at('the tricks they know do not survive a transfer link'));
+}
+
+// tricks learned as it grows (#108): a learned trick is never lost – kept in the save, cleaned up, carried by a link; a
+// kid and a grown-up know the jump; the care counted since growing up (learn) travels too; old links without them open
+{
+  const s = sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 5 }, { id: 2, sp: 'triceratops', xp: 30 },
+    { id: 3, sp: 'parasaurolophus', xp: 200, tricks: ['jump', 'flop', 'roll'], learn: 75.5, trickNew: 'roll' },
+    { id: 4, sp: 'stegosaurus', xp: 90, tricks: ['flop', 7, 'Not!', 'flop'], learn: 'x', trickNew: 'roll' }] });
+  check(same(s.dinos.map((d) => d.tricks), [[], ['jump'], ['jump', 'flop', 'roll'], ['jump', 'flop']]), `learned tricks are not kept or cleaned up: ${JSON.stringify(s.dinos.map((d) => d.tricks))}`);
+  check(s.dinos[2].learn === 75.5 && s.dinos[2].trickNew === 'roll' && s.dinos[3].learn === 0 && !('trickNew' in s.dinos[3]), `learn / trickNew are not kept or cleaned up: ${JSON.stringify(s.dinos.map((d) => [d.learn, d.trickNew]))}`);
+  check(knownTricks(SPECIES.trex, s.dinos[0]).join() === 'bow,sit,spin,speak' && knownTricks(SPECIES.parasaurolophus, s.dinos[2]).join() === 'paw,sit,spin,speak,jump,flop,roll', `known tricks: ${knownTricks(SPECIES.parasaurolophus, s.dinos[2])}`);
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a save with learned tricks is not stable: loading it a second time changes it');
+  const moved = await decodeSave(await encodeSave(s));
+  check(moved.dinos.every((d, i) => same(d.tricks, s.dinos[i].tricks) && Math.abs(d.learn - s.dinos[i].learn) < 0.11), `learned tricks do not survive a transfer link: ${JSON.stringify(moved.dinos.map((d) => [d.tricks, d.learn]))}`);
 }
 
 // the test scenarios (dev/scenarios.json, dev/scenarios.html) all open, keep every dinosaur and keep the areas' rules
@@ -177,7 +197,7 @@ for (const file of files) {
     'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'flower', 'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
     'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'ball', 'bubbles', 'music',
     'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
-    'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum'];
+    'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop', 'roll'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
   // a name the list does not know (a new thing, added before its number) travels as itself

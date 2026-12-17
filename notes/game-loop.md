@@ -47,7 +47,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | play | ball / stick / bubbles / trampoline / frisbee / drum | gives it that toy | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
-| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
+| trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves, or one it learned: jump, flop, roll; #108); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
 | sore (bump, sniffles) | plaster / syrup | close-up, the right remedy | gone after a few minutes |
 | cross (squabble) | storm clouds over two of them, a snack between them | touches one of them, or (cleverer, a star) gives the other one a snack too | they make up alone, one eats it |
 | muddy (after a roll in a rain puddle or its own mud) | a sponge | close-up: the sponge from the tray, every touch scrubs a patch off; clean = a star (the sponge stays in the close-up once washing has come, #72: on a clean one it only makes bubbles, no star, and goes back by itself after four spots) | the mud dries and drops off (about 3 min) |
@@ -561,9 +561,34 @@ The close-up is where he is alone with one dinosaur, and the others sit at the s
 (#43). Built: stroking, tummy rub, tricks, feeding by hand, plaster and syrup, **catch** (a tap
 throws the ball, its snout bumps it back, the voice counts; #45), **brushing teeth** after a
 meal (#44), **tricks on a picture** – paw, sit, spin, speak (#46, #71; also a tap on the chest, a stroke
-down over it, a circle drawn anywhere; speak by its picture only), **washing** a muddy dinosaur with a sponge (#9).
+down over it, a circle drawn anywhere; speak by its picture only), **washing** a muddy dinosaur with a sponge (#9),
+and **tricks learned as it grows** (#108, below).
 And a **camera** (#19): a photo of the dinosaur in the close-up goes on its album card (design.md). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
+
+### Tricks learned as it grows (#108)
+
+Owner: "More tricks, learned one at a time as a dinosaur grows (roll over, play dead, jump, wave):
+yeah good idea i like it". Growing up should bring something new to *do* with a dinosaur, not only a
+bigger one. Rules, and why:
+
+- **Nothing is ever lost and nothing has to be earned back**: a baby has its four tricks from the egg;
+  a learned trick stays for good (old saves too: a kid or grown-up from before gets the jump).
+- **Jump comes with becoming a kid**, shown at the end of the growing-up show: the show is already the
+  moment he watches, so the new trick is seen at once and tied to "it got bigger".
+- **After growing up, care teaches the rest, one at a time** (flop, then roll where the species can):
+  `d.learn` counts care points earned *after* it became a grown-up (30, 40, 50 for the 1st, 2nd, 3rd).
+  Not total xp: an old grown-up with hundreds of xp would learn everything in the first minute, and a
+  long-loved dinosaur would have nothing left to discover. A pace of a few play sessions per trick.
+- **Learning is a moment without words**: a wobbly try by itself, then it gets it (sparkles, confetti,
+  the others cheer). It waits until the dinosaur stands idle (never in the middle of a wish, a meal,
+  sleep or another trick), at most one a minute. The new picture is the first in the play pocket with
+  a twinkle until he has done it once (in the park it flies to the close-up door): the way to find it
+  is to see it, not to read it. No greyed "still to learn" pictures: a child cannot do anything with them.
+- **Flop, not "play dead"**: lying down must read as pretending and enjoying it (happy squint, tail tip
+  wagging, a peeking eye, a giggle, up again), never hurt or limp. "Wave" was dropped: the paw already is one.
+- **Realism**: a 5–40 t grown-up does not leave the ground; its jump is a stomp. A roll only where the
+  body allows it (no plates, sail, long neck or toothy head upside down). Per species: dino-builder.md.
 
 ## What v2 scraps
 
