@@ -68,6 +68,7 @@ export const UNLOCK_ORDER = [
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
   // milestone 4 (#106), APPEND ONLY from here: a park at rung 24 goes on at 25. An outfit and a decoration in turn.
   'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
+  'frisbee', 'drum', // (#107: toys come one at a time, at most three lie in the park)
 ];
 
 export class Game {

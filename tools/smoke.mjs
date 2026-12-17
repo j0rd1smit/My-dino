@@ -1646,7 +1646,7 @@ await state('(game.hud.closeOverlay(), 1)');
     game.hud.flyHome = (...r) => { window.__fly.push(r[3] ?? 'place'); return fly(...r); };
     game.useItem('ball'); game.useItem('trampoline'); game.useItem('stick');
   });
-  await tp.waitForFunction('(() => { const I = game.items; return I.balls[0] && !I._air(I.balls[0]) && I.balls[0].vel.length() < 0.3 && I.tramps[0]?.landed && !I.sticks[0]?.flying; })()', null, { timeout: 20000, polling: 100 });
+  await tp.waitForFunction('(() => { const I = game.items; return I.balls[0] && !I._air(I.balls[0]) && I.balls[0].vel.length() < 0.3 && I.tramps[0]?.landed && !I.sticks[0]?.flying; })()', null, { timeout: 90000, polling: 100 });
   // one toy too many: the drum. The trampoline was left untouched longest, so it goes home (after the drum has landed)
   const cap = await tp.evaluate(() => new Promise((ok) => {
     const I = game.items, t = I.tramps[0], tp0 = [t.pos.x, t.pos.z], h0 = I.homed, n0 = I.toysOut().length;
@@ -1684,7 +1684,9 @@ await state('(game.hud.closeOverlay(), 1)');
   for (let i = 1; i <= 6; i++) await tp.mouse.move(fx, fy - i * 60); // (a long flick: a short one is a short throw)
   await tp.mouse.up();
   const thrown = await tp.evaluate(() => { const f = game.items.frisbees[0]; return { thrown: f.thrown, by: f.claimedBy?.data.sp ?? null }; });
-  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06; })()', null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  await tp.evaluate(() => { window.__frt = game.time; });
+  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) || game.time > window.__frt + 45; })()', null, { timeout: 240000, polling: 100 }) // (45 s of game time: a busy machine is slow in wall-clock seconds)
+    .then(() => tp.evaluate(() => { const f = game.items.frisbees[0]; return window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06; }), () => false);
   const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2) }; });
   check('toys: a flick on the frisbee throws it; it glides away, a dinosaur catches it and brings it back to the front (#107)', onIt === 'frisbee' && thrown.thrown && !!thrown.by && back && fr.far > fr.rz * 0.6 && fr.top > 0.5 && fr.z > fr.rz * 0.3, JSON.stringify({ onIt, thrown, back, fr }));
   // the drum: a tap on it makes a beat, and the dinosaurs near it dance

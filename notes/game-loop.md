@@ -283,6 +283,11 @@ sessions; the owner asked for the number in the README):
 Late in the game it gets quiet: once everybody has hatched, a gift box is all that is left
 to arrive, and after the last gift no more boxes come (stars keep counting).
 
+**Measured again with the first block of milestone 4** (34 gifts, 17 December 2026, `node tools/pace.mjs 300 1 keen`,
+one run): gift box 24 at 127 min, box 34 and "every gift unlocked" at **227 min**, every dinosaur grown up 175,
+every species 69; 27 of 60 five-minute sessions with nothing new (nearly all after minute 227: then nothing comes).
+So about 3¾ hours for a keen child. The frisbee and the drum (#107) make 36 gifts (about 12 minutes more).
+
 **The target** (owner, December 2026, #112): about **10 hours** of focused, optimal play (the
 keen child) until everything is unlocked. Grow toward it by adding things that arrive over
 time (milestone 4: gifts, toys, tricks, sights, visitors, species), never by slowing the stars

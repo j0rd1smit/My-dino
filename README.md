@@ -44,7 +44,9 @@ has ready-made parks (a full valley, a waiting nest, night, everything unlocked,
 each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
 never touched.
 
-**How long it lasts:** about **2½ to 5 hours of play** until everything is unlocked: about
+**How long it lasts:** measured before the new gifts of December 2026, about **2½ to 5 hours of play** until
+everything was unlocked; with the first new block a child who answers every wish now needs about 3¾ hours
+(the others were not measured again yet). Before: about
 2½ hours for a child who answers every wish, 4½ for one who answers half, 5 for one who mostly
 ignores them. On the way: all 8 species have hatched after 1 to 1¾ hours, all 24 gifts are
 there after 2¼ hours (keen) to 5 (ignoring), and every dinosaur is grown up after 2½–4½ hours
