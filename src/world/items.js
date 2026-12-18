@@ -1603,7 +1603,7 @@ export class Items {
       const t = _v.dot(ray.direction);
       if (t < 0) return;
       const d2 = _v.lengthSq() - t * t;
-      if (d2 < r * r && t < bt) { bt = t; best = { kind, item }; }
+      if (d2 < r * r && t < bt) { bt = t; best = { kind, item, t }; }
     };
     for (const b of this.bubbles) if (!b.gone) test(b, b.radius * 1.5 + 0.12, 'bubble');
     for (const b of this.balls) if (!b.gone && !b.carrier) test(b, BALL_PICK, 'ball');

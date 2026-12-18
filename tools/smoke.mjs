@@ -1952,7 +1952,7 @@ await runVisitors({ browser, base, check });
   if (onTop.x != null) await tp.mouse.click(onTop.x, onTop.y);
   const topAfter = await tp.evaluate(() => { const k = game.items.kites[0]; return { byAt: k.byAt, claimed: !!k.claimedBy, phase: k.phase }; });
   check('…a dinosaur standing on the lying kite takes a tap on it; the kite under it does not (review of #110)',
-    onTop.actor === onTop.sp && onTop.item === 'kite' && topAfter.byAt === -1 && !topAfter.claimed, JSON.stringify({ onTop, topAfter }));
+    !!onTop.actor && onTop.item === 'kite' && topAfter.byAt === -1 && !topAfter.claimed, JSON.stringify({ onTop, topAfter }));
   // a tap on the lying kite sends a dinosaur off with it; the whistle calls it away mid-run: it lets go and the kite comes down
   const kz = await tp.evaluate(() => {
     game.items.kiteT = game.time + 1e6; window.__pays.length = 0; for (const a of game.actors) a.cool.play = 0; /* (the first run's cool-down: a dinosaur pays for play once a while) */

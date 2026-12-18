@@ -1735,7 +1735,9 @@ export class Game {
     }
     if (this.mode === 'play') {
       let it = this.items.pick(ray);
-      if (it && (it.kind === 'kite' || it.kind === 'drum') && this._pickActor(ray)) it = null; // (big toys lie under and around them: a touch on a dinosaur is for the dinosaur)
+      // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite, takes the touch, review of #110)
+      const flat = { kite: 1, drum: 0 }[it?.kind];
+      if (flat != null && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
