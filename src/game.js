@@ -1036,14 +1036,14 @@ export class Game {
       this.audio.sfx('whoosh');
     } else if (id === 'tugrope') { // it drops in, and two of about the same size play tug of war with it (or one shakes it; #107, #21)
       this.together.end('toy');
-      this.items.spawnRope(pos);
+      this.items.spawnRope(pos, fan); // (the one that wished for it plays: its wish pays, Items._granted)
       this.audio.sfx('whoosh');
     } else if (id === 'bigball') { // it drops in with a boing (beside the one that wished for it), and two pass it to and fro (or one plays with it)
       this.together.end('toy');
-      this.items.spawnBigBall(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      this.items.spawnBigBall(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null), fan); // (the wisher plays first if it is free then; its wish pays either way)
       this.audio.sfx('whoosh');
     } else if (id === 'sandpit') { // it drops in, and somebody comes for a dig (the one that wished for it first)
-      this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan);
       this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
@@ -1737,9 +1737,11 @@ export class Game {
     }
     if (this.mode === 'play') {
       let it = this.items.pick(ray);
+      const bather = this._pickActor(ray); // (the Ankylosaurus in its sand bath is part of the sandpit: a tap on it throws sand, and it wiggles)
+      if (bather?.dig?.bath && bather.state === 'dig' && bather.toy?.type === 'sandpit' && !bather.toy.gone) it = { kind: 'sandpit', item: bather.toy, t: this.pickDist };
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
       const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5 }[it?.kind]; // (how far behind a flat toy a dinosaur may stand and still take the touch)
-      if (flat != null && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
+      if (flat != null && !(bather?.dig?.bath && it.item === bather.toy) && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();

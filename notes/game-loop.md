@@ -466,25 +466,32 @@ dropping in, or a tap on the drum).
 (`items.isOut`) and the bubbles while they float. The director never starts a wish for a toy that is out (nothing
 left: no play wish); a wish asked by name (the first play wish is the ball, before the pocket opens; tests) is as asked. Every one is fulfilled the same way: taking it
 out of the pocket (`Game.useItem` → `wishes.brought`, paid at the toy's own moment or 7 s later); the music
-pays its wisher through the dance (`party(fan)`).
+pays its wisher through the dance (`party(fan)`). The big ball, the tug rope and the sandpit pay the wish the moment
+somebody is called to play (`Items._granted`): the wisher's cheer is cut short so it is free to play (together.js
+leaves dinosaurs with a wish alone), it is the one that plays, and the toy's own pay is off for 30 s: one star.
 
 **The big ball** (the second-last rung, December 2026): a striped beach ball, radius 0.55 (`BIGBALL_R`),
 light and bouncy (its own flight, `bigStep`: high bounces, slow roll). Too big for a mouth: never carried or
 fetched. Brought (beside the one that wished for it) or flicked (a tap is a short push), it bounces in, and once
 it is down two free dinosaurs play **pass** with it (*They play together*); if only one is free it plays alone
 with the ball-play moves (kick, nose, pounce: `startBallPlay(a, b, { big: true })`). Pay: once, at the first
-pass (or the solo kick) within 30 s of his bringing or flicking it (`reward('play', 1, 36)`, or the wish), then
+pass (or the solo kick) within 30 s of his bringing or flicking it (`reward('play', 1, 36)`; brought for a wish:
+the wish instead, paid when it is called), then
 nothing for 30 s (`paidAt`): flicking it again and again is no star farm. A game they start themselves pays
 nothing, and now and then (one in 40–80 s) a free dinosaur plays with it alone, unpaid. Not a big standing toy;
 it counts for the cap.
 
-**The sandpit** (the last rung): a low frame of pale sand, 1.6 m across, flat (walkable, like the rope). Every
-tap answers: sand flies up at the finger with a soft scoop; at most once per 1.5 s a find pops up (duck, bone,
-shell, sea star; never an egg: an egg means a new dinosaur) and sinks back after about 3 s; the nearest free
-dinosaur trots over and digs, sometimes with a friend. The Brachiosaurus digs with its eat-pose reach; the
-Ankylosaurus may take a sand bath (its mud wallow in sand colours, no mud). Pay: once for the first dig he
-caused (a tap or bringing it), then nothing for 30 s; taps while one digs give sand, no pay. At night it stays
-out (the only toy that does): a tap is a soft puff, nobody comes, nothing turns up. It never lies under a thing
+**The sandpit** (the last rung): a red toy frame of sand, 2.6 m across (a grown-up digs at it and an Ankylosaurus
+bathes in it; the bright frame shows it on the beach and in the desert too), flat (walkable, like the rope). Every
+tap on it or up to 0.4 m beside it answers: darker sand flies up at the finger with a ring and a soft scoop (one
+scoop sound per 0.12 s when mashed); at most once per 1.5 s a find pops up (duck, bone, shell, sea star; never an
+egg: an egg means a new dinosaur), twice life size, holds 0.4 m up facing him for 1.2 s and sinks; bringing it
+always calls a digger (the wisher first), sometimes with a friend (one coin flip per dig). The Brachiosaurus digs
+with its eat-pose reach; the Ankylosaurus may take a sand bath (lying across the picture, sunk 0.1 m, its mud
+wallow in sand colours, no mud; a tap on it is a tap on the sandpit: sand and a wriggle, never its close-up).
+Pay: once for the first dig he caused (a tap or bringing it), then nothing for 30 s; taps while one digs give
+sand, no pay. At night it stays out (the only toy that does, and it is not tidied away at night): a tap is a soft
+puff, nobody comes, nothing turns up. It never lies under a thing
 (hops aside), puddles keep off it, rain darkens it. Not a big standing toy; it counts for the cap. The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
 park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
@@ -585,14 +592,19 @@ game, a rope he brings waits up to 3 s for a pair (`Items._ropeCall`, `tugWait`)
 radius further off the tug field.
 **Pass** (third slice, with the big ball). Any two free dinosaurs near the still ball (the two nearest; the
 one that wished for it first): unlike tug a grown-up may play with a baby, and then the big one only trots
-(`unequal()`, mouth shut). Beats: *come* (both to the ball), *line* (the kicker gets behind the ball, the other
-waits on a spot 2–3 m beyond its own mouth, crouched and wiggling), *bump* (a wind-up, then a head-butt on two
+(`unequal()`, mouth shut). Beats: *come* (both to the ball), *line* (the other waits on a spot 3.6 m beyond its
+own mouth on the far side of the ball from the kicker, crouched and wiggling, so the kicker at the ball only turns
+to it: at most 0.8 s, never walking round the ball; a kicker that cannot reach the ball in 9 s ends the game with
+the cheer), *bump* (a lofted bump up to ~0.7 m, one big bounce, rolling to the other, which steps 1 m forward to
+meet it; a wind-up, then a head-butt on two
 legs, a dome bonk for the Pachycephalosaurus, a nose bump on four legs, the Brachiosaurus reaching down as it
 eats; a boing and stars), *roll* (the other stops it with its nose: a heart), and so on, four to six passes, then
 *end* (both cheer, hearts). A tap on a player joins (paid as a tap; one more pass); his flick on the ball keeps
 the game going (whoever is nearer gets it when it comes down). Pay: the first pass of a game he started (brought
-or flicked the ball in the last 30 s) pays once; a game the director starts pays nothing. The director weighs
-pass like tug (`WEIGHT.pass = 5`) whenever the ball lies still; cap 40 s. Rain holds back the director's games but
+or flicked the ball in the last 30 s) pays once; a game the director starts pays nothing, even after a flick
+(`passPay` needs the game's own `opts.byChild`). The director weighs
+pass like tug (`WEIGHT.pass = 5`) whenever the ball lies still; cap 40 s. The spot is scored so both players
+stay a metre inside the screen strip no button covers (`hud.screenCover`), across the picture, near its middle. Rain holds back the director's games but
 not his flick. The night puts the ball away; a close-up, food, the whistle end the game kindly as any other.
 
 **Who may play** (also for tag and follow): no wish, no ouch, **no mud**, not in a close-up, and

@@ -103,34 +103,46 @@ function beachBall(b) {
   }
 }
 
-/** The sandpit's size: a square frame this wide (outside), and the height of its sand. */
-export const SAND_W = 1.6, SAND_Y = 0.085;
-const SAND = [0xf3dfa6, 0xe9cf8c, 0xf7e7bb].map(col);
+/** The sandpit's size: a square frame this wide (outside; big enough for a grown-up to dig at and an Ankylosaurus to bathe in), and the height of its sand. */
+export const SAND_W = 2.6, SAND_Y = 0.1;
+/** Its sand: a warm toy-box sand, darker than the beach and the desert so the pit shows there too, in speckles (stripes read as a towel). */
+const SAND = [0xe6c47e, 0xdcb56c, 0xedd08f, 0xd4a960].map(col);
 function sandFrame(b) {
-  const wood = col(0xc98a4b), dark = col(0x9a6532), H = 0.17, T = 0.11, W = SAND_W / 2;
+  const red = col(0xe8433f), dark = col(0xb52f2b), yel = col(0xffd23f), H = 0.22, T = 0.16, W = SAND_W / 2;
   const box = new THREE.BoxGeometry(1, 1, 1);
   for (const [x, z, sx, sz] of [[0, -W + T / 2, SAND_W, T], [0, W - T / 2, SAND_W, T], [-W + T / 2, 0, T, SAND_W - 2 * T], [W - T / 2, 0, T, SAND_W - 2 * T]]) {
-    b.add(box, M4([x, H / 2, z], [sx, H, sz]), (v) => (v.y > 0.45 ? wood : Math.abs(v.y) < 0.1 ? dark : wood));
+    b.add(box, M4([x, H / 2, z], [sx, H, sz]), (v) => (v.y < -0.2 ? dark : red));
   }
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(box, M4([x * (W - T / 2), H + 0.012, z * (W - T / 2)], [T + 0.02, 0.03, T + 0.02]), () => dark); // corner caps
-  // a red bucket with a yellow rim in the back corner, and a blue spade stuck in the sand beside it
-  const red = col(0xe8433f), yel = col(0xffd23f), blue = col(0x2f7fe0);
-  const cyl = new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14, 1, false);
-  b.add(cyl, M4([-W + 0.27, SAND_Y + 0.07, -W + 0.27], [1, 1, 1]), () => red);
-  const rim = new THREE.TorusGeometry(0.1, 0.015, 5, 14);
-  b.add(rim, M4([-W + 0.27, SAND_Y + 0.155, -W + 0.27], [1, 1, 1], [Math.PI / 2, 0, 0]), () => yel);
-  b.add(box, M4([-W + 0.55, SAND_Y + 0.06, -W + 0.2], [0.13, 0.015, 0.11], [0.9, 0.4, 0]), () => blue); // the blade, half in the sand
-  const stick = new THREE.CylinderGeometry(0.016, 0.016, 0.26, 6);
-  b.add(stick, M4([-W + 0.55, SAND_Y + 0.2, -W + 0.12], [1, 1, 1], [-0.7, 0.4, 0]), () => yel);
-  box.dispose(); cyl.dispose(); rim.dispose(); stick.dispose();
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(box, M4([x * (W - T / 2), H + 0.02, z * (W - T / 2)], [T + 0.05, 0.05, T + 0.05]), () => yel); // corner caps
+  // a blue bucket with a yellow rim standing in the back corner, and a green spade stuck upright in the sand beside it
+  const blue = col(0x2f7fe0), lite = col(0x5aa2ff), green = col(0x3cbf5a);
+  const cyl = new THREE.CylinderGeometry(0.21, 0.16, 0.36, 16, 1, false);
+  b.add(cyl, M4([-W + 0.48, SAND_Y + 0.15, -W + 0.48], [1, 1, 1]), (v) => (v.y > 0.3 ? lite : blue));
+  const rim = new THREE.TorusGeometry(0.21, 0.028, 6, 16);
+  b.add(rim, M4([-W + 0.48, SAND_Y + 0.33, -W + 0.48], [1, 1, 1], [Math.PI / 2, 0, 0]), () => yel);
+  const handle = new THREE.TorusGeometry(0.17, 0.014, 4, 12, Math.PI);
+  b.add(handle, M4([-W + 0.48, SAND_Y + 0.33, -W + 0.48], [1, 1, 1], [0, 0.6, 0]), () => yel);
+  b.add(box, M4([-W + 1.0, SAND_Y + 0.1, -W + 0.32], [0.26, 0.3, 0.035], [-0.12, 0.25, 0]), () => green); // the blade, its tip in the sand
+  const stick = new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8);
+  b.add(stick, M4([-W + 1.0, SAND_Y + 0.44, -W + 0.28], [1, 1, 1], [-0.12, 0.25, 0]), () => yel);
+  b.add(box, M4([-W + 1.0, SAND_Y + 0.66, -W + 0.255], [0.16, 0.05, 0.05], [-0.12, 0.25, 0]), () => yel); // the grip
+  box.dispose(); cyl.dispose(); rim.dispose(); handle.dispose(); stick.dispose();
 }
 function sandTop(b) {
-  const N = 10, W = SAND_W / 2 - 0.105, h = (x, z) => SAND_Y + 0.018 * Math.sin(x * 7.1 + 1) * Math.cos(z * 5.3) + 0.022 * Math.exp(-((x - 0.25) ** 2 + (z - 0.15) ** 2) * 18);
+  const N = 18, W = SAND_W / 2 - 0.15, h = (x, z) => SAND_Y + 0.02 * Math.sin(x * 5.1 + 1) * Math.cos(z * 3.7);
   const P = (i, j) => { const x = -W + (2 * W * i) / N, z = -W + (2 * W * j) / N; return new V3(x, h(x, z), z); };
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const C = SAND[(i * 7 + j * 3) % 3];
-    b.tri(P(i, j), P(i, j + 1), P(i + 1, j + 1), C); b.tri(P(i, j), P(i + 1, j + 1), P(i + 1, j), C);
+    const r = rnd(), C = SAND[r < 0.55 ? 0 : r < 0.75 ? 1 : r < 0.92 ? 2 : 3], r2 = rnd(), C2 = SAND[r2 < 0.55 ? 0 : r2 < 0.75 ? 1 : r2 < 0.92 ? 2 : 3];
+    b.tri(P(i, j), P(i, j + 1), P(i + 1, j + 1), C); b.tri(P(i, j), P(i + 1, j + 1), P(i + 1, j), C2);
   }
+  // a little sand castle in the back corner across from the bucket: a heap, a tower with a pointed roof
+  const heap = new THREE.CylinderGeometry(0.12, 0.42, 0.22, 12), tower = new THREE.CylinderGeometry(0.13, 0.15, 0.24, 8), roof = new THREE.ConeGeometry(0.16, 0.16, 8);
+  const cx = W - 0.42, cz = -W + 0.42;
+  b.add(heap, M4([cx, SAND_Y + 0.1, cz], [1, 1, 1]), () => SAND[1]);
+  b.add(tower, M4([cx, SAND_Y + 0.32, cz], [1, 1, 1]), () => SAND[0]);
+  b.add(roof, M4([cx, SAND_Y + 0.52, cz], [1, 1, 1]), () => SAND[3]);
+  heap.dispose(); tower.dispose(); roof.dispose();
 }
 
 const BUILDERS = {
@@ -266,10 +278,10 @@ const BUILDERS = {
     for (const z of [0.045, -0.045]) b.add(ico, M4([0.16, 0.27, z], [0.018, 0.022, 0.015]), () => eye);
   },
   findBone(b) { // a cartoon bone (a dog's toy): a stick with two round knobs at each end
-    const bone = col(0xf6efdc), shade = col(0xe2d6b8);
+    const bone = col(0xfff4dc), shade = col(0xa98a5c); // (a pale bone with a toffee-brown underside: on pale sand it still has an outline)
     const cyl = new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8);
-    b.add(cyl, M4([0, 0.05, 0], [1, 1, 1], [0, 0, Math.PI / 2]), () => bone);
-    for (const x of [-0.16, 0.16]) for (const z of [-0.04, 0.04]) b.add(ico, M4([x, 0.05, z], [0.055, 0.05, 0.055]), (v) => (v.y < -0.3 ? shade : bone));
+    b.add(cyl, M4([0, 0.05, 0], [1, 1, 1], [0, 0, Math.PI / 2]), (v) => (v.x < -0.2 ? shade : bone));
+    for (const x of [-0.16, 0.16]) for (const z of [-0.04, 0.04]) b.add(ico, M4([x, 0.05, z], [0.055, 0.05, 0.055]), (v) => (v.y < -0.1 ? shade : bone));
     cyl.dispose();
   },
   findShell(b) { // a scallop shell: a fan of pink ribs standing up a little, its hinge at the bottom
@@ -1331,7 +1343,7 @@ class Rope {
       // he brought it and a pair was not free yet: ask again now and then, and after 3 s one comes alone (Items._ropeCall)
       if (this.tugWait > 0) {
         if (this.phase !== 'lie' || this.user || this.solo || this.claimedBy) this.tugWait = 0;
-        else if ((this.tugAsk -= dt) < 0) { this.tugWait -= 0.3 - this.tugAsk; this.tugAsk = 0.3; if (!G.together?.childTug?.(this)) { if (this.tugWait <= 0) this.items._ropeCall(this, false); } else this.tugWait = 0; }
+        else if ((this.tugAsk -= dt) < 0) { this.tugWait -= 0.3 - this.tugAsk; this.tugAsk = 0.3; if (!G.together?.childTug?.(this, this.fan)) { if (this.tugWait <= 0) this.items._ropeCall(this, false); } else { this.tugWait = 0; this.fan = null; } }
       }
       // something put down on top of it (a decoration, the trampoline): it hops aside, never stuck under it
       if (this.phase === 'lie' && !this.claimedBy && !this.user && !this.hold[0] && !this.hold[1] && (this.lookT -= dt) < 0) { // (never while a game holds it: hopping aside lets go of it)
@@ -1443,7 +1455,8 @@ class BigBall extends Ball {
     } else if (!this.landed && this.pos.y <= R + 0.01) this.landed = true;
     for (const t of this.items.tramps) { this._tramp(t); this._gap(t); } // (it bounces on the mat and off its rim, as the ball does)
     // things that stand in the park: it bounces off them (a present, the drum, a rock, a tree)
-    for (const o of this.items._solids()) {
+    if ((this.solT = (this.solT ?? 0) - dt) < 0) { this.solT = 0.25; this.sol = this.items._solids(); } // (looked up four times a second, not every frame)
+    for (const o of this.sol) {
       if (o.top != null) continue; // (the trampoline: above)
       let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
       const min = o.radius + R * 0.85;
@@ -1481,7 +1494,8 @@ class BigBall extends Ball {
     if (sp > 0.02) this.mesh.rotateOnWorldAxis(_w.set(this.vel.z, 0, -this.vel.x).normalize(), (sp / R) * dt);
     this.idle = this.still && !this.user && !this.claimedBy && !this.wantPlay ? this.idle + dt : 0;
     // brought or flicked by him: once it has come down, somebody comes to play with it (Items._bigCall)
-    if (this.wantPlay && this.landed && (this.still || this.age > 4) && G.mode === 'play') { const fan = this.wantPlay.fan; this.wantPlay = null; this.items._bigCall(this, fan); }
+    // (still, or 4 s after he brought or flicked it: a flicked ball is mid-flight at first, and somebody comes once it is down)
+    if (this.wantPlay && this.landed && this.pos.y < R + 0.3 && (this.still || G.time - this.wantPlay.at > 4) && G.mode === 'play') { const fan = this.wantPlay.fan; this.wantPlay = null; this.items._bigCall(this, fan); }
     this.mesh.position.copy(this.pos);
   }
 }
@@ -1493,8 +1507,12 @@ class BigBall extends Ball {
  * free dinosaur trots over and digs (Items.tapSand). It never lies under a thing (it hops aside), puddles keep off it, the
  * rain darkens the sand. Nothing is saved, and the finds are a moment, never things in the park.
  */
+/** Where a digger's mouth meets the sand (a shared vector: copy it to keep it). */
+function sandAt(a) { const m = a.mouthPos(_w); m.y = Math.max(SAND_Y + 0.05, Math.min(m.y, SAND_Y + 0.3)); return m; }
 const FINDS = ['findDuck', 'findBone', 'findShell', 'findStar'];
-const SAND_HEX = [0xf3dfa6, 0xe9cf8c, 0xd9bd78];
+const SAND_HEX = [0xd6a75a, 0xc08f48, 0xe0b46a]; // (the sand that flies: darker than the pit, so it shows against it and on a beach)
+/** How the finds stand up to show themselves (a tilt towards the camera, and a turn: the duck and the bone side on). */
+const FIND_POSE = { findDuck: { tilt: 0.15, turn: -0.45 }, findBone: { tilt: 0.5, turn: 0 }, findShell: { tilt: 1.4, turn: 0 }, findStar: { tilt: 0.9, turn: 0 } };
 class SandPit {
   constructor(items, pos) {
     this.items = items; this.type = 'sandpit'; this.radius = SAND_W / 2;
@@ -1530,7 +1548,7 @@ class SandPit {
   /** Does something that stands in the park (or a bed at night) stand on it (centred on c)? */
   _under(c = this.pos) {
     const G = this.items.game, W = SAND_W / 2 - 0.15, pts = [[0, 0], [W, W], [-W, W], [W, -W], [-W, -W]];
-    const solids = this.items._solids();
+    const solids = [...this.items._solids(), ...(G.weather?.puddles ?? []).map((q) => ({ pos: q.pos, radius: 1.1 * (q.k ?? 1) }))]; // (a puddle in it would be a mud bath in the sandpit)
     if (G.beds?.on) for (const b of G.beds.items.values()) solids.push({ pos: b.pos, radius: b.r ?? 0.8 });
     for (const o of solids) for (const [x, z] of pts) if (Math.hypot(c.x + x - o.pos.x, c.z + z - o.pos.z) < o.radius + 0.1) return true;
     return false;
@@ -1549,7 +1567,7 @@ class SandPit {
       if (this.y <= 0) {
         this.y = 0;
         if (this.vy < -3) { this.vy *= -0.2; G.audio.sfx('plop', { gain: 0.7 }); G.fx.puff(_w.copy(this.pos).setY(0.1), 6, 0xf3dfa6, 0.6); }
-        else { this.vy = 0; this.phase = 'lie'; if (this.wantDig) { this.wantDig = false; if (this.byChild) this.items._sandCall(this, this.fan); this.fan = null; } }
+        else { this.vy = 0; this.phase = 'lie'; if (this.wantDig) { this.wantDig = false; this.items._granted(this, 'sandpit', this.fan); this.items._sandCall(this, this.fan); this.fan = null; } } // (somebody always comes; byChild says only whether it pays)
       }
     } else if (!this.diggers.length && (this.lookT -= dt) < 0) { // something put down on top of it (a decoration, the trampoline): it hops aside
       this.lookT = 1;
@@ -1573,13 +1591,15 @@ class SandPit {
     for (let i = this.finds.length - 1; i >= 0; i--) {
       const f = this.finds[i];
       f.t += dt;
-      const up = Math.min(1, f.t / 0.35), back = Math.max(0, (f.t - 3) / 0.55), e = 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2; // (an overshoot: it pops)
-      f.mesh.position.set(f.at.x, SAND_Y - 0.14 + 0.24 * e - 0.3 * Math.min(1, back), f.at.z);
-      f.mesh.rotation.set(0.12 * Math.sin(f.t * 7) * (1 - Math.min(1, back)), f.ry + 0.4 * Math.sin(f.t * 2), 0.1 * Math.sin(f.t * 5));
-      f.mesh.scale.setScalar(Math.max(0.01, (0.85 + 0.55 * up) * (1 - 0.5 * Math.min(1, back)))); // (a bit bigger than life: it must read from across the room)
+      // up it pops (an overshoot), 0.4 m over the sand, and stays there 1.2 s facing him; then it sinks back
+      const up = Math.min(1, f.t / 0.35), back = Math.min(1, Math.max(0, (f.t - 1.55) / 0.6)), e = 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2;
+      const P = FIND_POSE[f.kind] ?? FIND_POSE.findStar, k = 1 - back;
+      f.mesh.position.set(f.at.x, SAND_Y - 0.25 + 0.65 * e * k - 0.15 * back, f.at.z);
+      f.mesh.rotation.set(P.tilt * k + 0.1 * Math.sin(f.t * 7) * k, f.ry + P.turn + 0.25 * Math.sin(f.t * 2.4) * k, 0.1 * Math.sin(f.t * 5) * k);
+      f.mesh.scale.setScalar(Math.max(0.01, (1.7 + 1.1 * up) * (1 - 0.6 * back))); // (twice life size and more: it must read on a phone, from across the room)
       if (back >= 1) { G.scene.remove(f.mesh); this.finds.splice(i, 1); }
     }
-    this.idle = this.diggers.length || this.finds.length ? 0 : this.idle + dt;
+    this.idle = this.diggers.length || this.finds.length ? 0 : G.night ? this.idle : this.idle + dt; // (it stays all night: the night is no time to tidy up)
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     const s = this.pop * (1 + 0.04 * Math.sin(this.age * 30) * this.wob);
     this.obj.position.set(this.pos.x, this.y, this.pos.z);
@@ -1592,6 +1612,7 @@ class SandPit {
     for (const f of this.finds) this.items.game.scene.remove(f.mesh);
     this.finds = [];
     this.items.game.scene.remove(this.obj);
+    this.sandMat.dispose();
   }
 }
 
@@ -2043,13 +2064,13 @@ export class Items {
    * two free dinosaurs of about the same size play tug of war with it (together.js), or, with nobody to play with, the
    * nearest free one comes and shakes it. Brought by him: that pays (once). Already out: it drops in at the new spot.
    */
-  spawnRope(pos = null) {
+  spawnRope(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35));
     this.clearSpot(p, 0.85, 0.9);
     let r = this.ropes[0];
     if (r) r.drop(p); else { r = new Rope(this, p); this.ropes.push(r); }
-    r.byChild = true; r.byAt = G.time; r.wantPlay = true;
+    r.byChild = G.time - (r.paidAt ?? -1e9) > 30 && !this._wished(fan, 'tugrope'); r.byAt = G.time; r.wantPlay = true; r.fan = fan; // (a wish pays for it instead: Items._granted)
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = r.pos; a.lookTime = 2.5; }
     this._out(r);
     return r;
@@ -2064,7 +2085,7 @@ export class Items {
     if (!r || r.gone) return false;
     r.idle = 0; r.wob = 1;
     G.audio.sfx('boing', { gain: 0.5 });
-    r.byChild = true; r.byAt = G.time;
+    if (G.time - (r.paidAt ?? -1e9) > 30) { r.byChild = true; r.byAt = G.time; } // (not again right after a wish paid for it)
     if (r.phase === 'drop') { r.wantPlay = true; return true; }
     if (r.phase !== 'lie' || r.user || r.solo || r.claimedBy) return true;
     this._ropeCall(r);
@@ -2076,8 +2097,9 @@ export class Items {
     const G = this.game;
     r.tugWait = 0;
     if (!r || r.gone || r.phase !== 'lie' || r.user || r.solo || r.claimedBy || G.mode !== 'play' || G.night) return null;
-    const g = G.together?.childTug?.(r);
-    if (g) return g.players;
+    this._granted(r, 'tugrope', r.fan); // (the one that wished for it: paid now, and it plays first: r.fan until somebody plays)
+    const g = G.together?.childTug?.(r, r.fan);
+    if (g) { r.fan = null; return g.players; }
     // nobody free for a tug this very moment (one finishing a little move, UX review): it waits up to 3 s for a pair
     // (Rope.update asks again), and only then one comes alone to shake it
     if (wait && G.together?.couldTug?.()) { r.tugWait = 3; r.tugAsk = 0.3; return null; }
@@ -2090,7 +2112,8 @@ export class Items {
   /** The nearest free one runs to the nearer end of the rope to shake it. Returns it (null: nobody free). */
   _ropeSolo(r) {
     const G = this.game;
-    const a = G.actors.filter((x) => this._ropeFree(x)).reduce((m, o) => (!m || o.distTo(r.pos) < m.distTo(r.pos) ? o : m), null);
+    const free = G.actors.filter((x) => this._ropeFree(x)), fan = r.fan; r.fan = null;
+    const a = fan && free.includes(fan) ? fan : free.reduce((m, o) => (!m || o.distTo(r.pos) < m.distTo(r.pos) ? o : m), null); // (the one that wished for it first)
     if (!a) return null;
     const i = a.distTo(r.lie[0]) <= a.distTo(r.lie[1]) ? 0 : 1, end = r.lie[i];
     const out = _v.subVectors(end, r.pos).setY(0);
@@ -2158,10 +2181,27 @@ export class Items {
     if (b) { if (b.user) G.together?.end?.('toy'); b.claimedBy = null; b.puppet = null; b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3)); b.landed = false; b.age = 0; b.idle = 0; }
     else { b = new BigBall(this, p); this.bigballs.push(b); }
     this._byChild(b);
-    b.wantPlay = { fan };
+    b.wantPlay = { fan, at: G.time };
+    if (this._wished(fan, 'bigball')) b.byChild = false; // (the wish pays for this one: Items._granted)
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = b.pos; a.lookTime = 2.5; }
     this._out(b);
     return b;
+  }
+
+  /** Does this one wish for this toy, and has he brought it (a given wish)? */
+  _wished(a, id) { const w = a && this.game.wishes?.of(a); return !!(w && w.kind === 'play' && w.item === id && w.given); }
+
+  /**
+   * The toy he brought for a wish is about to be played with (it has come down, somebody is called): the wish pays now,
+   * so the one that wished for it is free to play (together.js leaves those with a wish alone), and the game itself pays
+   * nothing more for 30 s (one star for one thing he did, not a wish star and a play star). Returns true if it paid.
+   */
+  _granted(toy, id, fan) {
+    if (!this._wished(fan, id)) return false;
+    this.game.wishes.did(fan, 'play', id);
+    if (fan.emote) { fan.emote.end?.(fan); fan.emote = null; } fan.emoteQueue.length = 0; fan.say('happy'); // (its cheer is to go and play: the stars fly, and off it goes)
+    toy.byChild = false; toy.paidAt = this.game.time;
+    return true;
   }
 
   /** He did it (brought it, flicked it): the next game with it pays, unless a game paid in the last 30 s (no star farm). */
@@ -2194,7 +2234,7 @@ export class Items {
     this._out(b);
     const g = G.together?.game;
     if (g && !g.done && g.ball === b) g.flicked?.(); // (a flick keeps the game going)
-    else b.wantPlay = { fan: null };
+    else b.wantPlay = { fan: null, at: G.time };
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = b.pos; a.lookTime = 2.5; }
     return b;
   }
@@ -2203,6 +2243,7 @@ export class Items {
   _bigCall(b, fan = null) {
     const G = this.game;
     if (!b || b.gone || b.user || b.claimedBy || G.mode !== 'play' || G.night) return null;
+    this._granted(b, 'bigball', fan); // (the one that wished for it: paid now, and it plays first)
     const g = G.together?.childPass?.(b, fan);
     if (g) return g.players;
     const free = G.actors.filter((a) => this._kiteFree(a));
@@ -2226,9 +2267,14 @@ export class Items {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35));
     this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62);
+    for (const q of G.weather?.puddles ?? []) { // (and off a puddle: SandPit._under; puddles keep off it too)
+      const min = 1.1 * (q.k ?? 1) + SAND_W * 0.72, dx = p.x - q.pos.x, dz = p.z - q.pos.z, d = Math.hypot(dx, dz);
+      if (d < min) { p.x = q.pos.x + (d > 1e-3 ? dx / d : 0) * min; p.z = q.pos.z + (d > 1e-3 ? dz / d : 1) * min; G.world.clamp(p, SAND_W * 0.62); }
+    }
     let s = this.sandpits[0];
     if (s) { for (const a of [...s.diggers]) this._sandOff(s, a); s.drop(p); } else { s = new SandPit(this, p); this.sandpits.push(s); }
     s.byChild = false; this._sandBy(s); s.wantDig = true; s.fan = fan;
+    if (this._wished(fan, 'sandpit')) s.byChild = false; // (the wish pays for it: Items._granted when it lands)
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = s.pos; a.lookTime = 2.5; }
     this._out(s);
     return s;
@@ -2242,21 +2288,30 @@ export class Items {
   tapSand(s, at = null) {
     const G = this.game;
     if (!s || s.gone) return false;
-    const p = at && s.inside(at) ? at.clone() : at ? new V3(clamp(at.x, s.pos.x - 0.6, s.pos.x + 0.6), 0, clamp(at.z, s.pos.z - 0.6, s.pos.z + 0.6)) : s.pos.clone();
+    const W = SAND_W / 2 - 0.3, p = at ? new V3(clamp(at.x, s.pos.x - W, s.pos.x + W), 0, clamp(at.z, s.pos.z - W, s.pos.z + W)) : s.pos.clone(); // (a tap just beside it: on its edge)
     p.y = SAND_Y + 0.04;
     s.idle = 0; s.wob = 0.6;
     this.sandTaps = (this.sandTaps ?? 0) + 1; // (tests)
-    if (G.night) { G.fx.puff(p, 3, 0xe9dfc4, 0.35); G.audio.sfx('sand', { gain: 0.35 }); return true; } // (the park sleeps: a soft puff, nothing more)
-    G.fx.burst('crumb', p, 9, { speed: 1.1, up: 2.6, gravity: -8, life: 0.75, size: 0.11, spread: 0.15, colors: SAND_HEX });
-    G.audio.sfx('sand');
+    const now = performance.now(), loud = now - (this.sandSfxAt ?? -1e9) > 120; // (mashing: one scoop sound every 0.12 s at most)
+    if (loud) this.sandSfxAt = now;
+    if (G.night) { G.fx.puff(p, 3, 0xe9dfc4, 0.35); if (loud) G.audio.sfx('sand', { gain: 0.35 }); return true; } // (the park sleeps: a soft puff, nothing more)
+    const bather = s.diggers.find((a) => a.dig?.bath && a.state === 'dig');
+    if (bather) { // a tap on the bathing Ankylosaurus (or on its sand): sand flies off it, and it wiggles and giggles
+      bather.dig.wig = 0.5; if (bather.sayCool <= 0) bather.say('giggle');
+      p.set(bather.dig.spot.x, SAND_Y + 0.3, bather.dig.spot.z);
+    }
+    G.fx.burst('crumb', p, 18, { speed: 1.4, up: 3.5, gravity: -8, life: 0.85, size: 0.16, spread: bather ? 0.6 : 0.18, colors: SAND_HEX });
+    G.fx.ripple(p, 0xc08f48, 0.9); // (a ring in the sand where the finger went)
+    if (loud) G.audio.sfx('sand');
     if (s.phase === 'drop') { s.wantDig = true; this._sandBy(s); return true; }
+    if (!s.diggers.length) s.friendAsked = false; // (a new dig: a friend may come once)
     if (G.time - s.findAt >= 1.5) this._find(s, p);
     if (!s.diggers.length) { // (a dig he caused pays once in 30 s: no star farm by tapping again)
       const was = [s.byChild, s.byAt];
       this._sandBy(s);
       if (!this._sandCall(s)) [s.byChild, s.byAt] = was;
     }
-    else if (s.diggers.length === 1 && (this.sandFriend ?? Math.random() < 0.25)) this._sandFriend(s);
+    else if (s.diggers.length === 1 && !s.friendAsked) { s.friendAsked = true; if (this.sandFriend ?? Math.random() < 0.25) this._sandFriend(s); } // (asked once a dig, not at every tap)
     return true;
   }
 
@@ -2270,10 +2325,11 @@ export class Items {
     const kind = pick(FINDS.filter((k) => k !== s.last));
     s.last = kind;
     const mesh = makeItemMesh(kind);
-    mesh.position.set(p.x, SAND_Y - 0.12, p.z); mesh.scale.setScalar(0.01);
+    mesh.rotation.order = 'YXZ'; // (turned to face him first, then tipped up towards him: FIND_POSE)
+    mesh.position.set(p.x, SAND_Y - 0.25, p.z); mesh.scale.setScalar(0.01);
     G.scene.add(mesh);
-    s.finds.push({ mesh, at: p.clone(), t: 0, ry: Math.atan2(G.camera.position.x - p.x, G.camera.position.z - p.z) - Math.PI / 2 + rand(-0.3, 0.3) });
-    G.fx.sparkle(p.clone().setY(SAND_Y + 0.25), 7, 0.32);
+    s.finds.push({ mesh, kind, at: p.clone(), t: 0, ry: Math.atan2(G.camera.position.x - p.x, G.camera.position.z - p.z) + rand(-0.15, 0.15) });
+    G.fx.sparkle(p.clone().setY(SAND_Y + 0.6), 6, 0.3);
     G.audio.sfx('find', { delay: 0.08 });
     this.found = (this.found ?? 0) + 1; // (tests)
   }
@@ -2286,6 +2342,7 @@ export class Items {
     const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'sandpit'; });
     const a = fan && free.includes(fan) ? fan : wish ?? free.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
     if (!a || !this._sandSend(s, a)) return null;
+    s.friendAsked = true;
     if (this.sandFriend ?? Math.random() < 0.35) this._sandFriend(s);
     return a;
   }
@@ -2305,7 +2362,13 @@ export class Items {
    */
   _sandSpot(s, a) {
     const G = this.game, other = s.diggers.find((o) => o !== a && o.dig);
-    if (a.data.sp === 'ankylosaurus' && !other && (this.sandBath ?? Math.random() < 0.6)) return { spot: s.pos.clone(), mouth: s.pos.clone(), face: Math.atan2(G.camera.position.x - s.pos.x, G.camera.position.z - s.pos.z) + (a.pos.x < s.pos.x ? -0.9 : 0.9), bath: true };
+    if (other?.dig.bath) return null; // (a sand bath is for one)
+    if (a.data.sp === 'ankylosaurus' && !other && (this.sandBath ?? Math.random() < 0.6)) {
+      // the bath: lying across the picture (side on to him, the long way of it), its body over the middle of the sand
+      const toCam = Math.atan2(G.camera.position.x - s.pos.x, G.camera.position.z - s.pos.z), face = toCam + (a.pos.x < s.pos.x ? Math.PI / 2 : -Math.PI / 2);
+      const off = a.sepOff * 0.5, spot = new V3(s.pos.x - Math.sin(face) * off, 0, s.pos.z - Math.cos(face) * off);
+      return { spot, mouth: s.pos.clone(), face, bath: true };
+    }
     let best = null, bs = -1e9;
     const from = Math.atan2(a.pos.x - s.pos.x, a.pos.z - s.pos.z);
     for (let k = 0; k < 12; k++) {
@@ -2363,19 +2426,26 @@ export class Items {
     if (a.stateT < 1.2 && a.faceTo != null) return; // (turning to the sand first)
     const F = D.F, t = F.t;
     F.t += dt;
-    if (D.bath) { // the Ankylosaurus's sand bath: its wallow (favourites.js), in sand, and it comes out clean
+    if (D.bath) { // the Ankylosaurus's sand bath: its wallow (favourites.js), in sand, sunk in it a little, and it comes out clean
+      a.hopY = -0.1 * Math.min(1, t / 0.3) * (t < 4.2 ? 1 : Math.max(0, 1 - (t - 4.2) / 0.3));
+      if (t > 0.6 && t < 4 && (D.sprayT = (D.sprayT ?? 0) - dt) < 0) { // the sand flies off its back, twice a second
+        D.sprayT = 0.5;
+        G.fx.burst('crumb', _w.set(D.spot.x, SAND_Y + 0.4, D.spot.z), 10, { speed: 1.5, up: 4, gravity: -8, life: 0.9, size: 0.15, spread: a.radius * 0.8, colors: SAND_HEX });
+        s.wob = Math.max(s.wob, 0.3);
+      }
+      if (D.wig > 0) { D.wig -= dt; a.hopY += 0.2 * Math.sin(Math.PI * Math.max(0, D.wig) / 0.5); P.wiggle = 1; P.tailWag = 1; } // (his tap: a happy wriggle)
       if (!G.favourites.wallow(a, F, dt, P, { colors: SAND_HEX, ripple: 0xe9cf8c })) return;
     } else {
       const reach = a.data.sp === 'brachiosaurus'; // (the long neck reaches down as it does to eat, no shaking)
-      const sandAt = () => { const m = a.mouthPos(_w); m.y = Math.max(SAND_Y + 0.05, Math.min(m.y, SAND_Y + 0.3)); return m; };
       if (t < 2.9) {
         P.headDown = Math.min(1, t / 0.35) * (reach ? 1 : 0.9);
         if (!reach && t > 0.35) P.shake = 0.4;
         if (reach && t > 0.35) { P.jaw = 0.15 + 0.15 * Math.sin(t * 9); P.lookPitch = 0.08 * Math.sin(t * 4.5); }
         P.tailLift = 0.6;
-        if (t > 0.35 && (D.sprayT = (D.sprayT ?? 0) - dt) < 0) { // the sand flies
-          D.sprayT = 0.32;
-          G.fx.burst('crumb', sandAt(), 5, { speed: 1.2, up: 2.2, gravity: -8, life: 0.7, size: 0.1, spread: 0.18, colors: SAND_HEX });
+        if (t > 0.35 && (D.sprayT = (D.sprayT ?? 0) - dt) < 0) { // the sand flies: thrown back over a shoulder in an arc, as a dog digs
+          D.sprayT = 0.3;
+          const side = (D.n ?? 0) % 2 ? 0.7 : -0.7, h = a.heading + Math.PI + side; // (behind it, one side and then the other)
+          G.fx.burst('crumb', sandAt(a), 10, { speed: 2.4, up: 3.4, gravity: -8, life: 0.85, size: 0.14, spread: 0.15, colors: SAND_HEX, dir: { x: Math.sin(h), z: Math.cos(h) }, cone: 0.35 });
           if ((D.n = (D.n ?? 0) + 1) % 2) G.audio.sfx('sand', { gain: 0.45 });
           s.wob = Math.max(s.wob, 0.25);
         }
@@ -2383,7 +2453,7 @@ export class Items {
       }
       if (!F.done.up) { // something down there: up it pops beside its nose, and it is delighted
         F.done.up = true;
-        if (G.time - s.findAt >= 1.5) { const m = sandAt(); m.x += (s.pos.x - m.x) * 0.25; m.z += (s.pos.z - m.z) * 0.25; this._find(s, m); }
+        if (G.time - s.findAt >= 1.5) { const m = sandAt(a); m.x += (s.pos.x - m.x) * 0.25; m.z += (s.pos.z - m.z) * 0.25; this._find(s, m); }
         a.say('happy'); G.fx.hearts(a.bubbleAnchor(), 1);
       }
       P.headDown = Math.max(0, 0.9 - (t - 2.9) * 3); P.jaw = 0.3; P.tailWag = 1; P.lidL = 0.6;
@@ -2520,7 +2590,10 @@ export class Items {
     }
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const b of this.bigballs) if (!b.gone) test(b, b.radius + 0.3, 'bigball');
-    for (const p of this.sandpits) if (!p.gone && p.landed) { test(p, 0.9, 'sandpit', _w.copy(p.pos).setY(0.05)); for (const [x, z] of [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) test(p, 0.42, 'sandpit', _w.set(p.pos.x + x, 0.05, p.pos.z + z)); } // (flat: anywhere on it)
+    for (const p of this.sandpits) if (!p.gone && p.landed && ray.direction.y < -1e-3) { // (flat: anywhere on it, and a hand's width round it)
+      const t = (SAND_Y + 0.05 - ray.origin.y) / ray.direction.y, W = SAND_W / 2 + 0.4;
+      if (t > 0 && t < bt && Math.abs(ray.origin.x + ray.direction.x * t - p.pos.x) < W && Math.abs(ray.origin.z + ray.direction.z * t - p.pos.z) < W) { bt = t; best = { kind: 'sandpit', item: p, t }; }
+    }
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
     return best;

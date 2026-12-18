@@ -1561,5 +1561,24 @@ failing step log more instead of re-running it:
   eggs; once the grown one was an Ankylosaurus, it rolled in its own mud before the play-together steps, a muddy
   dinosaur does not play, and nine together checks failed with "alone". Those steps' `quiet()` now washes the mud off
   first (as the tug and toy steps do), and their "not started" line says mud, food, outside and close-up too.
+- **A wish and a game both waiting for "free" never meet.** The together games leave a dinosaur with a wish alone,
+  and a given wish pays only after 7 s, while the big ball calls its players after ~4 s: the wisher was never picked,
+  two others played, and both the game and the wish paid (review, December 2026). Pay the wish when the players are
+  called, end the wisher's cheer so it is free, and switch the toy's own pay off; the smoke now checks "the wisher
+  plays, one star in all" with three free dinosaurs. Its first cut failed because paying the wish starts a cheer,
+  and an emote makes a dinosaur busy.
+- **Make a check able to fail.** "Comes out clean" read `!a.mud`, which the bath can never set; "every toy fulfils
+  the wish" read `w.given`, which `useItem` sets first thing; "a fourth toy sends one home" never asked which. Now
+  the bath wraps `mud.dirty`, the wish step runs the 7 s and looks for the pay and the toy in the park, and the cap
+  step records the toy that went home against the others' idle time. A "within 30 s" check pins its own clock
+  (`paidAt` at the flick), not whatever the step before left.
+- **Ask "what does it look like" with screenshots on a phone.** The 1.6 m pit was 60×33 px on an 844×390 phone,
+  the finds 12–15 px, the pass mostly the kicker circling behind the ball with its tail to the camera. 2.6 m, a red
+  frame, twice-size finds that stand up to face the camera, and a receiver spot on the far side (the kicker only
+  turns) read at a glance. The line-up fallback is "walk straight to the ball and turn", never "bump from afar".
+- **Two branches on one threshold flap.** The kicker turned to its partner when its nose was at the ball and walked to
+  the ball when it was not; turning swung the nose across the 0.9 m line, so it turned and walked back every frame and
+  never bumped (1 park in 3, worse with `CPU=4`). A wider "still there" threshold once there (1.4 m) and a time at the
+  ball that adds up instead of resetting fixed it: 8 of 8 random spots passed twice within 8 s.
 - **The dev server's background job dies at its time limit (2 h).** A pace run (all three children, 600 minutes:
   about 2 h of wall time) outlived the server once; restart it before a long run, not during.
