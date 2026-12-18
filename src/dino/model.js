@@ -38,6 +38,7 @@ const RATE = {
   rear: 7, // a heavy grown-up's jump is a stomp (#108): front up high, the front feet off the ground (spec.jump.rear)
   flop: 6, // "play dead", gently (#108): over onto its side, legs folded; a big one belly down, legs splayed (spec.flop)
   wink: 14, // one eye open while the other stays shut: the peek (#108)
+  seat: 4, // sitting in a seat (the seesaw spike): the sit-up body, hind legs dangling over the seat's front rim (model.seatAt)
 };
 
 export class DinoModel {
@@ -590,7 +591,7 @@ export class DinoModel {
       const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55) * (1 - lie * 0.75) * (1 - fs * (0.92 - 0.6 * u * u)); // (flopped on its side: only the tip wags, #108)
       const follow = -clamp(C.turn, -2.5, 2.5) * 0.09 * u;
       this.tail[i].rotation.set(
-        C.tailLift * 0.12 * liftK * fx * stand * (1 - su) + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 + su * (0.3 * SU.pitch + SU.tail) : -su * SU.tailDown * fx) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
+        C.tailLift * 0.12 * liftK * fx * stand * (1 - su) + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 + su * (0.3 * SU.pitch + SU.tail) : -su * SU.tailDown * fx) + (this.seatAt ? C.seat * (i === 0 ? this.seatAt.tail ?? 0 : -(this.seatAt.tailDown ?? 0) * fx) : 0) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
         (idle + walk + wag + follow + wig * 0.8 * u) * (i === 0 ? 1 : fx) + yawL * TL.yaw[i] - fs * 0.07 * fx * this.rollPose.side, // (on its side the tail droops to the ground)
         0, 'YXZ');
     }
@@ -663,6 +664,11 @@ export class DinoModel {
         fz = lerp(fz, jz + len * 0.42, k);
         footPitch = lerp(footPitch, 0.8, k);
       }
+      if (C.seat > 0.001 && this.seatAt) { // in a seat (seesaw spike): hind feet hang over the front rim, front feet rest on it
+        const S = this.seatAt, k = C.seat, len = L.L[0] + L.L[1] + (nSeg === 3 ? L.L[2] : 0);
+        if (L.kind === 'hind') { fy = lerp(fy, Math.max(S.rimY - len * (S.drop ?? 0.45), S.floorY ?? -1e9), k); fz = lerp(fz, S.rimZ + len * (S.out ?? 0.2), k); footPitch = lerp(footPitch, S.toe ?? 0.5, k); } // (the low end: feet on the grass)
+        else { fy = lerp(fy, S.rimY + (S.foreUp ?? 0.04), k); fz = lerp(fz, Math.max(S.rimZ - len * 0.1, jz + len * 0.35), k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); }
+      }
       if (C.jump > 0.001 || fs > 0.001) { // in the air, legs tucked up (#108); flopped on its side, legs folded and relaxed
         const len = L.L[0] + L.L[1], k = Math.max(0, C.jump) * JP.tuck + fs * FP.fold;
         fy += k * len;
@@ -675,11 +681,12 @@ export class DinoModel {
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;
-      if (L.kind === 'hind') fz += (C.sit * 0.12 * (1 - su) + su * SU.slide) * this.restHipY;
+      if (L.kind === 'hind') fz += (C.sit * 0.12 * (1 - su) + su * SU.slide) * this.restHipY * (1 - C.seat);
       let ay = fy, az = fz, th3 = 0;
       if (nSeg === 3) {
         th3 = L.restAng[2] + (swingU >= 0 ? amp * 0.6 * Math.sin(Math.PI * swingU) : -amp * 0.35 * (0.5 - lp / G.duty)) + Math.max(lie, C.sit * 0.9, su, Math.max(0, C.jump) * 0.8, fs * 0.8) * (1.35 - L.restAng[2]);
         if (pawLeg) th3 = lerp(th3, PW.meta, pk);
+        if (C.seat > 0.001 && L.kind === 'hind') th3 = lerp(th3, this.seatAt?.meta ?? 0.25, C.seat); // (in a seat the foot hangs: the metatarsus nearly straight down)
         ay = fy + L.L[2] * Math.cos(th3); az = fz - L.L[2] * Math.sin(th3);
       }
       const l1 = L.L[0], l2 = L.L[1];

@@ -20,6 +20,11 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
   `&pitch=18` sets the camera elevation; `&face=1&views=50` is a close-up of the head;
   `&outfit=party,glasses,scarf` dresses them (hat, eyes, neck).
 - `window.labReady` is set when the first frame is on screen (screenshot scripts wait for it).
+- `dev/seesaw-lab.html` (feasibility spike for a seesaw, branch `seesaw-spike`): every species sitting in a round padded
+  tub on a tilted plank (`?grid=1&stage=2`, `&rot=-35`, `&norm=0`; `?pair=trex:2,velociraptor:1`, `-` = empty seat).
+  The seat pose is the sit-up body at pitch 1.35 (Stegosaurus 1.6) plus model.js `seat` (`model.seatAt`: hind feet hang
+  over the front rim, front feet rest on it, the tail goes over the back rim; `floorY` keeps the low end's feet on the
+  grass). The tub is sized from the posed mesh (`seatFor` in seesaw-lab.js); `window.seatInfo` has clipping counts.
 
 Always judge three ways: close up (side, three-quarter, front), at game size
 (`?all=1&game=1`, a head is ~60 px) and from the game camera. Most problems only show in
