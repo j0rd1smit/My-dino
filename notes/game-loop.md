@@ -314,6 +314,15 @@ so single runs vary by about 1½ hours. Five-minute sessions without an event: 7
 the last sight (minute 500); before it 35 of 100. After about 8⅓ hours nothing new arrives: the next content
 should land between hours 6½ and 10 (#112).
 
+**The last two toys** (December 2026: the big ball and the sandpit, rungs 58 and 59, appended after the unicorn horn:
+"toys come last", once everything else is his) make **59 gifts**. `BASE=… node tools/pace.mjs 600 1` (18 December
+2026, one run each): keen: every dinosaur grown up 372, box 57 at 381, **the big ball at 386, the sandpit at 392**
+(every gift 393), every species 238; casual: every dinosaur grown up 473, box 57 at 591, the big ball at 598, the
+sandpit not within 600 minutes; ignoring: box 45 at 590 (grown up 446). In these runs both toys come after every
+dinosaur has grown up, but that is the ladder's order and the pace, not a rule in the code: a child who earns
+stars fast with few dinosaurs could open them earlier. Five-minute sessions without an event: 49 / 43 / 55 of 120;
+longest stretch 92 / 23 / 21 min (keen: after its last gift). Time stood still: 0 s.
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by appending, and none of it needs a save migration:
