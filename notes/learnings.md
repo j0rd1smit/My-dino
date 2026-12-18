@@ -1349,3 +1349,31 @@ failing step log more instead of re-running it:
   to the camera.
 - **A visitor test runs its clock with `callNow`.** Waiting for the real 45–150 s arrival is slow and random;
   one step checks that the wait after leaving lies in the configured range, the others call the visitor in.
+
+## Review of the visitors and the second gift block (December 2026)
+
+- **A big toy on the grass lies under the dinosaurs.** The kite's pick spheres (1 m on the sail) were tested before
+  the dinosaurs, and the runner puts the kite down under its own body: every stroke, hello and double tap on it sent
+  it off with the kite again (3 of 3 flights in the review). Rule: a tap on a dinosaur is for the dinosaur; the kite
+  and the drum only take a tap that no dinosaur takes (`_down` in game.js). Small things in front (a bubble, food,
+  poop) still come first.
+- **An animation cut off halfway leaves its pose behind.** The Pteranodon flew off mid-call with its beak open and the
+  next call was silent (`called` stayed true). Reset every per-visit pose and flag when a visit *starts*, not only when
+  an act ends normally.
+- **"Back to where you came from" is wrong when you never got there.** Taking off from the ledge while still landing
+  made it jump up a metre first: take off from where it is.
+- **A line-up that stalls must try again (#105).** The nose bounce takes its way from wherever the dinosaur stands, so
+  the "try the other way" helper (`reAim`) changed nothing, and a line-up that stalled short of the ball (somebody in
+  the way) stood still for the move's whole 12 s. Now: after 4 s, near enough is good enough (the ball hops onto its
+  nose), else it walks again.
+- **Saves keep what they do not understand (#117).** `sanitize` now keeps small unknown fields (top level and per
+  dinosaur), so an older copy of the game cached on a tablet no longer deletes what a newer one wrote. The names it
+  checks itself (`allDone`, `trickNew`, `shown`, `sleepy`), what migrations removed, and a save file's `photos` stay
+  out. The link now carries `allDone`.
+- **A game that "sometimes does not start" may never start in one kind of park (#118).** Follow the leader's route
+  keeps the leader's own size plus 0.6 m from the fence; with a big grown-up (an Ankylosaurus, 1.2 m round) in a
+  small park (4 × 2.7 m) its three corners were squeezed together and the route never fitted: 0 of 12 tries, against
+  12 of 12 in a bigger park. The suite failed only when its park happened to hatch a big species, so it looked
+  random. Now a flatter, wider triangle is tried next, and the director starts the other game when the one it drew
+  does not fit (`_pickAndStart`). Lesson: when a flake depends on the park, reproduce it per species and size (an
+  experiment with a seeded save, `addInitScript` setting localStorage before the game loads).

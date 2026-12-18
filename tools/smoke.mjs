@@ -1173,6 +1173,25 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('window.game && window.game.started && game.actors.length === 3');
   check('…a reload keeps every trick it learned, and the twinkle', await state(knows(para)) === 'paw,sit,spin,speak,jump,flop,roll' && await state(knows(rex)) === 'bow,sit,spin,speak,jump' && await state(`${para}.data.trickNew === "roll" && ${para}.data.learn >= 70`),
     `(${await state(knows(para))} | ${await state(knows(rex))})`);
+  // a trick it learned and he never does stops twinkling after three openings, like a new gift; from then on its close-up
+  // no longer opens on the play pocket by itself (#116)
+  {
+    const opens = [];
+    await state('(window.__cm116 = game._checkMeter, game._checkMeter = () => {}, 1)'); // (no gift box meanwhile: a box on its way holds the close-up back, #66)
+    await until('!game.presentFlying && !game.rewards.active');
+    await state('(window.__pr116 = [game.present, game.here.pending], game.present && game.scene.remove(game.present.prop.group), game.present = null, game.here.pending = null, game.obstacles = game.obstacles.filter((o) => !o.present), 1)');
+    for (let i = 0; i < 5; i++) {
+      const opened = await state(`(() => { for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.idle = 0; return game.openVisit(${para}); })()`);
+      if (!opened) { opens.push('not opened: ' + await state('JSON.stringify({ mode: game.mode, present: !!game.present, flying: !!game.presentFlying, grow: !!game.growShow, rw: !!game.rewards.active, trip: !!game.travelling })')); break; }
+      await until(`game.mode === "visit" && game.visit.actor === ${para}`);
+      opens.push(await state(`[game.hud.open ?? "", ${para}.data.trickNew ?? ""].join(":")`));
+      await state('(game.hud.closeTray(), game.closeVisit(), 1)');
+      await until('game.mode === "play"');
+    }
+    await state('(game._checkMeter = window.__cm116, (() => { const [pr, pd] = window.__pr116; if (pd) game.here.pending = pd; })(), 1)'); // (the box that waited comes again with the next look at the meter)
+    check('…a learned trick he never does twinkles in three openings, then not any more, and the close-up stops opening on it (#116)',
+      opens.slice(0, 3).every((o) => o === 'play:roll') && opens[3] === 'play:' && !opens[4].startsWith('play') && opens[4].endsWith(':'), JSON.stringify(opens));
+  }
   // every new pose is big enough to see, on every species (measured on the models): a jump leaves the ground (a kid always; a
   // heavy grown-up stomps instead: its front goes up and its hind feet stay down); a flop lies it on its side (a big one
   // belly down, legs splayed) with one eye open; a roll puts the ones that learn it on their back
@@ -1919,8 +1938,29 @@ await runVisitors({ browser, base, check });
   const selfDone = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (game.items.kiteFlights > window.__f0 && k.phase === "lie" && !k.carrier) || game.time > window.__k0 + 45; })()', null, { timeout: 240000, polling: 100 })
     .then(() => tp.evaluate(() => ({ flights: game.items.kiteFlights - window.__f0, pays: window.__pays.filter((p) => p[1] === 'play').length })), () => null);
   check('…a dinosaur flying it by itself pays nothing (#107)', self.ok && !!selfDone && selfDone.flights === 1 && selfDone.pays === 0, JSON.stringify({ self, selfDone }));
+  // a dinosaur standing on the lying kite takes the tap meant for it, not the kite under it (review of #110: the runner
+  // puts the kite down under its own body, and a stroke there sent it off again)
+  const onTop = await tp.evaluate(() => {
+    const k = game.items.kites[0], hgt = (x) => x.model.dims.height * x.model.scale, a = game.actors.filter((x) => !x.asleep && !x.frozen && !x.toy).sort((p, q) => hgt(p) - hgt(q))[0]; // (the smallest: the kite's sail is surely behind it)
+    if (!a || k.phase !== 'lie') return { a: !!a, phase: k.phase };
+    game.items.kiteT = game.time + 1e6; a.stop(); a.setState('idle'); a.idleFor = 60; a.pos.set(k.pos.x, 0, k.pos.z); a._place?.();
+    k.byAt = -1; k.wob = 0;
+    const c = a.pos.clone().setY(a.model.dims.height * a.model.scale * 0.5).project(game.camera);
+    const x = (c.x * 0.5 + 0.5) * innerWidth, y = (-c.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y);
+    return { x, y, sp: a.data.sp, actor: game._pickActor(ray)?.data.sp ?? null, item: game.items.pick(ray)?.kind ?? null };
+  }).catch((e) => ({ err: e.message }));
+  if (onTop.x != null) await tp.mouse.click(onTop.x, onTop.y);
+  const topAfter = await tp.evaluate(() => { const k = game.items.kites[0]; return { byAt: k.byAt, claimed: !!k.claimedBy, phase: k.phase }; });
+  check('…a dinosaur standing on the lying kite takes a tap on it; the kite under it does not (review of #110)',
+    onTop.actor === onTop.sp && onTop.item === 'kite' && topAfter.byAt === -1 && !topAfter.claimed, JSON.stringify({ onTop, topAfter }));
   // a tap on the lying kite sends a dinosaur off with it; the whistle calls it away mid-run: it lets go and the kite comes down
-  const kz = await tp.evaluate(() => { game.items.kiteT = game.time + 1e6; window.__pays.length = 0; for (const a of game.actors) a.cool.play = 0; /* (the first run's cool-down: a dinosaur pays for play once a while) */ const p = game.items.kites[0].pos.clone().setY(0.1).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; });
+  const kz = await tp.evaluate(() => {
+    game.items.kiteT = game.time + 1e6; window.__pays.length = 0; for (const a of game.actors) a.cool.play = 0; /* (the first run's cool-down: a dinosaur pays for play once a while) */
+    const p = game.items.kites[0].pos.clone().setY(0.1).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight;
+    const a = game._pickActor(game._ray(x, y)); // (nobody standing on it: a dinosaur there would take the tap)
+    if (a) { const b = game.world.bounds; a.stop(); a.pos.set(-Math.sign(game.items.kites[0].pos.x || 1) * 0.7 * b.rx, 0, 0.5 * b.rz); a._place?.(); a.setState('idle'); a.idleFor = 2; }
+    return [x, y];
+  });
   const onKite = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, kz);
   await tp.mouse.click(...kz);
   await tp.evaluate(() => { window.__k0 = game.time; });

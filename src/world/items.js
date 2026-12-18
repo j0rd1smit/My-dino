@@ -996,10 +996,9 @@ class Kite {
       sag = 0.14 * (1 - u); wind = 1 - u;
       this.idle = 0;
       if (u >= 1) {
-        const first = this.phase === 'drop';
         this.phase = 'lie'; this.t = 0;
         G.audio.sfx('flutter', { gain: 0.5 }); G.fx.puff(_kv.copy(this.pos).setY(0.1), 3, 0xffffff, 0.5);
-        if (first && this.wantRun) { this.wantRun = false; this.items._kiteRun(this, this.fan); }
+        if (this.wantRun) { this.wantRun = false; this.items._kiteRun(this, this.fan); } // (he tapped it on the way down: off again, #110 review)
       }
     } else { // lying on the grass
       k.copy(this.pos).setY(0.04 + this.wob * 0.25 * Math.abs(Math.sin(this.age * 14)));
@@ -1407,7 +1406,7 @@ export class Items {
     k.idle = 0;
     if (k.phase === 'fly') { k.trick = 1; G.audio.sfx('whoosh'); G.audio.sfx('flutter', { gain: 0.5, delay: 0.2 }); return true; }
     k.wob = 1; G.audio.sfx('flutter', { gain: 0.7 });
-    if (k.phase !== 'lie') { k.byChild = true; k.byAt = this.game.time; k.wantRun = k.phase === 'drop' || k.wantRun; return true; }
+    if (k.phase !== 'lie') { k.byChild = true; k.byAt = this.game.time; k.wantRun = k.phase === 'drop' || k.phase === 'down' || k.wantRun; return true; }
     k.byChild = true; k.byAt = this.game.time;
     if (k.claimedBy) return true; // (somebody is on its way already: it pays when it takes off)
     this._kiteRun(k, fan); // (nobody free now: the next run, soon, is still his)

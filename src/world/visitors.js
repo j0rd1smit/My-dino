@@ -351,7 +351,7 @@ export class Visitors {
     pt.to.set(pt.top.x - Math.sin(pt.sitYaw) * 0.9 + pt.side * 0.4, pt.top.y + 0.75, pt.top.z - Math.cos(pt.sitYaw) * 0.9);
     pt.c1.set(pt.top.x - pt.side * 4, pt.top.y + 3, pt.top.z - 3.5);
     pt.st = 'in'; pt.t = 0; pt.stay = rand(...PTERO.stay); pt.act = null; pt.look = 0; pt.lookP = 0; pt.wantLook = 0; pt.wantLookP = 0; pt.flapT = 0;
-    pt.open = true;
+    pt.open = true; pt.called = false; g.userData.jaw.rotation.x = 0; // (it may have flown off mid-call last time)
     g.position.copy(pt.from); g.visible = true;
     this.visits.ptero++;
     G.audio.sfx('kraa', { gain: 0.35 });
@@ -364,8 +364,9 @@ export class Visitors {
       pt.st = 'off'; pt.t = 0.35; pt.open = true; pt.span = 1;
       return;
     }
-    pt.st = 'off'; pt.t = 0; pt.act = null; pt.open = true;
-    pt.from.copy(pt.top);
+    const landing = pt.st === 'land';
+    pt.st = 'off'; pt.t = 0; pt.act = null; pt.open = true; pt.called = false; g.userData.jaw.rotation.x = 0;
+    pt.from.copy(landing ? g.position : pt.top); // (cut off while landing: from where it is, not back up onto the ledge)
     const side = Math.random() < 0.5 ? -1 : 1;
     pt.c1.set(pt.top.x + side * 2.5, pt.top.y + 2.2, pt.top.z - 1.5);
     pt.to.set(pt.top.x + side * rand(10, 13), pt.top.y + rand(7, 9), pt.top.z - rand(8, 11));

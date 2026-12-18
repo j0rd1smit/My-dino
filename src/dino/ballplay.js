@@ -265,7 +265,12 @@ export function ballPlayStep(a, dt, Pose) {
     case 'juggle': // bouncing it on its nose: boing, boing, boing – and a last bump sends it off
       if (P.phase === 'line') {
         { const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l > 0.3) P.dir.set(dx / l, 0, dz / l); } // (from wherever it stands: a nose bounce has no way to go, and the far side of a ball at the fence is outside it)
-        if (reAim(a, b, P) || (lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P))) {
+        let go = lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P);
+        if (!go && P.t > 4) { // (still not there: near enough, the ball hops up onto its nose all the same; else it walks again, #105)
+          if (a.distTo(b.pos) < a.reach + b.radius + 1.2) go = true;
+          else { P.t = 2; if (a.bpStall) a.bpStall.last = -1; }
+        }
+        if (go) {
           P.phase = 'up'; P.t = 0; P.n = 0; P.from = b.pos.clone(); a.target = null;
           b.puppet = { by: a, fn: (ball) => juggle(a, ball) };
           G.audio.sfx('boing', { gain: 0.7 });

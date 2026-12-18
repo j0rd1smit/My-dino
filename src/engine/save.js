@@ -200,6 +200,21 @@ export function freshSave() {
   };
 }
 
+/**
+ * Fields a newer game may have written that this one does not know are kept as they are (#117): an older copy of the
+ * game (cached offline on a tablet) must not delete them when it writes the save back. Only small plain values, and
+ * never the names below: what older formats used and migrations took away, what the writer sets itself, and the
+ * optional fields this game checks and leaves out when they are wrong.
+ */
+const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos']); // (photos: a save file carries them beside the save, #19)
+const keepUnknown = (to, from) => {
+  let n = 0;
+  for (const [k, x] of Object.entries(from)) {
+    if (k in to || SKIP.has(k) || !/^[a-zA-Z]{1,24}$/.test(k) || x === undefined || typeof x === 'function' || ++n > 16) continue;
+    try { if (JSON.stringify(x).length <= 4000) to[k] = JSON.parse(JSON.stringify(x)); } catch { /* not plain data: dropped */ }
+  }
+};
+
 /** Make any object safe to use as a save: drop unknown species, fill defaults. */
 export function sanitize(raw) {
   const s = freshSave();
@@ -268,8 +283,10 @@ export function sanitize(raw) {
       tricks, learn: Math.round(num(d.learn, 0, 1e5) * 100) / 100,
       ...(typeof d.trickNew === 'string' && tricks.includes(d.trickNew) ? { trickNew: d.trickNew } : {}),
     });
+    keepUnknown(s.dinos.at(-1), d); // (#117: what a newer game wrote about it)
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);
+  keepUnknown(s, raw); // (#117: what a newer game wrote)
   return fitAreas(s);
 }
 
@@ -418,6 +435,8 @@ export async function encodeSave(save) {
     save.dinos.map((d) => [(d.tricks ?? []).map(toNum), Math.floor((d.learn ?? 0) * 10)]),
     // (#109: the later sights that have arrived, and when the last came; an older game reads the list without it)
     [(save.sights ?? []).map(toNum), Math.round(save.sightAt ?? 0)],
+    // (#117: everything was unlocked once, so the start does not take the ladder to be shorter; null: not known)
+    save.allDone == null ? null : save.allDone ? 1 : 0,
   ];
   const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
@@ -429,7 +448,7 @@ export async function encodeSave(save) {
 /** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
 function fromList(L) {
   if (!Array.isArray(L)) throw new Error('not a save code');
-  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later] = L;
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done] = L;
   const s = {
     v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
     open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
@@ -437,6 +456,7 @@ function fromList(L) {
     found: (found ?? []).map(fromNum).filter(Boolean),
     ...(Array.isArray(x) ? { intro: x[0], playT: x[1], wishes: x[2], flowers: x[3] } : {}),
     ...(Array.isArray(later) ? { sights: (Array.isArray(later[0]) ? later[0] : []).map(fromNum).filter(Boolean), sightAt: later[1] } : {}),
+    ...(done === 0 || done === 1 ? { allDone: !!done } : {}),
     areas: {}, dinos: [],
   };
   (Array.isArray(areas) ? areas : []).forEach((A, i) => {

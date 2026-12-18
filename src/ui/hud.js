@@ -459,7 +459,12 @@ export class Hud {
     this._W = innerWidth; this._H = innerHeight; // (a rebuild under the finger would lose the tap: only a real resize rebuilds)
     this._fillTray(id);
     // (a new thing shown in three openings and never used is not new any more: the twinkle goes the next time)
-    for (const b of this.pocket.querySelectorAll('.item.new')) { const k = b.dataset.id; if (((this._seen ??= {})[k] = (this._seen[k] ?? 0) + 1) > 3) G.notNew(k); }
+    // (the same for a trick it has just learned, per dinosaur: then the play pocket no longer opens by itself for it, #116)
+    for (const b of this.pocket.querySelectorAll('.item.new')) {
+      const k = b.dataset.id, a = G.visit?.actor, tr = id === 'play' && TRICKS.includes(k) && a?.data.trickNew === k, key = tr ? `trick:${a.data.id}:${k}` : k;
+      if (((this._seen ??= {})[key] = (this._seen[key] ?? 0) + 1) <= 3) continue;
+      if (tr) { delete a.data.trickNew; G.persistSoon(); this.refreshNew(); } else G.notNew(k);
+    }
     this.pocket.classList.remove('hidden', 'still');
     this._placePocket();
     G.audio.sfx('pop', { gain: 0.6 });
@@ -625,7 +630,7 @@ export class Hud {
     const w = G.wishes.of(a);
     const id = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care'
       : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play'
-        : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : !w && a.data.trickNew ? 'play' : null; // (a trick it has just learned: its picture is waiting, #108)
+        : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : !w && this._trickNew(a) ? 'play' : null; // (a trick it has just learned: its picture is waiting, #108)
     if (id && !this.cats[id].hidden) { if (this.open === id) { this.page = 0; this.refreshTray(); } else this.openPocket(id); }
     else if (this.open) this.refreshTray();
   }
@@ -959,12 +964,18 @@ export class Hud {
     a.onfinish = finish; a.oncancel = finish;
   }
 
+  /** The trick this dinosaur has just learned, if its play pocket shows it (a hand-edited save may name one it cannot do, #116). */
+  _trickNew(a) {
+    const k = a?.data.trickNew;
+    return k && this.game.visit?.actor === a && this.game.visit.plays().includes(k) ? k : null;
+  }
+
   /** A tile has a twinkle in its corner while its pocket holds something new (#106). */
   refreshNew() {
     const G = this.game, F = G.save.fresh ?? [];
     const has = { toys: G.toysOwned, place: G.decorOwned, dress: G.outfitsOwned };
     for (const [cat, ids] of Object.entries(has)) this.cats[cat]?.classList.toggle('new', F.some((x) => ids.includes(x)));
-    const nw = G.mode === 'visit' ? G.visit?.actor?.data.trickNew ?? null : null; // (a trick it has just learned: until it has been done once, #108)
+    const nw = G.mode === 'visit' ? this._trickNew(G.visit?.actor) : null; // (a trick it has just learned: until it has been done once, #108)
     this.cats.play?.classList.toggle('new', !!nw);
     this.lookBtn.classList.toggle('new', !!G.sights?.unseen().length); // (a later sight has arrived and is not found yet, #109)
     if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', this.open === 'play' && TRICKS.includes(b.dataset.id) ? b.dataset.id === nw : F.includes(b.dataset.id));

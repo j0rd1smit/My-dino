@@ -232,6 +232,20 @@ for (const file of files) {
   check(same(s.dinos.map((d) => d.shown), [0, undefined, 2, undefined]), `"shown" is not kept or cleaned up: ${JSON.stringify(s.dinos.map((d) => d.shown))}`);
 }
 
+// a field a newer game wrote (without a new version) survives this game's load and write (#117): an older copy cached
+// offline must not delete it; the fields this game checks and drops when wrong stay dropped
+{
+  const s = sanitize({ v: SAVE_VERSION, pets: { dog: 1 }, allDone: 'x', dinos: [{ id: 1, sp: 'trex', xp: 90, name: 'Rex', tricks: ['jump'], trickNew: 'zzz' }] });
+  check(same(s.pets, { dog: 1 }) && s.dinos[0].name === 'Rex', `a newer game's field is lost: ${JSON.stringify({ pets: s.pets, name: s.dinos[0].name })}`);
+  check(s.allDone === undefined && s.dinos[0].trickNew === undefined, 'a wrong optional field is kept');
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a save with a newer game\'s field is not stable');
+  // and the transfer link carries "everything was unlocked once" (#117), or nothing when it is not known
+  for (const allDone of [true, false, undefined]) {
+    const m = await decodeSave(await encodeSave(sanitize({ v: SAVE_VERSION, allDone })));
+    check(m.allDone === allDone, `allDone ${allDone} does not travel in a link: ${m.allDone}`);
+  }
+}
+
 // photos (#19) live in their own slot; a save file carries them next to the save. The save itself never keeps them,
 // and junk in a file's photos is dropped (only JPEG data URLs of a known shape, by dinosaur id)
 {

@@ -116,7 +116,7 @@ export class Together {
     if (!opts.length) return false;
     let r = Math.random() * opts.reduce((s, o) => s + o.w, 0);
     const o = opts.find((x) => (r -= x.w) < 0) ?? opts[0];
-    return !!this.start(o.kind, o.players);
+    return !!this.start(o.kind, o.players) || opts.some((x) => x !== o && !!this.start(x.kind, x.players)); // (no room for that one: the other, #118)
   }
 
   /**
@@ -488,21 +488,27 @@ const GAMES = {
       g.stations = g.opts.stations ?? 3; g.done_ = 0; g.moves = [];
       // the route: three corners of a triangle across the front two thirds, each leg at least 2 m, the first
       // corner a good walk away from where the leader stands (turned round until it is)
-      const c = new V3(0, 0, B.rz * 0.22), ex = B.rx * 0.45, ez = B.rz * 0.36, at = Math.atan2((L.pos.z - c.z) / ez, (L.pos.x - c.x) / ex);
-      const corners = (th0) => [0, 1, 2].map((i) => L._reachable(G.world.clamp(loopAt({ c, ex, ez }, th0 + (i * TAU) / 3), L.radius + 0.6), 'game'));
       // (a small park, two small dinosaurs early on: 3.6 × 2.4 m, asks for less, so the first family plays too)
-      const leg = Math.min(2, ex), first = Math.min(2.5, ex * 1.4);
       // (the first turn that is far enough; else the turn whose first corner is farthest, if that is a walk at all:
       // a leader standing in the middle of a small park is never 2.5 m from the ring)
+      // A big grown-up in a small park (an Ankylosaurus, 1.2 m round, in 4 × 2.7 m) never fitted that triangle: its
+      // corners keep its own size plus 0.6 m from the fence, which squashed them together, and follow the leader never
+      // started there (#118). Then a flatter, wider triangle closer to the fence, with shorter legs.
       g.route = null;
-      let far = null;
-      for (let k = 4; k < 28 && !g.route; k++) {
-        const r = corners(at + (k * Math.PI) / 12), d = L.distTo(r[0]);
-        if (!r.every((p, i) => p.distanceTo(r[(i + 1) % 3]) >= leg)) continue;
-        if (d >= first) g.route = r;
-        else if (d >= 1.2 && (!far || d > far.d)) far = { r, d };
+      for (const [kx, kz, edge, minLeg] of [[0.45, 0.36, 0.6, 2], [0.62, 0.3, 0.25, 1.3]]) {
+        const c = new V3(0, 0, B.rz * 0.22), ex = B.rx * kx, ez = B.rz * kz, at = Math.atan2((L.pos.z - c.z) / ez, (L.pos.x - c.x) / ex);
+        const corners = (th0) => [0, 1, 2].map((i) => L._reachable(G.world.clamp(loopAt({ c, ex, ez }, th0 + (i * TAU) / 3), L.radius + edge), 'game'));
+        const leg = Math.min(minLeg, ex), first = Math.min(2.5, ex * 1.4);
+        let far = null;
+        for (let k = 4; k < 28 && !g.route; k++) {
+          const r = corners(at + (k * Math.PI) / 12), d = L.distTo(r[0]);
+          if (!r.every((p, i) => p.distanceTo(r[(i + 1) % 3]) >= leg)) continue;
+          if (d >= first) g.route = r;
+          else if (d >= 1.2 && (!far || d > far.d)) far = { r, d };
+        }
+        g.route ??= far?.r ?? null;
+        if (g.route) break;
       }
-      g.route ??= far?.r ?? null;
       if (!g.route) return false; // (no room for a parade here)
       g.leg = 0;
       g.pace = Math.min(1, (Math.min(...g.line.map((f) => f.walkSpeed)) * 0.9) / L.walkSpeed);

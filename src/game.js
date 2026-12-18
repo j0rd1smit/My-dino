@@ -1734,7 +1734,8 @@ export class Game {
       if (this._ground(ray)) { P.kind = 'gave'; this._clearHeld(); this.useItem(id, e.clientX, e.clientY); return; }
     }
     if (this.mode === 'play') {
-      const it = this.items.pick(ray);
+      let it = this.items.pick(ray);
+      if (it && (it.kind === 'kite' || it.kind === 'drum') && this._pickActor(ray)) it = null; // (big toys lie under and around them: a touch on a dinosaur is for the dinosaur)
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
