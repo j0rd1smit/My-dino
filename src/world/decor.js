@@ -1395,20 +1395,74 @@ export class Decor {
    * A free place on the rim at the back or the sides: where a decoration goes when nobody says where.
    * inside: for a thing the dinosaurs use – the same arc, but within the paddock. mid: how much nearer the middle
    * of the back counts, room: more room than this counts no more (the perch: its Pteranodon must be in the picture
-   * on a sideways phone too, so any spot with room at the back beats a roomier one at the side).
+   * on a sideways phone too, so any spot with room at the back beats a roomier one at the side). it: the one that
+   * goes there (its size: a spot where it would stand under the buttons, or hide another one, or be hidden by
+   * one, counts less: _unseen).
    */
-  _freeSpot(inside = false, mid = 0.05, room = Infinity) {
-    const b = this.game.world.bounds;
-    let best = [0, -1.2], bd = -1;
+  _freeSpot(inside = false, mid = 0.05, room = Infinity, it = null) {
+    const b = this.game.world.bounds, view = it && this._view();
+    let best = [0, -1.2], bd = -Infinity;
     for (let i = 0; i < 13; i++) {
       const th = ((12 + i * 13) * Math.PI) / 180;
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
-      for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
+      for (const o of this.list) if (!o.far && o !== it) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
       d = Math.min(d, room) - Math.abs(i - 6) * mid; // all else equal: nearer the middle
+      if (view) d -= this._unseen(view, it, u * b.rx, v * b.rz);
       if (d > bd) { bd = d; best = [u, v]; }
     }
     return best;
+  }
+
+  /** The park's overview camera and what the buttons cover on this screen (null: not laid out yet, or no buttons). */
+  _view() {
+    const G = this.game, cam = G.world.overviewCam, V = G.world.view, cover = G.hud?.screenCover?.();
+    if (!cam || !V?.width || !cover) return null;
+    cam.updateMatrixWorld();
+    return { cam, W: V.width, H: V.height, cover, right: new V3().setFromMatrixColumn(cam.matrixWorld, 0) };
+  }
+
+  /** Its height and half-width (m), measured once at full size. */
+  _size(it) {
+    if (it.size) return it.size;
+    const o = it.obj, sc = o.scale.clone(), ry = o.rotation.y, box = new THREE.Box3(), d = new V3();
+    o.scale.setScalar(1); o.rotation.y = 0; o.updateMatrixWorld(true);
+    box.setFromObject(o).getSize(d);
+    o.scale.copy(sc); o.rotation.y = ry; o.updateMatrixWorld(true);
+    return (it.size = { h: Math.min(Math.max(d.y, 0.15), 4), r: Math.min(Math.max(d.x, d.z) / 2, 2) });
+  }
+
+  /** Where it shows on the screen standing at (x, z): its box in pixels and how far it is from the camera. */
+  _rect(view, it, x, z) {
+    const { cam, W, H } = view, s = this._size(it), p = _v.set(x, 0, z);
+    const depth = p.distanceTo(cam.position);
+    p.project(cam); const cx = (p.x * 0.5 + 0.5) * W, y1 = (-p.y * 0.5 + 0.5) * H;
+    p.set(x, s.h, z).project(cam); const y0 = (-p.y * 0.5 + 0.5) * H;
+    p.set(x, s.h * 0.5, z).project(cam); const mx = (p.x * 0.5 + 0.5) * W; // (half-way up: a pole at the side of the picture leans)
+    p.set(x, s.h * 0.5, z).addScaledVector(view.right, s.r).project(cam); const hw = Math.abs((p.x * 0.5 + 0.5) * W - mx);
+    return { x0: Math.min(cx, mx) - hw, x1: Math.max(cx, mx) + hw, y0, y1, depth, a: Math.max(1, (2 * hw + Math.abs(mx - cx)) * (y1 - y0)) };
+  }
+
+  /**
+   * How much of it, standing at (x, z), he would not see (0 … 5.5, in metres of room), for _freeSpot (UX review: on a phone new
+   * decorations landed under the buttons): the share of it under the strips of buttons down the left and the right
+   * edges, in the top right corner or off the picture (counts most: 4 m of room), and the share it would hide of another one
+   * or another one of it. A tall one behind a short one hides little of it; in front, it would hide it all: so tall
+   * things go to the back. (Only where it picks its own spot: one he drags stays where he puts it.)
+   */
+  _unseen(view, it, x, z) {
+    const r = this._rect(view, it, x, z), { W, cover: c } = view;
+    const span = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+    const w = r.x1 - r.x0, h = r.y1 - r.y0;
+    let under = span(r.x0, r.x1, -1e5, c.left) + span(r.x0, r.x1, c.right, 1e5); // (the strips, and off the picture beyond them)
+    under = Math.min(w, under) * h + span(r.x0, r.x1, Math.max(c.topX, c.left), c.right) * span(r.y0, r.y1, -1e5, c.topY);
+    let hid = 0;
+    for (const o of this.list) {
+      if (o.far || o === it) continue;
+      const q = this._rect(view, o, o.pos.x, o.pos.z), A = span(r.x0, r.x1, q.x0, q.x1) * span(r.y0, r.y1, q.y0, q.y1);
+      if (A > 0) hid += A / (q.depth < r.depth ? r.a : q.a); // (the one behind is the one hidden)
+    }
+    return 4 * Math.min(1, under / r.a) + 1.5 * Math.min(1, hid);
   }
 
   /**
@@ -1418,7 +1472,6 @@ export class Decor {
   add(id, ground = null) {
     const G = this.game, b = G.world.bounds;
     if (!BUILD[id]) return null;
-    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : id === 'perch' ? this._freeSpot(true, 0.3, 1.6) : this._freeSpot(INSIDE_IDS.has(id)); // (the perch: just inside the fence at the back, where its visitor is seen on every screen; it may be dragged out)
     const far = id === 'rainbow';
     let it = null;
     if ((far && this.has(id)) || this.count(id) >= MAX_COPIES || this.list.length >= MAX_DECOR) {
@@ -1428,11 +1481,13 @@ export class Decor {
       else { // the oldest one hops over (and becomes the newest)
         G.fx.puff(it.pos.clone().setY(0.6), 5);
         this.list.splice(this.list.indexOf(it), 1); this.list.push(it);
-        this._setUV(it, u, v); this._place(it);
-        it.obj.position.copy(it.pos); it.pop = 0.01; it.wob = 1;
+        it.pop = 0.01; it.wob = 1;
       }
     }
-    if (!it) it = this._make(id, u, v, true);
+    it ??= this._make(id, 0, -1.2, true); // (made first, so the spot can be chosen for its size)
+    // (the perch: just inside the fence at the back, where its visitor is seen on every screen; it may be dragged out)
+    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : id === 'perch' ? this._freeSpot(true, 0.3, 1.6, it) : this._freeSpot(it.inside, 0.05, Infinity, it);
+    this._setUV(it, u, v); this._place(it); it.obj.position.copy(it.pos);
     this._turn(it);
     const p = it.pos.clone().setY(0.8);
     G.fx.puff(p, 6); G.fx.stars(p, 6);

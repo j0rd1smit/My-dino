@@ -616,7 +616,7 @@ export function buildDino(spec) {
       for (let q = 0; q < nF; q++) {
         const off = nF === 1 ? 0 : lerp(-1, 1, q / (nF - 1));
         const dd = d.clone().addScaledVector(X, off * 0.35 * 1).normalize();
-        spike(end.clone().addScaledVector(X, off * rEnd * 0.5).addScaledVector(d, rEnd * 0.5), dd, F.claw * k, rEnd * (F.clawR ?? 0.42), fs, COL.claw, COL.claw, { bend: new V3(0, -0.3, -1), curl: 0.8, seg: 5, rings: 3 });
+        spike(end.clone().addScaledVector(X, off * rEnd * 0.5).addScaledVector(d, rEnd * 0.5), dd, F.claw * k, rEnd * (F.clawR ?? 0.42), fs, COL.claw, COL.claw, { bend: new V3(0, -0.3, -1), curl: 0.8, seg: 5, rings: 3, name: 'claw' });
       }
       if (cfg.wing) {
         // wing feathers along the trailing edge of the forearm, longest at the wrist
@@ -671,7 +671,6 @@ export function buildDino(spec) {
   });
   const topAt = (t) => hs.reduce((best, r) => (Math.abs(r.t - t) < Math.abs(best.t - t) ? r : best), hs[0]);
   const hatT = H.hatT ?? Math.max(0.12, E.t - 0.12);
-  const hatR = topAt(hatT);
   // a hat sits on top of a tube crest where one covers that spot of the skull
   const crown = (ht) => { // how high a hat sits at ht along the head: on the skull, or on a crest there
     let y = topAt(ht).top * 0.92;
@@ -691,16 +690,31 @@ export function buildDino(spec) {
     }
     return y;
   };
-  const hatY = crown(hatT);
+  // the hat's spot at ht along the head (head.hatT is the species' own; outfits.js may slide a hat back or forward
+  // along the skull with hatAt, to keep it between horns and a frill or clear of the first plate)
+  const hatAt = (ht) => {
+    const r = topAt(ht), y = crown(ht);
+    return { bone: B.head, pos: hl(0, y, ht * H.len).sub(headJoint), size: Math.min(r.w * 1.5, r.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone(), w: r.w, top: r.top, bot: r.bot, y, crown: (dz) => crown(ht + dz / H.len), t: ht, len: H.len, eyeT: E.t, maxLift: H.hatLift, perch: H.hatPerch };
+  };
   const neckEnd = spine.rings[spine.rings.length - 3];
+  // the neck's section at f (0 the chest … 1 the head joint, a little past 1 is under the skull): where neck wear sits.
+  // spec.scarfAt is the species' own spot; outfits.js may slide a fat piece along (neckAt) to keep it out of a frill or horns
+  // (f below 0 is behind the chest, round the body; above 1 is round the back of the skull, f - 1 head lengths along it)
+  const neckAt = (f) => {
+    if (f > 1) { const r = topAt(f - 1); return { bone: B.head, pos: hl(0, 0, r.t * H.len).sub(headJoint), w: r.w, ht: r.top, hb: r.bot, head: H.len, tan: hf.clone(), f }; }
+    const r = spine.atS(lerp(sChest, 1, f)); const bone = tubeWeights(r.s)[0][0];
+    return { bone, pos: new V3(0, r.y, r.z).sub(bones[bone].pos), w: r.w, ht: r.ht, hb: r.hb, head: H.len, tan: new V3(0, r.ty, r.tz), f };
+  };
   const anchors = {
-    hat: { bone: B.head, pos: hl(0, hatY, hatT * H.len).sub(headJoint), size: Math.min(hatR.w * 1.5, hatR.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone(), w: hatR.w, top: hatR.top, bot: hatR.bot, y: hatY, crown: (dz) => crown(hatT + dz / H.len) },
+    hat: hatAt(hatT),
     // (w, top, bot: the skull's section at the hat; y: the hat's height over the head's axis; crown(dz): that height dz further forward)
     glasses: { bone: B.head, pos: hl(0, ey, E.t * H.len).sub(headJoint), halfWidth: ex, eyeR: E.r, up: hu.clone(), fwd: hf.clone() },
-    neck: (() => { const r = spine.atS(lerp(sChest, 1, spec.scarfAt ?? 0.72)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y, r.z), w: r.w, ht: r.ht, hb: r.hb, head: H.len, tan: new V3(0, r.ty, r.tz) }; })(),
+    neck: neckAt(spec.scarfAt ?? 0.72),
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
   };
-  for (const k of ['neck', 'back']) anchors[k].pos.sub(bones[anchors[k].bone].pos);
+  anchors.back.pos.sub(bones[anchors.back.bone].pos);
+  anchors.neckAt = neckAt;
+  anchors.hatAt = hatAt;
   // the body surface itself, for outfit pieces that lie on it (the cape, the wings: outfits.js):
   // at(s, th, lift) = point, normal, ring and bone weights at arc s (0 tail tip … 1 head joint),
   // angle th round the body (0 = the back midline), lift above the skin; rest pose, design units

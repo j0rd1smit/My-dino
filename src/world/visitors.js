@@ -32,12 +32,14 @@ const mesh = (b, mat) => { const m = new THREE.Mesh(b.build(), mat); m.castShado
 /** Pteranodon timings (game seconds). */
 export const PTERO = { first: [45, 75], again: [150, 270], stay: [24, 38] };
 /** Plesiosaur timings: the first visit two minutes or more after a pond stands there (#112 §2). */
-export const PLESIO = { first: [120, 150], again: [120, 240], stay: [9, 14] };
-const PT_SIZE = 1.6; // (a little bigger than the park's scale would make it: it sits at the back, on a rock)
-const SIT_PITCH = 0.62; // the Pteranodon's body slopes up this much on all fours (shoulders high, hips low)
+export const PLESIO = { first: [120, 150], again: [120, 240], stay: [15, 20] };
+const PT_SIZE = 2.0; // (bigger than the park's scale would make it: it sits at the back, on a rock; on a phone bigger still: ptSize)
+const SIT_PITCH = 0.34; // the Pteranodon's body slopes up this much on all fours (shoulders a little higher than the hips: at 0.62, with its neck
+// straight up, it stood like a heron, and a boy who knows his dinosaurs calls that a bird)
 const HIP = new V3(0, 0.19, -0.14); // its hip joint, from the point between its feet
+const HEAD_AT = new V3(0, -0.1, 0.13); // the Pteranodon's head, moved forward and down from where an upright neck held it
 const WATER_Y = 0.088; // the pond's water surface (decor.js pond)
-const PL_SIZE = 1.25; // (the head ≈ 0.6 m up: a baby dinosaur's head height, and still inside the pond when it leans out)
+const PL_SIZE = 1.3; // (the head ≈ 0.27 m up and ≈ 1 m ahead of where the neck leaves the water, still over the pond)
 
 // ------------------------------------------------------------------ the Pteranodon
 /**
@@ -48,31 +50,33 @@ const PL_SIZE = 1.25; // (the head ≈ 0.6 m up: a baby dinosaur's head height, 
  * long wing finger folded back and up like a closed umbrella.
  */
 function makePteranodon(mat) {
-  const skin = col(0xc98a4b), pale = col(0xf2dfb8), dark = col(0x8a5a2e), memb = col(0xb4733f), beak = col(0xf0c75a), beakD = col(0xd9a542), red = col(0xe0603f), eye = col(0x1c2126), white = col(0xffffff), claw = col(0x4a3a2c);
+  // white-grey like a gull, dark slate wings, a bright red crest, a yellow beak: tan and brown vanished against the tree trunks
+  const skin = col(0xe9edf0), pale = col(0xffffff), dark = col(0x3f4a5a), memb = col(0x5d6b7e), beak = col(0xf5c518), beakD = col(0xdea511), red = col(0xe8202c), eye = col(0x1c2126), white = col(0xffffff), claw = col(0x3a3f48), grey = col(0xc4ccd4);
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const torso = new THREE.Group(); torso.position.copy(HIP); g.add(torso);
-  { // body (along +z from the hip), a stub tail, a fuzzy ruff where the neck starts
+  { // body (along +z from the hip), a stub tail, a small fuzzy ruff where the neck starts (the body's own colour: a big pale ball read as a second head)
     const b = new GeoBuf();
-    blob(b, [0, 0.03, 0.17], [0.12, 0.115, 0.24], (v) => (v.y < -0.35 ? pale : skin));
-    blob(b, [0, 0.03, -0.08], [0.028, 0.028, 0.07], () => skin);
-    blob(b, [0, 0.08, 0.36], [0.085, 0.08, 0.07], () => pale);
+    blob(b, [0, 0.03, 0.17], [0.12, 0.115, 0.24], (v) => (v.y < -0.35 ? pale : v.y > 0.5 ? grey : skin));
+    blob(b, [0, 0.03, -0.08], [0.028, 0.028, 0.07], () => grey);
+    blob(b, [0, 0.07, 0.34], [0.06, 0.055, 0.05], () => skin);
     torso.add(mesh(b, mat));
   }
   const head = new THREE.Group(); head.position.set(0, 0.06, 0.37); head.rotation.order = 'YXZ'; torso.add(head);
   let jaw;
-  { // an S-shaped neck rising from the shoulders, a head with a big eye, a long pointed beak (no teeth) and the crest
-    const b = new GeoBuf();
-    tube(b, [P(0, -0.02, -0.02), P(0, 0.08, 0.05), P(0, 0.17, 0.04), P(0, 0.25, 0.08)], [0.055, 0.045, 0.038, 0.036], () => skin, 7);
-    blob(b, [0, 0.29, 0.12], [0.066, 0.072, 0.1], (v) => (v.y < -0.4 ? pale : skin));
-    tube(b, [P(0, 0.3, 0.18), P(0, 0.29, 0.3), P(0, 0.275, 0.42), P(0, 0.262, 0.54)], [0.042, 0.03, 0.018, 0.002], (i) => (i > 1 ? beak : beakD), 6);
+  { // a neck reaching forward and up from the shoulders (held out, the head in front of the body: not a heron's upright
+    // neck), a head with a big eye, a long pointed beak (no teeth) and the crest sweeping back
+    const b = new GeoBuf(), Hd = (x, y, z) => P(x, y + HEAD_AT.y, z + HEAD_AT.z); // (the head's parts, from where it sits on the neck)
+    tube(b, [P(0, -0.02, -0.02), P(0, 0.05, 0.07), P(0, 0.11, 0.15), P(0, 0.15, 0.21)], [0.055, 0.045, 0.038, 0.036], () => skin, 7);
+    const hb = Hd(0, 0.29, 0.12); blob(b, hb.toArray(), [0.066, 0.072, 0.1], (v) => (v.y < -0.4 ? pale : skin));
+    tube(b, [Hd(0, 0.3, 0.18), Hd(0, 0.29, 0.3), Hd(0, 0.275, 0.42), Hd(0, 0.262, 0.54)], [0.042, 0.03, 0.018, 0.002], (i) => (i > 1 ? beak : beakD), 6);
     for (const s of [-1, 1]) {
-      blob(b, [s * 0.055, 0.31, 0.15], [0.026, 0.028, 0.026], () => eye);
-      blob(b, [s * 0.073, 0.322, 0.162], [0.009, 0.009, 0.009], () => white, [0, 0, 0], ico0);
+      blob(b, Hd(s * 0.055, 0.31, 0.15).toArray(), [0.026, 0.028, 0.026], () => eye);
+      blob(b, Hd(s * 0.073, 0.322, 0.162).toArray(), [0.009, 0.009, 0.009], () => white, [0, 0, 0], ico0);
     }
-    const crest = [P(0, 0.34, 0.17), P(0, 0.375, 0.07), P(0, 0.47, -0.2), P(0, 0.3, 0.02)];
+    const crest = [Hd(0, 0.34, 0.17), Hd(0, 0.375, 0.07), Hd(0, 0.47, -0.2), Hd(0, 0.3, 0.02)];
     for (const dx of [-0.006, 0.006]) { const q = crest.map((p) => p.clone().setX(dx)); b.tri(q[0], q[1], q[2], red); b.tri(q[0], q[2], q[3], red); }
     head.add(mesh(b, mat));
-    jaw = new THREE.Group(); jaw.position.set(0, 0.272, 0.16); head.add(jaw);
+    jaw = new THREE.Group(); jaw.position.set(0, 0.272 + HEAD_AT.y, 0.16 + HEAD_AT.z); head.add(jaw);
     const j = new GeoBuf();
     tube(j, [P(0, 0, 0.02), P(0, -0.006, 0.15), P(0, -0.008, 0.26), P(0, -0.01, 0.35)], [0.03, 0.022, 0.013, 0.002], () => beakD, 6);
     jaw.add(mesh(j, mat));
@@ -94,7 +98,8 @@ function makePteranodon(mat) {
   {
     const b = new GeoBuf(), sh = (s) => new V3(s * 0.085, 0.04, 0.33).applyAxisAngle(new V3(1, 0, 0), -SIT_PITCH).add(HIP);
     for (const s of [-1, 1]) {
-      const S = sh(s), E = P(s * 0.18, 0.31, -0.03), W = P(s * 0.21, 0.2, 0.17), H = P(s * 0.2, 0.015, 0.29), K = P(s * 0.215, 0.06, 0.27), F = P(s * 0.14, 0.68, -0.26);
+      // (the wing finger lies back along the flank, its tip just over the hips: pointing up, it stood like an insect's antenna)
+      const S = sh(s), E = P(s * 0.19, 0.25, 0.05), W = P(s * 0.215, 0.19, 0.25), H = P(s * 0.2, 0.015, 0.36), K = P(s * 0.215, 0.06, 0.34), F = P(s * 0.16, 0.31, -0.3);
       tube(b, [S, E], [0.045, 0.036], () => skin, 6);
       tube(b, [E, W], [0.036, 0.028], () => skin, 6);
       tube(b, [W, H], [0.028, 0.02], () => skin, 6);
@@ -131,32 +136,34 @@ function makePteranodon(mat) {
 
 // ------------------------------------------------------------------ the plesiosaur
 /**
- * What shows of a small plesiosaur (≈ 1.3 m long at park scale, so it fits the pond): its neck leaves the water at
- * about 45° and curves so the head is level, about half a metre up (a baby dinosaur's head height). Dark teal back,
- * cream throat (it must stand out against the light blue water), a big eye, the nostrils on top of the snout, a
- * closed mouth. The neck's foot (the water line) is the origin, nose at +Z. The eyes are a mesh of their own (they blink).
+ * What shows of a small plesiosaur (≈ 1.5 m long at park scale, so it fits the pond): its neck leaves the water low
+ * and reaches forward like a periscope, the head level just above the water (an upright swan neck is the one thing a
+ * grown-up who knows the animal would call wrong: the neck could not lift that high). Light sea-green back with darker
+ * spots and a pale cream belly and throat (dark teal vanished on the blue water), a big eye, the nostrils on top of the
+ * snout, a closed mouth. The neck's foot (the water line) is the origin, nose at +Z. The eyes are a mesh of their own (they blink).
  */
 function makePlesiosaur(mat) {
-  const back = col(0x2c5d6e), mid = col(0x3f7a88), cream = col(0xf0e6c8), eyeC = col(0x161b20), white = col(0xffffff), nos = col(0x1d3640);
+  const back = col(0x45a88a), mid = col(0x5cbc9c), spot = col(0x2f7f68), cream = col(0xfff4d8), eyeC = col(0x161b20), white = col(0xffffff), nos = col(0x1d4a3e);
   const g = new THREE.Group();
   const neck = new THREE.Group(); neck.rotation.order = 'YXZ'; neck.scale.setScalar(PL_SIZE); g.add(neck);
   const b = new GeoBuf();
-  const pts = [P(0, -0.2, -0.2), P(0, -0.02, -0.02), P(0, 0.15, 0.15), P(0, 0.3, 0.27), P(0, 0.42, 0.39), P(0, 0.475, 0.5)];
-  tube(b, pts, [0.09, 0.085, 0.075, 0.066, 0.06, 0.058], (i) => (i % 2 ? mid : back), 8);
+  const pts = [P(0, -0.16, -0.22), P(0, -0.01, -0.02), P(0, 0.08, 0.13), P(0, 0.135, 0.28), P(0, 0.165, 0.42), P(0, 0.18, 0.54)];
+  tube(b, pts, [0.095, 0.088, 0.077, 0.068, 0.062, 0.06], (i) => (i % 2 ? mid : back), 8);
   { // the cream throat: a strip along the underside
     const t = new GeoBuf();
-    tube(t, pts.map((p) => p.clone().add(P(0, -0.028, 0.02))), [0.07, 0.068, 0.06, 0.052, 0.046, 0.044], () => cream, 8);
+    tube(t, pts.map((p) => p.clone().add(P(0, -0.03, 0.015))), [0.072, 0.07, 0.062, 0.054, 0.048, 0.046], () => cream, 8);
     for (let i = 0; i < t.pos.length; i += 3) b.pos.push(t.pos[i], t.pos[i + 1], t.pos[i + 2]);
     b.col.push(...t.col); b.nor.push(...t.nor);
   }
-  blob(b, [0, 0.5, 0.62], [0.085, 0.075, 0.14], (v) => (v.y < -0.3 ? cream : back)); // the head, a little big (a baby's proportions)
-  blob(b, [0, 0.488, 0.74], [0.055, 0.045, 0.06], (v) => (v.y < -0.3 ? cream : back)); // the snout
-  for (const s of [-1, 1]) blob(b, [s * 0.022, 0.535, 0.7], [0.01, 0.006, 0.012], () => nos, [0, 0, 0], ico0); // nostrils on top
-  for (const s of [-1, 1]) for (const [y, z] of [[0.475, 0.7], [0.472, 0.74]]) blob(b, [s * 0.05, y, z], [0.004, 0.004, 0.02], () => nos, [0, 0, 0], ico0); // the mouth line, closed
+  for (const [x, y, z, r] of [[0.03, 0.2, 0.36, 0.022], [-0.035, 0.17, 0.24, 0.02], [0.02, 0.125, 0.12, 0.024], [-0.025, 0.215, 0.5, 0.018]]) blob(b, [x, y, z], [r, r * 0.5, r * 1.3], () => spot, [0, 0, 0], ico0); // darker spots on the back
+  blob(b, [0, 0.205, 0.66], [0.088, 0.078, 0.145], (v) => (v.y < -0.3 ? cream : back)); // the head, a little big (a baby's proportions)
+  blob(b, [0, 0.193, 0.79], [0.056, 0.046, 0.062], (v) => (v.y < -0.3 ? cream : back)); // the snout
+  for (const s of [-1, 1]) blob(b, [s * 0.022, 0.24, 0.75], [0.01, 0.006, 0.012], () => nos, [0, 0, 0], ico0); // nostrils on top
+  for (const s of [-1, 1]) for (const [y, z] of [[0.18, 0.75], [0.177, 0.79]]) blob(b, [s * 0.052, y, z], [0.004, 0.004, 0.02], () => nos, [0, 0, 0], ico0); // the mouth line, closed
   const m = mesh(b, mat); neck.add(m);
-  const eyes = new THREE.Group(); eyes.position.set(0, 0.52, 0.64); neck.add(eyes);
+  const eyes = new THREE.Group(); eyes.position.set(0, 0.225, 0.68); neck.add(eyes);
   const e = new GeoBuf();
-  for (const s of [-1, 1]) { blob(e, [s * 0.066, 0, 0], [0.026, 0.03, 0.026], () => eyeC); blob(e, [s * 0.084, 0.012, 0.012], [0.008, 0.008, 0.008], () => white, [0, 0, 0], ico0); }
+  for (const s of [-1, 1]) { blob(e, [s * 0.068, 0, 0], [0.028, 0.032, 0.028], () => eyeC); blob(e, [s * 0.087, 0.012, 0.012], [0.009, 0.009, 0.009], () => white, [0, 0, 0], ico0); }
   eyes.add(mesh(e, mat));
   g.userData = { neck, eyes };
   return g;
@@ -164,18 +171,18 @@ function makePlesiosaur(mat) {
 
 /** Its body under the water: a dark shape with four paddling flippers and a short tail, lying on the surface (the water is opaque). */
 function makeShadow() {
-  const mat = new THREE.MeshBasicMaterial({ color: 0x163f4c, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1d5446, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const disc = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
   const g = new THREE.Group();
   const part = (x, z, sx, sz) => { const m = new THREE.Mesh(disc, mat); m.position.set(x, 0, z); m.scale.set(sx, 1, sz); g.add(m); return m; };
-  part(0, -0.25, 0.15, 0.24); // body
-  part(0, -0.56, 0.035, 0.09); // tail
-  part(0, -0.04, 0.07, 0.12); // the neck going down
+  part(0, -0.2, 0.13, 0.2); // body
+  part(0, -0.46, 0.03, 0.075); // tail
+  part(0, -0.03, 0.065, 0.1); // the neck going down
   const flips = [];
-  for (const [z, len] of [[-0.14, 0.2], [-0.4, 0.15]]) for (const s of [-1, 1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.12, 0, z); g.add(pivot);
+  for (const [z, len] of [[-0.11, 0.17], [-0.33, 0.13]]) for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.1, 0, z); g.add(pivot);
     const f = new THREE.Mesh(disc, mat); f.position.set(s * len * 0.55, 0, -0.03); f.scale.set(len * 0.55, 1, 0.05); pivot.add(f);
-    flips.push({ pivot, s, front: z > -0.25 });
+    flips.push({ pivot, s, front: z > -0.2 });
   }
   g.userData = { mat, flips };
   g.renderOrder = 2;
@@ -227,12 +234,13 @@ export class Visitors {
   pick(ray) {
     const pt = this.pt, pl = this.pl;
     if (this.ptero.visible && ['land', 'fold', 'sit'].includes(pt.st)) {
-      const c = _v.copy(this.ptero.position).add(_w.set(0, 0.38 * PT_SIZE, 0));
-      if (ray.distanceSqToPoint(c) < 0.5 * 0.5) return 'ptero';
+      const k = this.ptero.scale.x, c = _v.copy(this.ptero.position).add(_w.set(0, 0.38 * k, 0));
+      if (ray.distanceSqToPoint(c) < (0.31 * k) ** 2) return 'ptero';
     }
     if (this.plesio.visible && (pl.st === 'up' || (pl.st === 'rise' && pl.up > 0.5))) {
-      const c = _v.copy(this.plHead).lerp(this.plesio.position, 0.35);
-      if (ray.distanceSqToPoint(c) < 0.45 * 0.45) return 'plesio';
+      // (anywhere along its neck, from the water to the head: the neck reaches forward and swings as it looks round,
+      // so one spot near the head moved out from under a finger that was already on it)
+      for (const f of [0, 0.3, 0.6, 0.85]) if (ray.distanceSqToPoint(_v.copy(this.plHead).lerp(this.plesio.position, f)) < 0.4 * 0.4) return 'plesio';
     }
     return null;
   }
@@ -336,7 +344,7 @@ export class Visitors {
     U.fold.visible = sitting;
     for (const w of U.wings) { w.root.visible = !sitting; w.root.scale.set(pt.span, 1, 0.6 + 0.4 * pt.span); }
     U.head.updateWorldMatrix(true, false);
-    this.head.set(0, 0.3, 0.2).applyMatrix4(U.head.matrixWorld);
+    this.head.set(0, 0.3 + HEAD_AT.y, 0.2 + HEAD_AT.z).applyMatrix4(U.head.matrixWorld);
   }
 
   _arrive(perch) {
@@ -345,16 +353,28 @@ export class Visitors {
     // it sits turned towards the child, a little to the side; it comes in from the far side, high up
     pt.sitYaw = Math.atan2(cam.x - pt.top.x, cam.z - pt.top.z) + (Math.random() < 0.5 ? -1 : 1) * rand(0.6, 1.0); // (three quarters: the beak and the crest read best from the side)
     pt.side = pt.top.x > 0 ? 1 : -1;
-    // from high over the trees behind the park (over the middle, where there is sky to see it in), a curve down to
-    // just behind the perch
-    pt.from.set(pt.top.x * 0.3 - pt.side * rand(3, 6), pt.top.y + rand(7, 9), pt.top.z - rand(12, 15));
+    // in from the side of the picture away from the perch, high up but inside it, a long glide across the picture and a
+    // curve down to just behind the perch (from far behind the trees it flew in above the top of a phone's picture)
+    G.camera.updateMatrixWorld();
+    const s = _w.copy(pt.top).project(G.camera), far = clamp(s.x, -0.8, 0.8) > 0 ? -1 : 1;
+    this._onScreen(far * 1.35, Math.min(0.75, s.y + 0.55), pt.top, 1.2, pt.from);
+    this._onScreen(clamp(s.x * 0.4 - far * 0.05, -0.6, 0.6), Math.min(0.8, s.y + 0.6), pt.top, 1, pt.c1);
     pt.to.set(pt.top.x - Math.sin(pt.sitYaw) * 0.9 + pt.side * 0.4, pt.top.y + 0.75, pt.top.z - Math.cos(pt.sitYaw) * 0.9);
-    pt.c1.set(pt.top.x - pt.side * 4, pt.top.y + 3, pt.top.z - 3.5);
+    pt.side = -far; // (it banks into the curve)
+    g.scale.setScalar(ptSize());
     pt.st = 'in'; pt.t = 0; pt.stay = rand(...PTERO.stay); pt.act = null; pt.look = 0; pt.lookP = 0; pt.wantLook = 0; pt.wantLookP = 0; pt.flapT = 0;
     pt.open = true; pt.called = false; g.userData.jaw.rotation.x = 0; // (it may have flown off mid-call last time)
     g.position.copy(pt.from); g.visible = true;
     this.visits.ptero++;
     G.audio.sfx('kraa', { gain: 0.35 });
+  }
+
+  /** The point the camera sees at (nx, ny) on the screen (-1 … 1), `back` metres further away than `at` (world). */
+  _onScreen(nx, ny, at, back, out) {
+    const cam = this.game.camera, fwd = cam.getWorldDirection(_u);
+    const dir = out.set(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize();
+    const depth = _w.copy(at).sub(cam.position).dot(fwd) + back;
+    return out.copy(cam.position).addScaledVector(dir, depth / Math.max(0.2, dir.dot(fwd)));
   }
 
   _takeOff() {
@@ -466,7 +486,11 @@ export class Visitors {
       if (pl.t > 1.1) { if (busy) { pl.st = 'away'; pl.wait = rand(...PLESIO.again); } else { pl.yaw = pl.next; this._surface(true); } }
     } else if (pl.st === 'rise') {
       pl.up = smooth(ramp(pl.t, 0.45, 1.6));
-      if (pl.t > 0.1 && !pl.rippled) { pl.rippled = true; G.fx.ripple(this._exit(_v), 0xffffff, 1.1); G.audio.sfx('plop', { gain: 0.35 }); }
+      if (pl.t > 0.1 && !pl.rippled) { // a big ring on the water where it comes up, and a second one after it: look, here!
+        pl.rippled = true; G.fx.ripple(this._exit(_v), 0xffffff, 2.6); G.audio.sfx('plop', { gain: 0.35 });
+        G.fx.drops(_v.setY(WATER_Y + 0.05), 6, { speed: 0.6, up: 1.2, spread: 0.12 });
+      }
+      if (pl.t > 0.55 && !pl.rippled2) { pl.rippled2 = true; G.fx.ripple(this._exit(_v), 0xffffff, 1.8); }
       if (pl.t >= 1.6) { pl.st = 'up'; pl.t = 0; pl.spouted = false; this._seen(true); this._everybodyLooks(this.plHead, 3); }
     } else if (pl.st === 'up') {
       pl.up = 1;
@@ -504,17 +528,17 @@ export class Visitors {
     pl.blink = Math.max(0, pl.blink - dt);
     U.eyes.scale.y = pl.blink > 0 ? 0.12 : 1;
     U.neck.updateWorldMatrix(true, false);
-    this.plHead.set(0, 0.5, 0.64).applyMatrix4(U.neck.matrixWorld);
+    this.plHead.set(0, 0.21, 0.68).applyMatrix4(U.neck.matrixWorld);
     // its body under the surface, paddling slowly
     S.position.set(g.position.x, o.position.y + WATER_Y * o.scale.y + 0.004, g.position.z); S.rotation.y = pl.yaw;
     S.userData.mat.opacity = 0.5 * (pl.st === 'wait' ? 0.6 : Math.max(0.25, k));
     for (const f of S.userData.flips) f.pivot.rotation.y = f.s * (0.35 * Math.sin(pl.t * 1.6 + (f.front ? 0 : 1.6)));
   }
 
-  /** Where its neck leaves the water: a little behind the pond's middle along its long side, so the body below fits. */
+  /** Where its neck leaves the water: behind the pond's middle along its long side, so the low neck reaching forward and the body below both fit. */
   _exit(out) {
     const o = this.pl.pond.obj, yaw = this.pl.yaw;
-    return out.set(o.position.x - Math.sin(yaw) * 0.15 * o.scale.x, o.position.y + WATER_Y * o.scale.y, o.position.z - Math.cos(yaw) * 0.15 * o.scale.z);
+    return out.set(o.position.x - Math.sin(yaw) * 0.3 * o.scale.x, o.position.y + WATER_Y * o.scale.y, o.position.z - Math.cos(yaw) * 0.3 * o.scale.z);
   }
 
   /** Which way it faces: along the pond's long side, the end nearer the dinosaurs (or the other end: `want`). */
@@ -528,7 +552,7 @@ export class Visitors {
 
   _surface(peek = false) {
     const pl = this.pl;
-    pl.st = 'rise'; pl.t = 0; pl.up = 0; pl.rippled = false; pl.look = pl.wantLook = 0; pl.lookT = 0.8; pl.peek = false;
+    pl.st = 'rise'; pl.t = 0; pl.up = 0; pl.rippled = false; pl.rippled2 = false; pl.look = pl.wantLook = 0; pl.lookT = 0.8; pl.peek = false;
     pl.stay = peek ? rand(5, 8) : rand(...PLESIO.stay);
     this.plesio.visible = true;
   }
@@ -574,4 +598,6 @@ export class Visitors {
 function bez(a, c, b, t, out) { const u = 1 - t; return out.set(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z); }
 function bezD(a, c, b, t, out) { const u = 1 - t; return out.set(2 * u * (c.x - a.x) + 2 * t * (b.x - c.x), 2 * u * (c.y - a.y) + 2 * t * (b.y - c.y), 2 * u * (c.z - a.z) + 2 * t * (b.z - c.z)); }
 
-const _v = new V3(), _w = new V3();
+const _v = new V3(), _w = new V3(), _u = new V3();
+/** On a phone held sideways the park is drawn small: the Pteranodon is a size bigger there (≈ 40 px was too small to read). */
+const ptSize = () => PT_SIZE * (Math.min(window.innerWidth, window.innerHeight) < 500 ? 1.3 : 1);

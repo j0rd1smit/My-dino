@@ -121,11 +121,12 @@ export async function runVisitors({ browser, base, check }) {
   await state(`(() => { const b = game.world.bounds; game.actors.forEach((a, i) => { a.stop(); a.pos.set((0.25 + 0.25 * i) * b.rx, 0, 0.1 * b.rz); a._place(); a.setState('idle'); a.idleFor = 60; }); window.__looks = 0; return 1; })()`); // (to the side: nobody between the child and the pond)
   const rose = await until('game.visitors.here.plesio === "up"', 30000);
   const up = await state(`(() => { const V = game.visitors, it = game.decor.list.find((o) => o.id === 'pond');
-    return { head: +(V.plHead.y - 0.088).toFixed(2), inPond: +Math.hypot(V.plesio.position.x - it.pos.x, V.plesio.position.z - it.pos.z).toFixed(2), shadow: V.shadow.visible, looks: window.__looks, tip: game.save.tips.plesio ?? 0, yaw: V.pl.yaw }; })()`);
-  check('…no plesiosaur while a dinosaur stands at the pond; then it comes up in it, its head well above the water, its body a shape below, the dinosaurs look',
-    blocked.here === 'away' && blocked.visits === 0 && rose && up.head > 0.45 && up.inPond < 0.5 && up.shadow && up.looks >= 1 && up.tip === 1, JSON.stringify({ pond, blocked, rose, up }));
+    return { head: +(V.plHead.y - 0.088).toFixed(2), ahead: +Math.hypot(V.plHead.x - V.plesio.position.x, V.plHead.z - V.plesio.position.z).toFixed(2), headInPond: +Math.hypot(V.plHead.x - it.pos.x, V.plHead.z - it.pos.z).toFixed(2), inPond: +Math.hypot(V.plesio.position.x - it.pos.x, V.plesio.position.z - it.pos.z).toFixed(2), shadow: V.shadow.visible, looks: window.__looks, tip: game.save.tips.plesio ?? 0, yaw: V.pl.yaw }; })()`);
+  // (its neck is low and reaches forward like a periscope, the head just over the water and still over the pond: an upright swan neck was wrong)
+  check('…no plesiosaur while a dinosaur stands at the pond; then it comes up in it, its head above the water reaching forward on a low neck, its body a shape below, the dinosaurs look',
+    blocked.here === 'away' && blocked.visits === 0 && rose && up.head > 0.18 && up.head < up.ahead && up.ahead > 0.6 && up.headInPond < 0.86 && up.inPond < 0.5 && up.shadow && up.looks >= 1 && up.tip === 1, JSON.stringify({ pond, blocked, rose, up }));
   await state('(game.visitors.pl.stay = 1e9, 1)'); // (it stays up while the step aims)
-  const pat = await aimAt('game.visitors.plHead.clone().lerp(game.visitors.plesio.position, 0.3)');
+  const pat = await aimAt('game.visitors.plHead.clone().lerp(game.visitors.plesio.position, 0.55)'); // (the middle of its neck: the head swings as it looks round)
   const b2 = await st();
   if (pat.pick === 'plesio' && pat.canvas && !pat.actor && !pat.item) await page.mouse.click(pat.x, pat.y);
   const taps = await state('game.visitors.taps');

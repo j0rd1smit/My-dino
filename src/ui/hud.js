@@ -96,7 +96,7 @@ export class Hud {
     // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
     this.camBtn = el('button', 'round small camera', svgIcon('camera'));
     onPress(this.camBtn, () => game.takePhoto());
-    const right = el('div', 'right');
+    const right = this.topRight = el('div', 'right');
     right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn);
     this.top.append(this.meter, this.banner, right);
 
@@ -187,6 +187,19 @@ export class Hud {
     const W = this.root.clientWidth || innerWidth, u = this.uprobe.getBoundingClientRect().width, r = this.ledge.getBoundingClientRect();
     if (r.width > 0 && this.root.dataset.night !== '1') { this._right = W - r.left + 8; if (u > 0) this._rightK = this._right / u; } else if (u > 0) this._right = (this._rightK ?? 1.6) * u;
     return this._right ?? 100;
+  }
+
+  /**
+   * The parts of the screen the buttons cover in the park (px), for a decoration that picks its own spot (#F of the
+   * UX review: on a phone the ends of the rim are under them): a strip down the left edge (the star, the place windows,
+   * the door), one down the right (the rail, the moon) and the top right corner (the binoculars … the gear).
+   */
+  screenCover() {
+    const W = this.root.clientWidth || innerWidth, R = (e) => e?.getBoundingClientRect() ?? { width: 0 };
+    let left = 0;
+    for (const e of [this.meter, this.areasEl, this.door]) { const r = R(e); if (r.width > 0) left = Math.max(left, r.right + 6); }
+    const t = R(this.topRight);
+    return { left, right: W - this.rightInset, topX: t.width > 0 ? t.left - 6 : W, topY: t.width > 0 ? t.bottom + 6 : 0 };
   }
 
   /**
