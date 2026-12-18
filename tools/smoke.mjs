@@ -430,7 +430,7 @@ check('…and it hops off over the rim, not walking through it (#69)', await sta
     window.__wo = game.wishes.off; game.wishes.off = true;
     a.stop(); a.pos.set(t.pos.x + 2.6, 0, t.pos.z); a.setState('idle'); a.idleFor = 1e9; leg();
     const i = setInterval(() => { const into = t.radius + a.radius * 0.7 - a.distTo(t.pos); if (into > 0.05) { if (a.hopY > 0.05) hops++; else deep = Math.max(deep, into); }
-      if (legs < 3 && a.onArrive !== cb && again.length < 6) { again.push(legs + ':' + a.state + (a.emoteName ? '/' + a.emoteName : '') + ' by ' + who); leg(); } }, 20);
+      if (legs < 3 && a.onArrive !== cb && again.length < 6) { again.push(legs + ':' + a.state + (a.emoteName ? '/' + a.emoteName : '') + ' at ' + [a.pos.x, a.pos.z].map((v) => v.toFixed(2)) + ' tramp ' + [t.pos.x, t.pos.z].map((v) => v.toFixed(2)) + ' bounds ' + [game.world.bounds.rx, game.world.bounds.rz].map((v) => v.toFixed(2)) + ' obstacles ' + game.obstacles.map((o) => [o.x ?? o.pos?.x, o.z ?? o.pos?.z, o.r ?? o.radius].map((v) => (+v).toFixed(1)).join('/')).join(' ') + ' by ' + who); leg(); } }, 20);
     setTimeout(() => { clearInterval(i); done(); }, 30000); })`);
   check('…and to everybody else it is in the way: walking across, round it or hopping over it (#69)', across.legs === 3 && across.deep === 0, `(${JSON.stringify(across)}: legs walked of 3, metres walked into it, samples hopping over it, legs started again after something else took over)`);
   await state('(game.actors[0].cool.tramp = 0, 1)');
@@ -1384,6 +1384,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // can take 700 ms, so taps timed with setTimeout or the mouse land far apart)
   // (who opens a close-up during these taps, and from where: printed with the result. A bump from a squabble meanwhile is a
   // way in of its own, a tap on a sore one goes straight to the close-up: cleared before each rhythm, it is not what is tested)
+  await state(`(() => { window.__arm = []; let v = game._visitDue; Object.defineProperty(game, '_visitDue', { configurable: true, get: () => v, set: (x) => { if (x) window.__arm.push({ at: Math.round(performance.now()), last: game._dinoTap && { t: Math.round(game._dinoTap.t), calm: game._dinoTap.calm, sp: game._dinoTap.a?.data.sp }, by: new Error().stack.split('\\n').slice(2, 4).map((l) => l.trim()).join(' < ') }); v = x; } }); return 1; })()`);
   await state('(window.__ov = [], window.__ov0 ??= game.openVisit, game.openVisit = function (x) { window.__ov.push([x?.data.sp ?? null, game.mode, new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/https?:[^)]*\\/src\\//, "")).join(" < ")]); return window.__ov0.call(this, x); }, 1)');
   const taps = async (gaps) => { await state(`(() => { game.squabble?.cancel(); for (const x of game.actors) { x.data.ouch = null; const w = game.wishes.of(x); if (w) game.wishes._end(w, false, true); } const el = game.canvas, [x, y] = ${JSON.stringify(at)}, real = window.__pn ??= performance.now.bind(performance);
     performance.now = () => real() + (window.__off ?? 0); const wait = (ms) => { window.__off = (window.__off ?? 0) + ms; };
@@ -1396,7 +1397,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.mode === "visit"', 8000).catch(() => {});
   const opened = await state('JSON.stringify(window.__ov)');
   await state('(game.openVisit = window.__ov0, game.learning && (game.learning.nextAt = window.__la2), 1)');
-  check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum, opened }));
+  check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum, opened, armed: await state('JSON.stringify(window.__arm)') }));
   check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp, at, why: await state(`({ present: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow, night: game.night, visit: game.save.open.visit, under: document.elementFromPoint(${at[0]}, ${at[1]})?.className?.baseVal ?? document.elementFromPoint(${at[0]}, ${at[1]})?.className })`) }));
   await state('(game.closeVisit(), game.wishes.off = window.__wo2, delete game._checkMeter, 1)');
   await until('game.mode === "play"');
@@ -1855,8 +1856,8 @@ await state('(game.hud.closeOverlay(), 1)');
   await tp.mouse.up();
   const thrown = await tp.evaluate(() => { const f = game.items.frisbees[0]; return { thrown: f.thrown, by: f.claimedBy?.data.sp ?? null }; });
   await tp.evaluate(() => { window.__frt = game.time; });
-  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; return (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) || game.time > window.__frt + 75; })()', null, { timeout: 360000, polling: 100 }) // (75 s of game time: a busy machine is slow in wall-clock seconds; 45 s was too short now and then, with the carrier a few steps from the front)
-    .then(() => tp.evaluate(() => { const f = game.items.frisbees[0]; return window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06; }), () => false);
+  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; if (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) window.__frBack = true; return window.__frBack || game.time > window.__frt + 75; })()', null, { timeout: 360000, polling: 100 }) // (75 s of game time: a busy machine is slow in wall-clock seconds; 45 s was too short now and then, with the carrier a few steps from the front)
+    .then(() => tp.evaluate(() => !!window.__frBack), () => false); // (back once is back: a dinosaur may pick it up again a moment later)
   const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2), t: +(game.time - window.__frt).toFixed(1), carrier: f.carrier && [f.carrier.data.sp, f.carrier.state, f.carrier.emoteName, !!f.carrier.target] }; });
   check('toys: a flick on the frisbee throws it; it glides away, a dinosaur catches it and brings it back to the front (#107)', onIt === 'frisbee' && thrown.thrown && !!thrown.by && back && fr.far > fr.rz * 0.6 && fr.top > 0.5 && fr.z > fr.rz * 0.3, JSON.stringify({ onIt, thrown, back, fr }));
   // the drum: a tap on it makes a beat, and the dinosaurs near it dance
