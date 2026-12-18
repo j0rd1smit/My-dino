@@ -291,7 +291,11 @@ Measured again with 36 gifts and the play-together games (#21) and learned trick
 one run each): keen: box 36 / every gift at **221 min**, every dinosaur grown up 180, every species 74; casual: box 29
 at 283 min, every species 104; ignoring: box 24 at 286 min. Five-minute sessions without an event, of 60: 23 / 24 / 31.
 pace.mjs does not count a learned trick as an event yet. The second block (#106: wizard hat, bird bath, bell collar,
-kite, windmill, bunny ears, tent, headphones, bow tie) makes **45 gifts** (about 55 minutes more for a keen child).
+kite, windmill, bunny ears, tent, headphones, bow tie) makes **45 gifts**. Measured (`node tools/pace.mjs 420 1 keen`, 18 December 2026, one run): box 24 at 123 min,
+box 36 at 262, box 45 / every gift at **376 min** (6¼ h); every species 76, every dinosaur grown up 286; learned
+tricks 1–10 at 116, 157, 181, 182, 225, 287, 302, 306, 315, 353. Five-minute sessions without an event: 36 of 84
+(43 %), longest stretch 45 min: late gift boxes come every 7–10 minutes, so a 5-minute window often misses one.
+The sights channel (#109) is meant to fill those gaps; the aim is ≤ 15 % (#112).
 
 **The target** (owner, December 2026, #112): about **10 hours** of focused, optimal play (the
 keen child) until everything is unlocked. Grow toward it by adding things that arrive over

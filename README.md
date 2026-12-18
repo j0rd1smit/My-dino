@@ -44,18 +44,15 @@ has ready-made parks (a full valley, a waiting nest, night, everything unlocked,
 each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
 never touched.
 
-**How long it lasts:** measured before the new gifts of December 2026, about **2½ to 5 hours of play** until
-everything was unlocked; with the first new block a child who answers every wish now needs about 3¾ hours
-(the others were not measured again yet). Before: about
-2½ hours for a child who answers every wish, 4½ for one who answers half, 5 for one who mostly
-ignores them. On the way: all 8 species have hatched after 1 to 1¾ hours, all 24 gifts are
-there after 2¼ hours (keen) to 5 (ignoring), and every dinosaur is grown up after 2½–4½ hours
-(dinosaurs only grow in the place he is playing in). In 15 minutes a day that is 1½ to 3 weeks.
-After that no more gift boxes come, and the park is a place to care for and play with the
-family he has. Measured with `node tools/pace.mjs 300 1` (simulated children playing in 5-minute
-sessions and moving between the places, December 2026, one run each); a real child may well be
-slower. The aim is about 10 hours for a keen child, by adding more that arrives over time
-(milestone "4 · Longer play", #112).
+**How long it lasts:** with the 45 gifts of December 2026, a child who answers every wish needs about
+**6¼ hours of play** until everything is unlocked (all 8 species after 1¼ hours, every dinosaur grown up
+after about 4¾, the last gift at 6¼; grown-ups keep learning new tricks from their care until about 6 hours).
+A child who answers fewer wishes takes longer: with 36 gifts one who answers half had 29 gifts after 5 hours,
+one who mostly ignores them 24. In 15 minutes a day that is three to six weeks. After the last gift no more
+gift boxes come, and the park is a place to care for and play with the family he has. Measured with
+`node tools/pace.mjs` (simulated children playing in 5-minute sessions and moving between the places,
+December 2026, one run each); a real child may well be slower. The aim is about 10 hours for a keen
+child, by adding more that arrives over time (milestone "4 · Longer play", #112).
 
 **Install as an app:** "Add to Home Screen" in Safari or Chrome. It then runs full screen
 and offline.
