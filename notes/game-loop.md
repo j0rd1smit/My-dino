@@ -305,6 +305,15 @@ at **505 min** (8½ h); every species 75, every dinosaur grown up 199; sights 1�
 without an event: 55 of 120, but 19 of those are the 95 minutes after the last gift; before it about 36 of 101
 (36 %). Late gift boxes come every 5–17 minutes.
 
+With the **two new species** (#111, ten in all) and the late-egg rule (`LATE_EGG`: from the ninth egg on the
+youngest must be grown up), `pace.mjs 720 1 keen` (18 December 2026, one run): dinosaur 8 at 74 min, 8 grown up at
+213, **the ninth hatches at 218 and the tenth at 256**, every dinosaur grown up **328** (5½ h), box 24 at 132, box
+45 at 305, box 57 / every gift at **392**, learned tricks up to 14 (the last at 436), sight 9 at 500. More
+dinosaurs make more wishes and so more stars: the gifts came sooner than in the eight-species runs (420 and 505),
+so single runs vary by about 1½ hours. Five-minute sessions without an event: 79 of 144, of which 44 are after
+the last sight (minute 500); before it 35 of 100. After about 8⅓ hours nothing new arrives: the next content
+should land between hours 6½ and 10 (#112).
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by appending, and none of it needs a save migration:
