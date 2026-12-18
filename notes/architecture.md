@@ -335,6 +335,16 @@ flaps are hinged on the door edges (`quaternion.setFromAxisAngle` about the slan
 little from the start (so the pocket picture shows the dark door), wide while `userData.open` is set
 (the baby inside) or for 2.2 s after a tap. `BATH_Y`/`BATH_R` and `TENT` are exported for the visits.
 
+Third block (#106): a decoration with `userData.watch` gets, from `Decor._near` every step, `userData.near` (the head
+of the nearest awake dinosaur within 6 m, a vector, or null) and `userData.nearD` (its distance on the ground): the
+sunflowers turn their heads to it (clamped to ±1.25 rad, so the faces stay in sight), the train toots when one comes
+within about 2 m (at most once every 14 s). The four new builders build into an inner group `w` with a scale (1.15–1.25),
+so their measurements stay in the units they were designed in; a tick converts world points with `w.worldToLocal`.
+`puffer(parent, n)` is a small pool of soft cloud sprites (the train's chimney, the volcano), each with its own
+material (disposed in `userData.dispose`), kept tiny while unused so they do not stretch a bounding box (the gift
+reveal and the pocket picture frame the thing by its box). Tests read `userData.heads` (sunflowers), `toots` and
+`laps()` (train), `spout()` (fountain) and `puffs` (volcano).
+
 - tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
 - finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`
   (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),

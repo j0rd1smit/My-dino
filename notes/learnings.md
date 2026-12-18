@@ -1328,3 +1328,26 @@ failing step log more instead of re-running it:
   hours for a beach sight in the snow, or for the fireflies by day: the twinkle promised something he could not
   find. A twinkle (or any "look here!") is now only for what can be done here and now, and re-checked as the
   place and the time of day change.
+
+## Third block of gifts: six outfits, four decorations (#106, December 2026)
+
+- **What reads on a dinosaur is what sticks out of its outline.** A superhero domino mask round the eyes was tried
+  first: the eyes sit on the sides of the head, so a flat patch round each either sank into the skull or showed as a
+  red bar like an eyebrow, and on a red T. rex it vanished. It became the **swim ring** (a fat striped torus round
+  the neck). The pieces that read from across the park all change the silhouette: a tube standing up (the snorkel),
+  a ring (the swim ring), a brim (the sombrero), a horn, a bobble. Check new pieces with
+  `dev/lab.html?s=<sp>&stage=<0|2>&outfit=<hat>,<eyes>,<neck>&face=1&views=40`, all eight species at two stages,
+  and then in the park on a sideways phone: there, every hat on a Stegosaurus or a Brachiosaurus is small.
+- **Thin stripes go pale.** The unicorn horn's first stripes (thin, with white among them, glossy) read as a white
+  cone; four saturated colours in wide stripes, rough, read as a rainbow.
+- **Decorations that watch need someone to watch.** `userData.watch` + `Decor._near` gives a tick the nearest
+  awake dinosaur. A turning head must not turn right round, or the child sees only the green backs of the
+  sunflowers: they turn at most ±1.25 rad.
+- **The dinosaurs crowd round a thing that was just put down** (they look at it and walk over): a screenshot of a
+  decoration has to move them aside first (and stop their `think`), or the picture shows a T. rex.
+- **Unused sprites still count in a bounding box.** `Box3.setFromObject` (the gift reveal, the pocket picture) takes
+  invisible children too; the puff sprites are kept tiny until used.
+- **A short game-time wait overshoots on a slow machine.** `gameSeconds(0.3)` with `fast=4` and a 100 ms poll let
+  the fountain's spout fall from 1 to 0.6 before it was read. Check a decaying value against its rest value (0
+  before the tap), not against a number near its peak. The block's steps (`tools/smoke-block3.mjs`) pass at
+  `CPU=4` too (57 s, 100 s throttled; most of it is building 8 × 3 dinosaurs and waiting for the volcano's own puff).

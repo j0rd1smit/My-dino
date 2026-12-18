@@ -146,6 +146,22 @@ export const EMOTES = {
     },
   },
 
+  blub: { // wearing the snorkel: a deep breath, then a stream of bubbles out of the top of the tube (a soft blub now and then)
+    dur: 2.6,
+    tick(a, u, dt) {
+      const P = a.model.pose, top = a.model.blower;
+      P.lookPitch = 0.2 * bump(u, 0, 1); P.lidU = 0.3; P.tailWag = 0.6; P.squash = u < 0.25 ? 0.05 * Math.sin(u * TAU * 2) : 0;
+      if (u < 0.2 || !top) return;
+      a._blubT = (a._blubT ?? 0) - dt;
+      if (a._blubT < 0) {
+        a._blubT = 0.22;
+        const p = top.getWorldPosition(a._blubP ??= top.position.clone());
+        a.game.fx.burst('bubble', p, 2, { speed: 0.25, up: 1.1, life: 1.3, size: 0.16 * Math.max(0.6, a.model.scale), sway: 0.4, grow: 0.5, spread: 0.05 });
+        if (Math.random() < 0.3 && a.game.mode === 'play') a.game.audio.sfx('plop', { gain: 0.18 });
+      }
+    },
+  },
+
   wake: {
     dur: 2.2,
     start(a) { a.say('yawn', 0.5); },

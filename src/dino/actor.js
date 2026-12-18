@@ -426,6 +426,7 @@ export class Actor {
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
     if (D.outfit?.hat === 'headphones' && Math.random() < 0.2) { this.play('bop'); this.setState('idle'); this.idleFor = rand(3.4, 4.5); return; } // listening to its music (emotes.js)
+    if (D.outfit?.eyes === 'snorkel' && Math.random() < 0.15) { this.play('blub'); this.setState('idle'); this.idleFor = rand(2.8, 3.6); return; } // bubbles out of its snorkel (emotes.js)
     const r = Math.random();
     const others = G.actors.filter((o) => o !== this && !o.busy && !o.asleep);
     if (r < 0.28 || this._crowded()) {
