@@ -44,7 +44,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.t
 const state = (js) => page.evaluate(js);
 // what the park looked like when a wait ran out (so a failure in CI can be understood from its log)
 const DUMP = `(() => { const G = window.game; if (!G) return 'no game'; const f = (v) => [+v.x.toFixed(2), +v.z.toFixed(2)]; const t = G.items.tramps[0], s = G.items.sticks[0];
-  return JSON.stringify({ mode: G.mode, night: G.night, together: G.together?.game ? [G.together.game.kind, G.together.game.beat] : G.together?.off ? 'off' : null, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null,
+  return JSON.stringify({ mode: G.mode, night: G.night, together: G.together?.game ? [G.together.game.kind, G.together.game.beat] : G.together?.off ? 'off' : null, bounds: [+G.world.bounds.rx.toFixed(2), +G.world.bounds.rz.toFixed(2)], present: G.present ? f(G.present.pos) : null, area: G.save?.area, travelling: !!G.travelling, blocked: [G.rewards?.active && 'rewards', G.growShow && 'grow', G.presentFlying && 'flying', G.hud?.calling && 'calling', G.hud?.open && 'pocket:' + G.hud.open, +(G.idle ?? 0).toFixed(1)].filter(Boolean), pointers: [...(G.pointers?.values() ?? [])].map((p) => Math.round(performance.now() - p.down)),
     actors: G.actors.map((a) => ({ sp: a.data.sp, stage: a.stage, state: a.state, t: +a.stateT.toFixed(1), emote: a.emote ? a.emoteName : null, pos: f(a.pos), target: a.target ? f(a.target) : null, frozen: a.frozen, r: +a.radius.toFixed(2), cool: a.cool, ouch: a.data.ouch ?? null, wish: G.wishes.of(a)?.kind ?? null, toy: a.toy?.type ?? (a.toy ? 'bubble?' : null) })), bubbles: G.items.bubbles.map((b) => [b.gone ? 'gone' : +b.age.toFixed(1), b.claimedBy?.data.sp ?? null]),
     tramp: t ? { pos: f(t.pos), landed: t.landed, user: !!t.user } : null, stick: s ? { pos: f(s.pos), flying: !!s.flying, carrier: !!s.carrier, home: !!s.home } : null,
     piles: G.items.poops.map((p) => [p.phase, +p.age.toFixed(1), ...f(p.pos)]), flowers: G.save.flowers, held: G.held?.id ?? null,
@@ -1025,11 +1025,18 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…a tap on a face: the row folds, it lives here now and runs in from the left, its face moves to this window', await state('(() => { const d = game.save.dinos.find((x) => x.sp === window.__calledSp), a = game.actors.find((o) => o.data === d); return !game.hud.calling && d.area === "beach" && !!a && a.pos.x < 0 && game.livesIn("valley").length === 3 && game.roomIn("beach") === 0; })()'), await state(where));
   await state('(game.callAll = window.__ca, 1)');
   // the beach is full now: a face takes him to it instead, and there it comes to the front
-  await page.waitForTimeout(500); await page.mouse.click(...wAt); await page.waitForTimeout(700);
+  await page.waitForTimeout(500); await page.mouse.click(...wAt);
+  await until('game.hud.calling && document.querySelectorAll(".callrow .face").length === 3', 5000); await page.waitForTimeout(500); // (the faces have popped in)
   const gAt = await state('(() => { const f = document.querySelector(".callrow .face"); window.__goSp = f.dataset.sp; const r = f.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
-  await state('(window.__fw = null, window.__cf = game.comeForward.bind(game), game.comeForward = (d) => { window.__fw = d.sp; window.__cf(d); }, 1)');
+  // (what the tap did, for the log if it goes nowhere: nightly 50257170175 stayed in the beach, #121)
+  await state(`(window.__fw = null, window.__cf = game.comeForward.bind(game), game.comeForward = (d) => { window.__fw = d.sp; window.__cf(d); },
+    window.__trace = [], window.__cface = game.hud.callFace.bind(game.hud), game.hud.callFace = (d, f) => { window.__trace.push("face:" + d.sp); window.__cface(d, f); },
+    window.__gta = game.goToArea.bind(game), game.goToArea = (...x) => { const ok = window.__gta(...x); window.__trace.push("go:" + x[0] + ":" + ok + (ok ? "" : ":" + JSON.stringify([game.mode, game.night, game.rewards.active, !!game.growShow, !!game.presentFlying, game.travelling]))); return ok; },
+    document.addEventListener("pointerdown", (e) => window.__trace.push("down:" + (e.target.className?.baseVal ?? e.target.className) + ":" + game.hud.calling), { capture: true, once: true }), 1)`);
   await page.mouse.click(...gAt);
-  await until('game.save.area === "valley" && !game.travelling', 20000);
+  await until('game.save.area === "valley" && !game.travelling', 20000).catch(() => {});
+  check('…a face in a full place goes to its place', await state('game.save.area === "valley" && !game.travelling'), await state('JSON.stringify({ trace: window.__trace, calling: game.hud.calling })'));
+  await state('(game.hud.callFace = window.__cface, game.goToArea = window.__gta, 1)');
   check('…in a full place a face takes him to it instead, and there it is called to the front', await state('window.__fw === window.__goSp && game.actors.some((a) => a.data.sp === window.__goSp)'), await state(where));
   await state('(game.comeForward = window.__cf, 1)');
   await page.mouse.click(...await win('beach'));

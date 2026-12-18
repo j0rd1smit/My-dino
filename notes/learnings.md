@@ -462,6 +462,11 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   reference to the game's own log (`a.bp.log`) or wrap `setState` and read the list afterwards.
   And a close-up nobody really touches closes by itself after 45 s (`game.idle`): a long stretch
   of API-driven steps in one close-up resets `game.idle`, as a child's touch would (December 2026).
+- A wait that can run out says why (#121, December 2026). The dump after a timeout shows what
+  blocks a trip, a show or a touch (area, travelling, gift box, grow show, flying present, open
+  row or pocket, `game.idle`, the age of every finger on the park). A tap that may go nowhere wraps
+  the game's own handlers and records the path (which element got the pointer-down, which handler
+  ran, what it answered), so a CI-only failure can be read from one log and need not be guessed at.
 - A new feature gets a full-suite section, not a CI step. CI's short smoke only grows by
   "a new screen opens and closes".
 - No retries. A flake is filed as a `bug` and fixed in the test (or the game).
