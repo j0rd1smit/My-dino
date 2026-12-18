@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS } = await import(resolve(root, 'src/engine/save.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
@@ -86,6 +86,7 @@ for (const file of files) {
   check(moved.area === now.area && same(moved.unlocked, now.unlocked) && moved.stars === now.stars && moved.rewards === now.rewards && moved.nextId === now.nextId, at('the place, the unlocks or the stars do not survive a transfer link'));
   check(same(moved.open, now.open), at('buttons do not survive a transfer link'));
   check(Array.isArray(now.found) && same(moved.found, now.found), at('the things found with the binoculars do not survive a transfer link'));
+  check(same(moved.sights, now.sights) && Math.abs(moved.sightAt - now.sightAt) <= 0.5, at('the later sights that arrived do not survive a transfer link'));
   check(moved.dinos.every((d, i) => same(d.tricks, now.dinos[i].tricks)), at('the tricks they know do not survive a transfer link'));
 }
 
@@ -135,7 +136,8 @@ for (const file of files) {
   for (let i = 1; i < code.length; i += 3) for (const c of ['A', '_', 'z']) {
     if (code[i] === c) continue;
     tried++;
-    try { const d = await decodeSave(code.slice(0, i) + c + code.slice(i + 1)); if (JSON.stringify(d) !== JSON.stringify(back)) opened++; } catch { /* refused: good */ }
+    // (t is when it was opened, not part of the park: a change in the last letter's spare bits opens the same park a few ms later)
+    try { const d = await decodeSave(code.slice(0, i) + c + code.slice(i + 1)); if (JSON.stringify({ ...d, t: 0 }) !== JSON.stringify({ ...back, t: 0 })) opened++; } catch { /* refused: good */ }
   }
   check(opened === 0, `${opened} of ${tried} damaged codes opened as a different park`);
 }
@@ -146,6 +148,20 @@ for (const file of files) {
   check(same(s.found, ['turtle', 'moon']), `found list is not cleaned up: ${JSON.stringify(s.found)}`);
   check(same((await decodeSave(await encodeSave(s))).found, ['turtle', 'moon']), 'found list does not survive a transfer link');
   check(same(sanitize({ v: SAVE_VERSION, dinos: [] }).found, []), 'a save without a found list does not get an empty one');
+}
+
+// the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and
+// travel with a link; a park from before has none, and its clock starts at its own play time (not at 0: no flood of arrivals)
+{
+  const s = sanitize({ v: SAVE_VERSION, dinos: [], playT: 20000, sights: ['geyser', 'quetzalcoatlus', 'geyser', 'unicorn', 7, null], sightAt: 15000.4 });
+  check(same(s.sights, ['geyser', 'quetzalcoatlus']) && s.sightAt === 15000.4, `arrived sights are not kept or cleaned up: ${JSON.stringify([s.sights, s.sightAt])}`);
+  const m = await decodeSave(await encodeSave(s));
+  check(same(m.sights, ['geyser', 'quetzalcoatlus']) && m.sightAt === 15000, `arrived sights do not survive a transfer link: ${JSON.stringify([m.sights, m.sightAt])}`);
+  const old = sanitize({ v: SAVE_VERSION, dinos: [], playT: 30000 });
+  check(same(old.sights, []) && old.sightAt === 30000, `a park from before the later sights does not start their clock at its play time: ${JSON.stringify([old.sights, old.sightAt])}`);
+  check(sanitize({ v: SAVE_VERSION, dinos: [], playT: 100, sightAt: 900 }).sightAt === 100 && sanitize({ v: SAVE_VERSION, dinos: [], playT: 100, sightAt: 'x' }).sightAt === 100, 'a last arrival after the play time (or nonsense) is not put right');
+  check(same(sanitize(JSON.parse(JSON.stringify(s))), s), 'arrived sights change when the save is loaded again');
+  check(LATER_SIGHTS.every((id) => LINK_IDS.includes(id)), 'a later sight has no number in LINK_IDS (append it)');
 }
 
 // the empty-bowl counter (save.know, link field "k") is gone (#81): an old save or an old transfer link that has it still opens
@@ -198,7 +214,8 @@ for (const file of files) {
     'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'ball', 'bubbles', 'music',
     'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
     'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop', 'roll',
-    'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie'];
+    'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie',
+    'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
   // a name the list does not know (a new thing, added before its number) travels as itself

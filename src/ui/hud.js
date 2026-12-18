@@ -404,6 +404,14 @@ export class Hud {
     set('.aim', w / 2, Math.max(16, r * 0.16));
   }
 
+  /** A later sight has arrived (#109): the binoculars pop and twinkle until he has found it. */
+  sightArrived() {
+    this.refreshNew();
+    if (this.game.mode !== 'play' || this.lookBtn.hidden) return;
+    pop(this.lookBtn);
+    this.game.audio.sfx('plop', { gain: 0.5 }); // (as a new thing flying into its tile)
+  }
+
   /** Something was found in the middle of the glass. */
   pingGlass() { const g = this.glass; g.classList.remove('ping'); void g.offsetWidth; g.classList.add('ping'); }
 
@@ -958,6 +966,7 @@ export class Hud {
     for (const [cat, ids] of Object.entries(has)) this.cats[cat]?.classList.toggle('new', F.some((x) => ids.includes(x)));
     const nw = G.mode === 'visit' ? G.visit?.actor?.data.trickNew ?? null : null; // (a trick it has just learned: until it has been done once, #108)
     this.cats.play?.classList.toggle('new', !!nw);
+    this.lookBtn.classList.toggle('new', !!G.sights?.unseen().length); // (a later sight has arrived and is not found yet, #109)
     if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', this.open === 'play' && TRICKS.includes(b.dataset.id) ? b.dataset.id === nw : F.includes(b.dataset.id));
   }
 

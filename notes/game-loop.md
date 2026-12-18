@@ -293,6 +293,21 @@ at 283 min, every species 104; ignoring: box 24 at 286 min. Five-minute sessions
 pace.mjs does not count a learned trick as an event yet. The second block (#106: wizard hat, bird bath, bell collar,
 kite, windmill, bunny ears, tent, headphones, bow tie) makes **45 gifts** (about 55 minutes more for a keen child).
 
+**The sights channel** (#109). Nine later binocular sights arrive on the play clock (`save.playT`:
+only play mode counts; not night, not time standing still, not a reward, a growing-up show or a
+present on the way). The first at 150 minutes, then gaps that grow from 32 to 45 minutes, so the
+ninth comes near minute 471 (hour 8). One is held back while something else new happened in the
+last 4 minutes (a gift box, an egg or a new dinosaur, growing up, a trick, a present on the way)
+and comes once it is quiet; two never come closer than 30 minutes. It asks nothing of him: the
+binoculars twinkle until he finds it, and the first find pays a star like any first find. It is
+the place, not the hour, that decides which comes next: the first one that fits where he is and
+when (a crocodile is not offered in the snow). A thing he found before pays only on the 30 s
+free-play clock, so panning between two sights is no star farm (#112 §4). pace.mjs prints
+"sight N arrived".
+Measured (`node tools/pace.mjs 330 1 keen`, one run, 18 December 2026): sights 1–5 at 167, 212, 244,
+278 and 318 minutes of the session clock (it counts nights too, so it runs ahead of `playT`); the last gift
+box (45) at 311, so the sights are what keeps arriving after it; 16 of 66 five-minute sessions without an event.
+
 **The target** (owner, December 2026, #112): about **10 hours** of focused, optimal play (the
 keen child) until everything is unlocked. Grow toward it by adding things that arrive over
 time (milestone 4: gifts, toys, tricks, sights, visitors, species), never by slowing the stars
@@ -491,6 +506,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | more toys (trampoline, stick; then the frisbee and the drum, #107), hats, decorations, the other places | | |
+| after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (nine, #109): the binoculars pop and twinkle until it is found | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471 min |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
 case he does not get a step he will be stuck … there should always be multiple points to

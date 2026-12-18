@@ -288,6 +288,12 @@ export class AudioSys {
       case 'tweet': this._tone(t, 2900, 3700, 0.05, 0.07 * g, 'triangle'); this._tone(t + 0.08, 3200, 4100, 0.05, 0.06 * g, 'triangle'); this._tone(t + 0.16, 3000, 2500, 0.07, 0.05 * g, 'triangle'); break; // a little bird at the bird bath (#106)
       case 'flutter': for (let i = 0; i < 4; i++) this._noise(t + i * 0.07, 0.05, 1200 + i * 150, 1.4, 0.07 * g, 'bandpass'); break; // the kite's sail in the wind (#107)
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
+      case 'gush': { // the geyser (#109): a soft rising whoosh of water and steam, a second and a half
+        const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.5); f.frequency.exponentialRampToValueAtTime(700, t + 1.5);
+        const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.16 * g, t + 0.35); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + 1.7); break;
+      }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft

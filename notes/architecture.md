@@ -167,6 +167,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
   tips: { food, toys, present, dress, visit, area, nestAway, … }, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
+  sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
   dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
 ```
@@ -210,7 +211,8 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   unlocked, openBits, area, lang, flagBits (sound, music, voice, ouch, poop, sideways), found,
   [intro, playT, wishes, flowers], areas (one entry per `AREA_IDS` place, `0` when the save has
   no entry for it, else [decor flat as id, u·50, v·50], pending as [kind, species, id] or 0), dinos flat (8 each: id, sp, seed, ⌊xp·10⌋, area, hat, eyes,
-  neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋])]`
+  neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋]),
+  [the later sights that arrived as ids, sightAt rounded] (#109)]`
   (a field added at the end: an older game reads the list without it; a link without it gives a kid
   or grown-up the jump through `sanitize`). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
@@ -1550,7 +1552,8 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   with the sights, 48 and 77 k without; the far animals are outside that frustum. `update`
   costs about 0.01 ms a frame, one "can it be seen" 0.015 ms, a `_settle` 0.8 ms (desktop).
 - **Add a sight**: (1) an entry in `SIGHTS`; (2) a `makeX(mat)` model (helpers: `blob`,
-  `tube`, `stone`) created in the constructor with `add()`; (3) its idle animation and
+  `tube`, `stone`) created in the constructor with `add()` (a sight that should come later: append
+  its id to `LATER_SIGHTS` and to `PINNED` in save-compat.mjs); (3) its idle animation and
   `this.pos.<id>` in `update()`; (4) a line in `all()` with its size `r`; (5) for a thing on
   the ground a `PERCH` and a `RIM` entry; (6) `sight_<id>` and `sightfact_<id>` in both
   languages in i18n.js; (7) look at it through the binoculars in all four places
@@ -1558,6 +1561,26 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   out.png 1180 820 3000 "<js>"` where the js calls `game.openLook()` and sets
   `game.world.binoc.yaw / pitch / fov` towards `game.sights.pos.<id>` (and
   `game.lookout.idle = -1e6` so the glass stays put). The smoke test finds the nest this way.
+- **Later sights arrive on the play clock** (#109). `LATER_SIGHTS` in save.js lists nine more
+  (Quetzalcoatlus, geyser, Gallimimus, butterflies, lava, Compsognathus, a mammal family,
+  Deinosuchus, fireflies; append only, it is the order they are offered); `save.sights` holds
+  the ones that have arrived, `save.sightAt` the `playT` of the last. `Sights.here(id)` is
+  `arrived(id) && _fits(id)` (the first 14 have always arrived). `Sights._clock(dt)` looks once a
+  second and only in play mode with nothing else on the stage (not still, not night, no reward,
+  no growing-up show, no present waiting or flying); it releases `nextLater()` (the first not yet
+  arrived that fits this place and hour, else one that fits the place, else the first) when
+  `playT >= sightDue(n)` (`SIGHT_DUE`: 150, 182, 217, 255, 295, 337, 381, 426, 471 minutes; the gap
+  grows from 32 to 45), at least `SIGHT_GAP` (30) minutes after the last, and `SIGHT_QUIET` (4)
+  minutes after anything else new (`_newsKey`: gift boxes, unlocked, dinosaurs, grown, tricks; a
+  present). `arrive(id)` saves and calls `hud.sightArrived()`: the binoculars pop with a soft plop
+  and twinkle (`.round.look.new`, from `hud.refreshNew()` while `Sights.unseen()` is not empty)
+  until it is found. `game.sights.arriveNext()` is the test hook. A rim spot can hold more than
+  one sight (`RIM.ids`: the flowering bush is the butterflies' by day, the fireflies' at night) and
+  is built when any of them has arrived and fits the place. When a small park has no free rim spot
+  left, `_settle` takes the roomiest one (it used to fall to the park's middle).
+- **A repeat find pays only on the free-play clock** (#112 §4): `_found` gives a star for a
+  sight he found before only when `G.freeStarT <= 0`, and restarts it (`FREE_STAR`, 30 s), so
+  panning between two known sights is no star farm. A first find pays as before.
 - Game: `openLook() / closeLook() / toggleLook()`, pointers of kind `look` are handled in
   `_lookPointers()`, `giveStar(worldPos)` pays a star that does not belong to a dinosaur.
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),

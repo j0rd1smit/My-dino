@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
+import { sightSteps } from './smoke-sights.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -695,6 +696,8 @@ check('…the Pteranodon in the sky is found and named', await state('document.q
 }
 check('…and they are put down again', await state('game.mode === "play" && !game.world.binoc'));
 await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
+// the later sights (#109): they arrive one at a time on the play clock (tools/smoke-sights.mjs)
+await sightSteps({ page, state, until, check });
 
 // ball play (#68): the ball picture dragged out of the close-up's play row is a throw into the park; after the chase the
 // dinosaur may play on with it by itself (a kick, a nose push, a pounce, bouncing it on its nose) or with a friend
@@ -876,6 +879,7 @@ const before = await state('game.save.dinos.length');
 await page.reload({ waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('progress survives a reload', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+check('…and so do the later sights that arrived and were found (#109)', await state('game.save.sights.join() === "quetzalcoatlus,geyser" && game.save.found.includes("geyser") && !game.hud.lookBtn.classList.contains("new")'), await state('JSON.stringify([game.save.sights, game.save.found])'));
 // two copies of the game on one device (two tabs; the installed app and a browser tab): one that is behind never writes
 // over the newer park, it reloads and shows it (save review: an old tab wrote over the newer park 20 s later)
 await Promise.all([page.waitForEvent('load', { timeout: 30000 }), state(`(() => { const s = JSON.parse(localStorage.getItem('my-dino-save-v1')); s.w = 'elsewhere'; s.wishes = 7777; localStorage.setItem('my-dino-save-v1', JSON.stringify(s)); game.persist(); return 1; })()`).catch(() => 0)]).catch(() => {});
@@ -884,7 +888,7 @@ check('…another copy of the game saved a newer park: this one does not write o
 await state('(game.persist = () => {}, localStorage.clear())');
 await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
 await until('window.game && window.game.started');
-check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")'));
+check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")') && await state('game.save.sights.join() === "quetzalcoatlus,geyser"'));
 { // a park that takes this one's place (a link, a file, start over) keeps it aside, and a grown-up can bring it back
   const back = await state(`import('./src/engine/save.js').then((m) => { const here = game.save.dinos.length; game.persist = () => {};
     m.storeSave(m.sanitize({ v: 4, dinos: [{ id: 1, sp: 'trex', seed: 1, xp: 0 }] }), { replace: true });

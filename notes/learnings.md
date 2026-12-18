@@ -1279,3 +1279,29 @@ A fresh reviewer read #21, #107 and #108 together, after both were merged. What 
 - **Self-pickup needs a cool-down from the landing, not from the last self-pickup.** The first kite test
   showed the runner grabbing the kite again the moment it landed: `Kite.land` now blocks a self-run for
   30–60 s.
+
+## Later binocular sights on the play clock (#109, December 2026)
+
+- **Additive blending turns warm colours white on a hazy slope by day.** The first lava was an
+  additive glow like the streak and glint; by day the volcano's flank behind it is light, so orange
+  + light grey came out nearly white. Lava is now an unlit solid `MeshBasicMaterial` (orange at the
+  top to red at the foot) with a normal-blend glow sprite at the crater, and its own material: it
+  pulses, and sharing `glowMat` would have pulsed the streak and the glint too.
+- **A small park can run out of rim spots.** With 14 perches plus three more, the bush found no
+  spot `_shows()` could see and stayed at the default (0, 0, 0): a flowering bush in the middle of
+  the paddock. `_settle` now falls back to the roomiest spot behind the fence. Check every new
+  perch in the smallest park (one baby), not only in `big-family`.
+- **Trees hide the volcano's flank from a small park.** Aim a far sight at the part that stands
+  above the tree line (about 17°, see the visibility maps above): `pos.lava` is the glowing crater,
+  not the middle of the streams.
+- **The damaged-code check compared `t`.** Changing the last base64 character can flip only the
+  spare padding bits: the same list, so the same park, but `sanitize` stamps a new `t`
+  (`Date.now()`), and the check called it "a different park". A longer link (the sights field) made
+  the 3-step loop land on that last character. Compare with `t` zeroed.
+- **"Nothing else new lately" needs a baseline.** The first version counted the boot itself as
+  news (the key went from nothing to something), so every scenario waited 4 minutes. `newsAt`
+  starts at −∞ and the first tick only records the key.
+- **A sight-arrival test can run its clock by hand.** The release reads `save.playT`; the step sets
+  `playT` just before / after `sightDue(n)` and waits a couple of game seconds for the once-a-second
+  check, so it needs no fast-forward of real time (`tools/smoke-sights.mjs`, also runnable alone on
+  `?try=new-sight`).

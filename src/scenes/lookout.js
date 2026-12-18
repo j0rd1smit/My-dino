@@ -9,6 +9,7 @@
 import * as THREE from '../three.js';
 import { t } from '../engine/i18n.js';
 import { clearLine } from '../world/sights.js';
+import { FREE_STAR } from '../dino/actor.js';
 
 const V3 = THREE.Vector3;
 const clamp = THREE.MathUtils.clamp;
@@ -163,8 +164,12 @@ export class Lookout {
     this.toured.add(s.id);
     if (now - (this.said.get(s.id) ?? -1e9) < 12) return;
     this.said.set(s.id, now);
-    // a star only for looking yourself (not for what the wandering view happens to pass), and not too often
-    const pay = this.idle < DRIFT_AFTER && now - (this.paid.get(s.id) ?? -1e9) > 180;
+    // a star only for looking yourself (not for what the wandering view happens to pass), and not too often. The first
+    // find of a thing is its event and always pays; finding it again is free play, under the park's one star per 30 s
+    // (FREE_STAR), so panning round more and more sights cannot pay more than answering wishes (#112 §4)
+    const F = G.save.found, first = !!F && !F.includes(s.id) && !s.actor;
+    let pay = this.idle < DRIFT_AFTER && now - (this.paid.get(s.id) ?? -1e9) > 180;
+    if (pay && !first && !s.actor) { if (G.freeStarT > 0) pay = false; else G.freeStarT = FREE_STAR; } // (a dinosaur's star goes through the same clock in Actor.reward)
     if (pay) this.paid.set(s.id, now);
     G.hud.pingGlass();
     G.audio.sfx('star', { gain: 0.7 });
@@ -178,9 +183,8 @@ export class Lookout {
       if (pay) a.reward('spot', 1, 180); // (free play: under the park's one-star-per-30-s clock like every other, FREE_STAR)
       return;
     }
-    // remembered for good (a page of things found can be made from this one day)
-    const F = G.save.found;
-    if (F && !F.includes(s.id)) { F.push(s.id); G.persistSoon(); G.fx.sparkle(s.pos, 10, s.dist * ((G.world.binoc.fov * Math.PI) / 180) * 0.11); }
+    // remembered for good (a page of things found can be made from this one day); a later sight's twinkle goes (#109)
+    if (first) { F.push(s.id); G.persistSoon(); G.fx.sparkle(s.pos, 10, s.dist * ((G.world.binoc.fov * Math.PI) / 180) * 0.11); G.hud.refreshNew(); }
     const name = t('sight_' + s.id), full = `${name}. ${t('sightfact_' + s.id)}`;
     G.hud.showSight(name, full);
     if (this.told.has(s.id)) G.speech.say(name); else { this.told.add(s.id); G.speech.say(full); }
