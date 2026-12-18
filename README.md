@@ -45,8 +45,9 @@ each with a QR code to scan with the tablet. They play in a separate test slot: 
 never touched.
 
 **How long it lasts:** with the 57 gifts of December 2026, a child who answers every wish needs about
-**8½ hours of play** until everything is unlocked (all 8 species after 1¼ hours, every dinosaur grown up
-after about 3⅓, the last gift at 8½; nine later binocular sights arrive between hours 2¾ and 8¼, and
+**8½ hours of play** until everything is unlocked (measured before the Pachycephalosaurus and Iguanodon came:
+the first 8 species after 1¼ hours, every dinosaur grown up after about 3⅓, the last gift at 8½; the two new
+species come only once everybody is grown up, so they add hours 3–5 (being measured); nine later binocular sights arrive between hours 2¾ and 8¼, and
 grown-ups keep learning new tricks from their care until about 6 hours). A child who answers fewer wishes
 takes longer: with 36 gifts one who answers half had 29 gifts after 5 hours, one who mostly ignores them 24.
 In 15 minutes a day that is five to eight weeks. After the last gift no more gift boxes come, and the park
