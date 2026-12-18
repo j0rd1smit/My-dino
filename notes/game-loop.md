@@ -296,6 +296,26 @@ box 36 at 262, box 45 / every gift at **376 min** (6¼ h); every species 76, eve
 tricks 1–10 at 116, 157, 181, 182, 225, 287, 302, 306, 315, 353. Five-minute sessions without an event: 36 of 84
 (43 %), longest stretch 45 min: late gift boxes come every 7–10 minutes, so a 5-minute window often misses one.
 The sights channel (#109) is meant to fill those gaps; the aim is ≤ 15 % (#112).
+The perch (#110) and the third block (#106, #107: beanie, sunflowers, snorkel, tug rope, fountain, fire
+helmet, sombrero, train, swim ring, little volcano, unicorn horn) make **57 gifts**. Measured (`node tools/pace.mjs
+600 1 keen`, 18 December 2026, one run, with the later sights): box 24 at 115 min, box 45 at 376, box 57 / every gift
+at **505 min** (8½ h); every species 75, every dinosaur grown up 199; sights 1–9 at 163–498. Five-minute sessions
+without an event: 55 of 120, but 19 of those are the 95 minutes after the last gift; before it about 36 of 101
+(36 %). Late gift boxes come every 5–17 minutes.
+
+**Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
+make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
+grows by appending, and none of it needs a save migration:
+- **A gift**: append its id at the end of `UNLOCK_ORDER` in `src/ladder.js` and at the end of `LINK_IDS` in
+  `src/engine/save.js` (`npm run check` names any id that is missing there). Every later gift costs the last of
+  `STAR_STEPS` (20 stars, about 5–10 minutes of keen play). A park that had everything (`allDone`) gets gift boxes
+  again. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in save-compat.mjs may lag behind.
+- **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until the
+  youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time.
+- **A later sight**: append to `LATER_SIGHTS`; past the planned times (`SIGHT_DUE`) each further one comes
+  45 minutes after the last.
+- Old saves keep what they have; unknown ids in a save or a link travel as plain names (`keepUnknown`, `toNum`).
+Then run `node tools/pace.mjs 600 1 keen` and add the numbers here and in the README.
 
 **The sights channel** (#109). Nine later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a

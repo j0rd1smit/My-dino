@@ -9,6 +9,7 @@ import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
+import { UNLOCK_ORDER } from './ladder.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
@@ -58,27 +59,10 @@ const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
  */
 const STILL_AFTER = 60;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
-/**
- * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
- * The first three open a button each: `look` is the child's own binoculars (and with them the
- * dinosaurs' pair in the dress-up box, #48: two gifts that looked alike confused a child), the first hat
- * brings dress-up, the first decoration brings the place tray (notes/game-loop.md).
- * The species' favourite things (the pond among them) are not in here: those are earned by
- * a dinosaur growing up (dino/favourites.js).
- */
 /** From this many dinosaurs on, a nest comes only when the youngest is all grown up (not when it is a kid): #111. */
 export const LATE_EGG = 8;
 
-export const UNLOCK_ORDER = [
-  'look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
-  'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
-  // milestone 4 (#106), APPEND ONLY from here: a park at rung 24 goes on at 25. An outfit and a decoration in turn.
-  'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
-  'frisbee', 'drum', // (#107: toys come one at a time, at most three lie in the park)
-  'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie', // (second block: an outfit, a decoration, a toy in turn)
-  'perch', // (#110: a Pteranodon comes to sit on it)
-  'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn', // (third block: the tug rope is the toy, #107)
-];
+export { UNLOCK_ORDER }; // (the gift ladder lives in ladder.js: the one place to add to it)
 
 export class Game {
   /**

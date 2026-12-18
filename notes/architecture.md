@@ -1060,7 +1060,7 @@ tap on the chest during a bite does nothing, it does not queue a paw).
 
 ## Toys (`src/world/items.js`)
 
-`TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in game.js). Each toy that
+`TOY_IDS` / `STARTER_TOYS`; the rest are unlocks (`UNLOCK_ORDER` in ladder.js). Each toy that
 dinosaurs use has a finder on `Items` (`findBubble`, `findStick`, `findTrampoline`,
 `findToy` = ball) that `Actor.think()` asks in order, and one or two actor states:
 `chase` (bubble), `fetch` → `carry` (stick), `tobounce` → `bounce` (trampoline), `play`
@@ -1595,7 +1595,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   costs about 0.01 ms a frame, one "can it be seen" 0.015 ms, a `_settle` 0.8 ms (desktop).
 - **Add a sight**: (1) an entry in `SIGHTS`; (2) a `makeX(mat)` model (helpers: `blob`,
   `tube`, `stone`) created in the constructor with `add()` (a sight that should come later: append
-  its id to `LATER_SIGHTS` and to `PINNED` in save-compat.mjs); (3) its idle animation and
+  its id to `LATER_SIGHTS` and to the end of `LINK_IDS`; `PINNED` in save-compat.mjs may lag); (3) its idle animation and
   `this.pos.<id>` in `update()`; (4) a line in `all()` with its size `r`; (5) for a thing on
   the ground a `PERCH` and a `RIM` entry; (6) `sight_<id>` and `sightfact_<id>` in both
   languages in i18n.js; (7) look at it through the binoculars in all four places

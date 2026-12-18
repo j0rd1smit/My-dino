@@ -15,6 +15,7 @@ const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, deco
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
+const { UNLOCK_ORDER, expandLadder } = await import(resolve(root, 'src/ladder.js'));
 
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
@@ -111,7 +112,8 @@ for (const file of files) {
   for (const sc of list) {
     check(typeof sc.id === 'string' && /^[a-z0-9-]+$/.test(sc.id) && !ids.has(sc.id) && sc.title && sc.test, `scenario ${sc.id}: needs a unique id (a-z, 0-9, -), a title and what to test`);
     ids.add(sc.id);
-    const s = sanitize(migrate(JSON.parse(JSON.stringify(sc.save))));
+    const raw = JSON.parse(JSON.stringify(sc.save)); raw.unlocked = expandLadder(raw.unlocked); // ("*": the whole gift ladder, as src/main.js reads it)
+    const s = sanitize(migrate(raw));
     check(s.dinos.length === (sc.save.dinos ?? []).length && areasOk(s), `scenario ${sc.id}: does not open as written (${s.dinos.length} of ${(sc.save.dinos ?? []).length} dinosaurs)`);
   }
 }
@@ -208,7 +210,9 @@ for (const file of files) {
     const c = await encodeSave(s);
     check(c[0] === 'c' && c.length < code.length, `a new link is not the compact kind, or not smaller (${c.length} vs ${code.length})`);
   }
-  // the numbers a link writes never change meaning: the list only grows at the end
+  // the numbers a link writes never change meaning: the list only grows at the end. PINNED is a snapshot of
+  // the list as it was out in the world: it may lag behind LINK_IDS (it only guards what is already out), so a
+  // new gift does not need a line here; refresh it now and then by copying LINK_IDS.
   const PINNED = [null, 'en', 'nl', 'egg', 'gift', 'party', 'valley', 'beach', 'snow', 'desert', 'trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus',
     'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'flower', 'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
     'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'ball', 'bubbles', 'music',
@@ -220,6 +224,12 @@ for (const file of files) {
     'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
+  // everything that can be unlocked, hatched or found has a number in the link (else it travels as a longer name)
+  for (const [what, ids] of [['gift (src/ladder.js)', UNLOCK_ORDER], ['species (SPECIES)', Object.keys(SPECIES)], ['later sight (LATER_SIGHTS)', LATER_SIGHTS]]) {
+    const miss = ids.filter((id) => !LINK_IDS.includes(id));
+    check(!miss.length, `${what} without a number in the transfer link: append ${miss.map((m) => `'${m}'`).join(', ')} at the END of LINK_IDS in src/engine/save.js`);
+  }
+  check(new Set(UNLOCK_ORDER).size === UNLOCK_ORDER.length, 'the gift ladder (src/ladder.js) has a gift twice');
   // a name the list does not know (a new thing, added before its number) travels as itself
   const n = sanitize({ v: SAVE_VERSION, unlocked: ['zebra'], dinos: [{ id: 1, sp: 'trex', area: 'valley', outfit: { hat: 'notyetahat' } }] });
   const m = await decodeSave(await encodeSave(n));

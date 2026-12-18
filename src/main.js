@@ -1,6 +1,7 @@
 // Boot: load (or import) the save, build the game, wait for the first tap.
 // The first tap matters: browsers only allow sound after a touch.
 import { Game } from './game.js';
+import { expandLadder } from './ladder.js';
 import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
 import { SLOT } from './engine/slot.js';
 import { clearPhotos } from './engine/photos.js';
@@ -71,7 +72,7 @@ async function tryScenario() {
   try {
     const list = await fetch(new URL('dev/scenarios.json', location.href), { cache: 'no-cache' }).then((r) => r.json());
     const sc = list.find((x) => x.id === id);
-    if (sc) { storeSave(JSON.parse(JSON.stringify(sc.save)), { replace: true }); clearPhotos(); } // (the slot's own photos)
+    if (sc) { const s = JSON.parse(JSON.stringify(sc.save)); s.unlocked = expandLadder(s.unlocked); storeSave(s, { replace: true }); clearPhotos(); } // (the slot's own photos)
     else console.warn('no scenario', id);
   } catch (e) { console.warn('scenario could not be loaded', e); }
   params.delete('try'); params.set('slot', 'try');

@@ -287,7 +287,7 @@ re-attaches after a rebuild (growth). Face pieces other than glasses (`FACE` in 
 eyes and `faceFrame(model)` (the head's up and forward from the hat anchor, the eyes' half span, how far the skull top
 is over them); a part tagged `userData.blow` becomes `model.blower` (the snorkel's top: the `blub` emote's bubbles
 come out there). To add one: a builder function + an entry in
-`OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
+`OUTFITS` (+ `UNLOCK_ORDER` in ladder.js and the end of `LINK_IDS` if it should come out of a gift box).
 After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.
 
 Neck pieces take their size from `pieceSize(anchor)`: the *thin* side of the neck (the smaller
