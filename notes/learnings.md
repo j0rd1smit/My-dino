@@ -1557,3 +1557,9 @@ failing step log more instead of re-running it:
 - **Test scenarios lack species.** play-together has no Ankylosaurus; the bath step lends a Triceratops the
   species name for the step only. The screenshots (beach: Brachiosaurus, Ankylosaurus; desert: Pachycephalosaurus,
   Spinosaurus; valley: T. rex) were taken from `?try=everything` with `goToArea`.
+- **A main-page species can break a step file that never mentions it.** The main suite's dinosaurs come from its
+  eggs; once the grown one was an Ankylosaurus, it rolled in its own mud before the play-together steps, a muddy
+  dinosaur does not play, and nine together checks failed with "alone". Those steps' `quiet()` now washes the mud off
+  first (as the tug and toy steps do), and their "not started" line says mud, food, outside and close-up too.
+- **The dev server's background job dies at its time limit (2 h).** A pace run (all three children, 600 minutes:
+  about 2 h of wall time) outlived the server once; restart it before a long run, not during.
