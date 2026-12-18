@@ -139,6 +139,8 @@ can reach it.
 | T. rex | roar rock | jumps on, roars, an echo answers |
 | Velociraptor | tall grass | hides, peeks, pounces out (at a friend if one is near) |
 | Parasaurolophus | hollow log | toots into one end, the notes come out of the other |
+| Pachycephalosaurus (#111) | round wobble-stone | dome down, a wiggle, little steps, a gentle bonk: the stone rocks, boing boing; a happy head wag, a giggle (never a friend or the child, no dizzy stars) |
+| Iguanodon (#111) | heap of monkey-puzzle cones | a cone rolls to its feet, a front foot up high, a stamp: the cone cracks open, it munches the nuts |
 
 - **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby
   of that species (there is one dinosaur per species, so: the same animal in an old park,
@@ -561,7 +563,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | third gift box | a decoration → the **place** button | | 10 min |
 | the baby is a kid | **a nest with eggs**; with the second dinosaur come the **album** and squabbles (the megaphone is gone: #52; the **whistle** comes with the second place, "Areas") | things that need two | |
 | after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
-| a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
+| a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log, wobble-stone, cone heap; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | more toys (trampoline, stick; then the frisbee and the drum, #107), hats, decorations, the other places | | |
 | after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (nine, #109): the binoculars pop and twinkle until it is found | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471 min |

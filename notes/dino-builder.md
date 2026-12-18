@@ -65,6 +65,15 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
    `quills`, `feathers` (rows of flat feathers), `fan` (tail fan), `plume` (head tuft).
    They address the spine by station index (`f0`, `f1`). Feathers and plates are flat and
    double-sided: one smoothing part per face, or the normals cancel out.
+   `dome` (#111, the Pachycephalosaurus): a thick ellipsoid of bone on the skull (`t` along the
+   head, `y` up, `r` its radii), bone-tan at the top going pink at the rim (`color`, `rim`), a
+   ring of **blunt** knobs round its back half (`knobs`) and two on the nose (`nose`). Never
+   white or flat-coloured: a pale smooth dome read as an egg on its head, and a baby's skull
+   poked through a dome that was too low (the baby's dome is raised and flattened in `applyAge`).
+   A hat sits on top of the dome (`crown()` in build.js), like on a tube crest.
+   `foot.thumb` (#111, the Iguanodon): a bone-coloured spike on the inner side of a front foot,
+   skinned to the last bone of the limb only (so it moves with the hand), pointing in and up
+   (`dir`), `len`, `r`, `at` (how far down the last segment), `fwd`. It shrinks to a nub on a baby.
 5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
@@ -91,6 +100,8 @@ what tells them apart, so do not add a second palette that drifts towards a neig
 | Parasaurolophus | golden yellow | magenta crest |
 | Velociraptor | ginger over white | blue-tipped wing and tail feathers |
 | Spinosaurus | blue-violet | orange / red banded sail |
+| Pachycephalosaurus | rose pink | tan dome, pink at the rim, a ring of knobs |
+| Iguanodon | plum purple | pale lilac stripes, bone-white thumb spikes |
 
 A 512×256 canvas per individual: back → flank → belly gradient from the palette (shifted
 only a little by the individual's `seed`, so every individual keeps the species colour),
@@ -201,6 +212,17 @@ for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the
 | Parasaurolophus | **paw**: stands up on its hind legs (as it does to run), one arm up by the crest | sits on its haunches (0.95), tail along the ground | |
 | Velociraptor | **paw**: the feathered arm held out wide, like a wing to shake (`arm [2.0, −0.3, 1.6], rear 0.5`) | sits upright (1.0) | raised straight up the arm vanished behind the neck; out to the side the blue-tipped feathers show. A bow (tail fan up) was clearer still: an option for the owner |
 | Spinosaurus | **paw**: a big clawed hand up beside the head (`arm [2.8, 0.4, 1.2], rear 0.45`) | sits upright (0.9), sail high | arms long enough; a hind foot hid under the belly |
+| Pachycephalosaurus | **bow** (deep, 0.65: it shows the child its dome) | sits up like a teddy (0.95) | arms far too small for a paw |
+| Iguanodon | **paw** = thumbs up: stands up, one hand held out at the shoulder (`ang 50, out 0.9, rear 0.85, tuck 1`) and **twisted** (`twist −2.0`) so the thumb spike points at the sky | sits on its haunches (0.95) | see "The thumb" below |
+
+**The Iguanodon's thumb** (#111). A spike that points along the arm (down when the arm hangs) can
+never point up with the arm raised high: lifted beside the head it pointed down past the mouth
+and read as a **tusk**; in front of the face as a nose horn. So the spike points mostly *inwards*
+(`dir [1, 0.7, 0.3]`), the arm is held out at shoulder height, not up, and the forearm is turned
+round its own length (`spec.paw.twist`, radians: model.js turns `bones[1]` about its own axis with
+rotation order XYZ, so the twist happens before the elbow bends). The spike then points ≈ 0.87
+straight up at every stage (probed numerically: the spike's direction through the bone matrices).
+Walking, the two spikes point inwards and a little up, between the front legs: never near the head.
 
 The close-up steps back for every trick but spin (`Visit._wide`) and accounts for how much taller
 the pose is (`sitUp.tall`, `pawPose.tall`, `jumpPose.tall`, estimated from the solved pose); at the peak it frames
@@ -245,10 +267,26 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
 | Parasaurolophus | jump | jump | flop (on its side), roll | |
 | Velociraptor | jump | jump | flop (on its side) | roll: on its back the S-neck puts the head into the ground (lab, `&trick=roll&s=velociraptor`); the side flop is borderline "a bird lying down", kept because the head stays up and the eye peeks |
 | Spinosaurus | jump | jump | flop (on its side, the sail lies out like a fan) | roll: the sail would go into the ground |
+| Pachycephalosaurus | jump | jump | **bonk**, roll | |
+| Iguanodon | jump | jump | **thumbs**, flop (on its side) | |
+
+**Own tricks** (#111): the two species after the first eight each learn a trick of their own first.
+- **bonk** (Pachycephalosaurus, `trickPose` 'bonk', 4.6 s): a ball pops up on the grass in front of
+  the dome and rolls up to it (a prop, `a.trickBall`, never the park's ball: learn.js `bonkBall`, the
+  same in the close-up and the park); eyes on it, head down so the dome is in front, a wiggle of the
+  bottom; a little lunge and at `BONK_HIT` (1.3 s) a gentle bonk: the ball flies up in a high, slow
+  arc to one side, bounces twice and goes with a sparkle; it watches it, giggles, hops. Never a
+  friend or the child, and no dizzy stars (spinning stars read as "it hurt"). The ball mesh is 1 m
+  round: scale it by `BALL_R` (the first version filled the close-up with a giant beach ball).
+- **thumbs** (Iguanodon, the `thumbs` channel, 4.4 s): the paw's stance with both hands at once (both
+  twisted), a sparkle at each thumb, a proud call, a little pump of the hands, a hop.
+- Their ball play: `spec.ballBonk` turns the Pachycephalosaurus' kick into a bonk (ballplay.js: head
+  down, a wiggle, two little steps, the kick with a boing, a hop).
 
 `spec.learns` lists what a grown-up learns, in order (default `['flop', 'roll']`, minus its own
 tricks, at most three). A species' own big trick (the realism notes' "headbutt", "show off the
-crest" …) was meant as a third: none of our eight has a cheap one yet, so each learns one or two.
+crest" …) was meant as a third: none of the first eight has a cheap one yet, so each learns one or two
+(the Pachycephalosaurus and the Iguanodon do: bonk and thumbs, above).
 Sheets: `dev/lab.html?grid=1&trick=flop&t=2.6&game=1`, `&trick=jump&t=1.0` (`&stage=1` for kids),
 `&pose=stomp&stage=2`; the full smoke test checks a jump leaves the ground, a stomp keeps the hind
 feet down, a flop lies on its side (or belly down) with one eye open, a roll is onto its back.

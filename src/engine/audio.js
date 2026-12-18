@@ -20,6 +20,9 @@ const VOICES = {
   rumble: { f: 56, wave: 'triangle', noise: 0.12, rough: 9, formants: [[240, 3, 1], [620, 4, 0.5], [1300, 6, 0.1]], dur: 1.8, drive: 1.5, glide: [[0, 0.8], [0.3, 1.12], [0.7, 1.2], [1, 0.75]] },
   honk: { f: 150, wave: 'square', noise: 0.06, rough: 0, vibrato: [6, 0.03], formants: [[520, 6, 1], [1040, 8, 0.6], [1560, 8, 0.25]], dur: 0.9, drive: 1.3, glide: [[0, 0.9], [0.12, 1.0], [0.75, 1.04], [1, 0.82]] },
   chirp: { f: 520, wave: 'sawtooth', noise: 0.25, rough: 45, formants: [[1500, 4, 1], [2900, 5, 0.6]], dur: 0.5, drive: 1.6, glide: [[0, 0.8], [0.2, 1.5], [0.5, 1.1], [1, 1.6]] },
+  // #111: a soft round hoot for the dome-headed Pachycephalosaurus, a long low moo for the herding Iguanodon
+  hoot: { f: 190, wave: 'triangle', noise: 0.08, rough: 6, formants: [[600, 5, 1], [1200, 6, 0.4]], dur: 0.55, drive: 1.3, glide: [[0, 0.9], [0.3, 1.1], [1, 0.85]] },
+  moo: { f: 70, wave: 'triangle', noise: 0.1, rough: 8, formants: [[300, 4, 1], [700, 5, 0.4]], dur: 1.4, drive: 1.4, glide: [[0, 0.85], [0.4, 1.1], [1, 0.8]] },
 };
 const STAGE_PITCH = [2.6, 1.6, 1];
 const STAGE_DUR = [0.5, 0.75, 1];

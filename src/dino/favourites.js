@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_Y, CONE_R, makeCone } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -27,8 +27,12 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ramp = (t, a, b) => clamp01((t - a) / (b - a));
 const bump = (t, a, b) => (t < a || t > b ? 0 : Math.sin(((t - a) / (b - a)) * Math.PI));
 
+/** A cone of its own for the Iguanodon's act (its geometry goes with it: drop()). */
+const makeConeMesh = () => { const c = makeCone(); c.userData.own = true; return c; };
+
 /** Seconds between two visits of a dinosaur to its thing: something to watch, not a clockwork. */
 const EVERY = [55, 85];
+const NUTS = [0xd9a85a, 0xf3e2b8, 0x8a5a2e];
 const WATER = 0x9fdcff, LEAVES = [0x58a646, 0x9be05a, 0x2f8a3c], MUD = [0x8a6238, 0x6b4a2c, 0xa87c4a];
 
 /** The decoration this species loves (null while its model has not been built). */
@@ -397,6 +401,112 @@ const ACTS = {
       return t > 4.4;
     },
   },
+
+  /**
+   * Pachycephalosaurus (#111): eyes on its round stone, head down so the dome is in front, a wiggle of the bottom … a few
+   * little steps and a gentle BONK: the stone rocks to and fro, boing boing, and it wags its head, giggling. Only ever its
+   * stone, never a friend or the child; no dizzy stars (spinning stars read as "it hurt").
+   */
+  bonkstone: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, BONK_R + a.reach * 0.8 + 0.3),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const c = (F.c ??= new V3(it.pos.x, BONK_Y * it.pop, it.pos.z)); // the stone's middle
+      F.home ??= a.pos.clone();
+      const f = (F.f ??= new V3(c.x - F.home.x, 0, c.z - F.home.z).normalize());
+      const ready = ramp(t, 0.2, 0.7) * (F.hit == null ? 1 : 1 - ramp(t, F.hit + 0.15, F.hit + 0.45));
+      P.lookPitch = P.lookPitch * (1 - ready) + 0.75 * ready; P.bodyPitch = -0.22 * ready; P.tailLift = ready; P.tailWag = 0.6;
+      P.wiggle = t > 0.3 && t < 0.95 ? 0.8 : 0;
+      if (once(F, 'ready', 0.3)) a.say('chirp');
+      if (F.hit == null) {
+        if (t < 0.95) return false;
+        // little steps forward until the top of the dome (the hat's anchor) touches the stone – or it is close enough
+        const dome = a.model.B.head.localToWorld(M._v.copy(a.model.built.anchors.hat.pos));
+        F.go = (F.go ?? 0) + dt * (0.6 + 0.4 * a.model.scale);
+        const touch = dome.distanceTo(c) < BONK_R * it.pop + 0.04;
+        if (!touch && F.go < 0.9 && t < 2.4) { F.spot.copy(F.home).addScaledVector(f, F.go); a.pos.x = F.spot.x; a.pos.z = F.spot.z; P.squash = -0.04; return false; }
+        F.hit = t; // BONK
+        it.obj.userData.hit = [f.x, f.z]; it.wob = Math.max(it.wob, 0.35);
+        G.audio.sfx('boing', { gain: 0.8 }); G.audio.sfx('tap', { gain: 0.5 });
+        G.fx.stars(dome.clone(), 3);
+        a.say('happy', 0.15);
+      }
+      const h = t - F.hit;
+      const back = ramp(h, 0.1, 0.6); // and back again
+      F.spot.copy(F.home).addScaledVector(f, (F.go ?? 0) * (1 - back * back * (3 - 2 * back)));
+      if (once(F, 'b1', F.hit + 0.42) || once(F, 'b2', F.hit + 0.84) || once(F, 'b3', F.hit + 1.26)) G.audio.sfx('bounce', { gain: 0.4 }); // boing, boing
+      if (once(F, 'spark', F.hit + 0.5)) G.fx.sparkle(M._v.set(c.x, c.y + BONK_R + 0.25, c.z), 8, 0.3);
+      if (h > 0.5 && h < 2.3) { // a happy wag of the head, watching it rock
+        a.lookTarget = c; a.lookTime = 0.3;
+        P.headTilt = 0.32 * Math.sin(h * 9) * ramp(h, 0.5, 0.8) * (1 - ramp(h, 2.0, 2.3)); P.jaw = 0.35; P.lidL = 0.6; P.tailWag = 1;
+      }
+      if (once(F, 'gig', F.hit + 1.0)) a.say('giggle');
+      if (once(F, 'yay', F.hit + 2.3)) a.play(Math.random() < 0.5 ? 'giggle' : 'hop', true);
+      return h > 2.6;
+    },
+  },
+
+  /**
+   * Iguanodon (#111): a cone rolls off the heap to its feet; a look; the front foot up high (its paw) … and STAMP with the big
+   * thumb: crack, the cone falls open, the nuts pop out, and it munches them.
+   */
+  cones: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.62 + a.reach * 0.55 + 0.35),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t, m = a.model, PW = m.pawPose;
+      if (!F.cone) { // where the paw will come down: the paw foot as it stands now
+        const L = m.legs.find((l) => l.kind === (PW.leg === 'arm' ? 'fore' : PW.leg) && l.side === PW.side) ?? m.legs[0];
+        const fw = L.footBone.getWorldPosition(new V3());
+        F.under = new V3(fw.x, 0, fw.z).addScaledVector(M._v.set(Math.sin(a.heading), 0, Math.cos(a.heading)), 0.04);
+        F.from = new V3(it.pos.x, 0.4 * it.pop, it.pos.z);
+        F.cone = makeConeMesh(); F.k = [0.9, 1.1, 1.35][a.stage];
+        F.cone.scale.setScalar(0.01); F.cone.rotation.y = a.heading + Math.PI / 2; // (it opens to the left and right of the foot)
+        F.cone.position.copy(F.from);
+        G.scene.add(F.cone);
+        G.audio.sfx('pop', { gain: 0.5 });
+      }
+      const cone = F.cone;
+      if (t < 1.4) { // it rolls off the heap, hop hop, to its foot (while the foot goes up)
+        const k = ramp(t, 0.15, 1.3), e = k * k * (3 - 2 * k);
+        cone.position.lerpVectors(F.from, F.under, e);
+        cone.position.y = F.from.y * (1 - e) + Math.abs(Math.sin(k * Math.PI * 2)) * 0.25 * (1 - k);
+        cone.rotation.x += dt * 6 * (1 - k);
+        cone.scale.setScalar(F.k * Math.min(1, t / 0.2 + 0.01));
+        if (once(F, 'hop', 0.65)) G.audio.sfx('tap', { gain: 0.4 });
+      } else { cone.position.copy(F.under); cone.rotation.x = 0; }
+      a.lookTarget = cone.position; a.lookTime = 0.3;
+      P.tailWag = 0.5;
+      if (t < 2.0) { P.paw = ramp(t, 0.5, 1.0); P.headTilt = 0.2 * ramp(t, 1.0, 1.4); P.jaw = 0.25 * ramp(t, 1.2, 1.6); return false; } // paw up high … a look …
+      if (t < 2.3) { P.squash = 0.04; return false; } // STAMP (the paw comes down)
+      if (once(F, 'crack', 2.3)) {
+        G.audio.sfx('tap'); G.audio.sfx('pop', { gain: 0.6, delay: 0.05 });
+        G.fx.puff(M._v.set(F.under.x, 0.1, F.under.z), 3, 0xead6ac, 0.4);
+        G.fx.burst('crumb', M._v.set(F.under.x, CONE_R * F.k, F.under.z), 8, { speed: 1.1, up: 2.2, gravity: -7, life: 0.8, size: 0.1, spread: 0.15, colors: NUTS });
+        G.fx.stars(M._v.set(F.under.x, 0.45 + CONE_R * F.k, F.under.z), 3);
+        a.say('happy', 0.2);
+      }
+      cone.userData.open(ramp(t, 2.3, 2.55));
+      const mouth = a.mouthPos(M._v);
+      F.hd = clamp01((F.hd ?? 0) + (mouth.y - (CONE_R * F.k + 0.1)) * dt * 3); // head down until the mouth is at the nuts
+      if (t < 4.6) { // munch munch munch
+        P.headDown = ramp(t, 2.5, 2.9) * F.hd;
+        const u = (t - 2.9) / 0.55, n = Math.floor(u);
+        if (u >= 0 && n > (F.bites ?? -1) && n < 3) { F.bites = n; G.audio.sfx('munch'); G.fx.crumbs(mouth.clone(), 0xd9a85a, 4); }
+        P.jaw = u < 0 ? 0.5 * ramp(t, 2.5, 2.9) : 0.12 + 0.3 * Math.abs(Math.sin(u * Math.PI * 2));
+        cone.scale.setScalar(Math.max(0.01, F.k * (1 - 0.25 * Math.min(3, (F.bites ?? -1) + 1))));
+        return false;
+      }
+      if (once(F, 'yum', 4.6)) {
+        M.drop(F, 'cone');
+        a.data.needs.food = Math.min(1, a.data.needs.food + 0.15);
+        G.fx.hearts(a.bubbleAnchor(), 2);
+        a.play(Math.random() < 0.5 ? 'burp' : 'giggle', true);
+      }
+      P.jaw = 0.2; P.lidL = 0.6; P.tailWag = 1;
+      return t > 4.9;
+    },
+    end(M, F) { M.drop(F, 'cone'); },
+  },
 };
 
 /** The decorations that are somebody's favourite thing (they are earned by growing up, not found in gift boxes). */
@@ -656,8 +766,8 @@ export class Favourites {
   }
 
   // ------------------------------------------------------- little helpers for the acts
-  /** Take a prop of an act (F[key], a mesh in the scene) away. Geometry and material are shared: nothing to dispose. */
-  drop(F, key) { if (F[key]) { this.game.scene.remove(F[key]); F[key] = null; } }
+  /** Take a prop of an act (F[key], a mesh in the scene) away. Geometry and material are shared (nothing to dispose), unless it has its own (`userData.own`: the Iguanodon's cone). */
+  drop(F, key) { if (F[key]) { this.game.scene.remove(F[key]); if (F[key].userData.own) F[key].traverse((o) => o.geometry?.dispose()); F[key] = null; } }
 
   splash(pos, n = 8, color = WATER) {
     this.game.fx.burst('crumb', this._v.set(pos.x, 0.15, pos.z), n, { speed: 1.3, up: 2.4, gravity: -8, life: 0.6, size: 0.11, color });

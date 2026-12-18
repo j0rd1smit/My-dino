@@ -55,9 +55,9 @@ export async function block3Steps({ browser, base, check }) {
     }
     for (const a of game.actors) { const before = { ...a.data.outfit }; for (const [id, slot] of Object.entries(O)) { try { a.data.outfit = { ...before, [slot]: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); } catch (e) { bad.push('here ' + a.data.sp + '/' + id + ': ' + e.message); } } a.data.outfit = before; applyOutfit(a.model, before); }
     const blank = Object.keys(O).filter((id) => { const c = game.icons.outfit(id), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return k < c.width * c.height * 0.05; });
-    return { n, bad, owned: Object.keys(O).every((id) => game.outfitsOwned.includes(id)), blank };
+    return { n, species: SPECIES_IDS.length, bad, owned: Object.keys(O).every((id) => game.outfitsOwned.includes(id)), blank };
   })()`);
-  check('third block (#106): six new outfits on every species at every stage (baby, kid, grown-up) and on the dinosaurs here, each with a picture', fit.n === 6 * 8 * 3 && !fit.bad.length && fit.owned && !fit.blank.length && !errs.length, JSON.stringify({ ...fit, page: errs }));
+  check('third block (#106): six new outfits on every species at every stage (baby, kid, grown-up) and on the dinosaurs here, each with a picture', fit.n === 6 * fit.species * 3 && fit.species >= 10 && !fit.bad.length && fit.owned && !fit.blank.length && !errs.length, JSON.stringify({ ...fit, page: errs }));
 
   // the snorkel: now and then it blows bubbles out of the top of its tube (one dinosaur, driven by hand, in one go)
   const blub = await state(`(async () => {

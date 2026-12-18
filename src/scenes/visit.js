@@ -9,7 +9,7 @@ import { makeItemMesh, FOODS, BALL_R } from '../world/items.js';
 import { CARE_ITEMS, soreQuat } from '../dino/care.js';
 import { t } from '../engine/i18n.js';
 import { TRICKS, TRICK_TIME, TRICK_PEAK, TRICK_BEATS, LEARN_TRY, BODY_TRICKS, tricksOf, knownTricks, trickFor, trickPose } from '../dino/tricks.js';
-import { trickFx, learnFx } from '../dino/learn.js';
+import { trickFx, learnFx, bonkBall } from '../dino/learn.js';
 
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
@@ -33,7 +33,7 @@ export class Visit {
     this.brush = null; // brushing teeth (#44): { mesh, foam, rubT, burst, idle, said, t }
     this.foam = null; // the foam round the mouth (a few white blobs)
     this.grinT = 0; // the sparkling grin after brushing
-    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin' | 'speak' | 'roll' | 'bow' | 'jump' | 'flop', t, dur, five, peak, learn, beat }
+    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin' | 'speak' | 'roll' | 'bow' | 'jump' | 'flop' | 'bonk' | 'thumbs', t, dur, five, peak, learn, beat }
     this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
     this.later = null; // a picture given during a short animation, done right after it (#77): { fn, arg, t }
   }
@@ -63,7 +63,7 @@ export class Visit {
   frame() { if (this.actor) this.game._closeUp(this.actor, 0.55, this.ball || this._wide() ? 1.15 : 0.86, 0.2, this._tall()); } // (a step back for the ball, for a call (the head goes up) and for a big trick (#83))
 
   /** How much taller than standing the trick makes it (sitting up, a paw held high): the picture makes room (#83). */
-  _tall() { const k = this.trickNow?.kind, m = this.actor.model; return k === 'sit' ? m.sitUp.tall : k === 'paw' ? m.pawPose.tall : k === 'jump' ? m.jumpPose.tall : 1; }
+  _tall() { const k = this.trickNow?.kind, m = this.actor.model; return k === 'sit' ? m.sitUp.tall : k === 'paw' || k === 'thumbs' ? m.pawPose.tall : k === 'jump' ? m.jumpPose.tall : 1; }
 
   /** A trick that needs room in the picture: the call (the head goes up), and the body tricks (a paw up high, sitting up, rolling over). */
   _wide() { const k = this.trickNow?.kind; return !!k && k !== 'spin'; }
@@ -78,6 +78,7 @@ export class Visit {
     this._dropBrush(false);
     this.grinT = 0;
     this.trickNow = null;
+    bonkBall(this.game, a, null); // (#111: the bonk's ball)
     this._dropSponge(false);
     this.later = null;
   }
@@ -258,11 +259,12 @@ export class Visit {
     if (!tr) return;
     tr.t += dt;
     if (tr.kind === 'spin' && tr.t > 1 && Math.random() < dt * 5) G.fx.sparkle(a.bubbleAnchor(_v), 1, 0.15 + 0.1 * a.model.scale); // a bit dizzy: little stars
+    if (tr.kind === 'bonk' && tr.t >= 0) bonkBall(G, a, tr.t); // (#111: the ball it bonks)
     const beats = TRICK_BEATS[tr.kind] ?? [];
     while (tr.beat < beats.length && tr.t >= beats[tr.beat][0]) trickFx(G, a, tr.kind, beats[tr.beat++][1]); // (a boing, a plof, #108)
     if (!tr.peak && TRICK_PEAK[tr.kind] && tr.t > TRICK_PEAK[tr.kind]) { // the pose is there: a ring of sparkles ("look, it did it!", #83)
       tr.peak = true;
-      G.fx.sparkle(tr.kind === 'paw' ? this._pawAt(_v) : a.centre(), 10, 0.3 + 0.2 * a.model.scale);
+      G.fx.sparkle(tr.kind === 'paw' ? this._pawAt(_v) : tr.kind === 'bonk' && a.trickBall ? a.trickBall.mesh.position : a.centre(), 10, 0.3 + 0.2 * a.model.scale);
       G.audio.sfx('pop', { gain: 0.35 });
       trickFx(G, a, tr.kind, 'peak'); // (it lands in a dust ring, a stomp is a BOOM; flop: the peek)
       if (tr.learn) { learnFx(G, a); G.learning?.learned(a, tr.kind); } // it has got it (#108): its picture comes into the play pocket, first, with the twinkle
@@ -279,6 +281,7 @@ export class Visit {
     }
     if (tr.t < tr.dur) return;
     this.trickNow = null;
+    bonkBall(G, a, null);
     if (tr.kind !== 'spin' && this.game.mode === 'visit') this.frame(); // (and close again)
     G.fx.stars(a.centre(), 3);
     a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
@@ -791,6 +794,7 @@ export class Visit {
     this._ballStep(dt);
     this._brushStep(dt);
     this._trickStep(dt);
+    if (a.trickBall && this.trickNow?.kind !== 'bonk') bonkBall(G, a, null); // (another picture, the brush, the ball: the bonk's ball goes)
     this._spongeStep(dt);
     const L = this.later;
     if (L && (L.t += dt) > 8) this.later = null; // (something kept it busy a long while: never mind)

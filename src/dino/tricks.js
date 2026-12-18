@@ -10,8 +10,12 @@
 // "play dead"), roll over where it does not have it and can, in the order of spec.learns. A learned
 // trick is never lost (d.tricks in the save; old saves: sanitize gives a kid and a grown-up the jump).
 
-/** Every trick there is, each a picture in the close-up's play row (#46, speak #71, roll and bow #83, jump and flop #108). */
-export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow', 'jump', 'flop'];
+/**
+ * Every trick there is, each a picture in the close-up's play row (#46, speak #71, roll and bow #83, jump and flop #108;
+ * #111: a species' own big trick, learned as a grown-up: the Pachycephalosaurus' gentle bonk of a ball with its dome, the
+ * Iguanodon's two thumbs up). The ids are in saves (d.tricks): append only.
+ */
+export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs'];
 /** The two body tricks a species does when spec.tricks does not say otherwise. */
 const BODY = ['paw', 'sit'];
 
@@ -57,16 +61,18 @@ export function trickFor(spec, kind, d = null) {
   return i >= 0 ? own[i] : own[0];
 }
 
+/** The bonk (#111): the moment the dome touches the ball (learn.js bonkBall flies it from here). */
+export const BONK_HIT = 1.3;
 /** How long each trick takes (seconds of game time). */
-export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4, jump: 2.9, flop: 4.9 };
+export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4, jump: 2.9, flop: 4.9, bonk: 4.6, thumbs: 4.4 };
 /** When the pose is reached: the moment of the sparkle ("look, it did it!"). Jump: it lands (or stomps); flop: one eye pops open. */
-export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2, jump: 1.3, flop: 2.3 };
+export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2, jump: 1.3, flop: 2.3, bonk: BONK_HIT, thumbs: 1.0 };
 /** Other moments that make a sound or a puff (the close-up and the park both play them): [t, what]. */
-export const TRICK_BEATS = { jump: [[0.62, 'off']], flop: [[0.78, 'plof'], [3.6, 'up']] };
+export const TRICK_BEATS = { jump: [[0.62, 'off']], flop: [[0.78, 'plof'], [3.6, 'up']], bonk: [[0.05, 'ball'], [2.5, 'bounce'], [3.0, 'bounce'], [3.75, 'giggle']], thumbs: [[1.5, 'proud']] };
 /** Learning a trick (#108): first it tries, wobbles … then it gets it. Seconds of trying before the trick itself. */
 export const LEARN_TRY = 1.4;
 /** The tricks that are poses written here (trickPose); spin and speak are the close-up's own. */
-export const BODY_TRICKS = ['paw', 'sit', 'roll', 'bow', 'jump', 'flop'];
+export const BODY_TRICKS = ['paw', 'sit', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs'];
 
 const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 
@@ -153,6 +159,30 @@ export function trickPose(P, kind, t, o = {}) {
     P.wiggle = t < 0.35 ? 0.8 : 0;
     P.jaw = 0.35 * over; P.lidL = 0.6 * over; P.tailWag = 1;
     return end < 0.55 && end > 0.1 ? Math.sin(((0.55 - end) / 0.45) * Math.PI) * 0.4 : 0;
+  }
+  if (kind === 'bonk') {
+    // (#111, the Pachycephalosaurus) a ball pops up in front of it … eyes on it, head down, the dome to the front, a wiggle of the
+    // bottom ("ready …") … a little lunge, and a gentle BONK: up the ball goes … head up to watch it, a giggle … a hop. Never a
+    // dinosaur or the child, only the ball; no dizzy stars (spinning stars read as "it hurt")
+    const ready = ramp(t, 0.35, 0.9) * (1 - ramp(t, BONK_HIT + 0.05, BONK_HIT + 0.3));
+    const lunge = t > 0.95 && t < BONK_HIT + 0.2 ? Math.sin(((t - 0.95) / (BONK_HIT + 0.2 - 0.95)) * Math.PI) : 0;
+    const watch = ramp(t, BONK_HIT + 0.1, BONK_HIT + 0.45) * ramp(end, 0.5, 0.8);
+    P.lookPitch = 0.25 * (1 - ready) * (1 - watch) + 0.75 * ready + 0.15 * lunge - 0.32 * watch;
+    P.bodyPitch = -0.22 * ready - 0.14 * lunge;
+    P.wiggle = t > 0.4 && t < 0.95 ? 0.8 : 0;
+    P.squash = -0.05 * lunge + (t < 0.3 ? 0.05 * Math.sin((t / 0.3) * Math.PI) : 0);
+    P.tailLift = Math.max(ready, 0.6 * watch);
+    P.jaw = 0.4 * watch * (t > 3.7 ? 0.6 + 0.4 * Math.sin(t * 25) : 1); P.lidL = 0.55 * watch; P.tailWag = 1;
+    return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.4 : 0; // (and a happy hop)
+  }
+  if (kind === 'thumbs') {
+    // (#111, the Iguanodon) a little bounce … up on its hind legs, both hands out and turned so both thumb spikes point at the sky,
+    // a sparkle from each, a proud call … the hands pump a little … down, a hop
+    const up = ramp(t, 0.3, 0.75) * ramp(end, 0.75, 1.05);
+    P.thumbs = up * (1 - 0.06 * ramp(t, 1.6, 1.9) * (0.5 + 0.5 * Math.sin(t * 7)));
+    P.squash = t < 0.35 ? 0.07 * Math.sin((t / 0.35) * Math.PI) : 0;
+    P.lookPitch = -0.2 * up; P.jaw = (t > 1.5 && t < 2.3 ? 0.55 : 0.3) * up; P.lidL = 0.55 * up; P.tailWag = 1;
+    return end < 0.7 && end > 0.15 ? Math.sin(((0.7 - end) / 0.55) * Math.PI) * 0.45 : 0;
   }
   if (kind === 'bow') {
     // standing tall ("ahem") … a deep bow: chest down, tail up high, eyes on the child … up again, a hop

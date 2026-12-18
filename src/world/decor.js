@@ -162,6 +162,41 @@ function puffer(parent, n = 8) {
 }
 
 /**
+ * A monkey-puzzle cone (#111, the Iguanodon's heap): a round ball of big scales, brown, tan and a little green, face by face.
+ * m = where it goes and how big (radius 1 before m).
+ */
+const CONE_COL = [col(0x8a5a2e), col(0xb98a4e), col(0x9a8a40), col(0xa8703a)];
+const CONE_GEO = new THREE.IcosahedronGeometry(1, 1);
+function cone(b, m) { b.add(CONE_GEO, m, (v, i) => CONE_COL[(Math.floor(i / 3) * 7) % 4]); }
+/** The cones in the heap: [x, y, z, radius, turn]. */
+const CONE_HEAP = [[0.18, 0.17, 0.1, 0.15, 0.3], [-0.12, 0.17, 0.16, 0.15, 1.7], [0.02, 0.17, -0.16, 0.15, 2.9], [0.4, 0.14, -0.12, 0.12, 4.1], [-0.38, 0.14, -0.05, 0.12, 5.2], [0.04, 0.38, 0.02, 0.14, 0.9]];
+
+/**
+ * One cone for the Iguanodon to crack (favourites.js): two halves in groups of their own (`userData.halves`), round the
+ * middle, radius `CONE_R`, standing on y = 0. Opened (`open(k)`, 0 … 1) they fall apart and show the nuts inside.
+ */
+export function makeCone() {
+  const g = new THREE.Group(), cream = col(0xf3e2b8), nut = col(0xd9a85a);
+  const HALF = new THREE.SphereGeometry(1, 8, 6, 0, Math.PI), CAP = new THREE.CircleGeometry(1, 10);
+  const halves = [1, -1].map((s) => {
+    const h = new THREE.Group(); h.rotation.y = s > 0 ? 0 : Math.PI; g.add(h);
+    const inner = new THREE.Group(); inner.position.y = CONE_R; h.add(inner);
+    soup(inner, (b) => {
+      b.add(HALF, M4([0, 0, 0], [CONE_R, CONE_R * 1.08, CONE_R]), (v, i) => CONE_COL[(Math.floor(i / 3) * 5) % 4]);
+      b.add(CAP, M4([0, 0, 0.002], [CONE_R * 0.98, CONE_R * 1.06, 1], [0, Math.PI, 0]), () => cream); // (faces the cut)
+      for (const [x, y] of [[-0.35, 0.3], [0.35, 0.25], [0, -0.05], [-0.3, -0.4], [0.32, -0.38]]) b.add(ICO0, M4([x * CONE_R, y * CONE_R, -0.01], [CONE_R * 0.16, CONE_R * 0.24, CONE_R * 0.08]), () => nut);
+    });
+    return { h, inner };
+  });
+  HALF.dispose(); CAP.dispose();
+  g.userData.halves = halves.map((o) => o.h);
+  g.userData.open = (k) => { // they fall away from each other, cut side up
+    for (const { inner } of halves) { inner.position.z = k * CONE_R * 1.1; inner.rotation.x = k * 1.35; inner.position.y = CONE_R * (1 - 0.15 * k); }
+  };
+  return g;
+}
+
+/**
  * Builders return a Group standing on y = 0, roughly 1–2 m big.
  * userData.tick(group, time, dt) animates it; userData.poke = what a tap does.
  */
@@ -1167,6 +1202,63 @@ const BUILD = {
     g.userData.poke = 'knock';
     return g;
   },
+
+  // ---- #111: the favourite things of the two species after the first eight ----
+
+  /**
+   * Pachycephalosaurus: a big round mossy stone on a little bed of moss, a roly-poly: it rocks back and forth when its
+   * dinosaur bonks it with its dome (favourites.js, `userData.hit` = the push in world x/z) or a finger taps it. It never falls over.
+   */
+  bonkstone() {
+    const g = new THREE.Group();
+    const lo = col(0x8d93a8), hi = col(0xb9bfd0), speck = col(0xd8dce6), moss = col(0x6fae4f), mossL = col(0x9bd36a), earth = col(0x5d6b34), earthL = col(0x7a8a44);
+    const R = BONK_R, Y = BONK_Y;
+    soup(g, (b) => { // the bed of moss it sits in (it stays put while the stone rocks)
+      mound(b, [[R * 1.25, 0], [R * 1.12, 0.05], [R * 0.7, 0.07]], 12, (i, j) => (i > 1 ? earthL : (j % 2 ? earth : earthL)), (a) => 0.08 * Math.sin(a * 3 + 1), 0.9);
+      for (const [x, z, c] of [[0.5, 0.3, 0xffd23f], [-0.46, 0.36, 0xffffff], [0.12, 0.55, 0xff6f91]]) for (let k = 0; k < 3; k++) b.add(ICO0, M4([x + (k - 1) * 0.05, 0.07, z + (k % 2) * 0.04], [0.035, 0.03, 0.035]), () => col(c));
+    });
+    const rock = new THREE.Group(); rock.position.y = 0.05; g.add(rock); // (it rocks about the point it sits on)
+    const STONE = new THREE.IcosahedronGeometry(1, 2);
+    soup(rock, (b) => {
+      b.add(STONE, M4([0, Y - 0.05, 0], [R, R * 0.96, R]), (v) => {
+        if (v.y > 0.62 + 0.12 * Math.sin(v.x * 7 + v.z * 5)) return v.y > 0.85 ? mossL : moss; // a cap of moss on top
+        const h = Math.sin(Math.round(v.x * 40) * 12.9898 + Math.round(v.y * 40) * 78.233 + Math.round(v.z * 40) * 37.719) * 43758.5453;
+        const n = h - Math.floor(h);
+        return n > 0.86 ? speck : mixc(lo, hi, 0.35 + 0.5 * v.y + 0.25 * n);
+      });
+      b.add(ICO, M4([0.16, Y + R * 0.9, 0.12], [0.08, 0.045, 0.08]), () => mossL); // a tuft
+    });
+    let wob = 0, t0 = 0, dx = 0, dz = 1;
+    g.userData.rocks = 0; // (tests: how often it was set rocking)
+    g.userData.tick = (o, t, dt = 0.016) => {
+      const ud = o.userData;
+      if (ud.kick || ud.hit) { // a tap rocks it towards the back; a bonk away from the dinosaur
+        const h = ud.hit ?? [-Math.sin(o.rotation.y), -Math.cos(o.rotation.y)], ry = o.rotation.y;
+        const l = Math.hypot(h[0], h[1]) || 1;
+        dx = (h[0] * Math.cos(ry) - h[1] * Math.sin(ry)) / l; dz = (h[0] * Math.sin(ry) + h[1] * Math.cos(ry)) / l; // (into its own frame)
+        wob = 1; t0 = t; ud.kick = 0; ud.hit = null; ud.rocks++;
+      }
+      wob *= Math.exp(-Math.min(dt, 0.05) * 1.4);
+      const a = 0.32 * wob * Math.sin((t - t0) * 7.5);
+      rock.rotation.x = dz * a; rock.rotation.z = -dx * a;
+    };
+    g.userData.poke = 'wobble';
+    return g;
+  },
+
+  /** Iguanodon: a heap of big round monkey-puzzle cones under a fallen branch. One gets cracked open with a stamp, the nuts eaten. */
+  cones() {
+    const g = new THREE.Group();
+    const needle = col(0x6f8a3c), needleL = col(0x9cb85a), earth = col(0x7a5a3a), bark = col(0x7a5636), barkL = col(0xa98560), dark = col(0x2f7a3c), light = col(0x7cc65a);
+    soup(g, (b) => {
+      mound(b, [[0.72, 0], [0.64, 0.04], [0.4, 0.06]], 12, (i, j) => (i > 1 ? needleL : j % 2 ? needle : earth), (a) => 0.07 * Math.sin(a * 3 + 0.6), 0.85);
+      for (const [x, y, z, r, ry] of CONE_HEAP) cone(b, M4([x, y, z], [r, r, r], [0.15 * Math.sin(ry * 3), ry, 0.2 * Math.cos(ry * 2)]));
+      stick(b, new V3(-0.62, 0.05, -0.2), new V3(0.1, 0.12, -0.5), 0.045, bark, barkL); // the fallen branch, a few spiky fronds on it
+      for (const [x, z, a] of [[-0.42, -0.28, 2.2], [-0.18, -0.38, 1.6], [0.05, -0.47, 2.6]]) frond(b, new V3(x, 0.1, z), new V3(Math.cos(a), 0.35, Math.sin(a)).normalize(), new V3(0, 1, 0), 0.4, 0.1, 0.5, dark, light, 4);
+    });
+    g.userData.poke = 'cones';
+    return g;
+  },
 };
 
 /** Sizes of the favourite things that the acts in dino/favourites.js need to know. */
@@ -1179,6 +1271,8 @@ export const BATH_Y = 0.6, BATH_R = 0.42;
 export const TENT = { w: 0.8, h: 1.08, d: 0.85 };
 /** The height of the perch's ledge, where the Pteranodon sits (world/visitors.js). */
 export const PERCH_TOP = 1.3;
+/** The Pachycephalosaurus' stone (#111): its radius and the height of its middle; the Iguanodon's cones' radius. */
+export const BONK_R = 0.42, BONK_Y = 0.5, CONE_R = 0.14;
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
@@ -1186,7 +1280,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -1195,7 +1289,7 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
  * inside the paddock, where the dinosaurs can walk: never out on the rim.
  */
 const INSIDE = 0.76;
-const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
 
 /**
  * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
@@ -1458,6 +1552,7 @@ export class Decor {
     else if (kind === 'sunflowers') { G.audio.sfx('heart', { gain: 0.8 }); G.fx.burst('crumb', top.setY(1.3), 6, { speed: 0.8, up: 1.2, gravity: -2.5, life: 1.3, size: 0.12, spread: 0.5, colors: [0xffd21f, 0xffa81f] }); } // (they nod hello: its tick)
     else if (kind === 'fountain') { G.audio.sfx('gush', { gain: 0.6 }); G.fx.drops(it.pos.clone().setY(0.5), 10, { speed: 1, up: 2.2, spread: 0.4 }); G.fx.ripple(it.pos, 0xffffff, 1.6); } // (the big spout: its tick)
     else if (kind === 'train') { G.fx.stars(top.setY(0.7), 3); } // (toot toot and a quick lap: its tick)
+    else if (kind === 'cones') { G.audio.sfx('tap'); G.audio.sfx('pop', { gain: 0.4, delay: 0.1 }); G.fx.burst('crumb', top.setY(0.5), 7, { speed: 0.8, up: 1.6, gravity: -6, life: 0.8, size: 0.1, spread: 0.3, colors: [0x8a5a2e, 0xb98a4e, 0xd9a85a] }); } // (a cone hops: its wobble)
     else if (kind === 'volcano') { G.audio.sfx('pfft'); G.fx.sparkle(top.setY(0.9), 8, 0.35); } // (a big puff: its tick)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;
