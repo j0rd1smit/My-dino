@@ -81,6 +81,8 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
   check('…the geyser stands behind the fence, apart from the other things there, and it can be seen', placed.on && placed.out > 1.2 && placed.gap > 1 && placed.shows > 0, JSON.stringify(placed));
   const find = async (id) => {
     let level = null, said = false;
+    // (the names the banner showed are recorded: another sight named just after this one took the banner before it was read, #122)
+    await state('(window.__shown = [], window.__ss ??= game.hud.showSight.bind(game.hud), game.hud.showSight = (n, f) => { window.__shown.push(n); window.__ss(n, f); }, 1)');
     for (let k = 0; k < 3 && !said; k++) { // (it comes and goes: when it went before it was recognised, wait for the next time)
       if (!await wait(`game.sights.all().some((s) => s.id === '${id}')`, 60000)) return { id, there: false };
       level = await state(`game.sights.all().find((s) => s.id === '${id}')?.level ?? null`);
@@ -89,12 +91,12 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
         B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 16; L.idle = -1.5; L.aim = null; L.paid.set('${id}', game.time); game.idle = 0; })()`); // (paid: no star, this run's star meter stays as it was)
       said = await wait(`game.lookout.said.has('${id}') || !game.sights.all().some((s) => s.id === '${id}')`, 30000) && await state(`game.lookout.said.has('${id}')`);
     }
-    return { id, level, said, found: await state(`game.save.found.includes('${id}')`), name: await state('document.querySelector(".banner b")?.textContent'), twinkle: await state(twinkle) };
+    return { id, level, said, found: await state(`game.save.found.includes('${id}')`), names: await state('window.__shown'), twinkle: await state(twinkle) };
   };
   const q = await find('quetzalcoatlus');
-  check('…the Quetzalcoatlus high in the sky (easy) is found and named; the binoculars still twinkle for the geyser', q.level === 1 && q.said && q.found && q.name === 'Quetzalcoatlus' && q.twinkle, JSON.stringify(q));
+  check('…the Quetzalcoatlus high in the sky (easy) is found and named; the binoculars still twinkle for the geyser', q.level === 1 && q.said && q.found && q.names.includes('Quetzalcoatlus') && q.twinkle, JSON.stringify(q));
   const g = await find('geyser');
-  check('…the geyser (medium: only while it spouts) is found and named, and the twinkle goes', g.level === 2 && g.said && g.found && ['Geyser', 'Geiser'].includes(g.name) && !g.twinkle, JSON.stringify(g));
+  check('…the geyser (medium: only while it spouts) is found and named, and the twinkle goes', g.level === 2 && g.said && g.found && g.names.some((n) => ['Geyser', 'Geiser'].includes(n)) && !g.twinkle, JSON.stringify(g));
   await state('(game.closeLook(), 1)');
   await wait('game.mode === "play"', 10000);
   // a sight that cannot be found where he is (the Deinosuchus lives on the beach; the fireflies come out at night) does not make the

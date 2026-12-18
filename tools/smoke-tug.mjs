@@ -122,9 +122,10 @@ export async function tugSteps({ page, state, until, check }) {
   await state('__tu.quiet()');
   await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
   await state(`(() => { const [a, b] = __tu.pair(); b.frozen = true; window.__pb = b; window.__s0 = game.items.ropeShakes ?? 0; game.useItem('tugrope'); window.__t0 = game.time; return 1; })()`);
-  await wait('__tu.rope()?.phase === "lie" || game.time - window.__t0 > 10', 60000);
-  await gameSeconds(1.2);
-  await state('(window.__pb.frozen = false, 1)');
+  // (it is let go 1.2 game seconds after the rope lies, on the game's own clock: a poll from here lets several game
+  // seconds pass at test speed, and the rope's 3 s wait for the pair ran out first, #124)
+  await state(`(() => { const tick = () => { if (__tu.rope()?.phase === 'lie' || game.time - window.__t0 > 10) game.after(1.2, () => { window.__pb.frozen = false; window.__freed = game.time; }); else game.after(0.05, tick); }; window.__freed = null; tick(); return 1; })()`);
+  await wait('window.__freed !== null', 60000);
   const waited = await wait('game.together.game?.kind === "tug" || (game.items.ropeShakes ?? 0) > window.__s0 || game.time - window.__t0 > 15', 120000)
     && await state('({ tug: game.together.game?.kind === "tug", byChild: !!game.together.game?.opts?.byChild, shakes: (game.items.ropeShakes ?? 0) - window.__s0 })');
   check('…one of the two busy for a moment when the rope lands: it waits for them, and they tug (no puppy shake)', !!waited && waited.tug && waited.shakes === 0, JSON.stringify(waited) + (waited?.tug ? '' : await dump()));
@@ -152,8 +153,10 @@ export async function tugSteps({ page, state, until, check }) {
   const knot = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => { const g = window.__g;
     if (!g || g.done || performance.now() - t0 > 60000) return done({ ok: false, gone: true });
     const c = g.rope.midPos.clone().project(game.camera), p = [(c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight];
-    const it = game.items.pick(game._ray(p[0], p[1]));
-    if (g.beat !== 'pull' || it?.kind !== 'tugrope' || document.elementFromPoint(p[0], p[1]) !== game.canvas) return requestAnimationFrame(look);
+    const ray = game._ray(p[0], p[1]), it = game.items.pick(ray);
+    // (the game's own rule: a dinosaur in front of the flat rope takes the touch, Game._down; a puller's body over the knot did, once, #124)
+    const shield = it && game._pickActor(ray) && game.pickDist < it.t + 0.5;
+    if (g.beat !== 'pull' || it?.kind !== 'tugrope' || shield || document.elementFromPoint(p[0], p[1]) !== game.canvas) return requestAnimationFrame(look);
     const n0 = g.log.filter((s) => s === 'join').length; for (const x of g.players) g.extra.get(x).joinT = -9; __tu.tapAt(p, 82);
     done({ ok: true, joins: g.log.filter((s) => s === 'join').length - n0, on: !g.done }); }; look(); })`);
   check('…a tap on the red knot in the middle joins too', knot.ok && knot.joins === 1 && knot.on, JSON.stringify(knot));
