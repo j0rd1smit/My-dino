@@ -1421,3 +1421,27 @@ failing step log more instead of re-running it:
   the fountain's spout fall from 1 to 0.6 before it was read. Check a decaying value against its rest value (0
   before the tap), not against a number near its peak. The block's steps (`tools/smoke-block3.mjs`) pass at
   `CPU=4` too (57 s, 100 s throttled; most of it is building 8 × 3 dinosaurs and waiting for the volcano's own puff).
+
+## Two more species: Pachycephalosaurus and Iguanodon (#111, December 2026)
+
+- **New species go at the end of `SPECIES_IDS`.** It is the egg order and the album order; old saves keep their
+  dinosaurs, and a park that had all eight gets a nest again (`_eggDue`: species left), with only the new two to
+  hatch. Their trick ids (`bonk`, `thumbs`) and decoration ids (`bonkstone`, `cones`) are not in the transfer
+  link's `LINK_IDS`: names that are not there travel as strings (save.js `toNum`), so no id table had to change.
+- **A dome is an egg until proven otherwise.** A smooth pale ellipsoid on a head reads as an egg or a bald cap.
+  What made it bone: tan going pink at the rim (a gradient, not one colour), a ring of blunt knobs round the back,
+  and being big. A baby's skull is relatively larger, so its dome must sit higher, or pink skin pokes through it.
+- **A spike along the arm cannot point up with the arm up.** Raising the Iguanodon's hand high pointed its thumb
+  down past the mouth: a tusk. No forearm twist fixes that; the spike had to point inwards and the arm be held out at
+  the shoulder, then twisted (`spec.paw.twist`). Measure such things (the spike's direction through the bone
+  matrices) instead of trying angles in screenshots: one probe script settled in minutes what screenshots did not.
+- **Item meshes are 1 m round.** `makeItemMesh('ball')` must be scaled by `BALL_R` (the visit does it in its own
+  code). The bonk's prop ball first filled the whole close-up. A prop that works in the lab can still be wrong in the
+  game: look at every new act in the real close-up and the real park, not only in the lab.
+- **A head-to-thing contact needs a moving target, not a distance guessed in advance.** The stone bonk walks the
+  dinosaur forward in little steps until the top of the dome (the hat anchor) touches the stone, with a limit; one
+  fixed lunge length never fits a baby, a kid and a grown-up.
+- **A prop with its own geometry must say so.** `Favourites.drop` assumed shared geometry; the Iguanodon's cone
+  builds its own, so it carries `userData.own` and is disposed when it goes.
+- `tools/smoke-block3.mjs` counted outfits × **8** species × 3 stages; it counts `SPECIES_IDS` now (and the album
+  check in `tools/smoke.mjs` expects 10 cards). Look for such hidden "eight"s when a species is added.

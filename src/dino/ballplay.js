@@ -207,8 +207,17 @@ export function ballPlayStep(a, dt, Pose) {
   if (P.move !== 'end' && P.mt > (P.move === 'friend' ? 20 : 12)) { b.puppet = null; P.mate && dropMate(a, P.passes > 0); next(a); return; }
   switch (P.move) {
     case 'kick': // a kick, and off it runs after it: its own chase
-      if (P.phase === 'line') { if (reAim(a, b, P) || (lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P))) { kick(a, b, P.dir, rand(3.2, 4.6), rand(2.2, 3.6)); P.phase = 'chase'; P.t = 0; } }
-      else if (chase(a, b) && P.t > 0.6) next(a);
+      if (P.phase === 'line') {
+        if (reAim(a, b, P) || (lineUp(a, behind(a, b, P.dir, _v), P.dir) && there(a, b, P))) {
+          if (a.spec.ballBonk) { P.phase = 'bonk'; P.t = 0; a.target = null; } // (the dome instead of a foot: below)
+          else { kick(a, b, P.dir, rand(3.2, 4.6), rand(2.2, 3.6)); P.phase = 'chase'; P.t = 0; }
+        }
+      } else if (P.phase === 'bonk') { // the Pachycephalosaurus (#111): head down, the dome to the ball, a wiggle … two little steps, BONK, a hop
+        const k = Math.min(1, P.t / 0.3);
+        Pose.lookPitch = 0.75 * k; Pose.bodyPitch = -0.2 * k; Pose.tailLift = 1; Pose.wiggle = P.t < 0.55 ? 0.8 : 0;
+        if (P.t > 0.55) a.pos.addScaledVector(P.dir, dt * 0.7);
+        if (P.t > 0.85) { kick(a, b, P.dir, rand(3.2, 4.4), rand(2.8, 3.8)); a.play('hop'); P.phase = 'chase'; P.t = 0; }
+      } else if (chase(a, b) && P.t > 0.6) next(a);
       else if (P.t > 9) next(a);
       break;
     case 'pounce': // a crouch with a wiggle, a jump – and the ball squirts away

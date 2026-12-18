@@ -6,8 +6,9 @@
 // been done once (d.trickNew). In the close-up the close-up plays it (Visit.trick with learn); in the park it is done
 // here: the dinosaur stands still where it is, faces the child and does it (a pose hook, as the close-up does).
 // What it knows is in the save (d.tricks): a learned trick is never lost (notes/architecture.md, "Tricks").
-import { learnDue, STAGE_TRICK, TRICK_TIME, TRICK_PEAK, TRICK_BEATS, LEARN_TRY, trickPose } from './tricks.js';
+import { learnDue, STAGE_TRICK, TRICK_TIME, TRICK_PEAK, TRICK_BEATS, LEARN_TRY, BONK_HIT, trickPose } from './tricks.js';
 import { stageForXp, XP_ADULT } from './growth.js';
+import { makeItemMesh, BALL_R } from '../world/items.js';
 import * as THREE from '../three.js';
 
 /** Game seconds between two trick-learning moments (one new thing at a time: the welcome-back rule of #112). */
@@ -29,6 +30,62 @@ export function trickFx(G, a, kind, what) {
   if (kind === 'flop' && what === 'plof') { G.audio.sfx('plop'); G.fx.burst('puff', foot, 5, { speed: 0.8, up: 0.3, life: 0.6, size: 0.25 + 0.3 * s, color: 0xe9dcc0, grow: 1.2, spread: a.radius }); }
   if (kind === 'flop' && what === 'peak') a.say('giggle'); // (found out!)
   if (kind === 'flop' && what === 'up') G.fx.sparkle(a.centre(_w), 6, 0.2 + 0.15 * s);
+  // #111: the bonk's ball pops in, is bonked (boing!), bounces; the two thumbs up sparkle at both spikes, and a proud call
+  const B = a.trickBall;
+  if (kind === 'bonk' && what === 'ball') G.audio.sfx('pop', { gain: 0.5 });
+  if (kind === 'bonk' && what === 'peak') { G.audio.sfx('boing', { gain: 0.8 }); if (B) G.fx.stars(B.mesh.position, 3); a.say('happy', 0.15); }
+  if (kind === 'bonk' && what === 'bounce' && B) G.audio.sfx('bounce', { gain: 0.45 });
+  if (kind === 'bonk' && what === 'giggle') a.say('giggle');
+  if (kind === 'thumbs' && what === 'peak') {
+    for (const L of m.legs) if (L.kind === 'fore') G.fx.sparkle(L.footBone.getWorldPosition(_w).addScaledVector(_u.set(0, 1, 0), 0.25 * s), 6, 0.12 + 0.12 * s);
+    G.audio.sfx('star', { gain: 0.6 });
+  }
+  if (kind === 'thumbs' && what === 'proud') a.say('roar');
+}
+
+/**
+ * The bonk's ball (#111), the same in the close-up and the park: t = seconds into the trick (null: take it away). It pops in on
+ * the grass in front of the dome, rolls up to it while the dinosaur gets ready, and at BONK_HIT the dome bumps it: up it goes in a
+ * high, slow arc (it stays in the close-up's picture), lands a little to the side, bounces twice and goes with a sparkle.
+ * The ball is a prop (a.trickBall), never the park's ball: nothing else plays with it.
+ */
+export function bonkBall(G, a, t) {
+  let B = a.trickBall;
+  if (t == null || a.removed) {
+    if (B) { G.scene.remove(B.mesh); a.trickBall = null; }
+    return;
+  }
+  const m = a.model, r = BALL_R, f = _u.set(Math.sin(a.heading), 0, Math.cos(a.heading));
+  // where the dome is now (the hat's anchor is its top): the ball's middle goes a ball's width in front of it, on the grass
+  const H = m.built.anchors.hat, dome = m.B.head.localToWorld(_w.copy(H.pos));
+  const spot = _t.set(dome.x + f.x * (r * 0.9), r, dome.z + f.z * (r * 0.9));
+  if (!B) {
+    const mesh = makeItemMesh('ball');
+    G.scene.add(mesh);
+    B = a.trickBall = { mesh, at: spot.clone(), hit: null, side: (a.data?.seed ?? 1) % 2 ? 1 : -1 };
+    mesh.position.copy(B.at);
+  }
+  const p = B.mesh.position;
+  if (t < BONK_HIT) { // it pops in … and rolls up to the dome as it gets ready
+    B.at.lerp(spot, t > 0.3 ? 0.08 : 1);
+    p.copy(B.at);
+    B.mesh.scale.setScalar(r * Math.max(0.01, Math.min(1, t / 0.25))); // (the ball mesh is 1 m round: the park ball's size)
+    B.mesh.rotation.x += 0.02;
+    return;
+  }
+  if (!B.hit) B.hit = { from: p.clone(), up: 0.9 + 0.5 * m.dims.height * m.scale, to: p.clone().addScaledVector(f, 0.35 + 0.2 * m.scale).addScaledVector(_v.set(f.z, 0, -f.x), B.side * (0.5 + 0.3 * m.scale)) };
+  const h = B.hit;
+  B.mesh.scale.setScalar(r * (t > 3.9 ? Math.max(0.01, 1 - (t - 3.9) / 0.25) : 1));
+  if (t > 3.9 && !B.gone) { B.gone = true; G.fx.sparkle(p, 6, 0.25); G.audio.sfx('pop', { gain: 0.4 }); }
+  const fly = (k, y0, top) => y0 + top * 4 * k * (1 - k);
+  if (t < 2.5) { // the big arc
+    const k = (t - BONK_HIT) / (2.5 - BONK_HIT);
+    p.lerpVectors(h.from, h.to, k); p.y = fly(k, h.from.y + (r - h.from.y) * k, h.up);
+    B.mesh.rotation.x -= 0.15; B.mesh.rotation.z += 0.05;
+  } else if (t < 3.0) { const k = (t - 2.5) / 0.5; p.copy(h.to).addScaledVector(f, 0.15 * k); p.y = fly(k, r, 0.35); } // a bounce
+  else if (t < 3.35) { const k = (t - 3.0) / 0.35; p.copy(h.to).addScaledVector(f, 0.15 + 0.08 * k); p.y = fly(k, r, 0.12); } // and a little one
+  else p.y = r;
+  a.lookTarget = p; a.lookTime = 0.3;
 }
 
 /** It got it! (the moment it learns a trick): a ring of sparkles, confetti, a chime, and whoever is near cheers. */
@@ -104,6 +161,7 @@ export class Learning {
     const S = this.show, a = S.actor, G = this.game;
     if (a.removed || a.poseHook !== S.hook) { this._end(false); return; } // (something else took it: the close-up, a reload of the area)
     S.t += dt;
+    if (S.kind === 'bonk' && S.t >= 0) bonkBall(G, a, S.t); // (#111: its ball)
     const beats = TRICK_BEATS[S.kind] ?? [];
     while (S.beat < beats.length && S.t >= beats[S.beat][0]) trickFx(G, a, S.kind, beats[S.beat++][1]);
     if (!S.peak && S.t >= (TRICK_PEAK[S.kind] ?? S.dur / 2)) {
@@ -119,6 +177,7 @@ export class Learning {
   _end(done) {
     const S = this.show, a = S.actor;
     this.show = null;
+    bonkBall(this.game, a, null); // (#111: the bonk's ball goes with the show, however it ends)
     if (a.poseHook === S.hook) {
       a.poseHook = null;
       if (S.own) { a.frozen = false; a.setState('idle'); a.idleFor = 1.2; }
@@ -159,4 +218,4 @@ export class Learning {
   }
 }
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3();

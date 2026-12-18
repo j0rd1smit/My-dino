@@ -1242,5 +1242,103 @@
     }
    ]
   }
+ },
+ {
+  "id": "new-species",
+  "title": "The dome-head and the thumbs-up",
+  "test": "#111: a grown-up and a baby Pachycephalosaurus, a grown-up and a baby Iguanodon, with their favourite things (the round stone, the heap of cones). Watch the grown-ups go to them: a gentle bonk that makes the stone rock, a cone stamped open and munched. Open each in the close-up: the bow and the sit, the bonk with a ball, the two thumbs up. Throw the ball to the Pachycephalosaurus: it bonks it with its dome.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "bonkstone",
+    "cones"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "bonkstone",
+       "u": -0.45,
+       "v": -0.35
+      },
+      {
+       "id": "cones",
+       "u": 0.45,
+       "v": -0.4
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "pachycephalosaurus",
+     "seed": 10,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "bonk",
+      "roll"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 2,
+     "sp": "iguanodon",
+     "seed": 17,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "thumbs",
+      "flop"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 3,
+     "sp": "pachycephalosaurus",
+     "seed": 24,
+     "xp": 5,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "iguanodon",
+     "seed": 31,
+     "xp": 5,
+     "area": "valley"
+    }
+   ]
+  }
  }
 ]

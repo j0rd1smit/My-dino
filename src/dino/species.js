@@ -566,6 +566,147 @@ export const SPECIES = {
     learns: ['flop'], // (#108: no roll – the sail would go into the ground; on its side the sail lies out like a fan)
     voice: 'roar',
   },
+
+  // ---- #111: two more, after the first eight (SPECIES_IDS is the egg order: old saves keep theirs) ----
+
+  pachycephalosaurus: {
+    id: 'pachycephalosaurus',
+    diet: plants,
+    likes: ['fruit', 'fern'], // leaves, seeds and fruit: the fruit first, so it is the plant-eater that wishes for fruit
+    favourite: 'bonkstone', // a big round wobble-stone it bumps with its dome (favourites.js)
+    scale: 1.3, // about 4.5 m: a little bigger than the (big-drawn) raptor, well under the Parasaurolophus
+    sq: 2.2,
+    spine: [ // short deep body with a round belly, long stiff tail
+      [-1.75, 0.94, 0.012, 0.02],
+      [-1.4, 0.97, 0.04, 0.06],
+      [-1.0, 1.0, 0.08, 0.11],
+      [-0.6, 1.03, 0.14, 0.17, 0.18],
+      [-0.28, 1.06, 0.22, 0.24, 0.27],
+      [0.0, 1.06, 0.32, 0.28, 0.36],
+      [0.34, 1.02, 0.36, 0.29, 0.43],
+      [0.64, 1.03, 0.3, 0.26, 0.36],
+      [0.82, 1.12, 0.19, 0.18, 0.21],
+      [0.93, 1.24, 0.15, 0.145, 0.15],
+      [1.02, 1.33, 0.13, 0.13, 0.13],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 6, spine: 2, neck: 2 },
+    head: {
+      len: 0.56, pitch: 16, sq: 2.4,
+      st: [ // a short face under a tall round dome
+        [0.0, 0.13, 0.12, 0.12],
+        [0.18, 0.155, 0.16, 0.15],
+        [0.4, 0.145, 0.15, 0.15],
+        [0.6, 0.11, 0.11, 0.12],
+        [0.8, 0.075, 0.075, 0.095],
+        [0.94, 0.05, 0.05, 0.07],
+        [1.0, 0.025, 0.025, 0.04],
+      ],
+      mouth: { hinge: 0.45, y0: -0.035, y1: -0.025, corner: 0.08, smile: 0.04, narrow: 0.9 },
+      eye: { t: 0.5, y: 0.2, r: 0.058, fwd: 18 },
+      beak: { t: 0.9, color: 0x7a4a52 },
+      nostril: { t: 0.86, v: 0.72 },
+      hatT: 0.3, hatS: 1.3,
+    },
+    hind: {
+      at: 5, x: 0.6, y: -0.12,
+      segs: [[0.42, 32], [0.46, -30], [0.26, 18]],
+      r: [0.25, 0.12, 0.065, 0.058], flat: 0.62, bulge: [0.05, 0.24, 0],
+      footX: 0.88,
+      foot: { type: 'toes', n: 3, len: 0.2, claw: 0.04, h: 0.045, spread: 24 },
+    },
+    fore: { // small five-fingered arms (three drawn)
+      at: 7.1, x: 0.75, y: -0.45, ground: false,
+      segs: [[0.17, -30], [0.15, 46]],
+      r: [0.065, 0.048, 0.036], bend: -1,
+      foot: { type: 'hand', n: 3, claw: 0.035 },
+    },
+    extras: [
+      // the thick bony dome: bone-tan going pink at the rim (never white: a pale dome read as an egg on its head),
+      // blunt knobs round the back of it and two little ones on the snout
+      { type: 'dome', t: 0.27, y: 0.07, r: [0.17, 0.145, 0.2], color: 0xe9b98c, rim: 0xd47d8e,
+        knobs: { n: 5, r: 0.036, len: 0.06, ring: 1.0, drop: 0.4, up: 0.2, a0: 0.42, a1: 0.58 },
+        nose: { n: 2, t: 0.76, r: 0.022 } },
+    ],
+    // signature colour: rose pink (with a tan dome)
+    skin: {
+      palettes: [{ base: 0xe07a9c, back: 0xa8456c, belly: 0xfcece6, mark: 0x8a2f55 }],
+      pattern: 'spots', count: 40, depth: 0.42, spotR: 7, bellyStart: 0.6, bellyEnd: 0.84, // (the deep chest: a belly from the middle up looked like a white bib)
+    },
+    tailStiff: 0.45, // tail stiffened by bony tendons
+    gait: { f0: 1.15 },
+    // the close-up's tricks: a bow shows the dome to the child; it sits up like a teddy (its arms are far too small for a paw)
+    tricks: ['bow', 'sit'], bow: 0.65, sit: { pitch: 0.95 },
+    learns: ['bonk', 'roll'], // (#111: its own trick first, the gentle bonk of a ball; then it rolls over, rocking on its dome)
+    voice: 'hoot',
+    ballBonk: true, // its ball kick is a gentle bonk with the dome (ballplay.js)
+  },
+
+  iguanodon: {
+    id: 'iguanodon',
+    diet: plants,
+    likes: ['fern', 'fruit'],
+    favourite: 'cones', // a heap of big monkey-puzzle cones it cracks with its thumb spike (favourites.js)
+    scale: 1.45, // about 10 m: as long as the Spinosaurus, much bulkier; the Brachiosaurus stays the biggest
+    sq: 2.25,
+    spine: [ // hips higher than the shoulders; deep, flat-sided tail
+      [-2.2, 0.92, 0.014, 0.03],
+      [-1.75, 0.97, 0.05, 0.13],
+      [-1.3, 1.03, 0.09, 0.2],
+      [-0.85, 1.09, 0.15, 0.26],
+      [-0.42, 1.14, 0.25, 0.31, 0.33],
+      [0.0, 1.15, 0.34, 0.34, 0.4],
+      [0.45, 1.09, 0.39, 0.34, 0.47],
+      [0.88, 1.0, 0.33, 0.3, 0.41],
+      [1.1, 1.04, 0.22, 0.22, 0.26],
+      [1.27, 1.16, 0.17, 0.17, 0.18],
+      [1.4, 1.28, 0.14, 0.14, 0.14],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 6, spine: 2, neck: 2 },
+    head: {
+      len: 0.64, pitch: 24, sq: 2.3,
+      st: [ // a long horse-like face, a low bump on the nose, a blunt beak
+        [0.0, 0.1, 0.12, 0.12],
+        [0.2, 0.115, 0.14, 0.13],
+        [0.42, 0.1, 0.12, 0.11],
+        [0.62, 0.085, 0.1, 0.095],
+        [0.8, 0.08, 0.088, 0.078],
+        [0.93, 0.075, 0.062, 0.058],
+        [1.0, 0.05, 0.026, 0.032],
+      ],
+      mouth: { hinge: 0.5, y0: -0.035, y1: -0.025, corner: 0.08, smile: 0.035, narrow: 0.9 },
+      eye: { t: 0.3, y: 0.45, r: 0.054, fwd: 12 },
+      beak: { t: 0.88, color: 0x4a3652 },
+      nostril: { t: 0.82, v: 0.74 },
+      hatT: 0.32,
+    },
+    hind: {
+      at: 5, x: 0.62, y: -0.2,
+      segs: [[0.46, 26], [0.48, -24], [0.25, 14]],
+      r: [0.32, 0.16, 0.09, 0.082], flat: 0.62, bulge: [0.05, 0.24, 0],
+      footX: 0.9,
+      foot: { type: 'toes', n: 3, len: 0.2, claw: 0.03, h: 0.055, spread: 22 },
+    },
+    fore: { // strong arms: it walks on its hands (three hoofed middle fingers), a big thumb spike on each
+      at: 7.1, x: 0.64, y: -0.45,
+      segs: [[0.42, -10], [0.42, 8]],
+      r: [0.17, 0.09, 0.08], flat: 0.8, bend: -1, bulge: [0, 0.06],
+      foot: { type: 'stump', h: 0.06, nails: 3, nail: 0.38, flare: 1.2, thumb: { len: 0.32, r: 0.6, at: 0.62, fwd: 0.5, dir: [1, 0.7, 0.3] } }, // (the spike points in and up: the paw's twist turns it to the sky)
+    },
+    extras: [],
+    // signature colour: plum purple, pale lilac stripes over the back
+    skin: {
+      palettes: [{ base: 0x9b62b0, back: 0x6a3c86, belly: 0xf5ecf2, mark: 0xe4c9ee }],
+      pattern: 'stripes', gap: 30, stripeW: 10, depth: 0.4,
+    },
+    gait: { duty: 0.62, runUp: [2.4, 3.2] }, // walks on four legs, runs on two
+    // the close-up's tricks: thumbs up (it stands up, holds one hand out at its shoulder and turns it, so the thumb spike points at the
+    // sky: a hand held high pointed the spike down beside the mouth, a tusk); it sits like the Parasaurolophus
+    paw: { ang: 50, out: 0.9, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1, twist: -2.0 }, sit: { pitch: 0.95 },
+    learns: ['thumbs', 'flop'], // (#111: its own trick first, two thumbs up; then the flop on its side)
+    voice: 'moo',
+  },
 };
 
 for (const s of Object.values(SPECIES)) s._maxW = Math.max(...s.spine.map((r) => r[2]));
@@ -611,6 +752,7 @@ export function applyAge(spec, age) {
     if (limb.foot.sickle) limb.foot.sickle *= lerp(1, 0.75, k);
     if (limb.ground === false) limb.segs = limb.segs.map(([l, ang]) => [l * lerp(1, 1.1, k), ang]);
     if (limb.wing) { limb.wing.len *= lerp(1, 0.7, k); limb.wing.wid *= lerp(1, 1.15, k); } // downy stubs
+    if (limb.foot.thumb) limb.foot.thumb.len *= lerp(1, 0.55, k); // (#111: the Iguanodon's thumb spike grew late: a stub on a baby)
   }
   const ek = lerp(1, 0.45, k);
   s.extras = (spec.extras ?? []).map((e) => {
@@ -634,6 +776,11 @@ export function applyAge(spec, age) {
     if (o.type === 'feathers') { o.len *= lerp(1, 0.75, k); o.wid *= lerp(1, 1.2, k); }
     if (o.type === 'fan') o.wid *= lerp(1, 0.8, k);
     if (o.type === 'plume') { o.y *= hk; o.len *= lerp(1, 0.8, k) * hk; o.wid *= hk; }
+    if (o.type === 'dome') { // (#111: the dome is the Pachycephalosaurus' signature: a baby keeps a clear one, flatter)
+      o.y *= hk * lerp(1, 1.12, k); o.r = [o.r[0] * hk * lerp(1, 0.85, k), o.r[1] * hk * lerp(1, 0.78, k), o.r[2] * hk * lerp(1, 0.85, k)]; // (higher: a baby's skull is taller)
+      if (o.knobs) { o.knobs.r *= hk * lerp(1, 0.8, k); o.knobs.len *= hk * lerp(1, 0.8, k); }
+      if (o.nose) o.nose.r *= hk * lerp(1, 0.8, k);
+    }
     return o;
   });
   s.scale = spec.scale * lerp(1, 0.5, k);

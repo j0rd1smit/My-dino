@@ -98,7 +98,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
-    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', // tricks (#46, #71, #83, #108)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', trick_bonk: 'Bonk!', trick_thumbs: 'Thumbs up!', // tricks (#46, #71, #83, #108, #111)
     // areas (notes/game-loop.md): the whistle calls one over from another place
     come_here: '{name}, come here!',
     cheese: 'Cheese!',
@@ -215,7 +215,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
-    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', // kunstjes (#46, #71, #83, #108)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', trick_bonk: 'Bonk!', trick_thumbs: 'Duimen omhoog!', // kunstjes (#46, #71, #83, #108, #111)
     // gebieden (notes/game-loop.md): het fluitje roept er een uit een andere plek hierheen
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',
@@ -254,6 +254,8 @@ const DINO = {
     parasaurolophus: { name: 'Parasaurolophus', say: 'Para-saw-rolo-fus', facts: ['Parasaurolophus could toot its crest like a trumpet.', 'Parasaurolophus could walk on two legs or four.', 'Parasaurolophus probably lived in herds.'] },
     velociraptor: { name: 'Velociraptor', say: 'Velociraptor', facts: ['Velociraptor was only as big as a turkey.', 'Velociraptor had feathers.', 'Velociraptor had a big curved claw on each foot.'] },
     spinosaurus: { name: 'Spinosaurus', say: 'Spinosaurus', facts: ['Spinosaurus had a big sail on its back.', 'Spinosaurus loved to eat fish.', 'Spinosaurus spent lots of time in the water.'] },
+    pachycephalosaurus: { name: 'Pachycephalosaurus', say: 'Packy-seffalo-sawrus', facts: ['Pachycephalosaurus had a thick, hard dome on its head.', 'There were little bumps all round its dome.', "Its name means 'thick-headed lizard'."] },
+    iguanodon: { name: 'Iguanodon', say: 'Ig-wah-no-don', facts: ['Iguanodon had a big spike on each thumb.', 'People first thought that spike was a horn on its nose!', 'It could walk on four legs and on two.'] },
   },
   nl: {
     trex: { name: 'Tyrannosaurus rex', say: 'Tyrannosaurus rex', facts: ['T. rex had tanden zo groot als bananen.', 'T. rex had heel kleine armpjes met twee vingers.', 'T. rex kon eten van heel ver ruiken.'] },
@@ -264,6 +266,8 @@ const DINO = {
     parasaurolophus: { name: 'Parasaurolophus', say: 'Para-sauro-lofus', facts: ['Parasaurolophus kon toeteren met zijn kam, net als een trompet.', 'Parasaurolophus kon op twee of op vier poten lopen.', 'Parasaurolophus leefde waarschijnlijk in kuddes.'] },
     velociraptor: { name: 'Velociraptor', say: 'Velociraptor', facts: ['Velociraptor was maar zo groot als een kalkoen.', 'Velociraptor had veren.', 'Velociraptor had een grote kromme klauw aan elke voet.'] },
     spinosaurus: { name: 'Spinosaurus', say: 'Spinosaurus', facts: ['Spinosaurus had een groot zeil op zijn rug.', 'Spinosaurus at het liefst vis.', 'Spinosaurus was heel vaak in het water.'] },
+    pachycephalosaurus: { name: 'Pachycephalosaurus', say: 'Pachy-cefalo-saurus', facts: ['Pachycephalosaurus had een dikke, harde koepel op zijn kop.', 'Rond zijn koepel zaten allemaal bobbeltjes.', "Zijn naam betekent 'dikkop-hagedis'."] },
+    iguanodon: { name: 'Iguanodon', say: 'Iguanodon', facts: ['Iguanodon had een grote punt op elke duim.', 'Eerst dachten mensen dat die punt een hoorn op zijn neus was!', 'Hij kon op vier poten lopen en op twee.'] },
   },
 };
 

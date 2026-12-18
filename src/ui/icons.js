@@ -325,6 +325,50 @@ export class Icons {
         g.fillStyle = '#ff8a3d'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(tx - s * 0.17, ty - s * 0.06); g.lineTo(tx + s * 0.13, ty - s * 0.08); g.lineTo(tx + s * 0.02, ty + s * 0.2); g.closePath(); g.stroke(); g.fill();
       }
+      if (name === 'bonk') { // the Pachycephalosaurus' own trick (#111): head down, its round dome against a ball, which springs up (boing lines)
+        g.lineJoin = g.lineCap = 'round';
+        // the ball, up and away from the dome, and the boing lines under it
+        const bx = s * 0.76, by = s * 0.3, br = s * 0.15;
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03;
+        for (const a of [1.9, 2.4, 2.9]) { g.beginPath(); g.moveTo(bx + Math.cos(a) * (br + s * 0.04), by + Math.sin(a) * (br + s * 0.04)); g.lineTo(bx + Math.cos(a) * (br + s * 0.12), by + Math.sin(a) * (br + s * 0.12)); g.stroke(); } // (boing!)
+        g.strokeStyle = '#fff'; g.lineWidth = 6;
+        for (const [k, c] of [[0, '#ff4f5e'], [1, '#3f8fff'], [2, '#ffd23f']]) { g.fillStyle = c; g.beginPath(); g.moveTo(bx, by); g.arc(bx, by, br, k * 2.09 - 0.5, (k + 1) * 2.09 - 0.5); g.closePath(); g.fill(); }
+        g.beginPath(); g.arc(bx, by, br, 0, 7); g.stroke();
+        // the dinosaur: tail up behind, body, neck down to a head whose dome is to the front
+        g.fillStyle = '#5fb35a'; g.lineWidth = 7;
+        g.beginPath();
+        g.moveTo(s * 0.04, s * 0.38); g.quadraticCurveTo(s * 0.22, s * 0.5, s * 0.34, s * 0.52); // tail
+        g.quadraticCurveTo(s * 0.48, s * 0.48, s * 0.56, s * 0.58); g.lineTo(s * 0.6, s * 0.66); // back down to the neck
+        g.lineTo(s * 0.52, s * 0.8); g.quadraticCurveTo(s * 0.46, s * 0.74, s * 0.44, s * 0.7); // the head (low), under the dome
+        g.lineTo(s * 0.44, s * 0.88); g.lineTo(s * 0.36, s * 0.88); g.lineTo(s * 0.34, s * 0.7); // a leg
+        g.quadraticCurveTo(s * 0.2, s * 0.6, s * 0.04, s * 0.38); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#e9b98c'; g.beginPath(); g.ellipse(s * 0.62, s * 0.62, s * 0.1, s * 0.085, -0.7, 0, 7); g.stroke(); g.fill(); // the dome, to the front
+        g.fillStyle = '#fff'; for (const [x, y] of [[0.53, 0.56], [0.57, 0.53], [0.7, 0.72], [0.66, 0.75]]) { g.beginPath(); g.arc(s * x, s * y, s * 0.018, 0, 7); g.fill(); } // its knobs
+        g.beginPath(); g.arc(s * 0.55, s * 0.71, s * 0.024, 0, 7); g.fill(); // eye
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.04, s * 0.92); g.lineTo(s * 0.96, s * 0.92); g.stroke(); // the ground
+      }
+      if (name === 'thumbs') { // the Iguanodon's own trick (#111): standing up, both hands out, a big pointed thumb on each pointing at the sky
+        g.lineJoin = g.lineCap = 'round';
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+        for (const sd of [-1, 1]) { // the arms, out to the sides, and the hands
+          g.beginPath(); g.moveTo(s * (0.5 + sd * 0.1), s * 0.5); g.quadraticCurveTo(s * (0.5 + sd * 0.25), s * 0.52, s * (0.5 + sd * 0.32), s * 0.46);
+          g.lineTo(s * (0.5 + sd * 0.32), s * 0.56); g.quadraticCurveTo(s * (0.5 + sd * 0.22), s * 0.62, s * (0.5 + sd * 0.1), s * 0.6); g.closePath(); g.stroke(); g.fill();
+          g.beginPath(); g.arc(s * (0.5 + sd * 0.35), s * 0.5, s * 0.075, 0, 7); g.stroke(); g.fill(); // the hand
+        }
+        g.fillStyle = '#fbf3dc';
+        for (const sd of [-1, 1]) { const x = s * (0.5 + sd * 0.35); g.beginPath(); g.moveTo(x - s * 0.05, s * 0.46); g.lineTo(x + sd * s * 0.015, s * 0.16); g.lineTo(x + s * 0.05, s * 0.46); g.closePath(); g.stroke(); g.fill(); } // the thumb spikes, up
+        g.fillStyle = '#5fb35a';
+        g.beginPath(); // the body, standing up, the head on top with its long snout to the side (a dinosaur, not a skittle)
+        g.moveTo(s * 0.4, s * 0.88); g.lineTo(s * 0.38, s * 0.5); g.quadraticCurveTo(s * 0.38, s * 0.3, s * 0.44, s * 0.22);
+        g.quadraticCurveTo(s * 0.48, s * 0.12, s * 0.58, s * 0.13); g.quadraticCurveTo(s * 0.7, s * 0.14, s * 0.75, s * 0.2);
+        g.quadraticCurveTo(s * 0.76, s * 0.27, s * 0.66, s * 0.27); g.lineTo(s * 0.57, s * 0.29);
+        g.quadraticCurveTo(s * 0.62, s * 0.5, s * 0.6, s * 0.88); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fbf3dc'; g.beginPath(); g.ellipse(s * 0.5, s * 0.62, s * 0.07, s * 0.18, 0, 0, 7); g.fill(); // the pale belly
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.54, s * 0.18, s * 0.026, 0, 7); g.fill(); // eye
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.arc(s * 0.65, s * 0.2, s * 0.05, 0.4, Math.PI - 0.6); g.stroke(); g.lineWidth = 7; // a smile
+        for (const sd of [-1, 1]) g.drawImage(fxTexture('spark').image, s * (0.5 + sd * 0.36) - s * 0.08, s * 0.02, s * 0.16, s * 0.16); // a sparkle at each tip
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.2, s * 0.92); g.lineTo(s * 0.8, s * 0.92); g.stroke(); // the ground
+      }
       if (name === 'speak') { // the speak trick (#71): a wide-open mouth and sound waves coming out of it
         const mx = s * 0.33, my = s * 0.52;
         g.lineJoin = g.lineCap = 'round';

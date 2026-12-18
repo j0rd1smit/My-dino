@@ -631,6 +631,16 @@ export function buildDino(spec) {
         }
       }
     }
+    if (F.thumb) {
+      // Iguanodon (#111): a conical thumb spike on the inner side of the hand, pointing up and in. Skinned to the last
+      // arm bone, not the foot (the foot bone keeps a walking hand flat on the ground, and a spike on it floated beside
+      // the raised hand); the paw trick twists that bone (spec.paw.twist, model.js) so the spike points at the sky.
+      // thumb = { len, r (× the wrist's radius), at (along the forearm), fwd (forward, × the radius), dir: [in, up, fwd] }
+      const T = F.thumb, inn = -Math.sign(end.x || side);
+      const base = pts[n - 1].clone().lerp(end, T.at ?? 0.85).addScaledVector(X, inn * rEnd * flat * 0.8).add(new V3(0, 0, rEnd * (T.fwd ?? 0.3)));
+      const dir = new V3(inn * (T.dir?.[0] ?? 0.55), T.dir?.[1] ?? 0.8, T.dir?.[2] ?? 0.35);
+      spike(base, dir, T.len * k, rEnd * (T.r ?? 0.42), [[B[names[n - 1]], 1]], COL.horn, COL.ivory, { seg: 7, rings: 4, name: 'thumb' });
+    }
     legs.push({
       kind, side, bones: names.map((nm) => B[nm]), foot: B[footName], parent: B[parent],
       L, restAng: A, joint: pts[0].clone(), restFoot: pts[n].clone(), bend: cfg.bend ?? 1,
@@ -666,6 +676,10 @@ export function buildDino(spec) {
   const crown = (ht) => { // how high a hat sits at ht along the head: on the skull, or on a crest there
     let y = topAt(ht).top * 0.92;
     for (const cr of spec.extras ?? []) {
+      if (cr.type === 'dome') { // (a dome: on top of it, or the hat sinks into the bone, #111)
+        const u = (ht * H.len - cr.t * H.len) / cr.r[2];
+        if (Math.abs(u) < 1) y = Math.max(y, (cr.y + cr.r[1] * Math.sqrt(1 - u * u)) * 0.96);
+      }
       if (cr.type !== 'crest') continue;
       const [p0, p1, p2] = cr.path;
       for (let i = 0; i <= 24; i++) {
@@ -1108,4 +1122,33 @@ const EXTRAS = {
     }
   },
 
+  /**
+   * Pachycephalosaurus (#111): the thick bony dome on the skull roof, in its own colour (`color` at the crown going to
+   * `rim` lower down), with a ring of round, BLUNT knobs round the back half of its rim and a few on the snout. Nothing
+   * on it is sharp. cfg = { t, y, r: [rx, ry, rz] (head-local), color, rim,
+   *   knobs: { n, r, len, ring (× r of the dome), drop (below its middle, × ry), up (how much they point up), a0, a1 (the arc, × π) },
+   *   nose: { n, t, dt, r } }. The hat sits on top of it (anchors.hat: domeTop).
+   */
+  dome(c, cfg) {
+    const top = c.lin(cfg.color ?? 0xe9b98c), low = c.lin(cfg.rim ?? 0xd47d8e);
+    const C = c.hl(0, cfg.y, cfg.t * c.H.len);
+    c.ellipsoid(C, cfg.r[0], cfg.r[1], cfg.r[2], c.headSkin, (v) => c.mixc(top, low, sstep(0.1, 0.55, v)), HARD, [c.X, c.hu, c.hf], [0.5, 0.5], 12, 7);
+    const K = cfg.knobs;
+    if (K) for (let i = 0; i < K.n; i++) {
+      const a = (K.a0 ?? 0.35) * Math.PI + (i / Math.max(1, K.n - 1)) * (K.a1 ?? 0.65) * Math.PI; // round the back half of the rim, seen from above
+      for (const sd of [1, -1]) {
+        const dx = Math.sin(a) * sd, dz = Math.cos(a);
+        const p = C.clone().addScaledVector(c.X, dx * cfg.r[0] * (K.ring ?? 1)).addScaledVector(c.hf, dz * cfg.r[2] * (K.ring ?? 1)).addScaledVector(c.hu, -cfg.r[1] * (K.drop ?? 0.35));
+        const out = new V3().addScaledVector(c.X, dx).addScaledVector(c.hf, dz).addScaledVector(c.hu, K.up ?? 0.4).normalize();
+        c.spike(p, out, K.len ?? K.r * 1.6, K.r, c.headSkin, c.COL.horn, c.COL.ivory, { seg: 6, rings: 3, blunt: true, name: 'knob' });
+      }
+    }
+    const N = cfg.nose;
+    if (N) for (let i = 0; i < N.n; i++) {
+      const sd = N.n === 1 ? 0 : (i % 2 ? 1 : -1), t = N.t + Math.floor(i / 2) * (N.dt ?? 0.08);
+      const r = c.hs.reduce((b, q) => (Math.abs(q.t - t) < Math.abs(b.t - t) ? q : b), c.hs[0]);
+      const p = c.hl(sd * r.w * 0.45, r.top * 0.85, t * c.H.len);
+      c.spike(p, new V3().addScaledVector(c.X, sd * 0.5).addScaledVector(c.hu, 1).addScaledVector(c.hf, 0.3), N.r * 1.4, N.r, c.headSkin, c.COL.horn, c.COL.ivory, { seg: 6, rings: 3, blunt: true, name: 'knob' });
+    }
+  },
 };
