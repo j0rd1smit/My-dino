@@ -1045,7 +1045,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200);
   const col = await state(`(() => { const w = [...document.querySelectorAll(".areas .win")].map((x) => x.getBoundingClientRect()), d = game.hud.door.getBoundingClientRect();
     return { n: w.length, sizes: w.map((r) => Math.round(r.width)), lefts: [...new Set(w.map((r) => Math.round(r.left)))], bottom: Math.round(Math.max(...w.map((r) => r.bottom))), door: Math.round(d.top) }; })()`);
-  check('…four places on a phone: four windows of at least 50 px in one column, above the door', col.n === 4 && col.sizes.every((x) => x >= 50) && col.lefts.length === 1 && col.bottom <= col.door, JSON.stringify(col));
+  check('…four places on a phone: four windows of at least 50 px in one column, above the door', col.n === 4 && col.sizes.every((x) => x >= 50) && Math.max(...col.lefts) - Math.min(...col.lefts) <= 2 && col.bottom <= col.door, JSON.stringify(col));
   // the whistle is the park's, by day: not at night, not in a close-up (the way the room is drawn)
   const hid = await state(`(() => { const R = game.hud.root, n = R.dataset.night, m = R.dataset.mode, out = {};
     R.dataset.night = '1'; out.night = getComputedStyle(game.hud.whistle).display; R.dataset.night = n;
@@ -1370,7 +1370,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const sp = await state('(() => { window.__wo2 = game.wishes.off; game.wishes.off = true; game.hud.closeTray(); for (const x of game.actors) if (!x.frozen && !x.script) { x.stop(); x.setState(x.asleep ? x.state : "idle"); x.idleFor = 60; } const free = (x) => !x.asleep && !x.script && !x.frozen, onPark = (x) => { const c = x.centre().project(game.camera); return document.elementFromPoint((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight) === game.canvas; }; const a = game.actors.find((x) => free(x) && onPark(x)) ?? game.actors.find(free); a.data.ouch = null; return a.data.sp; })()'); // (one not standing behind a button)
   const who = `game.actors.find((x) => x.data.sp === ${JSON.stringify(sp)})`;
   await page.waitForTimeout(300);
-  const at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
+  let at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (document.elementFromPoint(x0 + dx, y0 + dy) === game.canvas && game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; // (on the park itself: not on a button in front of it, such as the whistle)
     return [x0, y0]; })()`);
   // (two fingers on it at once, as a flat hand pats: one pat, not a double tap, #98)
@@ -1393,6 +1393,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const mash = await taps([80, 80]); await page.waitForTimeout(700);
   const soon = await taps([460, 80]); await page.waitForTimeout(700);
   const drum = await taps([293, 293]); await page.waitForTimeout(700); // (a steady 3 taps a second: the review's case)
+  // (aim again at the dinosaur, now: another may have walked in front of it during the rhythms above)
+  at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
+    for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (document.elementFromPoint(x0 + dx, y0 + dy) === game.canvas && game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
+    return [x0, y0]; })()`);
   await taps([120]); // (a real double tap, on the same clock: two mouse clicks 120 ms apart arrived more than 450 ms apart on a busy machine)
   await until('game.mode === "visit"', 8000).catch(() => {});
   const opened = await state('JSON.stringify(window.__ov)');

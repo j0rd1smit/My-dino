@@ -966,7 +966,7 @@ class Kite {
     const a = this.carrier, c = this.claimedBy;
     if (a && (a.removed || a.frozen || a.asleep || a.state !== 'kite' || a.toy !== this || a.script || a.data.ouch || a.growing || G.mode !== 'play' || G.night)) this.letGo();
     if (c && (c.removed || c.frozen || c.asleep || c.state !== 'tokite' || c.toy !== this || c.script || G.mode !== 'play' || this.phase !== 'lie')) {
-      this.claimedBy = null; this.byChild = false;
+      this.claimedBy = null; // (his bring or tap still counts for the next run: byChild stays, for a while)
       if (c.toy === this) { c.toy = null; if (c.state === 'tokite') { c.stop(); c.setState('idle'); c.idleFor = 0.5; } }
     }
     const k = this.k, s = this.s;
@@ -1390,7 +1390,7 @@ export class Items {
     this.clearSpot(p, 0.7, 1.0);
     if (k) k.drop(p); else { k = new Kite(this, p); this.kites.push(k); }
     if (k.claimedBy) { const c = k.claimedBy; k.claimedBy = null; if (c.toy === k) { c.toy = null; c.stop(); c.setState('idle'); c.idleFor = 0.5; } }
-    k.byChild = true; k.fan = fan; k.wantRun = true;
+    k.byChild = true; k.byAt = this.game.time; k.fan = fan; k.wantRun = true;
     this.game.audio.sfx('flutter', { gain: 0.6 });
     for (const a of this.game.actors) if (!a.busy && !a.asleep) { a.lookTarget = k.k; a.lookTime = 2.5; }
     this._out(k);
@@ -1407,10 +1407,10 @@ export class Items {
     k.idle = 0;
     if (k.phase === 'fly') { k.trick = 1; G.audio.sfx('whoosh'); G.audio.sfx('flutter', { gain: 0.5, delay: 0.2 }); return true; }
     k.wob = 1; G.audio.sfx('flutter', { gain: 0.7 });
-    if (k.phase !== 'lie') { k.byChild = true; k.wantRun = k.phase === 'drop' || k.wantRun; return true; }
-    k.byChild = true;
+    if (k.phase !== 'lie') { k.byChild = true; k.byAt = this.game.time; k.wantRun = k.phase === 'drop' || k.wantRun; return true; }
+    k.byChild = true; k.byAt = this.game.time;
     if (k.claimedBy) return true; // (somebody is on its way already: it pays when it takes off)
-    if (!this._kiteRun(k, fan)) k.byChild = false;
+    this._kiteRun(k, fan); // (nobody free now: the next run, soon, is still his)
     return true;
   }
 
@@ -1461,7 +1461,7 @@ export class Items {
     G.audio.sfx('whoosh'); G.audio.sfx('flutter', { delay: 0.3 });
     a.say('happy');
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.25);
-    if (k.byChild) { k.byChild = false; if (!G.wishes.did(a, 'play', 'kite')) a.reward('play', 1, 36); } // (he brought it or tapped it; one that took it by itself is watched: no pay)
+    if (k.byChild) { k.byChild = false; if (G.time - (k.byAt ?? -1e9) < 30 && !G.wishes.did(a, 'play', 'kite')) a.reward('play', 1, 36); } // (the first run within 30 s of what he did: one a run was interrupted or another took it meanwhile still pays once) // (he brought it or tapped it; one that took it by itself is watched: no pay)
     this.kiteFlights = (this.kiteFlights ?? 0) + 1; // (tests)
   }
 
@@ -1470,7 +1470,7 @@ export class Items {
     const G = this.game, k = a.toy;
     P.tailWag = 1;
     if (a.state === 'tokite') {
-      if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) { k.claimedBy = null; k.byChild = false; } a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
+      if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) k.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
       return;
     }
     if (!k || k.gone || k.type !== 'kite' || k.carrier !== a || !a.kiteLoop) { a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
@@ -1497,7 +1497,6 @@ export class Items {
     const k = this.kites[0], G = this.game;
     if (!k || k.gone || k.phase !== 'lie' || k.claimedBy || G.mode !== 'play' || G.night || G.wishes.of(a) || !this._kiteFree(a) || (this.kiteT ?? 0) > G.time || Math.random() > 0.3) return false;
     this.kiteT = G.time + rand(45, 90);
-    k.byChild = false;
     this._kiteSend(k, a);
     return true;
   }
