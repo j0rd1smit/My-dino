@@ -751,6 +751,33 @@ const BUILD = {
     return g;
   },
 
+  /**
+   * The perch (#110): a craggy rock column in layers, with a flat ledge on top and a bleached dead branch sticking out.
+   * A Pteranodon now and then flies in and sits on the ledge (world/visitors.js): pterosaurs were cliff dwellers, so a
+   * rock, not a tree. Put out with a tap it stands just inside the fence near the back (`add`), where the visitor on
+   * top is in the picture on every screen; it can be dragged anywhere like any decoration.
+   */
+  perch() {
+    const g = new THREE.Group();
+    const T = PERCH_TOP, lo = col(0x8f8478), hi = col(0xbdb2a2), band = col(0xe0cfae), top = col(0xd2c6b2), moss = col(0x79a84e), wood = col(0xd8cbb4), woodD = col(0xa99a84), peb = col(0x8c857c);
+    soup(g, (b) => {
+      // a craggy column in layers (pale bands of sandstone between grey rock), worn in at the middle, a ledge on top
+      const rings = [[0.62, 0], [0.56, 0.12], [0.47, 0.28], [0.44, 0.4], [0.37, 0.56], [0.4, 0.66], [0.33, 0.8], [0.35, 0.92], [0.38, T - 0.22], [0.46, T - 0.1], [0.47, T - 0.04], [0.42, T]];
+      mound(b, rings, 9, (i, j) => (i >= rings.length - 1 ? top : i === 3 || i === 5 || i === 8 ? band : mixc(lo, hi, i / 11 + ((j * 5) % 3) * 0.08)), (a, i) => (i >= rings.length - 2 ? 0.04 * Math.sin(a * 2) : 0.11 * Math.sin(a * 3 + i * 1.7) + 0.06 * Math.sin(a * 5 + 2 * i)));
+      mound(b, [[0.34, 0], [0.3, 0.16], [0.18, 0.3]], 7, (i, j) => mixc(lo, hi, i / 3 + (j % 2) * 0.08), (a) => 0.1 * Math.sin(a * 3), 0.9, [0.5, 0, 0.32]); // a fallen chunk at its foot
+      // a dead branch wedged in a crack, bleached grey, forking up (it reads as a perch from afar)
+      const root = new V3(-0.3, T - 0.32, 0.05), elbow = new V3(-0.62, T - 0.12, 0.1), tip = new V3(-0.8, T + 0.22, 0.06);
+      stick(b, root, elbow, 0.045, woodD, wood); stick(b, elbow, tip, 0.032, wood);
+      stick(b, elbow.clone().lerp(tip, 0.3), new V3(-0.9, T - 0.02, 0.18), 0.022, wood);
+      b.add(ICO, M4([0.12, T + 0.005, -0.18], [0.2, 0.03, 0.13], [0, 0.5, 0]), () => moss); // a cushion of moss on the ledge
+      for (const [x, z, r] of [[-0.55, 0.3, 0.08], [0.7, -0.1, 0.06], [-0.2, -0.6, 0.07], [0.15, 0.62, 0.05]]) b.add(ICO0, M4([x, 0.04, z], [r, r * 0.6, r], [0, x * 4, 0]), () => peb);
+      for (const [x, z] of [[-0.48, -0.2], [0.42, 0.42], [-0.1, 0.55]]) b.add(ICO, M4([x, 0.04, z], [0.12, 0.07, 0.09]), () => moss);
+    });
+    g.userData.poke = 'perch';
+    g.userData.pickY = 0.8;
+    return g;
+  },
+
   // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
 
   /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
@@ -889,6 +916,8 @@ export const LOG_R = 0.36, LOG_LEN = 1.7;
 export const BATH_Y = 0.6, BATH_R = 0.42;
 /** The tent's half width, ridge height and half depth (a baby crawls in: favourites.js VISITS). The door faces +z. */
 export const TENT = { w: 0.8, h: 1.08, d: 0.85 };
+/** The height of the perch's ledge, where the Pteranodon sits (world/visitors.js). */
+export const PERCH_TOP = 1.3;
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
@@ -896,7 +925,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, perch: 0.6 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -1009,9 +1038,11 @@ export class Decor {
 
   /**
    * A free place on the rim at the back or the sides: where a decoration goes when nobody says where.
-   * inside: for a thing the dinosaurs use – the same arc, but within the paddock.
+   * inside: for a thing the dinosaurs use – the same arc, but within the paddock. mid: how much nearer the middle
+   * of the back counts, room: more room than this counts no more (the perch: its Pteranodon must be in the picture
+   * on a sideways phone too, so any spot with room at the back beats a roomier one at the side).
    */
-  _freeSpot(inside = false) {
+  _freeSpot(inside = false, mid = 0.05, room = Infinity) {
     const b = this.game.world.bounds;
     let best = [0, -1.2], bd = -1;
     for (let i = 0; i < 13; i++) {
@@ -1019,7 +1050,7 @@ export class Decor {
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
       for (const o of this.list) if (!o.far) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
-      d -= Math.abs(i - 6) * 0.05; // all else equal: nearer the middle
+      d = Math.min(d, room) - Math.abs(i - 6) * mid; // all else equal: nearer the middle
       if (d > bd) { bd = d; best = [u, v]; }
     }
     return best;
@@ -1032,7 +1063,7 @@ export class Decor {
   add(id, ground = null) {
     const G = this.game, b = G.world.bounds;
     if (!BUILD[id]) return null;
-    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : this._freeSpot(INSIDE_IDS.has(id));
+    const [u, v] = ground ? [ground.x / b.rx, ground.z / b.rz] : id === 'perch' ? this._freeSpot(true, 0.3, 1.6) : this._freeSpot(INSIDE_IDS.has(id)); // (the perch: just inside the fence at the back, where its visitor is seen on every screen; it may be dragged out)
     const far = id === 'rainbow';
     let it = null;
     if ((far && this.has(id)) || this.count(id) >= MAX_COPIES || this.list.length >= MAX_DECOR) {
@@ -1162,6 +1193,7 @@ export class Decor {
     else if (kind === 'swing') { G.audio.sfx('whoosh'); G.audio.sfx('whoosh', { delay: 0.6, gain: 0.5 }); }
     else if (kind === 'birds') { G.audio.sfx('plop', { gain: 0.6 }); G.audio.sfx('tweet', { delay: 0.1 }); G.fx.drops(it.pos.clone().setY(BATH_Y + 0.1), 8, { speed: 0.9, up: 1.6, spread: 0.3 }); } // (the birds fly off: its tick)
     else if (kind === 'windmill') { G.audio.sfx('whoosh'); G.audio.sfx('whoosh', { delay: 0.3, gain: 0.7 }); G.audio.sfx('whoosh', { delay: 0.6, gain: 0.5 }); G.fx.stars(top.setY(1.3), 3); }
+    else if (kind === 'perch') { G.audio.sfx('tap'); G.audio.sfx('bounce', { delay: 0.12 }); G.fx.stars(top.setY(PERCH_TOP + 0.2), 3); G.visitors?.perchPoked(it); } // (the Pteranodon on it flaps and calls)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;
       if (a) { a.say('giggle'); F.boo = true; } else G.audio.voice('chirp', 0, 'giggle');

@@ -72,7 +72,7 @@ export const sightDue = (n) => 60 * (SIGHT_DUE[n] ?? SIGHT_DUE[SIGHT_DUE.length 
 
 // ------------------------------------------------------------------ building blocks
 /** A squashed ball. c = one colour, or a function of the point on the unit ball. */
-const blob = (b, pos, scl, c, rot = [0, 0, 0], geo = ico1) => b.add(geo, M4(pos, scl, rot), typeof c === 'function' ? c : () => c);
+export const blob = (b, pos, scl, c, rot = [0, 0, 0], geo = ico1) => b.add(geo, M4(pos, scl, rot), typeof c === 'function' ? c : () => c);
 
 const _e1 = new V3(), _e2 = new V3();
 /** A triangle with smooth normals; the winding is put right by itself (the material is two-sided, a wrong one would be lit from inside). */
@@ -86,7 +86,7 @@ function triN(b, A, B, C, ca, cb, cc) {
  * A round, tapering tube along a line of points: necks, tails, legs, branches, a snail-shell coil.
  * colAt(i) = colour of ring i. ref = a direction the tube never runs along (keeps the rings from twisting).
  */
-function tube(b, pts, radii, colAt, radial = 6, ref = null) {
+export function tube(b, pts, radii, colAt, radial = 6, ref = null) {
   const rings = [], t = new V3(), side = new V3(), up = new V3(), n = pts.length;
   for (let i = 0; i < n; i++) {
     t.subVectors(pts[Math.min(i + 1, n - 1)], pts[Math.max(i - 1, 0)]).normalize();

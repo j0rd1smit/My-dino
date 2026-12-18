@@ -1323,3 +1323,24 @@ failing step log more instead of re-running it:
   before the touch that follows it.
 - **A trampoline walker stuck for 14 s again and again (#104)** is still open; the step now logs where it stands,
   the trampoline, the park size and the obstacles, for the next time.
+
+## Visitors from the air and the water (#110, December 2026)
+
+- **A tap test on a scenery animal must clear the ray first.** The first Pteranodon tap hit a T. rex standing
+  in front of the perch, and that tap paid a free-play star; a plesiosaur tap went to a toy. The step
+  (`aimAt` in `tools/smoke-visitors.mjs`) clears the items and moves any dinosaur in the ray to a front corner,
+  then checks the hit, before it taps. Same lesson as "a thing in front of the dinosaur takes a tap" above.
+- **A free spot that only maximises distance picks the screen edges.** The first perch went to the far side of
+  the rim: off the tablet screen, under the buttons on a phone. And a tall thing on the *back* rim sits under the
+  top buttons of a sideways phone (its head at 83–86 % of the height). `_freeSpot` now has a pull to the middle
+  and a distance cap for the perch, and puts it just inside the fence.
+- **Size for the screen, not for the museum.** At true park scale the Pteranodon (about 0.8 m sitting) and the
+  plesiosaur's head were a few pixels on a phone, and long thin arms read as stilts; both are drawn larger (×1.6
+  and ×1.25) and chunkier, with the folded wing finger tucked up along the body instead of a spike.
+- **A grey rock reads as a stump if it is brown.** The perch icon only read as a rock column once it was grey with
+  pale bands and craggy steps.
+- **The water visitor must look at somebody.** Facing the camera by default showed the back of its head when the
+  dinosaurs stood behind the pond; it now faces the end of the pond nearest the nearest dinosaur, turned a little
+  to the camera.
+- **A visitor test runs its clock with `callNow`.** Waiting for the real 45–150 s arrival is slow and random;
+  one step checks that the wait after leaving lies in the configured range, the others call the visitor in.
