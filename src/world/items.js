@@ -4,9 +4,12 @@
 import * as THREE from '../three.js';
 import { GeoBuf, frond, col } from './props.js';
 import { fxTexture } from './fx.js';
+import { startBallPlay } from '../dino/ballplay.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
 const glossy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 });
@@ -81,6 +84,53 @@ function ropeMid(b, p, k) {
     b.tri(q(0.02, 0.06 * s), q(-0.2, 0.09 * s), q(-0.18, 0.15 * s), red, dark, dark);
   }
   b.add(ico, M4([p.x, p.y + 0.1 * k, p.z], [0.05 * k, 0.05 * k, 0.05 * k]), () => dark);
+}
+
+/**
+ * The big bouncy ball: a beach ball of six coloured gores and white caps at the poles, built gore by gore so the stripes
+ * are crisp (a colour per vertex would blur them). A unit sphere, smooth normals.
+ */
+const BEACH = [0xff4f5e, 0xffffff, 0x2f8fff, 0xffd23f, 0x3fc26a, 0xffffff].map(col);
+function beachBall(b) {
+  const NL = 28, NV = 16, pt = (lo, la) => new V3(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo));
+  const cap = col(0xffffff), dot = col(0xff4f5e);
+  for (let i = 0; i < NV; i++) for (let j = 0; j < NL; j++) {
+    const la0 = -Math.PI / 2 + (i / NV) * Math.PI, la1 = -Math.PI / 2 + ((i + 1) / NV) * Math.PI;
+    const lo0 = (j / NL) * Math.PI * 2, lo1 = ((j + 1) / NL) * Math.PI * 2;
+    const lam = Math.abs((la0 + la1) / 2), C = lam > 1.3 ? (lam > 1.47 ? dot : cap) : BEACH[Math.floor((j / NL) * 6) % 6];
+    const a = pt(lo0, la0), c = pt(lo1, la0), d = pt(lo0, la1), e = pt(lo1, la1);
+    b.tri(a, e, c, C, C, C, a, e, c); b.tri(a, d, e, C, C, C, a, d, e);
+  }
+}
+
+/** The sandpit's size: a square frame this wide (outside), and the height of its sand. */
+export const SAND_W = 1.6, SAND_Y = 0.085;
+const SAND = [0xf3dfa6, 0xe9cf8c, 0xf7e7bb].map(col);
+function sandFrame(b) {
+  const wood = col(0xc98a4b), dark = col(0x9a6532), H = 0.17, T = 0.11, W = SAND_W / 2;
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  for (const [x, z, sx, sz] of [[0, -W + T / 2, SAND_W, T], [0, W - T / 2, SAND_W, T], [-W + T / 2, 0, T, SAND_W - 2 * T], [W - T / 2, 0, T, SAND_W - 2 * T]]) {
+    b.add(box, M4([x, H / 2, z], [sx, H, sz]), (v) => (v.y > 0.45 ? wood : Math.abs(v.y) < 0.1 ? dark : wood));
+  }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(box, M4([x * (W - T / 2), H + 0.012, z * (W - T / 2)], [T + 0.02, 0.03, T + 0.02]), () => dark); // corner caps
+  // a red bucket with a yellow rim in the back corner, and a blue spade stuck in the sand beside it
+  const red = col(0xe8433f), yel = col(0xffd23f), blue = col(0x2f7fe0);
+  const cyl = new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14, 1, false);
+  b.add(cyl, M4([-W + 0.27, SAND_Y + 0.07, -W + 0.27], [1, 1, 1]), () => red);
+  const rim = new THREE.TorusGeometry(0.1, 0.015, 5, 14);
+  b.add(rim, M4([-W + 0.27, SAND_Y + 0.155, -W + 0.27], [1, 1, 1], [Math.PI / 2, 0, 0]), () => yel);
+  b.add(box, M4([-W + 0.55, SAND_Y + 0.06, -W + 0.2], [0.13, 0.015, 0.11], [0.9, 0.4, 0]), () => blue); // the blade, half in the sand
+  const stick = new THREE.CylinderGeometry(0.016, 0.016, 0.26, 6);
+  b.add(stick, M4([-W + 0.55, SAND_Y + 0.2, -W + 0.12], [1, 1, 1], [-0.7, 0.4, 0]), () => yel);
+  box.dispose(); cyl.dispose(); rim.dispose(); stick.dispose();
+}
+function sandTop(b) {
+  const N = 10, W = SAND_W / 2 - 0.105, h = (x, z) => SAND_Y + 0.018 * Math.sin(x * 7.1 + 1) * Math.cos(z * 5.3) + 0.022 * Math.exp(-((x - 0.25) ** 2 + (z - 0.15) ** 2) * 18);
+  const P = (i, j) => { const x = -W + (2 * W * i) / N, z = -W + (2 * W * j) / N; return new V3(x, h(x, z), z); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const C = SAND[(i * 7 + j * 3) % 3];
+    b.tri(P(i, j), P(i, j + 1), P(i + 1, j + 1), C); b.tri(P(i, j), P(i + 1, j + 1), P(i + 1, j), C);
+  }
 }
 
 const BUILDERS = {
@@ -201,6 +251,48 @@ const BUILDERS = {
     for (let i = 1; i < pts.length; i++) ropePiece(b, segM(pts[i - 1], pts[i], 0.06));
     ropeKnot(b, pts[0], 1.15); ropeKnot(b, pts[16], 1.15); ropeMid(b, pts[8].clone().setY(0.08), 1.1);
   },
+  // ---- the big bouncy ball (#toys2): a striped beach ball, a unit sphere (BigBall scales it to BIGBALL_R) ----
+  bigball(b) { beachBall(b); },
+  // ---- the sandpit: a low wooden frame full of pale sand, a red bucket and a blue spade in a corner; and the finds ----
+  sandpitFrame(b) { sandFrame(b); }, // (the frame, the bucket, the spade: SandPit draws its sand as a mesh of its own, so rain can darken it)
+  sandpitSand(b) { sandTop(b); },
+  sandpit(b) { sandFrame(b); sandTop(b); }, // (the pocket picture and the gift)
+  findDuck(b) { // a rubber duck: yellow, an orange beak, two black eyes (about a third of a metre long: it reads from across the room)
+    const yel = col(0xffd21f), lite = col(0xffe46a), beak = col(0xff8a1f), eye = col(0x1c1a18);
+    b.add(ico, M4([0, 0.1, 0], [0.17, 0.1, 0.12]), (v) => (v.y > 0.4 ? lite : yel));
+    b.add(ico, M4([-0.13, 0.16, 0], [0.06, 0.07, 0.05], [0, 0, 0.6]), () => yel); // the tail up
+    b.add(ico, M4([0.11, 0.24, 0], [0.085, 0.085, 0.08]), () => yel);
+    b.add(ico, M4([0.2, 0.22, 0], [0.055, 0.022, 0.045]), () => beak);
+    for (const z of [0.045, -0.045]) b.add(ico, M4([0.16, 0.27, z], [0.018, 0.022, 0.015]), () => eye);
+  },
+  findBone(b) { // a cartoon bone (a dog's toy): a stick with two round knobs at each end
+    const bone = col(0xf6efdc), shade = col(0xe2d6b8);
+    const cyl = new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8);
+    b.add(cyl, M4([0, 0.05, 0], [1, 1, 1], [0, 0, Math.PI / 2]), () => bone);
+    for (const x of [-0.16, 0.16]) for (const z of [-0.04, 0.04]) b.add(ico, M4([x, 0.05, z], [0.055, 0.05, 0.055]), (v) => (v.y < -0.3 ? shade : bone));
+    cyl.dispose();
+  },
+  findShell(b) { // a scallop shell: a fan of pink ribs standing up a little, its hinge at the bottom
+    const pink = col(0xff9aa8), peach = col(0xffc9a0), dark = col(0xe06f84);
+    const h = new V3(0, 0.02, 0.06), N = 9;
+    for (let i = 0; i < N; i++) {
+      const a0 = -1.15 + (i / N) * 2.3, a1 = -1.15 + ((i + 1) / N) * 2.3, am = (a0 + a1) / 2, R = 0.17;
+      const p = (a, r, y) => new V3(Math.sin(a) * r, y + 0.04 * (r / R) * Math.cos(a * 1.3), 0.06 - Math.cos(a) * r);
+      const C = i % 2 ? pink : peach;
+      b.tri(h, p(a0, R, 0.05), p(am, R * 1.04, 0.08), C, C, dark); b.tri(h, p(am, R * 1.04, 0.08), p(a1, R, 0.05), C, dark, C);
+      b.tri(h, p(am, R * 1.04, 0.08), p(a0, R, 0.05), C, dark, C); b.tri(h, p(a1, R, 0.05), p(am, R * 1.04, 0.08), C, C, dark); // (both sides)
+    }
+    b.add(ico, M4([0, 0.025, 0.07], [0.05, 0.025, 0.03]), () => dark);
+  },
+  findStar(b) { // a sea star: five fat orange arms with pale dots
+    const org = col(0xff7a3a), dot = col(0xffe0b0);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      b.add(ico, M4([Math.sin(a) * 0.085, 0.035, Math.cos(a) * 0.085], [0.11, 0.035, 0.045], [0, a - Math.PI / 2, 0]), () => org);
+      for (const r of [0.07, 0.13]) b.add(ico, M4([Math.sin(a) * r, 0.065, Math.cos(a) * r], [0.014, 0.01, 0.014]), () => dot);
+    }
+    b.add(ico, M4([0, 0.04, 0], [0.065, 0.04, 0.065]), () => org);
+  },
   // ---- the doctor's things (see dino/care.js): a plaster for a bump, a spoon of syrup for the sniffles ----
   plaster(b) { // two crossed strips with a soft pad, a little bent so it hugs a snout
     const strip = col(0xf6cfa4), edge = col(0xe9b382), pad = col(0xfff6ea), heart = col(0xff6f8f);
@@ -296,7 +388,7 @@ const BUILDERS = {
 
 /** A fresh mesh for an item type (shared geometry). */
 export function makeItemMesh(type) {
-  const m = new THREE.Mesh(build(type, BUILDERS[type]), type === 'ball' ? glossy : mat);
+  const m = new THREE.Mesh(build(type, BUILDERS[type]), type === 'ball' || type === 'bigball' ? glossy : mat);
   m.castShadow = true;
   return m;
 }
@@ -319,7 +411,7 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit'];
 /**
  * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
  * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum). One more
@@ -858,7 +950,7 @@ class Frisbee {
 }
 
 /** A dinosaur in one of these states is playing with its `toy` (the toy cap leaves that one alone, #107). */
-const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite', 'torope', 'rope'];
+const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite', 'torope', 'rope', 'tosand', 'dig'];
 
 /** Dinosaurs this close to the drum dance when it is played (#107). */
 const DRUM_NEAR = 4.5;
@@ -1291,6 +1383,211 @@ class Rope {
   }
 }
 
+/**
+ * The big bouncy ball: a beach ball as big as a baby (BIGBALL_R). Light and bouncy: it floats down, bounces high, rolls
+ * slowly, and is far too big for any mouth (nobody carries it: no `carrier`, no fetch). He flicks it like the ball (a tap
+ * is a short push); two free dinosaurs pass it to and fro (together.js, GAMES.pass), one alone plays with it (ballplay.js).
+ * It bounces off the fence, off things that stand in the park (Items._solids), on and off the trampoline, and off any
+ * dinosaur that walks into it (except the ones playing with it: they steer it).
+ */
+export const BIGBALL_R = 0.55;
+const BIG = { g: 9, bounce: 0.72, drag: 0.35, roll: 1.15 };
+/** One step of its flight and roll (also used to work out how hard a flick must be: Items.bigSpeed). Returns the impact speed of a bounce (0: none). */
+function bigStep(p, v, dt, R = BIGBALL_R) {
+  v.y -= BIG.g * dt;
+  p.addScaledVector(v, dt);
+  const k = Math.exp(-dt * BIG.drag); v.x *= k; v.z *= k;
+  let hit = 0;
+  if (p.y < R) {
+    p.y = R;
+    if (v.y < -0.9) { hit = -v.y; v.y *= -BIG.bounce; } else v.y = 0;
+  }
+  if (p.y <= R + 1e-3 && v.y === 0) { const f = Math.exp(-dt * BIG.roll); v.x *= f; v.z *= f; }
+  return hit;
+}
+class BigBall extends Ball {
+  constructor(items, pos) {
+    super(items, pos);
+    items.game.scene.remove(this.mesh);
+    this.type = 'bigball'; this.radius = BIGBALL_R;
+    this.mesh = makeItemMesh('bigball');
+    this.mesh.scale.setScalar(this.radius);
+    this.vel.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3));
+    this.landed = false; this.user = null; // (a game of pass: together.js)
+    this.byChild = false; this.byAt = -1e9; this.paidAt = -1e9; this.wantPlay = null; this.flicks = 0;
+    items.game.scene.add(this.mesh);
+  }
+
+  /** A kick from a dinosaur's own game (ballplay.js): a light ball goes a little less far than the small one, and higher. */
+  kick(dx, dz, speed, up) { this.vel.set(dx * speed * 0.7, up * 0.8, dz * speed * 0.7); this.idle = 0; }
+
+  /** Sent exactly this way (a pass, his flick). */
+  roll(dx, dz, speed, up) { this.vel.set(dx * speed, up, dz * speed); this.idle = 0; this.puppet = null; }
+
+  /** Is it lying (nearly) still on the grass? */
+  get still() { return this.pos.y <= this.radius + 0.02 && Math.hypot(this.vel.x, this.vel.z) < 0.35; }
+
+  update(dt) {
+    const G = this.items.game, w = G.world, R = this.radius;
+    this.age += dt;
+    const c = this.claimedBy;
+    if (c && (c.removed || c.toy !== this || c.state !== 'ballplay')) this.claimedBy = null;
+    if (this.user && (this.user.done || this.user.ball !== this)) this.user = null;
+    const pp = this.puppet;
+    if (pp && (pp.by.removed || pp.by.state !== 'ballplay' || this.claimedBy !== pp.by || pp.by.frozen)) this.puppet = null;
+    else if (pp) { pp.fn(this); this.pos.y = Math.max(this.pos.y, R); this.mesh.position.copy(this.pos); return; }
+    const hit = bigStep(this.pos, this.vel, dt, R);
+    if (hit) {
+      if (!this.landed) { this.landed = true; G.fx.puff(this.pos.clone().setY(0.1), 4, 0xffffff, 0.6); }
+      if (hit > 1.4) G.audio.sfx('bigboing', { gain: Math.min(1, hit / 5) });
+    } else if (!this.landed && this.pos.y <= R + 0.01) this.landed = true;
+    for (const t of this.items.tramps) { this._tramp(t); this._gap(t); } // (it bounces on the mat and off its rim, as the ball does)
+    // things that stand in the park: it bounces off them (a present, the drum, a rock, a tree)
+    for (const o of this.items._solids()) {
+      if (o.top != null) continue; // (the trampoline: above)
+      let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
+      const min = o.radius + R * 0.85;
+      if (d >= min) continue;
+      if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+      const nx = dx / d, nz = dz / d;
+      this.pos.x = o.pos.x + nx * min; this.pos.z = o.pos.z + nz * min;
+      const vn = this.vel.x * nx + this.vel.z * nz;
+      if (vn < 0) { this.vel.x -= 1.6 * vn * nx; this.vel.z -= 1.6 * vn * nz; if (vn < -1) G.audio.sfx('bounce', { gain: 0.4 }); }
+    }
+    // a dinosaur that walks into it gives it a nudge (those playing with it steer it themselves)
+    const g = this.user;
+    for (const a of G.actors) {
+      if (a.removed || a.asleep || a === this.claimedBy || (g && g.players.includes(a))) continue;
+      const off = a.sepOff * 0.5, cx = a.pos.x + Math.sin(a.heading) * off, cz = a.pos.z + Math.cos(a.heading) * off;
+      let dx = this.pos.x - cx, dz = this.pos.z - cz, d = Math.hypot(dx, dz);
+      const min = a.sepR + off * 0.6 + R * 0.8;
+      if (d >= min || this.pos.y > a.model.dims.height * a.model.scale + R) continue;
+      if (d < 1e-3) { dx = Math.sin(a.heading); dz = Math.cos(a.heading); d = 1; }
+      const nx = dx / d, nz = dz / d, push = Math.max(0, (Math.sin(a.heading) * nx + Math.cos(a.heading) * nz) * a.speed) + 0.5;
+      this.pos.x = cx + nx * min; this.pos.z = cz + nz * min;
+      const vn = this.vel.x * nx + this.vel.z * nz;
+      if (vn < push) { this.vel.x += (push - vn) * nx; this.vel.z += (push - vn) * nz; if (this.pos.y < R + 0.05 && push > 1) this.vel.y = Math.max(this.vel.y, 0.8); }
+    }
+    // the fence: it bounces back into the park (never out of it)
+    const rx = w.bounds.rx - R, rz = w.bounds.rz - R;
+    const k = (this.pos.x * this.pos.x) / (rx * rx) + (this.pos.z * this.pos.z) / (rz * rz);
+    if (k > 1) {
+      const n = _w.set(this.pos.x / (rx * rx), 0, this.pos.z / (rz * rz)).normalize(), s = 1 / Math.sqrt(k);
+      this.pos.x *= s; this.pos.z *= s;
+      const vn = this.vel.x * n.x + this.vel.z * n.z;
+      if (vn > 0) { this.vel.x -= 1.6 * vn * n.x; this.vel.z -= 1.6 * vn * n.z; }
+    }
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp > 0.02) this.mesh.rotateOnWorldAxis(_w.set(this.vel.z, 0, -this.vel.x).normalize(), (sp / R) * dt);
+    this.idle = this.still && !this.user && !this.claimedBy && !this.wantPlay ? this.idle + dt : 0;
+    // brought or flicked by him: once it has come down, somebody comes to play with it (Items._bigCall)
+    if (this.wantPlay && this.landed && (this.still || this.age > 4) && G.mode === 'play') { const fan = this.wantPlay.fan; this.wantPlay = null; this.items._bigCall(this, fan); }
+    this.mesh.position.copy(this.pos);
+  }
+}
+
+/**
+ * The sandpit: a low wooden frame (SAND_W across) full of pale sand, flat on the grass (they walk across it, like the
+ * rope). A tap anywhere on it: sand flies up at the finger, now and then a little find pops up out of the sand with a
+ * sparkle (a rubber duck, a bone, a shell, a sea star; never an egg) and sinks back after a few seconds, and the nearest
+ * free dinosaur trots over and digs (Items.tapSand). It never lies under a thing (it hops aside), puddles keep off it, the
+ * rain darkens the sand. Nothing is saved, and the finds are a moment, never things in the park.
+ */
+const FINDS = ['findDuck', 'findBone', 'findShell', 'findStar'];
+const SAND_HEX = [0xf3dfa6, 0xe9cf8c, 0xd9bd78];
+class SandPit {
+  constructor(items, pos) {
+    this.items = items; this.type = 'sandpit'; this.radius = SAND_W / 2;
+    this.pos = pos.clone().setY(0);
+    this.obj = new THREE.Group();
+    const frame = new THREE.Mesh(build('sandpitFrame', BUILDERS.sandpitFrame), mat);
+    this.sandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+    const sand = new THREE.Mesh(build('sandpitSand', BUILDERS.sandpitSand), this.sandMat);
+    frame.castShadow = true; frame.receiveShadow = sand.receiveShadow = true;
+    this.obj.add(frame, sand);
+    this.y = 3; this.vy = 0; this.phase = 'drop'; this.pop = 0.01; this.wob = 0;
+    this.diggers = []; this.idle = 0; this.gone = false; this.lookT = 1; this.age = 0;
+    this.byChild = false; this.byAt = -1e9; this.wantDig = false; this.fan = null;
+    this.findAt = -1e9; this.finds = []; this.last = null; this.wet = 0; this.paidAt = -1e9;
+    items.game.scene.add(this.obj);
+  }
+
+  get mesh() { return this.obj; }
+  get landed() { return this.phase !== 'drop'; }
+  get flying() { return this.phase === 'drop'; }
+
+  /** Is p on the sand (m metres in from the frame)? */
+  inside(p, m = 0) { const W = SAND_W / 2 - 0.1 - m; return Math.abs(p.x - this.pos.x) < W && Math.abs(p.z - this.pos.z) < W; }
+
+  /** Into the park at p: it drops in from above (from the pocket), or hops aside (low). */
+  drop(p, from = 3) {
+    this.pos.copy(p).setY(0);
+    this.items.game.world.clamp(this.pos, SAND_W * 0.62);
+    this.phase = 'drop'; this.y = from; this.vy = from < 1 ? 2.5 : 0; this.idle = 0;
+    for (const f of this.finds) f.t = Math.max(f.t, 3); // (whatever was found sinks back)
+  }
+
+  /** Does something that stands in the park (or a bed at night) stand on it (centred on c)? */
+  _under(c = this.pos) {
+    const G = this.items.game, W = SAND_W / 2 - 0.15, pts = [[0, 0], [W, W], [-W, W], [W, -W], [-W, -W]];
+    const solids = this.items._solids();
+    if (G.beds?.on) for (const b of G.beds.items.values()) solids.push({ pos: b.pos, radius: b.r ?? 0.8 });
+    for (const o of solids) for (const [x, z] of pts) if (Math.hypot(c.x + x - o.pos.x, c.z + z - o.pos.z) < o.radius + 0.1) return true;
+    return false;
+  }
+
+  update(dt) {
+    const G = this.items.game;
+    this.age += dt; this.wob = Math.max(0, this.wob - dt * 2.5);
+    // whoever digs here lets go the moment anything else has it (a stroke, food, a close-up, the whistle, the night …)
+    for (const a of [...this.diggers]) {
+      const st = a.state === 'tosand' || a.state === 'dig';
+      if (a.removed || a.frozen || a.asleep || !st || a.toy !== this || a.script || a.growing || a.data.ouch || G.mode !== 'play' || G.night) this.items._sandOff(this, a);
+    }
+    if (this.phase === 'drop') { // dropping in: a bump, and a puff of sand
+      this.vy -= 18 * dt; this.y += this.vy * dt;
+      if (this.y <= 0) {
+        this.y = 0;
+        if (this.vy < -3) { this.vy *= -0.2; G.audio.sfx('plop', { gain: 0.7 }); G.fx.puff(_w.copy(this.pos).setY(0.1), 6, 0xf3dfa6, 0.6); }
+        else { this.vy = 0; this.phase = 'lie'; if (this.wantDig) { this.wantDig = false; if (this.byChild) this.items._sandCall(this, this.fan); this.fan = null; } }
+      }
+    } else if (!this.diggers.length && (this.lookT -= dt) < 0) { // something put down on top of it (a decoration, the trampoline): it hops aside
+      this.lookT = 1;
+      if (this._under()) {
+        const q = this.items.clearSpot(this.pos.clone(), SAND_W * 0.6, SAND_W * 0.62);
+        if (!this._under(q)) { this.drop(q, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } else this.lookT = 4; // (nowhere better in a full park: it stays)
+      }
+    }
+    // rain darkens the sand (wet sand), and it dries slowly
+    const wantWet = G.weather?.raining ? 1 : 0;
+    this.wet += (wantWet - this.wet) * Math.min(1, dt * (wantWet > this.wet ? 0.6 : 0.04));
+    this.sandMat.color.setRGB(1 - 0.36 * this.wet, 1 - 0.4 * this.wet, 1 - 0.42 * this.wet);
+    // the finds: they pop up, wobble, and sink back into the sand
+    for (let i = this.finds.length - 1; i >= 0; i--) {
+      const f = this.finds[i];
+      f.t += dt;
+      const up = Math.min(1, f.t / 0.35), back = Math.max(0, (f.t - 3) / 0.55), e = 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2; // (an overshoot: it pops)
+      f.mesh.position.set(f.at.x, SAND_Y - 0.14 + 0.24 * e - 0.3 * Math.min(1, back), f.at.z);
+      f.mesh.rotation.set(0.12 * Math.sin(f.t * 7) * (1 - Math.min(1, back)), f.ry + 0.4 * Math.sin(f.t * 2), 0.1 * Math.sin(f.t * 5));
+      f.mesh.scale.setScalar(Math.max(0.01, (0.85 + 0.55 * up) * (1 - 0.5 * Math.min(1, back)))); // (a bit bigger than life: it must read from across the room)
+      if (back >= 1) { G.scene.remove(f.mesh); this.finds.splice(i, 1); }
+    }
+    this.idle = this.diggers.length || this.finds.length ? 0 : this.idle + dt;
+    this.pop += (1 - this.pop) * Math.min(1, dt * 9);
+    const s = this.pop * (1 + 0.04 * Math.sin(this.age * 30) * this.wob);
+    this.obj.position.set(this.pos.x, this.y, this.pos.z);
+    this.obj.scale.set(s, this.pop * (1 - 0.15 * this.wob), s);
+  }
+
+  remove() {
+    this.gone = true;
+    for (const a of [...this.diggers]) this.items._sandOff(this, a);
+    for (const f of this.finds) this.items.game.scene.remove(f.mesh);
+    this.finds = [];
+    this.items.game.scene.remove(this.obj);
+  }
+}
+
 /** A toy going home (#107): its copy hops up where it lay, then its picture flies into the toys tile (Hud.flyHome). */
 class Hop {
   constructor(items, toy) {
@@ -1332,6 +1629,8 @@ export class Items {
     this.drums = [];
     this.kites = [];
     this.ropes = []; // the tug rope (#107, #21): one at most
+    this.bigballs = []; // the big bouncy ball: one at most
+    this.sandpits = []; // the sandpit: one at most
     this.hops = []; // toys on their way home (#107)
     this.poops = [];
     this.homed = 0; // how many toys went home (tests)
@@ -1838,9 +2137,267 @@ export class Items {
     }
   }
 
+  // ------------------------------------------------------------ the big bouncy ball
+  /**
+   * The big ball out of the toy box: it drops in near the front with a boing (beside the one that wished for it), and once
+   * it has come down somebody comes to play with it (Items._bigCall): two free ones pass it to and fro, one alone plays
+   * with it. Brought by him: the first pass pays (once). Already out: it drops in again at the new spot.
+   */
+  spawnBigBall(pos = null, fan = null) {
+    const G = this.game, B = G.world.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(B.rz * 0.05, B.rz * 0.4));
+    this.clearSpot(p, BIGBALL_R, 1);
+    let b = this.bigballs[0];
+    if (b) { if (b.user) G.together?.end?.('toy'); b.claimedBy = null; b.puppet = null; b.pos.set(p.x, 3.5, p.z); b.vel.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3)); b.landed = false; b.age = 0; b.idle = 0; }
+    else { b = new BigBall(this, p); this.bigballs.push(b); }
+    this._byChild(b);
+    b.wantPlay = { fan };
+    for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = b.pos; a.lookTime = 2.5; }
+    this._out(b);
+    return b;
+  }
+
+  /** He did it (brought it, flicked it): the next game with it pays, unless a game paid in the last 30 s (no star farm). */
+  _byChild(b) { const G = this.game; if (G.time - (b.paidAt ?? -1e9) > 30) { b.byChild = true; b.byAt = G.time; } }
+
+  /** How hard to send the big ball for it to bounce and roll `dist` metres (worked out with its own flight: bigStep). */
+  bigSpeed(dist, up = 3) {
+    const reach = (s) => {
+      const p = new V3(0, BIGBALL_R, 0), v = new V3(s, up, 0);
+      for (let t = 0; t < 10; t += 1 / 30) { bigStep(p, v, 1 / 30); if (p.y <= BIGBALL_R + 1e-3 && Math.abs(v.x) < 0.05) break; }
+      return p.x;
+    };
+    let lo = 0.2, hi = 12;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (reach(m) < dist) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+
+  /**
+   * His flick on the big ball (Game._flick): it bounces off the way the finger went, `share` of the park's depth (a tap is
+   * a short push). A game of pass goes on with it (whoever is nearer gets it); else somebody comes to play once it is down.
+   */
+  flickBigBall(dx, dz, share) {
+    const G = this.game, b = this.bigballs[0];
+    if (!b || b.gone) return null;
+    const up = 2.4 + share * 1.6;
+    b.roll(dx, dz, this.bigSpeed(2 * G.world.bounds.rz * share * 0.85, up), up);
+    b.claimedBy = null; b.flicks++;
+    this._byChild(b);
+    G.audio.sfx('bigboing', { gain: 0.8 });
+    this._out(b);
+    const g = G.together?.game;
+    if (g && !g.done && g.ball === b) g.flicked?.(); // (a flick keeps the game going)
+    else b.wantPlay = { fan: null };
+    for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = b.pos; a.lookTime = 2.5; }
+    return b;
+  }
+
+  /** Somebody comes to play with the big ball (he brought or flicked it): a game of pass if two can, else one alone. */
+  _bigCall(b, fan = null) {
+    const G = this.game;
+    if (!b || b.gone || b.user || b.claimedBy || G.mode !== 'play' || G.night) return null;
+    const g = G.together?.childPass?.(b, fan);
+    if (g) return g.players;
+    const free = G.actors.filter((a) => this._kiteFree(a));
+    const a = fan && free.includes(fan) ? fan : free.reduce((m, o) => (!m || o.distTo(b.pos) < m.distTo(b.pos) ? o : m), null);
+    if (!a) return null;
+    return startBallPlay(a, b, { big: true }) ? [a] : null;
+  }
+
+  /** Now and then a dinosaur with nothing to do plays with the big ball by itself (Actor.think). It pays nothing. */
+  goBigBall(a) {
+    const b = this.bigballs[0], G = this.game;
+    if (!b || b.gone || b.user || b.claimedBy || !b.still || b.wantPlay || G.mode !== 'play' || G.night || G.wishes.of(a) || !this._kiteFree(a) || (this.bigT ?? 0) > G.time || Math.random() > 0.3 || a.distTo(b.pos) > 9) return false;
+    this.bigT = G.time + rand(40, 80);
+    b.byChild = false;
+    return startBallPlay(a, b, { big: true });
+  }
+
+  // ------------------------------------------------------------ the sandpit
+  /** The sandpit out of the toy box: it drops onto the grass (at pos, or a spot in the front half), and a dinosaur comes to dig (the fan first). */
+  spawnSand(pos = null, fan = null) {
+    const G = this.game, B = G.world.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35));
+    this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62);
+    let s = this.sandpits[0];
+    if (s) { for (const a of [...s.diggers]) this._sandOff(s, a); s.drop(p); } else { s = new SandPit(this, p); this.sandpits.push(s); }
+    s.byChild = false; this._sandBy(s); s.wantDig = true; s.fan = fan;
+    for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = s.pos; a.lookTime = 2.5; }
+    this._out(s);
+    return s;
+  }
+
+  /**
+   * A tap on the sandpit (at: where on it). Always an answer: sand flies up at the finger with a soft scoop. By day a little
+   * find pops up out of the sand (at most one every 1.5 s, so mashing is fine) and, if nobody digs yet, the nearest free
+   * dinosaur trots over to dig (that pays, once: Items._sandDig). At night only a soft puff: nobody comes, nothing is found.
+   */
+  tapSand(s, at = null) {
+    const G = this.game;
+    if (!s || s.gone) return false;
+    const p = at && s.inside(at) ? at.clone() : at ? new V3(clamp(at.x, s.pos.x - 0.6, s.pos.x + 0.6), 0, clamp(at.z, s.pos.z - 0.6, s.pos.z + 0.6)) : s.pos.clone();
+    p.y = SAND_Y + 0.04;
+    s.idle = 0; s.wob = 0.6;
+    this.sandTaps = (this.sandTaps ?? 0) + 1; // (tests)
+    if (G.night) { G.fx.puff(p, 3, 0xe9dfc4, 0.35); G.audio.sfx('sand', { gain: 0.35 }); return true; } // (the park sleeps: a soft puff, nothing more)
+    G.fx.burst('crumb', p, 9, { speed: 1.1, up: 2.6, gravity: -8, life: 0.75, size: 0.11, spread: 0.15, colors: SAND_HEX });
+    G.audio.sfx('sand');
+    if (s.phase === 'drop') { s.wantDig = true; this._sandBy(s); return true; }
+    if (G.time - s.findAt >= 1.5) this._find(s, p);
+    if (!s.diggers.length) { // (a dig he caused pays once in 30 s: no star farm by tapping again)
+      const was = [s.byChild, s.byAt];
+      this._sandBy(s);
+      if (!this._sandCall(s)) [s.byChild, s.byAt] = was;
+    }
+    else if (s.diggers.length === 1 && (this.sandFriend ?? Math.random() < 0.25)) this._sandFriend(s);
+    return true;
+  }
+
+  /** He did it (brought it, tapped it): the next dig pays, unless a dig paid in the last 30 s. */
+  _sandBy(s) { const G = this.game; if (G.time - s.paidAt > 30) { s.byChild = true; s.byAt = G.time; } }
+
+  /** A little find pops up out of the sand at p, with a sparkle (never the same one twice in a row). */
+  _find(s, p) {
+    const G = this.game;
+    s.findAt = G.time;
+    const kind = pick(FINDS.filter((k) => k !== s.last));
+    s.last = kind;
+    const mesh = makeItemMesh(kind);
+    mesh.position.set(p.x, SAND_Y - 0.12, p.z); mesh.scale.setScalar(0.01);
+    G.scene.add(mesh);
+    s.finds.push({ mesh, at: p.clone(), t: 0, ry: Math.atan2(G.camera.position.x - p.x, G.camera.position.z - p.z) - Math.PI / 2 + rand(-0.3, 0.3) });
+    G.fx.sparkle(p.clone().setY(SAND_Y + 0.25), 7, 0.32);
+    G.audio.sfx('find', { delay: 0.08 });
+    this.found = (this.found ?? 0) + 1; // (tests)
+  }
+
+  /** The nearest free dinosaur (the fan, or one that wishes for the sandpit, first) comes to dig; now and then a friend comes too. Returns it, or null. */
+  _sandCall(s, fan = null) {
+    const G = this.game;
+    if (!s || s.gone || s.phase === 'drop' || G.mode !== 'play' || G.night) return null;
+    const free = G.actors.filter((a) => this._kiteFree(a));
+    const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'sandpit'; });
+    const a = fan && free.includes(fan) ? fan : wish ?? free.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
+    if (!a || !this._sandSend(s, a)) return null;
+    if (this.sandFriend ?? Math.random() < 0.35) this._sandFriend(s);
+    return a;
+  }
+
+  /** A friend comes and digs beside the one digging (nearby, free, and there is room on another side). */
+  _sandFriend(s) {
+    const G = this.game;
+    if (s.diggers.length !== 1) return null;
+    const f = G.actors.filter((a) => this._kiteFree(a) && a.distTo(s.pos) < 9).reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
+    return f && this._sandSend(s, f) ? f : null;
+  }
+
+  /**
+   * Where this one digs: its mouth over the sand (the eat pose reaches `reach` in front of its feet), on a side of the pit
+   * that is inside the park, clear of things and of the other digger; rather behind the pit, so it faces him. An
+   * Ankylosaurus alone may take a sand bath instead: in the middle of it, rolling from side to side (favourites.js).
+   */
+  _sandSpot(s, a) {
+    const G = this.game, other = s.diggers.find((o) => o !== a && o.dig);
+    if (a.data.sp === 'ankylosaurus' && !other && (this.sandBath ?? Math.random() < 0.6)) return { spot: s.pos.clone(), mouth: s.pos.clone(), face: Math.atan2(G.camera.position.x - s.pos.x, G.camera.position.z - s.pos.z) + (a.pos.x < s.pos.x ? -0.9 : 0.9), bath: true };
+    let best = null, bs = -1e9;
+    const from = Math.atan2(a.pos.x - s.pos.x, a.pos.z - s.pos.z);
+    for (let k = 0; k < 12; k++) {
+      const ang = (k / 12) * Math.PI * 2, dx = Math.sin(ang), dz = Math.cos(ang);
+      const mouth = new V3(s.pos.x + dx * 0.32, 0, s.pos.z + dz * 0.32);
+      const spot = mouth.clone().addScaledVector(_v.set(dx, 0, dz), Math.max(0.25, a.reach));
+      const off = G.world.clamp(spot.clone(), a.radius * 0.6).distanceTo(spot);
+      let sc = -off * 6 + Math.cos(ang - from) * 0.8 - dz * 0.6; // (near its own side; behind the pit: it faces him)
+      if (other) sc -= Math.max(0, 1.6 - Math.abs(Math.atan2(Math.sin(ang - other.dig.ang), Math.cos(ang - other.dig.ang)))) * 3; // (the other side from its friend)
+      for (const o of this._solids()) if (Math.hypot(spot.x - o.pos.x, spot.z - o.pos.z) < o.radius + a.radius * 0.6) sc -= 4;
+      if (sc > bs) { bs = sc; best = { spot: G.world.clamp(spot, a.radius * 0.6), mouth, face: Math.atan2(-dx, -dz), ang, bath: false }; }
+    }
+    return best;
+  }
+
+  _sandSend(s, a) {
+    const D = this._sandSpot(s, a);
+    if (!D) return false;
+    s.diggers.push(a); a.toy = s; a.dig = D;
+    a.stop();
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+    a.lookTarget = D.mouth; a.lookTime = 3;
+    a.say('chirp');
+    a.goTo(D.spot, { run: a.distTo(D.spot) > 3, arrive: 0.2, state: 'tosand', then: () => this._sandDig(s, a) });
+    return true;
+  }
+
+  /** This one stops digging (done, or taken away): it lets go of the sandpit. */
+  _sandOff(s, a) {
+    const i = s.diggers.indexOf(a);
+    if (i >= 0) s.diggers.splice(i, 1);
+    if (a.toy === s) a.toy = null;
+    a.dig = null;
+    if ((a.state === 'tosand' || a.state === 'dig') && !a.removed) { a.stop(); a.setState('idle'); a.idleFor = 0.6; }
+  }
+
+  /** At its spot: it digs. The first dig he caused (a tap or bringing it, in the last 30 s) pays, once. */
+  _sandDig(s, a) {
+    const G = this.game;
+    if (s.gone || a.toy !== s || !s.diggers.includes(a) || !a.dig || G.night) { this._sandOff(s, a); return; }
+    a.setState('dig'); a.faceTo = a.dig.face; a.dig.F = { t: 0, done: {}, it: { pos: s.pos, wob: 0 } };
+    a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.25);
+    if (s.byChild) { s.byChild = false; if (G.time - s.byAt < 30) { s.paidAt = G.time; if (!G.wishes.did(a, 'play', 'sandpit')) a.reward('play', 1, 36); } } // (what he did pays once; one that digs by itself is watched)
+    this.digs = (this.digs ?? 0) + 1; // (tests)
+  }
+
+  /** Called by Actor._behave in the states 'tosand' (on its way) and 'dig' (digging, or a sand bath). */
+  sandStep(a, dt, P) {
+    const G = this.game, s = a.toy, D = a.dig;
+    P.tailWag = 1;
+    if (!s || s.gone || s.type !== 'sandpit' || !D || !s.diggers.includes(a)) { if (s?.type === 'sandpit') this._sandOff(s, a); else { a.toy = null; a.dig = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; } return; }
+    if (a.state === 'tosand') { if (a.stateT > 12) this._sandOff(s, a); return; }
+    a.target = null;
+    a.pos.x += (D.spot.x - a.pos.x) * Math.min(1, dt * 4); a.pos.z += (D.spot.z - a.pos.z) * Math.min(1, dt * 4);
+    if (a.stateT < 1.2 && a.faceTo != null) return; // (turning to the sand first)
+    const F = D.F, t = F.t;
+    F.t += dt;
+    if (D.bath) { // the Ankylosaurus's sand bath: its wallow (favourites.js), in sand, and it comes out clean
+      if (!G.favourites.wallow(a, F, dt, P, { colors: SAND_HEX, ripple: 0xe9cf8c })) return;
+    } else {
+      const reach = a.data.sp === 'brachiosaurus'; // (the long neck reaches down as it does to eat, no shaking)
+      const sandAt = () => { const m = a.mouthPos(_w); m.y = Math.max(SAND_Y + 0.05, Math.min(m.y, SAND_Y + 0.3)); return m; };
+      if (t < 2.9) {
+        P.headDown = Math.min(1, t / 0.35) * (reach ? 1 : 0.9);
+        if (!reach && t > 0.35) P.shake = 0.4;
+        if (reach && t > 0.35) { P.jaw = 0.15 + 0.15 * Math.sin(t * 9); P.lookPitch = 0.08 * Math.sin(t * 4.5); }
+        P.tailLift = 0.6;
+        if (t > 0.35 && (D.sprayT = (D.sprayT ?? 0) - dt) < 0) { // the sand flies
+          D.sprayT = 0.32;
+          G.fx.burst('crumb', sandAt(), 5, { speed: 1.2, up: 2.2, gravity: -8, life: 0.7, size: 0.1, spread: 0.18, colors: SAND_HEX });
+          if ((D.n = (D.n ?? 0) + 1) % 2) G.audio.sfx('sand', { gain: 0.45 });
+          s.wob = Math.max(s.wob, 0.25);
+        }
+        return;
+      }
+      if (!F.done.up) { // something down there: up it pops beside its nose, and it is delighted
+        F.done.up = true;
+        if (G.time - s.findAt >= 1.5) { const m = sandAt(); m.x += (s.pos.x - m.x) * 0.25; m.z += (s.pos.z - m.z) * 0.25; this._find(s, m); }
+        a.say('happy'); G.fx.hearts(a.bubbleAnchor(), 1);
+      }
+      P.headDown = Math.max(0, 0.9 - (t - 2.9) * 3); P.jaw = 0.3; P.tailWag = 1; P.lidL = 0.6;
+      if (t < 3.7) return;
+    }
+    this._sandOff(s, a);
+    a.idleFor = 2; a.faceCamera(); a.play(Math.random() < 0.5 ? 'hop' : 'cheer', true);
+  }
+
+  /** Now and then a dinosaur with nothing to do goes and digs in the sandpit by itself (Actor.think). It pays nothing. */
+  goSand(a) {
+    const s = this.sandpits[0], G = this.game;
+    if (!s || s.gone || s.phase === 'drop' || s.diggers.length || G.mode !== 'play' || G.night || G.wishes.of(a) || !this._kiteFree(a) || (this.sandT ?? 0) > G.time || Math.random() > 0.25 || a.distTo(s.pos) > 10) return false;
+    this.sandT = G.time + rand(50, 90);
+    s.byChild = false;
+    return this._sandSend(s, a);
+  }
+
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
-  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes].filter((t) => !t.gone); }
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.sandpits].filter((t) => !t.gone); }
 
   /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
   isOut(id) { return this.toysOut().some((t) => t.type === id); }
@@ -1849,7 +2406,7 @@ export class Items {
   _out(t) { this.newest = t; this.capT = this.capWait = 0; }
 
   /** Still in the air (the ball, the frisbee)? */
-  _air(t) { return !!t.vel && t.pos.y > (t.type === 'ball' ? t.radius : FRIS.h) + 0.05; }
+  _air(t) { return !!t.vel && t.pos.y > (t.type === 'frisbee' ? FRIS.h : t.radius) + 0.05; }
 
   /**
    * Is this toy being played with, or wished for? Then it never goes home: carried, chased, a dinosaur on it or on its
@@ -1858,8 +2415,9 @@ export class Items {
   _inUse(t) {
     const G = this.game;
     if (t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
+    if (t.diggers?.length || t.finds?.length || t.wantPlay) return true; // (the sandpit: somebody digs, a find is up; the big ball: somebody is about to come)
     if (t.vel && (t.vel.length() > 0.3 || this._air(t))) return true;
-    const tg = G.together?.game; if (tg && !tg.done && tg.rope === t) return true; // (a tug in its happy ending has let go already)
+    const tg = G.together?.game; if (tg && !tg.done && (tg.rope === t || tg.ball === t)) return true; // (a tug in its happy ending has let go already)
     if (G.actors.some((a) => !a.removed && a.toy === t && PLAYING.includes(a.state))) return true; // (a.toy may be left over from a game that ended)
     if (G.wishes?.list.some((w) => w.kind === 'play' && w.item === t.type)) return true;
     for (const P of G.pointers?.values() ?? []) if (P.kind === t.type) return true;
@@ -1954,6 +2512,8 @@ export class Items {
       else { test(r, 0.8, 'tugrope', _w.copy(r.pos).setY(0.1)); for (const e of r.lie) test(r, 0.5, 'tugrope', _w.copy(e).setY(0.1)); }
     }
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
+    for (const b of this.bigballs) if (!b.gone) test(b, b.radius + 0.3, 'bigball');
+    for (const p of this.sandpits) if (!p.gone && p.landed) { test(p, 0.9, 'sandpit', _w.copy(p.pos).setY(0.05)); for (const [x, z] of [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) test(p, 0.42, 'sandpit', _w.set(p.pos.x + x, 0.05, p.pos.z + z)); } // (flat: anywhere on it)
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
     return best;
@@ -1971,7 +2531,7 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.hops, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     this._capCheck(dt);
@@ -1979,14 +2539,16 @@ export class Items {
     for (const t of this.toysOut()) if (t.idle > (t.type === 'ball' ? 90 : 120) && !this._inUse(t)) this.goHome(t);
   }
 
-  clear() {
+  /** Everything goes (the night, another place, a test). keepSand: the sandpit stays (the night: it is a place, and a tap on it at night is a soft puff). */
+  clear(keepSand = false) {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.hops]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...(keepSand ? [] : this.sandpits), ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.hops = [];
-    this.newest = null;
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.bigballs = []; this.hops = [];
+    if (!keepSand) this.sandpits = [];
+    if (!this.sandpits.includes(this.newest)) this.newest = null;
   }
 }
 

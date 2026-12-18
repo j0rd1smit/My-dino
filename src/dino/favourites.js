@@ -270,24 +270,7 @@ const ACTS = {
   mud: {
     leave: true,
     spot: (M, a, it, F) => standOn(a, it, F, 0),
-    act(M, a, F, dt, P) {
-      const G = M.game, t = F.t;
-      const splat = (n) => { G.fx.burst('crumb', M._v.set(a.pos.x, 0.15, a.pos.z), n, { speed: 1.6, up: 2.6, gravity: -8, life: 0.7, size: 0.14, spread: a.radius, colors: MUD }); G.audio.sfx('plop', { gain: 0.8 }); };
-      if (once(F, 'flop', 0.15)) { splat(10); G.fx.ripple(F.it.pos, 0xc79a62, 2.2); F.it.wob = 0.4; }
-      if (t < 4.0) {
-        P.crouch = 1; P.wiggle = t > 0.6 ? 1 : 0; P.tailWag = 1; P.jaw = 0.3; P.lidL = 0.75;
-        const w = Math.sin((t - 0.6) * 5.2) * ramp(t, 0.6, 1.0);
-        P.bodyRoll = 0.5 * w; P.headTilt = 0.3 * w;
-        const n = Math.floor(((t - 0.6) * 5.2) / Math.PI);
-        if (t > 0.6 && n > (F.rolls ?? -1)) { F.rolls = n; splat(4); }
-        if (once(F, 'g1', 1.1) || once(F, 'g2', 2.7)) a.say('giggle');
-        return false;
-      }
-      if (once(F, 'shake', 4.5)) { a.play('shiver', true); splat(8); } // up, and shake it all off
-      if (once(F, 'drops', 4.9)) splat(6);
-      if (once(F, 'yay', 5.7)) a.play('giggle', true);
-      return t > 5.9;
-    },
+    act(M, a, F, dt, P) { return wallow(M, a, F, dt, P); },
   },
 
   /** T. rex: jumps onto its rock and roars over the valley – and the valley roars back. */
@@ -610,6 +593,29 @@ export const VISITS = {
   },
 };
 
+/**
+ * The wallow (the Ankylosaurus in its mud, everybody in a rain puddle; and the sand bath in the sandpit, with sand's
+ * colours): flop down, roll from side to side, giggle, get up and shake it all off. Returns true when it is over.
+ */
+function wallow(M, a, F, dt, P, { colors = MUD, ripple = 0xc79a62 } = {}) {
+  const G = M.game, t = F.t;
+  const splat = (n) => { G.fx.burst('crumb', M._v.set(a.pos.x, 0.15, a.pos.z), n, { speed: 1.6, up: 2.6, gravity: -8, life: 0.7, size: 0.14, spread: a.radius, colors }); G.audio.sfx('plop', { gain: 0.8 }); };
+  if (once(F, 'flop', 0.15)) { splat(10); G.fx.ripple(F.it.pos, ripple, 2.2); F.it.wob = 0.4; }
+  if (t < 4.0) {
+    P.crouch = 1; P.wiggle = t > 0.6 ? 1 : 0; P.tailWag = 1; P.jaw = 0.3; P.lidL = 0.75;
+    const w = Math.sin((t - 0.6) * 5.2) * ramp(t, 0.6, 1.0);
+    P.bodyRoll = 0.5 * w; P.headTilt = 0.3 * w;
+    const n = Math.floor(((t - 0.6) * 5.2) / Math.PI);
+    if (t > 0.6 && n > (F.rolls ?? -1)) { F.rolls = n; splat(4); }
+    if (once(F, 'g1', 1.1) || once(F, 'g2', 2.7)) a.say('giggle');
+    return false;
+  }
+  if (once(F, 'shake', 4.5)) { a.play('shiver', true); splat(8); } // up, and shake it all off
+  if (once(F, 'drops', 4.9)) splat(6);
+  if (once(F, 'yay', 5.7)) a.play('giggle', true);
+  return t > 5.9;
+}
+
 export class Favourites {
   constructor(game) {
     this.game = game;
@@ -729,6 +735,9 @@ export class Favourites {
     if (leave) a.goTo(a._freeSpot(), { then: () => { a.setState('idle'); a.idleFor = rand(1, 2.5); } }); // out of the water / off the rock (after its little cheer)
     else { a.setState('idle'); a.idleFor = rand(1.5, 2.5); }
   }
+
+  /** The wallow, for a sand bath in the sandpit (world/items.js): opts { colors, ripple }; F = { t, done, it: { pos, wob } }. Nothing gets muddy. */
+  wallow(a, F, dt, P, opts) { return wallow(this, a, F, dt, P, opts); }
 
   /** A decoration was put into the park (Decor.add). Somebody's favourite: the wish for it is done, and it comes to use it soon. */
   placed(it) {

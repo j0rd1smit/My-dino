@@ -948,7 +948,7 @@ export class Game {
     this.persist();
   }
 
-  party() {
+  party(fan = null) {
     this.audio.dance(4.2);
     this.fx.confetti(new V3(0, 3, 0), 60);
     for (const a of this.actors) {
@@ -956,7 +956,7 @@ export class Game {
       a.stop(); a.setState('idle'); a.idleFor = 4.8; a.faceCamera();
       a.play('dance', true);
       a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.3);
-      a.reward('play', 1, 36);
+      if (a !== fan || !this.wishes.did(a, 'play', 'music')) a.reward('play', 1, 36); // (the one that wished for it: the wish pays instead)
     }
   }
 
@@ -1038,9 +1038,16 @@ export class Game {
       this.together.end('toy');
       this.items.spawnRope(pos);
       this.audio.sfx('whoosh');
+    } else if (id === 'bigball') { // it drops in with a boing (beside the one that wished for it), and two pass it to and fro (or one plays with it)
+      this.together.end('toy');
+      this.items.spawnBigBall(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      this.audio.sfx('whoosh');
+    } else if (id === 'sandpit') { // it drops in, and somebody comes for a dig (the one that wished for it first)
+      this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
-      this.party();
+      this.party(fan);
     }
     if (!FOOD_IDS.includes(id)) this._tip('toys');
   }
@@ -1163,7 +1170,7 @@ export class Game {
       this._tip('sleep');
       this.wishes.nightfall();
       this._clearHeld();
-      this.items.clear();
+      this.items.clear(true); // (the sandpit stays: a tap on it at night is a soft puff)
       this.squabble?.cancel();
       this.together.end('night');
       for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
@@ -1731,7 +1738,7 @@ export class Game {
     if (this.mode === 'play') {
       let it = this.items.pick(ray);
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
-      const flat = { kite: 0.5, tugrope: 0.5, drum: 0 }[it?.kind]; // (how far behind a flat toy a dinosaur may stand and still take the touch)
+      const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5 }[it?.kind]; // (how far behind a flat toy a dinosaur may stand and still take the touch)
       if (flat != null && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';
@@ -1746,6 +1753,8 @@ export class Game {
         }
         else if (it.kind === 'stick') { this.together.end('toy'); this.items.spawnStick(); this.audio.sfx('whoosh'); } // throw it again (a game makes way: somebody runs for it)
         else if (it.kind === 'ball' || it.kind === 'frisbee') this._startFlick(P, it.kind); // thrown when the finger lets go (#50, #107)
+        else if (it.kind === 'bigball') this._startFlick(P, 'bigball'); // pushed when the finger lets go: the way it went (a tap: a short push)
+        else if (it.kind === 'sandpit') { this.wishes.brought('sandpit'); this.items.tapSand(it.item, this._ground(ray)); } // sand flies, something turns up, somebody comes to dig
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
         else if (it.kind === 'kite') { this.together.end('toy'); this.wishes.brought('kite'); this.items.tapKite(it.item); } // somebody runs with it; in the air a roll (#107)
         else if (it.kind === 'tugrope') { // in a tug of war a tap on the middle knot joins it (a heave for the one being pulled); lying, they come and play
@@ -1795,7 +1804,7 @@ export class Game {
       this._decorChanged();
       return;
     }
-    if (P.kind === 'ball' || P.kind === 'vball' || P.kind === 'frisbee') { this._flick(P); return; }
+    if (P.kind === 'ball' || P.kind === 'vball' || P.kind === 'frisbee' || P.kind === 'bigball') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;
     const a = P.actor;
@@ -1902,6 +1911,7 @@ export class Game {
     }
     if (len < 0.03) { sx = rand(-0.3, 0.3); sy = -1; } // a tap: away into the park
     const [dx, dz] = this._screenToGround(sx, sy);
+    if (P.kind === 'bigball') { this.items.flickBigBall(dx, dz, clamp(0.3 + 0.3 * power, 0.3, 1.05)); return; } // (its own boing)
     if (P.kind === 'frisbee') { if (this.items.flickFrisbee(dx, dz, clamp(0.3 + 0.3 * power, 0.3, 1.05))) this.audio.sfx('whoosh'); return; } // (#107)
     const [speed, up] = this._throwSpeed(clamp(0.3 + 0.3 * power, 0.3, 1.05));
     if (this.items.throwBall(dx, dz, speed, up)) this.audio.sfx('whoosh');

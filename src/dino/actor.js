@@ -105,7 +105,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope', 'dig'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -423,6 +423,8 @@ export class Actor {
     if (ball && (D.needs.fun < 0.9 || Math.random() < 0.5)) { this._goPlay(ball); return; }
     if (G.items.goDrum?.(this)) return; // off to play the drum (now and then: #107, items.js)
     if (G.items.goKite?.(this)) return; // off for a run with the kite (now and then, by itself: no pay; #107, items.js)
+    if (G.items.goBigBall?.(this)) return; // off to bump the big ball about (now and then, by itself: no pay; items.js)
+    if (G.items.goSand?.(this)) return; // off for a dig in the sandpit (now and then, by itself: no pay; items.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
 
     if (D.outfit?.hat === 'headphones' && Math.random() < 0.2) { this.play('bop'); this.setState('idle'); this.idleFor = rand(3.4, 4.5); return; } // listening to its music (emotes.js)
@@ -886,6 +888,7 @@ export class Actor {
       case 'ballplay': ballPlayStep(this, dt, P); break;
       case 'tokite': case 'kite': G.items.kiteStep(this, dt, P); break; // the kite (#107): on its way to the spool, running a loop with it
       case 'torope': case 'rope': G.items.ropeStep(this, dt, P); break; // the tug rope with nobody to tug with (#107): on its way to it, shaking it
+      case 'tosand': case 'dig': G.items.sandStep(this, dt, P); break; // the sandpit: on its way to it, digging (or a sand bath)
       case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
