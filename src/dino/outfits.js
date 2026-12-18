@@ -3,6 +3,7 @@
 // anchors that build.js derives from its skull and neck shape, so every piece
 // fits every species (yes, including the tiny Stegosaurus head).
 import * as THREE from '../three.js';
+import { hardPoints, pieceShape, countClashes } from './fit.js';
 
 const V3 = THREE.Vector3;
 const mats = new Map();
@@ -383,8 +384,8 @@ function moonGeometry(r, d) {
  * bottom, and where the eye is (z, y, radius). This one is a plain round head, for the pocket picture.
  */
 const HEAD = { hw: 0.42, axisY: -0.3, topY: 0.04, botY: -0.66, eyeZ: 0.3, eyeR: 0.1, crownY: () => 0 };
-function headFit(model, a, k) {
-  const e = model.built.eyes[0], rel = e.pos.clone().sub(a.pos);
+function headFit(built, a, k) {
+  const e = built.eyes[0], rel = e.pos.clone().sub(a.pos);
   return {
     hw: a.w / k, axisY: -a.y / k, topY: (a.top - a.y) / k, botY: -(a.bot + a.y) / k, eyeZ: rel.dot(a.fwd) / k, eyeR: e.r / k,
     crownY: (z) => (a.crown(z * k) - a.y) / k, // the top of the skull or a crest at z (0 at the hat)
@@ -902,11 +903,112 @@ export const OUTFITS = {
   glasses: { slot: 'eyes' }, shades: { slot: 'eyes' }, stars: { slot: 'eyes' }, hearts: { slot: 'eyes' },
   bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
   cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
-  wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat' }, bowtie: { slot: 'neck' },
-  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat' }, swimring: { slot: 'neck' }, unicorn: { slot: 'hat' }, // (third block)
+  wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat', fitted: true }, bowtie: { slot: 'neck' },
+  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat' }, // (third block)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
+export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
 export const STARTER_OUTFITS = ['party', 'glasses', 'bow'];
+
+// ------------------------------------------------ fitting: out of horns, frills and plates (UX review, December 2026)
+// Hats and neck wear are placed by their anchor (build.js), then checked against the dinosaur's own hard
+// parts (fit.js): a Triceratops's brow horns went through every hat and its frill through the swim ring, an
+// Ankylosaurus's cheek horns through the ring, a Stegosaurus's first plate through the sombrero's brim. The
+// fit slides the piece along the skull (between the brow horns and the frill) or along the neck, makes a ring
+// a little looser, and only then makes it smaller; it takes the best spot nothing pokes through. No numbers per
+// species: a new species fits by itself (tools/check-outfits.mjs checks every piece on every species and stage).
+
+/**
+ * A hat is never smaller than HAT_MIN × the dinosaur's length (in hat units, the hat is ~1 unit wide), nor
+ * more than HAT_GROW × what its head alone would give: on a grown Brachiosaurus, Stegosaurus or Spinosaurus
+ * (tiny heads on big bodies) a hat sized by the head was coin-sized at game size. OUTFITS[id].min overrides
+ * HAT_MIN (the sombrero is meant to be huge).
+ */
+const HAT_MIN = 0.065, HAT_GROW = 1.8;
+const hatShapes = new Map();
+const hatShape = (id) => hatShapes.get(id) ?? hatShapes.set(id, pieceShape(HATS[id](), 'y', 0)).get(id);
+const HAT_DT = [0, -0.03, 0.03, -0.06, 0.06, -0.09, 0.09, -0.12, 0.12, -0.15, -0.18, -0.21, -0.24, -0.28]; // along the skull, in head lengths
+const HAT_K = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.45, 0.38, 0.32];
+const HAT_LIFT = [0, 0.05, 0.1, 0.15, 0.2, 0.3]; // off the skull, in hat units (of the size it wants); up to head.hatLift (0.1)
+const HAT_TILT = [0, 0.3, 0.6, -0.3]; // pushed back (radians): a brim tipped back lies along a Triceratops's brow horns, against its frill; tipped forward it clears a Stegosaurus's first plate
+const headPos = (built, a) => new V3().copy(built.bones[a.bone].pos).add(a.pos);
+/** The hard points within r of the hat's spot (the fit tries hundreds of placements: only these can matter). */
+function nearHead(built, a, r) {
+  const all = hardPoints(built), o = headPos(built, a), out = [];
+  for (let i = 0; i < all.length; i += 3) if ((all[i] - o.x) ** 2 + (all[i + 1] - o.y) ** 2 + (all[i + 2] - o.z) ** 2 < r * r) out.push(all[i], all[i + 1], all[i + 2]);
+  return out;
+}
+
+// Every dinosaur of one species and stage has the same shape (the seed only paints it), so a fit is worked out once
+// per species, stage and piece (tens of milliseconds for a horned head) and shared.
+const fits = new Map();
+const fitCache = (built) => {
+  const key = `${built.dims.length.toFixed(5)}|${built.dims.headLen.toFixed(5)}|${built.dims.height.toFixed(5)}`;
+  return fits.get(key) ?? fits.set(key, {}).get(key);
+};
+
+/** Where a hat sits on this dinosaur and how big it is: { a (its anchor), k (its scale), want, clash }. Cached. */
+export function fitHat(built, id) {
+  const cache = fitCache(built);
+  if (cache[id]) return cache[id];
+  const a0 = built.anchors.hat, k0 = a0.size * 1.15;
+  const fitted = !!OUTFITS[id]?.fitted; // (a fitted hat hugs the head: it keeps its size and may only slide, not float, tip or shrink much)
+  const want = fitted ? k0 : Math.min(Math.max(k0, (OUTFITS[id]?.min ?? HAT_MIN) * built.dims.length), k0 * HAT_GROW);
+  const shape = hatShape(id), pts = nearHead(built, a0, (Math.hypot(shape.rMax, shape.h1) + 0.3) * want + 0.3 * a0.len);
+  // try the spots in the order of the best score they could give (the full size there): stop when none can beat the best
+  const spots = [];
+  const K = fitted ? HAT_K.slice(0, 3) : HAT_K;
+  for (const dt of fitted ? HAT_DT.slice(0, 5) : HAT_DT) for (const lift of fitted ? [0] : HAT_LIFT.filter((l) => l <= (a0.maxLift ?? 0.1) + 1e-6)) for (const tilt of fitted ? [0] : HAT_TILT) spots.push({ dt, lift, tilt, top: 1 - 1.5 * Math.abs(dt) - 1.5 * lift - 0.5 * Math.abs(tilt) });
+  spots.sort((p, q) => q.top - p.top);
+  let best = null;
+  for (const { dt, lift, tilt, top } of spots) {
+    if (best && best.clash === 0 && top <= best.score) break;
+    const t = a0.t + dt;
+    if (t < 0.04 || (dt > 0 && t > Math.max(a0.t, a0.eyeT + 0.03))) continue; // not off the back of the skull, not down over the eyes
+    const a = built.anchors.hatAt(t), right = new V3().crossVectors(a.up, a.fwd).normalize();
+    const up = a.up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(a.fwd, -Math.sin(tilt)), fwd = a.fwd.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(a.up, Math.sin(tilt));
+    // (lifted a little off the skull it can wedge between the brow horns and the frill)
+    const sh = fitted ? pieceShape(HATS[id](headFit(built, a, want)), 'y', 0) : shape; // (the headphones hug this head)
+    const at = (f) => { const k = want * f; return { k, clash: countClashes(sh, pts, headPos(built, a).addScaledVector(a.up, lift * want), right, up, fwd, k, 0.03) }; };
+    let lo = K.length - 1, r = at(K[lo]);
+    if (r.clash === 0) { // the biggest that fits here (a binary search: smaller nearly always clashes less)
+      let hi = 0;
+      while (lo > hi) { const mid = (lo + hi) >> 1, q = at(K[mid]); if (q.clash === 0) { lo = mid; r = q; } else hi = mid + 1; }
+    }
+    const score = top - (1 - K[lo]) - r.clash * 0.01;
+    if (!best || (r.clash === 0 && best.clash > 0) || ((r.clash === 0) === (best.clash === 0) && score > best.score)) best = { a, k: r.k, k0, lift, up, fwd, tilt, want, clash: r.clash, score, dt };
+  }
+  if (fitted && best.clash) best = { ...best, a: a0, k: k0, lift: 0, up: a0.up, fwd: a0.fwd, tilt: 0, dt: 0 }; // (nowhere clean: where it always sat)
+  return (cache[id] = best);
+}
+
+/**
+ * Where a neck piece sits on this dinosaur: { a (its anchor), clash }. Thin pieces (a scarf, a bow) sit at the
+ * species' spec.scarfAt and may lie over low scutes or tuck under a frill; a fat one (OUTFITS[id].fat: the swim
+ * ring) sits at spec.ringAt (default the same spot), spec.ringGrow times looser round the neck: on a Triceratops
+ * the frill covers the whole neck, so the ring goes round its chest behind the frill (ringAt < 0 is behind the
+ * chest, on the body); on an Ankylosaurus it sits further back, clear of the cheek horns. `clash` counts hard
+ * points that stand out of the skin through the piece (tools/check-outfits.mjs). Cached.
+ */
+export function fitNeck(built, id, spec = built.spec) {
+  const cache = fitCache(built);
+  if (cache[id]) return cache[id];
+  const fat = !!OUTFITS[id]?.fat, a0 = built.anchors.neck;
+  const f = fat ? spec?.ringAt ?? a0.f : a0.f, g = fat ? spec?.ringGrow ?? 1 : 1;
+  const a = neckAt(built, f, g), piece = NECK[id](a), ps = pieceSize(a);
+  const { o, right, up, tan } = neckPlace(built, a, piece);
+  const skin = { w: a.w, ht: a.ht, hb: a.hb, cy: piece.userData.centreY ?? 0, tol: ps * 0.25 };
+  const clash = countClashes(pieceShape(piece, 'z', Infinity, ps * 0.15), hardPoints(built), o, right, up, tan, 1, ps * 0.1, skin);
+  piece.traverse((m) => m.geometry?.dispose());
+  return (cache[id] = { a, clash, f, g, fat });
+}
+const neckAt = (built, f, g = 1) => { const a = built.anchors.neckAt(f); return g === 1 ? a : { ...a, w: a.w * g, ht: a.ht * g, hb: a.hb * g }; };
+/** A neck piece's frame: the ring's plane ⟂ the neck, its +Y the back of the neck; origin and axes in model space (rest). */
+function neckPlace(built, a, piece) {
+  const tan = a.tan.clone().normalize(), right = new V3(1, 0, 0), up = new V3().crossVectors(tan, right).normalize();
+  const local = a.pos.clone().addScaledVector(up, piece.userData.centreY ?? 0);
+  return { local, o: local.clone().add(built.bones[a.bone].pos), right, up, tan };
+}
 
 /** Attach the given outfit ({hat, eyes, neck}) to a model, replacing what it wore. */
 export function applyOutfit(model, outfit) {
@@ -920,11 +1022,11 @@ export function applyOutfit(model, outfit) {
   if (!outfit) return;
   const A = model.built.anchors;
   if (outfit.hat && HATS[outfit.hat]) {
-    const a = A.hat, k = a.size * 1.15;
-    const h = HATS[outfit.hat](headFit(model, a, k));
-    h.position.copy(a.pos);
-    const right = new V3().crossVectors(a.up, a.fwd).normalize();
-    h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, a.up, a.fwd));
+    const { a, k, lift, up, fwd, want } = fitHat(model.built, outfit.hat);
+    const h = HATS[outfit.hat](headFit(model.built, a, k));
+    h.position.copy(a.pos).addScaledVector(a.up, lift * want);
+    const right = new V3().crossVectors(up, fwd).normalize();
+    h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd));
     h.scale.setScalar(k);
     model.bones[a.bone].add(h);
     model.attachments.push(h);
@@ -935,14 +1037,12 @@ export function applyOutfit(model, outfit) {
     model.attachments.push(g);
   }
   if (outfit.neck && NECK[outfit.neck]) {
-    const a = A.neck;
+    const { a } = fitNeck(model.built, outfit.neck, model.spec);
     const n = NECK[outfit.neck](a);
     // ring plane ⟂ neck direction; local +Y = dorsal side of the neck
-    const tan = a.tan.clone().normalize();
-    const right = new V3(1, 0, 0);
-    const up = new V3().crossVectors(tan, right).normalize();
+    const { local, right, up, tan } = neckPlace(model.built, a, n);
     n.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, tan));
-    n.position.copy(a.pos).addScaledVector(up, n.userData.centreY ?? 0);
+    n.position.copy(local);
     model.bones[a.bone].add(n);
     model.attachments.push(n);
   } else if (outfit.neck && BODY[outfit.neck]) model.attachments.push(...BODY[outfit.neck](model));

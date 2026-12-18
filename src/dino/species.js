@@ -118,7 +118,7 @@ export const SPECIES = {
       eye: { t: 0.4, y: 0.42, r: 0.06, fwd: 12 },
       beak: { t: 0.88, color: 0xe2d2a6 },
       nostril: { t: 0.8, v: 0.7 },
-      hatT: 0.36,
+      hatT: 0.36, hatLift: 0.3, // (a hat may sit a little off the skull, wedged between the brow horns and the frill: outfits.js fitHat)
     },
     hind: {
       at: 5, x: 0.5, y: -0.1,
@@ -145,6 +145,7 @@ export const SPECIES = {
       pattern: 'blotches', count: 9, depth: 0.36, speckle: 60,
     },
     scarfAt: 0.78, // neck wear sits at the throat, tucked under the frill
+    ringAt: -0.75, // …but the fat swim ring would cut through the frill: it goes round its middle behind the frill, like a dog's (outfits.js fitNeck)
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.6, sink: 0, tuck: 1 }, sit: { pitch: 0.95 },
     learns: ['flop', 'roll'], jump: { stomp: true, rear: 0.35 }, flop: { flat: true }, // (#108: a grown-up stomps, a big one flops belly down)
@@ -158,6 +159,7 @@ export const SPECIES = {
     favourite: 'sunrock',
     scale: 1.2,
     sq: 2.2,
+    ringAt: 1.28, ringGrow: 1.2, // the swim ring round the back of its head, in front of the first plate (outfits.js fitNeck)
     spine: [
       [-1.9, 0.55, 0.012, 0.015],
       [-1.5, 0.66, 0.06, 0.07],
@@ -300,6 +302,7 @@ export const SPECIES = {
     ],
     hip: 5, chest: 7,
     scarfAt: 0.92, // neck wear right behind the head, where the short neck is narrowest
+    ringAt: -0.3, ringGrow: 1.2, // (the swim ring: round its middle, clear of the cheek horns, loose over the armour)
     bones: { tail: 5, spine: 2, neck: 1 },
     head: {
       len: 0.46, pitch: 10, sq: 3,
@@ -603,6 +606,7 @@ export function applyAge(spec, age) {
   s.head.st = spec.head.st.map((r) => [r[0], r[1] * hk, r[2] * hk * lerp(1, 1.06, k), (r[3] ?? r[2]) * hk]);
   s.head.mouth.y0 *= hk; s.head.mouth.y1 *= hk;
   s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.18, k);
+  if (s.head.hatLift) s.head.hatLift *= lerp(1, 0.5, k); // (short baby horns hold less up: a hat lifted far between them just floats)
   if (s.head.teeth) { s.head.teeth.len *= lerp(1, 0.7, k) * hk; }
   for (const limb of [s.hind, s.fore]) {
     if (!limb) continue;
