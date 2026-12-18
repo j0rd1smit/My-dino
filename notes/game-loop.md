@@ -313,7 +313,8 @@ grows by appending, and none of it needs a save migration:
   `STAR_STEPS` (20 stars, about 5–10 minutes of keen play). A park that had everything (`allDone`) gets gift boxes
   again. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in save-compat.mjs may lag behind.
 - **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until the
-  youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time.
+  youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time. Add it,
+  grown up, to the "everything" scenario with its favourite thing (`npm run check` says so if you forget).
 - **A later sight**: append to `LATER_SIGHTS`; past the planned times (`SIGHT_DUE`) each further one comes
   45 minutes after the last.
 - Old saves keep what they have; unknown ids in a save or a link travel as plain names (`keepUnknown`, `toNum`).
