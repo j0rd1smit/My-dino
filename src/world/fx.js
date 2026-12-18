@@ -149,14 +149,14 @@ export class Fx {
 
   /**
    * Spawn n particles of a kind at pos.
-   * opts: speed, up, gravity, life, size, spread, color(s), spin, grow
+   * opts: speed, up, gravity, life, size, spread, color(s), spin, grow; dir {x, z}: thrown that way (a cone of ±cone rad, default 0.5) instead of all round
    */
   burst(kind, pos, n = 6, o = {}) {
     if (this.live.length > 220) return;
     const tex = textures()[kind];
     for (let i = 0; i < n; i++) {
       const s = this._sprite(tex);
-      const a = Math.random() * Math.PI * 2;
+      const a = o.dir ? Math.atan2(o.dir.z, o.dir.x) + (Math.random() - 0.5) * 2 * (o.cone ?? 0.5) : Math.random() * Math.PI * 2;
       const sp = (o.speed ?? 1.2) * (0.5 + Math.random() * 0.8);
       const spread = o.spread ?? 0.25;
       s.position.set(pos.x + (Math.random() - 0.5) * spread, pos.y + (Math.random() - 0.5) * spread, pos.z + (Math.random() - 0.5) * spread);
@@ -167,7 +167,7 @@ export class Fx {
       if (o.additive) s.material.blending = THREE.AdditiveBlending;
       this.live.push({
         s, size, age: -(o.stagger ?? 0) * i, life: (o.life ?? 1.2) * (0.8 + Math.random() * 0.4),
-        vx: Math.cos(a) * sp * (o.flat ?? 1), vy: (o.up ?? 1.6) * (0.7 + Math.random() * 0.6), vz: Math.sin(a) * sp * (o.flat ?? 1) * 0.6,
+        vx: Math.cos(a) * sp * (o.flat ?? 1), vy: (o.up ?? 1.6) * (0.7 + Math.random() * 0.6), vz: Math.sin(a) * sp * (o.flat ?? 1) * (o.dir ? 1 : 0.6),
         g: o.gravity ?? 0, spin: (o.spin ?? 0) * (Math.random() - 0.5) * 2, grow: o.grow ?? 0, sway: o.sway ?? 0, phase: Math.random() * 6,
       });
     }

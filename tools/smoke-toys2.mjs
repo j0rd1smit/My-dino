@@ -58,7 +58,7 @@ export async function toys2Steps({ state, until, check }) {
           actors: G.actors.map((a) => [a.data.sp, a.stage, a.state, !!a.script, a.trot, a.emote ? a.emoteName : null, f(a.pos)]), pays: window.__pays }); },
     };
     // every pay through the game's reward path, recorded
-    const rw = G.reward.bind(G); G.reward = (a, kind, xp, stars, ...r) => { window.__pays.push([a.data.sp, kind, stars]); return rw(a, kind, xp, stars, ...r); };
+    const rw = G.reward.bind(G); G.reward = (a, kind, xp, stars, ...r) => { window.__pays.push([a.data.sp, kind, stars]); return window.__dry ? undefined : rw(a, kind, xp, stars, ...r); }; // (__dry: recorded only, nobody grows)
     // a recorder, every step of the big ball: inside the fence, never carried, and how fast each player of a pass goes
     window.__rec = null;
     const u0 = I.update.bind(I);
@@ -93,17 +93,20 @@ export async function toys2Steps({ state, until, check }) {
     one.pays === 1 && one.paid === 1 && one.stars === 1 && !one.carry && one.out < 0.05 && one.trot.trex === true && !one.trot.stegosaurus && one.top.trex <= 1.05, JSON.stringify(one));
   // (a tap on the ball, as a finger does it: a short push; they play again, and nothing more is paid within 30 s)
   await wait('__t2.free("trex", "stegosaurus") && __t2.ball().still', 30000);
+  await state('(() => { const b = __t2.ball(); b.pos.copy(__t2.open()).setY(b.radius); b.vel.set(0, 0, 0); return 1; })()'); // (on open grass: after a catch it lies under the catcher's head, and a tap there is the dinosaur's)
   await state('(window.__pays = [], window.__st = game.save.stars, window.__g = null, window.__solo = false, window.__t0 = game.time, 1)');
   const flick = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => { const b = __t2.ball(), p = __t2.reach(b, 0);
     if (!p) return performance.now() - t0 > 20000 ? done({ ok: false }) : requestAnimationFrame(look);
     const I = game.items, c0 = I._bigCall.bind(I); window.__calls = []; I._bigCall = (bb, fan) => { const T = game.together, why = [T.on, game.rewards.active, game.growShow, game.present, game.held, bb.user, bb.claimedBy?.data.sp, bb.puppet, ...game.actors.map((a) => a.data.sp + ':' + T.free(a) + ':' + a.state + ':' + !!a.bp + ':' + !!game.wishes.of(a))]; const r = c0(bb, fan); window.__calls.push([r?.length ?? 0, why]); return r; };
+    b.paidAt = game.time; window.__paid = game.time; // (a game paid just now: the 30 s start at the flick, wherever the first game ended)
     const x0 = b.pos.x, z0 = b.pos.z; __t2.tapAt(p); window.__fx = [x0, z0]; done({ ok: true, v: +Math.hypot(b.vel.x, b.vel.z).toFixed(2), flicks: b.flicks }); }; look(); })`);
-  const again = flick.ok && await wait('(game.together.game?.kind === "pass" && (window.__g = game.together.game)) || (game.actors.some((a) => a.state === "ballplay") && (window.__solo = true)) || game.time - window.__t0 > 20', 120000);
+  const again = flick.ok && await wait('(game.together.game?.kind === "pass" && (window.__g = game.together.game) && (window.__at = game.time)) || (game.actors.some((a) => a.state === "ballplay") && (window.__solo = true) && (window.__at = game.time)) || game.time - window.__t0 > 20', 120000);
+  if (again) await wait('(window.__g ? window.__g.passes >= 1 || window.__g.done : true) || game.time - window.__t0 > 28', 120000); // (the first pass, where a game pays: still within the 30 s)
   await state('(window.__g && game.together.end("test"), 1)');
   await wait('__t2.free("trex", "stegosaurus")', 30000);
-  const flicked = await state('({ pays: window.__pays.filter((p) => p[1] === "play").length, stars: game.save.stars - window.__st, played: !!window.__g || !!window.__solo, calls: window.__calls, want: !!__t2.ball().wantPlay, still: __t2.ball().still })');
+  const flicked = await state('({ pays: window.__pays.filter((p) => p[1] === "play").length, stars: game.save.stars - window.__st, played: !!window.__g || !!window.__solo, after: +((window.__at ?? 1e9) - window.__paid).toFixed(1), calls: window.__calls, want: !!__t2.ball().wantPlay, still: __t2.ball().still })');
   check('…a tap on the ball pushes it (it bounces off), they come to play again, and within 30 s nothing more is paid',
-    flick.ok && flick.v > 0.5 && flick.flicks === 1 && again && flicked.played && flicked.pays === 0 && flicked.stars === 0, JSON.stringify({ flick, flicked }));
+    flick.ok && flick.v > 0.5 && flick.flicks === 1 && again && flicked.played && flicked.after < 30 && flicked.pays === 0 && flicked.stars === 0, JSON.stringify({ flick, flicked }));
   await state('(__t2.by("triceratops").frozen = false, 1)');
 
   // 2. they play by themselves while he watches: with the big ball lying there the director picks pass, and nobody is paid
@@ -168,11 +171,21 @@ export async function toys2Steps({ state, until, check }) {
   await state(`(() => { const s = game.items.spawnSand(__t2.open()); s.wantDig = false; s.byChild = false; game.items.sandBath = true; return 1; })()`);
   await wait('__t2.pit()?.phase === "lie"', 30000);
   // (the play-together park has no Ankylosaurus: one is made to stand in for it by its species name only for this step)
-  const bath = await state(`new Promise((done) => { const a = __t2.by('triceratops'), sp = a.data.sp; a.data.sp = 'ankylosaurus'; const s = __t2.pit(); const t0 = game.time; let saw = false;
-    if (!game.items._sandSend(s, a)) { a.data.sp = sp; return done({ ok: false }); }
-    const look = () => { if (a.dig?.bath && a.state === 'dig') saw = true; if (!s.diggers.includes(a) || game.time - t0 > 30) { a.data.sp = sp; return done({ ok: true, saw, mud: !!a.mud, state: a.state, t: +(game.time - t0).toFixed(1) }); } requestAnimationFrame(look); };
+  const bath = await state(`new Promise((done) => { const a = __t2.by('triceratops'), sp = a.data.sp; a.data.sp = 'ankylosaurus'; const s = __t2.pit(); const t0 = game.time; let saw = false, side = 9, sunk = 0, tapped = null, wig = false;
+    const M = game.mud, d0 = M.dirty.bind(M); let dirtied = 0; M.dirty = (x, ...r) => { if (x === a) dirtied++; return d0(x, ...r); }; // (the mud's own door: never opened by sand)
+    if (!game.items._sandSend(s, a)) { a.data.sp = sp; M.dirty = d0; return done({ ok: false }); }
+    const look = () => {
+      if (a.dig?.bath && a.state === 'dig') {
+        saw = true; const cam = game.camera.position, toCam = Math.atan2(cam.x - s.pos.x, cam.z - s.pos.z);
+        if (a.dig.F?.t > 0.5 && a.dig.F.t < 4) { side = Math.min(side, 1 - Math.abs(Math.sin(a.heading - toCam))); sunk = Math.min(sunk, a.hopY); }
+        if (a.dig.wig > 0) wig = true;
+        if (!tapped && a.dig.F?.t > 1.2) { const c = a.centre(a.pos.clone()), p = __t2.screen(c); const n0 = game.items.sandTaps ?? 0; if (p) { __t2.tapAt(p); tapped = { sand: (game.items.sandTaps ?? 0) - n0, wig: a.dig.wig > 0, sel: game.mode }; } }
+      }
+      if (!s.diggers.includes(a) || game.time - t0 > 30) { a.data.sp = sp; M.dirty = d0; return done({ ok: true, saw, dirtied, mud: !!a.mud, side: +side.toFixed(2), sunk: +sunk.toFixed(2), tapped, wig, state: a.state, t: +(game.time - t0).toFixed(1) }); }
+      requestAnimationFrame(look); };
     look(); })`);
-  check('…an Ankylosaurus takes a sand bath in it (its wallow), and comes out clean', bath.ok && bath.saw && !bath.mud, JSON.stringify(bath));
+  check('…an Ankylosaurus takes a sand bath in it (its wallow): across the picture, sunk in the sand, and it comes out clean (never muddied)', bath.ok && bath.saw && bath.dirtied === 0 && !bath.mud && bath.side < 0.3 && bath.sunk < -0.05, JSON.stringify(bath));
+  check('…a tap on the bathing Ankylosaurus throws sand and it wiggles (the toy answers, it is not picked)', bath.ok && bath.tapped?.sand === 1 && bath.tapped.wig && bath.tapped.sel === 'play', JSON.stringify(bath));
 
   // 6. the sandpit never lies under a thing: a decoration put down on it, it hops aside
   await state('__t2.quiet()');
@@ -205,11 +218,13 @@ export async function toys2Steps({ state, until, check }) {
   await state('(game.actors.forEach((a) => (a.frozen = true)), 1)'); // (nobody plays with them meanwhile)
   await state(`(() => { const I = game.items; window.__h0 = I.homed; const b = I.spawnBigBall(__t2.open()); b.wantPlay = null; const s = I.spawnSand(__t2.open()); s.wantDig = false; I.spawnStick(); return 1; })()`);
   await wait('game.items.sticks[0] && !game.items.sticks[0].flying && __t2.pit().phase === "lie" && __t2.ball().landed', 30000);
-  await state('(game.items.spawnDrum(), window.__t0 = game.time, 1)');
+  await state(`(() => { const I = game.items, h0 = I.goHome.bind(I); window.__home = []; // (which one went home, and was it the one left untouched longest?)
+    I.goHome = (t) => { const rest = I.toysOut().filter((x) => x !== I.newest && x !== t && !I._inUse(x)); window.__home.push({ type: t.type, idle: +t.idle.toFixed(1), oldest: rest.every((x) => x.idle <= t.idle), others: rest.map((x) => x.type + ':' + x.idle.toFixed(1)) }); return h0(t); };
+    window.__goHome0 = h0; I.spawnDrum(); window.__t0 = game.time; return 1; })()`);
   await wait('game.items.homed > window.__h0 || game.time - window.__t0 > 8', 60000);
-  const cap = await state(`(() => { const I = game.items; return { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - window.__h0 }; })()`);
+  const cap = await state(`(() => { const I = game.items; I.goHome = window.__goHome0; return { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - window.__h0, home: window.__home }; })()`);
   await state('(game.actors.forEach((a) => (a.frozen = false)), 1)');
-  check('the toy cap holds with the big ball and the sandpit: a fourth toy sends the oldest home', cap.homed === 1 && cap.out.split(' ').length === 3 && cap.out.includes('drum'), JSON.stringify(cap));
+  check('the toy cap holds with the big ball and the sandpit: a fourth toy sends the one left untouched longest home', cap.homed === 1 && cap.out.split(' ').length === 3 && cap.out.includes('drum') && cap.home.length === 1 && cap.home[0].type !== 'drum' && cap.home[0].oldest && !cap.out.includes(cap.home[0].type), JSON.stringify(cap));
 
   // 9. wishes: a dinosaur never wishes for a toy lying in the park; every toy can be wished for, and taking it out of the
   // pocket fulfils the wish (the big ball: and the wish is paid). Every toy is in the box for this step.
@@ -222,17 +237,28 @@ export async function toys2Steps({ state, until, check }) {
     const w = W.start(a, 'play', 'bigball'); asked = w?.item ?? null; if (w) W._end(w, false, true);
     return { seen: [...seen].sort(), asked, owned: game.toysOwned.length }; })()`);
   check('a dinosaur never wishes for a toy that lies in the park (the big ball is out: no wish for it)', !lying.seen.includes('bigball') && lying.seen.length === lying.owned - 1 && lying.seen.includes('sandpit'), JSON.stringify(lying));
-  const every = await state(`(() => { const W = game.wishes, G = game, out = {};
+  const every = await state(`(() => { const W = game.wishes, G = game, I = G.items, out = {}; window.__dry = true; // (paid, recorded, nobody grows in between)
     for (const id of G.toysOwned) { window.__t2.quiet(); const a = __t2.by('stegosaurus'); const w = W.start(a, 'play', id); if (!w) { out[id] = 'no wish'; continue; }
-      G.useItem(id); out[id] = w.given ? 'given' : W.list.includes(w) ? 'not given' : 'paid'; }
-    window.__t2.quiet(); return out; })()`);
-  check('…every toy in the box can be wished for, and taking it out of the pocket fulfils the wish', Object.values(every).length === 11 && Object.values(every).every((v) => v === 'given' || v === 'paid'), JSON.stringify(every));
+      G.useItem(id); const there = ['bubbles', 'music'].includes(id) || I.isOut(id); // (bubbles and music are a moment, not a thing)
+      if (W.list.includes(w)) W.update(7.5); // (a toy he brought: the wish pays within 7 s)
+      const paid = window.__pays.some((p) => p[0] === 'stegosaurus' && p[1] === 'wish');
+      out[id] = (paid ? 'paid' : W.list.includes(w) ? 'open' : 'ended unpaid') + (there ? '' : ' not out'); }
+    window.__dry = false; window.__t2.quiet(); return out; })()`);
+  check('…every toy in the box can be wished for, and taking it out of the pocket puts it in the park and pays the wish', Object.values(every).length === 11 && Object.values(every).every((v) => v === 'paid'), JSON.stringify(every));
   await state('__t2.quiet()');
   await wait('__t2.free("stegosaurus")', 30000);
-  await state(`(() => { const a = __t2.by('stegosaurus'); window.__ww = game.wishes.start(a, 'play', 'bigball'); window.__pays = []; window.__t0 = game.time; game.useItem('bigball'); return !!window.__ww; })()`);
-  const wished = await wait('!game.wishes.list.includes(window.__ww) || game.time - window.__t0 > 20', 120000)
-    && await state('({ given: window.__ww.given, pays: window.__pays.map((p) => p.join(":")) })');
-  check('…a wish for the big ball: he takes it out of the pocket, and the wish is paid', !!wished && wished.given && wished.pays.some((p) => p.startsWith('stegosaurus:wish')), JSON.stringify(wished));
+  // (with all three free: the one that wished for it is the one that plays with it, and one star is paid in all: the wish's)
+  for (const id of ['bigball', 'tugrope']) {
+    await state('(game.together.end("test"), __t2.quiet())');
+    await wait('__t2.free("trex", "triceratops", "stegosaurus")', 30000);
+    await state(`(() => { const a = __t2.by('stegosaurus'); window.__ww = game.wishes.start(a, 'play', '${id}'); window.__pays = []; window.__st = game.save.stars; window.__t0 = game.time; window.__wp = false;
+      game.useItem('${id}'); return !!window.__ww; })()`);
+    const played = await wait(`(() => { const a = __t2.by('stegosaurus'), g = game.together.game; if ((g && !g.done && g.players.includes(a)) || ['ballplay', 'torope', 'rope'].includes(a.state)) window.__wp = true; return window.__wp || game.time - window.__t0 > 20; })()`, 120000) && await state('window.__wp');
+    const ended = played && await wait(`(() => { const g = game.together.game; return (!g || g.done) && !game.actors.some((a) => ['ballplay', 'torope', 'rope'].includes(a.state)) || game.time - window.__t0 > 60; })()`, 240000);
+    const w = await state('({ given: window.__ww.given, open: game.wishes.list.includes(window.__ww), pays: window.__pays.map((p) => p.join(":")), stars: game.save.stars - window.__st })');
+    check(`…a wish for the ${id === 'bigball' ? 'big ball' : 'tug rope'}: the one that wished for it plays with it, and one star is paid in all (the wish's)`,
+      played && !!ended && w.given && !w.open && w.stars === 1 && w.pays.length === 1 && w.pays[0].startsWith('stegosaurus:wish'), JSON.stringify(w) + (played ? '' : await dump()));
+  }
   await state('(game.together.end("test"), __t2.quiet())');
 }
 

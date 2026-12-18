@@ -1219,12 +1219,19 @@ much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`,
 slow roll; `Items.bigSpeed(dist, up)` finds the speed for a distance by running that same flight). It is never
 carried: `findThrownBall` only looks at `balls[0]`. Fields: `user` (a game of pass), `claimedBy` (a solo
 `startBallPlay(a, b, { big: true })`: moves kick/nose/pounce, `G.bigChoice` forces them), `byChild/byAt/paidAt`
-(pay once in 30 s), `wantPlay` (once it is down: `Items._bigCall` → `together.childPass`, else solo). Players of the
+(pay once in 30 s), `wantPlay = { fan, at }` (once it is still, or 4 s after `at`: `Items._bigCall` →
+`together.childPass`, else solo; a flicked ball is mid-flight at first). `Items._granted(toy, id, fan)` pays a given
+play wish when the big ball, the tug rope (`spawnRope(pos, fan)`, `r.fan` until somebody plays; `tugPair(…, fan)`
+only pairs with the fan, else it shakes the rope alone) or the sandpit calls its players, cuts the wisher's cheer,
+and sets the toy's `paidAt` (its own pay waits 30 s). The ball looks up `_solids()` four times a second. Players of the
 game are not nudged by it (they steer it). Input: `Game._down` → `_startFlick(P, 'bigball')` → `_flick` →
-`Items.flickBigBall` (a running pass hears it through `Romp.flicked`). `SandPit` is a group (frame mesh + sand
-mesh with its own material, darkened by `weather.raining`); diggers are actors in states `tosand`/`dig`
+`Items.flickBigBall` (a running pass hears it through `Romp.flicked`). `SandPit` is a group (frame mesh with the bucket, spade
+and castle + sand mesh with its own material, darkened by `weather.raining`, disposed in `remove`; `SAND_W` 2.6 m);
+it is picked by a ray–plane test with a 0.4 m margin, and `_under` counts puddles (`spawnSand` steps off them too); diggers are actors in states `tosand`/`dig`
 (`Actor._behave` → `Items.sandStep`, `a.toy` = the pit, `a.dig` = spot/mouth/face/bath). `_sandSpot` scores 12
-sides (inside the park, clear of things and of the other digger, rather behind the pit). The Ankylosaurus's bath
+sides (inside the park, clear of things and of the other digger, rather behind the pit); a bath is for one
+(`_sandSpot` gives a friend no spot), centred, side on to the camera. A tap on a bather in `Game._down` is a
+sandpit tap (`tapSand` → `dig.wig`). `fx.burst` takes `dir`/`cone` (the dig throws sand back). The Ankylosaurus's bath
 reuses the mud wallow through `G.favourites.wallow(a, F, dt, P, { colors, ripple })` (called through the game
 object: importing favourites.js from items.js would be a cycle); only `ACTS.mud` makes mud. The finds are meshes
 owned by the pit (`s.finds`), never items. `Items.clear(true)` (the night) keeps the sandpit; an area swap clears
@@ -1301,10 +1308,13 @@ it. `Items.goBigBall`/`goSand` (from `Actor.think`) are the unpaid self-play; te
   are moved with `_reachable` targets; `clearField` sends non-players standing on the field
   to a free spot, and they turn to watch (`watchers`, every 1.5 s).
 - **Pass** (`GAMES.pass`, the big ball): beats come/line/bump/roll/end; `passTurn` picks who kicks and the
-  receiver's spot (2.2–3.2 m beyond its own reach, rotated until it is inside the park and clear), `bumpStyle`/
+  receiver's spot (3.6 m beyond its own reach, on the far side of the ball from the kicker, rotated only as far as
+the park, things and the button-free screen strip ask: `screenView`/`onScreen`), `bumpStyle`/
   `bumpPose` the bump per body (dome, head, nose, reach), `passPay` the one pay. It reuses ballplay's `lineUp`,
   `behind`, `noseAt` (exported). The bump waits until the receiver is at its spot (or 3 s), so a pass is long enough
-  to read. A T. rex's nose is ~1.9 m in front of its feet: distances in this game are from the mouth, not `pos`.
+  to read; the kicker near the ball (`noseAt` 0.9, then 1.4 while it turns: `g.atBall`) only turns (0.8 s at the ball in all), after 2.5 s of line-up it walks
+  straight to the ball, and after 9 s the game ends with the cheer. `PASS_UP` 3.6 lofts it; `g.meet` is where the
+  receiver steps (`PASS_STEP` 1 m) to catch it at its nose (`noseAt` 0.3). A T. rex's nose is ~1.9 m in front of its feet: distances in this game are from the mouth, not `pos`.
 - New actor fields (none saved): `paceK` (a speed factor in `_move`), `jawShut` (caps the
   jaw after the emotes: a big one's trot is never a hunt), `lunge`, `trot`. Emotes `playbow`
   and `boop`; sfx `boop`. `wishes.update` waits while `together.on`; `_careStep` starts no
