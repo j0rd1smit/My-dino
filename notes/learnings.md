@@ -1449,12 +1449,36 @@ failing step log more instead of re-running it:
   hatch. Their trick ids (`bonk`, `thumbs`) and decoration ids (`bonkstone`, `cones`) are not in the transfer
   link's `LINK_IDS`: names that are not there travel as strings (save.js `toNum`), so no id table had to change.
 - **A dome is an egg until proven otherwise.** A smooth pale ellipsoid on a head reads as an egg or a bald cap.
-  What made it bone: tan going pink at the rim (a gradient, not one colour), a ring of blunt knobs round the back,
-  and being big. A baby's skull is relatively larger, so its dome must sit higher, or pink skin pokes through it.
+  A tan one going pink at the rim, with a ring of pale knobs, still did (the review after: an egg in front of the
+  sleeping body, a bald scalp, a pearl headband; under the crown a tiara). What made it bone: the dome in the
+  **skin** material, mapped onto the head's own texture so its lower half *is* the head (matte, pebbly, the same
+  pink: no seam where an egg would sit), only the top a darker freckled ochre; broad and flat; a few uneven knobs
+  bunched at the back corners in the dome's colours. The hard material (roughness 0.45) on a big smooth shape is
+  shiny: shiny + smooth + one colour = egg. A baby's skull is relatively larger, so its dome must sit higher, or
+  pink skin pokes through it.
+- **Map a cap from above, not by its angle.** Texture coordinates from the angle off the top of a dome smeared one
+  column of texels round its sides: rings, a cinnamon bun. A top-down projection (u along the head, v by how far
+  out to the side) has no such seam; the colour and the scale bump both need it.
+- **On a low-poly prop colour each face, not each corner.** The boulder's band of moss, coloured per corner,
+  blurred into a dark smear across its few big faces; coloured by the face's centre it is a crisp faceted band.
+- **Look at an appendage standing still from the game camera, not only in its trick.** The Iguanodon's thumb
+  spikes were tuned for the thumbs-up; standing, the two crossed into a white X between the front feet, which from
+  above read as crossed bones on the grass. A rest direction that suits the trick is not one that suits the 99 %
+  of the time it stands and walks.
+- **A long round snout with a dark round tip is an anteater.** The Iguanodon's head narrowed to a tube and hung
+  low (pitch 24): from the front a tapir. Deeper than wide, carried deep to a broad, flat, light beak, pitch 12, it
+  is a horse-faced ornithopod. Check a face from the front too: the beak's colour on a round tip was a pig's nose
+  while it was pink.
+- **A stiff tail is not stiff lying down.** `tailStiff` concentrated the sleeping curl near the hips, so the stiff
+  rest of the Pachycephalosaurus tail stuck up like a spike; lying, the stiffness goes (× (1 − lie)).
 - **A spike along the arm cannot point up with the arm up.** Raising the Iguanodon's hand high pointed its thumb
-  down past the mouth: a tusk. No forearm twist fixes that; the spike had to point inwards and the arm be held out at
-  the shoulder, then twisted (`spec.paw.twist`). Measure such things (the spike's direction through the bone
-  matrices) instead of trying angles in screenshots: one probe script settled in minutes what screenshots did not.
+  down past the mouth: a tusk. A twist of the forearm only turns what is *across* the arm. With the spike standing
+  up at the wrist (along the forearm, backwards) the hand is held out low, below the elbow, and twisted
+  (`spec.paw.twist`); more forward lean in the spike gave the twist more to turn, an inward lean less. Measure such
+  things (the spike's base and tip through the bone matrices: the hard vertices skinned to the forearm alone)
+  instead of trying angles in screenshots: a sweep over twist × angle × out in one page settled it in minutes.
+  The full suite now measures it (smoke-species2); run against a server of the old commit, that step failed
+  (crossed) while every other passed: a cheap proof that a new check can fail.
 - **Item meshes are 1 m round.** `makeItemMesh('ball')` must be scaled by `BALL_R` (the visit does it in its own
   code). The bonk's prop ball first filled the whole close-up. A prop that works in the lab can still be wrong in the
   game: look at every new act in the real close-up and the real park, not only in the lab.

@@ -5,7 +5,7 @@
 //   U: 0 = tail tip … U_BODY = end of neck … 1 = snout tip
 //   V: 0 = belly midline … 1 = back midline (mirrored left/right)
 import * as THREE from '../three.js';
-import { U_BODY } from './build.js';
+import { U_BODY, DOME_V } from './build.js';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -137,6 +137,27 @@ export function makeSkinTexture(spec, genes) {
     const gr = g.createLinearGradient(hx(H.beak.t - 0.06), 0, hx(H.beak.t + 0.04), 0);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, hex(H.beak.color ?? 0x8a7a5c));
     g.fillStyle = gr; g.fillRect(hx(H.beak.t - 0.06), 0, W, Hh);
+  }
+  for (const D of (spec.extras ?? []).filter((e) => e.type === 'dome')) {
+    // (#111) the Pachycephalosaurus dome's bone: build.js maps the dome onto the top strip of the head as seen from above
+    // (DOME_V; the skull under the dome is hidden by it). Ochre in the middle, freckled and pitted, fading into the head's
+    // own pink from cap[0] to cap[1] × its radius, so the lower half of the dome is skin, not an egg sitting on the head.
+    const cap = D.cap ?? [0.6, 0.88];
+    const cx = hx(D.t), ax = (D.r[2] / H.len) * (1 - U_BODY) * W, by = DOME_V * Hh;
+    g.save(); g.translate(cx, 0); g.scale(ax / by, 1);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, by);
+    const col = hex(D.color ?? 0xc9925e);
+    gr.addColorStop(0, col); gr.addColorStop(cap[0], col); gr.addColorStop(cap[1], col + '00');
+    g.fillStyle = gr; g.fillRect(-by, 0, by * 2, by);
+    g.restore();
+    for (let i = 0; i < 46; i++) { // freckles and pits, darker and a few lighter
+      const a = rnd() * Math.PI, rr = Math.sqrt(rnd()) * cap[0];
+      const x = cx + Math.cos(a) * rr * ax, y = Math.sin(a) * rr * by;
+      g.fillStyle = i % 4 ? hex(D.freckle ?? 0x8a5530) : 'rgba(255,236,200,1)';
+      g.globalAlpha = i % 4 ? 0.25 + rnd() * 0.3 : 0.3;
+      g.beginPath(); g.ellipse(x, y, 1.1 + rnd() * 1.1, 1.3 + rnd() * 1.6, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
   }
   // nostril
   const nt = H.nostril ?? { t: 0.9, v: 0.8 };

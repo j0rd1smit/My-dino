@@ -626,22 +626,25 @@ export const SPECIES = {
       foot: { type: 'hand', n: 3, claw: 0.035 },
     },
     extras: [
-      // the thick bony dome: bone-tan going pink at the rim (never white: a pale dome read as an egg on its head),
-      // blunt knobs round the back of it and two little ones on the snout
-      { type: 'dome', t: 0.27, y: 0.07, r: [0.17, 0.145, 0.2], color: 0xe9b98c, rim: 0xd47d8e,
-        knobs: { n: 5, r: 0.036, len: 0.06, ring: 1.0, drop: 0.4, up: 0.2, a0: 0.42, a1: 0.58 },
-        nose: { n: 2, t: 0.76, r: 0.022 } },
+      // the thick bony dome, broad and fairly flat: the head's pink up its lower half, a freckled ochre top (build.js,
+      // skin.js; a pale or flat-coloured dome read as an egg on its head, a bald scalp), a few blunt knobs of uneven size
+      // bunched at the back corners of the skull (a ring of them read as a pearl headband) and two skin bumps on the snout
+      { type: 'dome', t: 0.27, y: 0.085, r: [0.175, 0.118, 0.215], cap: [0.62, 0.9], color: 0xc9925e, freckle: 0x86512e,
+        knobs: { n: 3, r: 0.042, len: 0.052, sizes: [1.2, 0.75, 1.0], ring: 0.97, drop: 0.4, up: 0.45, a0: 0.58, a1: 0.3, col: 0xc08a5c, tip: 0x94564c },
+        nose: { n: 2, t: 0.76, r: 0.024 } },
     ],
     // signature colour: rose pink (with a tan dome)
     skin: {
       palettes: [{ base: 0xe07a9c, back: 0xa8456c, belly: 0xfcece6, mark: 0x8a2f55 }],
       pattern: 'spots', count: 40, depth: 0.42, spotR: 7, bellyStart: 0.6, bellyEnd: 0.84, // (the deep chest: a belly from the middle up looked like a white bib)
     },
-    tailStiff: 0.45, // tail stiffened by bony tendons
+    tailStiff: 0.45, // tail stiffened by bony tendons (it goes soft lying down: model.js)
+    lie: { roll: -1.1 }, // asleep its head lies on its cheek, so the face shows (from above a dome in front of the curled body was an egg)
     gait: { f0: 1.15 },
     // the close-up's tricks: a bow shows the dome to the child; it sits up like a teddy (its arms are far too small for a paw)
     tricks: ['bow', 'sit'], bow: 0.65, sit: { pitch: 0.95 },
-    learns: ['bonk', 'roll'], // (#111: its own trick first, the gentle bonk of a ball; then it rolls over, rocking on its dome)
+    learns: ['bonk', 'roll'], // (#111: its own trick first, the gentle bonk of a ball; then it rolls over)
+    roll: { head: 1.0, lift: 0.9 }, // on its back the head turns right way up, held up off the grass (upside down the dome sank into the ground)
     voice: 'hoot',
     ballBonk: true, // its ball kick is a gentle bonk with the dome (ballplay.js)
   },
@@ -669,21 +672,22 @@ export const SPECIES = {
     hip: 5, chest: 7,
     bones: { tail: 6, spine: 2, neck: 2 },
     head: {
-      len: 0.64, pitch: 24, sq: 2.3,
-      st: [ // a long horse-like face, a low bump on the nose, a blunt beak
-        [0.0, 0.1, 0.12, 0.12],
-        [0.2, 0.115, 0.14, 0.13],
-        [0.42, 0.1, 0.12, 0.11],
-        [0.62, 0.085, 0.1, 0.095],
-        [0.8, 0.08, 0.088, 0.078],
-        [0.93, 0.075, 0.062, 0.058],
-        [1.0, 0.05, 0.026, 0.032],
+      len: 0.64, pitch: 12, sq: 2.3,
+      st: [ // a long horse-like face, deeper than wide, carried deep all the way to a broad flat beak
+        // (a narrowing round snout with a dark tip, hanging low, read as an anteater or a tapir)
+        [0.0, 0.088, 0.15, 0.15],
+        [0.2, 0.098, 0.175, 0.162],
+        [0.42, 0.084, 0.152, 0.138],
+        [0.62, 0.072, 0.13, 0.12],
+        [0.8, 0.07, 0.115, 0.104],
+        [0.93, 0.076, 0.084, 0.078],
+        [1.0, 0.068, 0.038, 0.044],
       ],
       mouth: { hinge: 0.5, y0: -0.035, y1: -0.025, corner: 0.08, smile: 0.035, narrow: 0.9 },
       eye: { t: 0.3, y: 0.45, r: 0.054, fwd: 12 },
-      beak: { t: 0.88, color: 0x4a3652 },
+      beak: { t: 0.88, color: 0xb3a08c }, // (light horn, broad and flat: a dark round tip was a tapir's nose, a pink one a pig's)
       nostril: { t: 0.82, v: 0.74 },
-      hatT: 0.32,
+      hatT: 0.32, hatS: 1.65, // (a hat sized by the narrow skull alone was tiny: about 1.4 × the first one)
     },
     hind: {
       at: 5, x: 0.62, y: -0.2,
@@ -696,7 +700,7 @@ export const SPECIES = {
       at: 7.1, x: 0.64, y: -0.45,
       segs: [[0.42, -10], [0.42, 8]],
       r: [0.17, 0.09, 0.08], flat: 0.8, bend: -1, bulge: [0, 0.06],
-      foot: { type: 'stump', h: 0.06, nails: 3, nail: 0.38, flare: 1.2, thumb: { len: 0.32, r: 0.6, at: 0.62, fwd: 0.5, dir: [1, 0.7, 0.3] } }, // (the spike points in and up: the paw's twist turns it to the sky)
+      foot: { type: 'stump', h: 0.06, nails: 3, nail: 0.38, flare: 1.2, thumb: { len: 0.42, r: 0.78, at: 0.55, in: 0.55, fwd: 0.75, dir: [0.15, 1, 0.6], col: 0xe6cfa2, tip: 0x6e4e36, fade: 1.8 } }, // (the spike stands up at the wrist like a little horn: the paw's twist turns it to the sky)
     },
     extras: [],
     // signature colour: plum purple, pale lilac stripes over the back
@@ -707,7 +711,7 @@ export const SPECIES = {
     gait: { duty: 0.62, runUp: [2.4, 3.2] }, // walks on four legs, runs on two
     // the close-up's tricks: thumbs up (it stands up, holds one hand out at its shoulder and turns it, so the thumb spike points at the
     // sky: a hand held high pointed the spike down beside the mouth, a tusk); it sits like the Parasaurolophus
-    paw: { ang: 50, out: 0.9, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1, twist: -2.0 }, sit: { pitch: 0.95 },
+    paw: { ang: 35, out: 0.8, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1, twist: -1.1 }, sit: { pitch: 0.95 },
     learns: ['thumbs', 'flop'], // (#111: its own trick first, two thumbs up; then the flop on its side)
     voice: 'moo',
   },

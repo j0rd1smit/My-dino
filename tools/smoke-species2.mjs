@@ -53,6 +53,39 @@ export async function species2Steps({ browser, base, check }) {
   check('#111: the Pachycephalosaurus and the Iguanodon come after the first eight, built at every stage in the triangle budget, no teeth, dressed (the hat on the dome)',
     built.order.join() === SPECIES2.join() && !built.bad.length && built.voices.join() === 'hoot,moo' && !errs.length, JSON.stringify({ ...built, page: errs }));
 
+  // the Iguanodon's thumb spikes (#111 review): standing they stand up at the wrists like little horns, never crossing into a
+  // white X between the front feet; in the paw (the camera-side hand) and the two thumbs up they point at the sky. Measured
+  // through the bones: the spike's base and tip (the hard vertices skinned to the forearm alone), in the dinosaur's frame.
+  const spikes = await state(`(async () => {
+    const { DinoModel } = await import('./src/dino/model.js'), { trickPose } = await import('./src/dino/tricks.js');
+    const out = { bad: [], up: {} };
+    for (const st of [0, 1, 2]) for (const [pose, t] of [['stand', 0.5], ['paw', 1.6], ['thumbs', 1.6]]) {
+      const m = new DinoModel('iguanodon', { seed: 5 }, st);
+      for (let i = 0; i < Math.round(t * 60); i++) { const P = m.pose; for (const k in P) P[k] = 0; if (pose !== 'stand') trickPose(P, pose, i / 60, {}); m.update(1 / 60); }
+      m.group.updateMatrixWorld(true);
+      const g = m.mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, V = m.group.position.constructor, hard = new Set();
+      for (const gr of g.groups) if (gr.materialIndex === 1) for (let i = gr.start; i < gr.start + gr.count; i++) hard.add(g.index.getX(i));
+      const at = (i) => m.group.worldToLocal(m.mesh.localToWorld(m.mesh.getVertexPosition(i, new V())));
+      const spikes = m.legs.filter((L) => L.kind === 'fore').map((L) => {
+        const bi = m.bones.indexOf(L.bones[L.bones.length - 1]), vs = [...hard].filter((i) => si.getX(i) === bi && sw.getX(i) > 0.99);
+        const rest = vs.map((i) => new V().fromBufferAttribute(g.attributes.position, i)), mid = rest.reduce((a, q) => a.add(q), new V()).multiplyScalar(1 / rest.length);
+        let k = 0; rest.forEach((q, j) => { if (q.distanceTo(mid) > rest[k].distanceTo(mid)) k = j; });
+        const tip = at(vs[k]), base = vs.map(at).reduce((a, q) => a.add(q), new V()).multiplyScalar(1 / vs.length);
+        return { side: L.side, tip, dir: tip.clone().sub(base).normalize() };
+      });
+      const r = (x) => +x.toFixed(2);
+      out.up[pose + st] = spikes.map((q) => r(q.dir.y));
+      if (spikes.length !== 2) out.bad.push(pose + st + ' spikes ' + spikes.length);
+      else if (pose === 'stand' && !spikes.every((q) => q.dir.y > 0.6 && Math.sign(q.tip.x) === Math.sign(q.side))) out.bad.push('stand' + st + ' crossed or not up');
+      else if (pose === 'paw' && !(spikes.find((q) => q.side === m.pawPose.side).dir.y > 0.8)) out.bad.push('paw' + st + ' not at the sky');
+      else if (pose === 'thumbs' && !spikes.every((q) => q.dir.y > 0.8)) out.bad.push('thumbs' + st + ' not at the sky');
+      m.dispose();
+    }
+    return out;
+  })()`);
+  check('…the Iguanodon\'s thumb spikes stand up at its wrists (never crossed), and point at the sky in the paw and the two thumbs up',
+    !spikes.bad.length && !errs.length, JSON.stringify({ ...spikes, page: errs }));
+
   // they walk: each of the four sets off to a spot 2 m away and covers most of it, walking (game time; where it ends up
   // does not matter: a friend in the way is walked round)
   const walked = await state(`new Promise((ok) => {

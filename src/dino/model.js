@@ -282,7 +282,7 @@ export class DinoModel {
     // belly faces the child) about the middle of the hips' cross-section, which is lifted so the
     // body rests on its back; the head turns back by `head` of it (the face stays the right way up)
     const R = sp.roll ?? {}, hs = st[sp.hip], rh = (hs[3] + (hs[4] ?? hs[3])) / 2;
-    this.rollPose = { ang: (R.ang ?? 150) * DEG, w: hs[2] * (R.wide ?? 1.1), h: rh * (R.wide ?? 1.1), c: hs[1] + (hs[3] - (hs[4] ?? hs[3])) / 2, head: R.head ?? 0.6, side: R.side ?? 1 };
+    this.rollPose = { ang: (R.ang ?? 150) * DEG, w: hs[2] * (R.wide ?? 1.1), h: rh * (R.wide ?? 1.1), c: hs[1] + (hs[3] - (hs[4] ?? hs[3])) / 2, head: R.head ?? 0.6, side: R.side ?? 1, lift: R.lift ?? 0 }; // (lift: the neck curls towards the belly, so the head is held up off the ground, #111)
     // the jump (#108): legs tucked by `tuck` of their length in the air; a heavy grown-up (spec.jump.stomp) does not leave the
     // ground: its front goes up by `rear` (radians, round the hips) with the front feet held up, and comes down with a BOOM
     const J = sp.jump ?? {};
@@ -333,18 +333,19 @@ export class DinoModel {
   }
 
   /** The same, but through the real bones (so it also counts the sideways curl of the neck). */
-  _headLow3(pit, yaw, hipY, hipZ) {
+  _headLow3(pit, yaw, hipY, hipZ, roll = 0) {
     const f = this.fwd;
     _m.identity();
     for (let i = 0; i < f.length; i++) {
       const b = f[i].bone;
       if (i === 0) b.position.set(0, hipY, hipZ);
-      b.rotation.set(pit[i], yaw[i], 0, 'YXZ');
+      b.rotation.set(pit[i], yaw[i], i === f.length - 1 ? roll : 0, 'YXZ');
       b.updateMatrix();
       _m.multiply(b.matrix);
     }
     let low = 1e9;
     for (const q of this.built.rest.headBottom) low = Math.min(low, _v.set(0, q.y, q.z).applyMatrix4(_m).y);
+    if (roll) for (const q of this.built.rest.headSide) low = Math.min(low, _v.set(q.x, q.y, q.z).applyMatrix4(_m).y, _v.set(-q.x, q.y, q.z).applyMatrix4(_m).y);
     return low;
   }
 
@@ -375,6 +376,9 @@ export class DinoModel {
     const flat = chin.z > deep.z + 1e-3 ? Math.atan2(chin.y - deep.y, chin.z - deep.z) : 0;
     const headAbs = flat * (L.flat ?? 0.85) + (L.head ?? 0);
     const side = (this.genes.seed & 1) ? 1 : -1; // every individual has its own favourite side
+    // the head laid on its cheek (spec.lie.roll, #111): the top of the head turns away from the body, so the face looks up
+    // at the camera instead of the skull roof (a Pachycephalosaurus dome in front of the curled body was an egg)
+    const roll = (L.roll ?? 0) * side;
     const yawTot = (L.yaw ?? (nNeck >= 2 ? 0.7 : 0.34)) * side;
     const pit = new Array(n).fill(0), yaw = new Array(n).fill(0);
     for (let j = 1; j <= nNeck; j++) yaw[iC + j] = (yawTot * 0.75) / nNeck;
@@ -399,12 +403,12 @@ export class DinoModel {
     pit[n - 1] = headAbs - acc;
     // the sideways curl lifts or lowers the head a little: settle it through the real bones
     const base = pit[iC + 1], hBase = pit[n - 1];
-    const f = (d) => { pit[iC + 1] = base + d; pit[n - 1] = hBase - d; return this._headLow3(pit, yaw, hipY, this.restHipZ) - (L.ground ?? -0.005); };
+    const f = (d) => { pit[iC + 1] = base + d; pit[n - 1] = hBase - d; return this._headLow3(pit, yaw, hipY, this.restHipZ, roll) - (L.ground ?? -0.005); };
     let lo = -0.4, hi = 0.4;
     if (f(lo) > 0 && f(hi) < 0) for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; }
     else hi = f(lo) <= 0 ? lo : hi;
     f(hi);
-    this.lie = { pit: pit.slice(), yaw: yaw.slice(), side, hipY };
+    this.lie = { pit: pit.slice(), yaw: yaw.slice(), side, hipY, roll };
 
     // tail: each joint comes to rest on the ground, then it curls round the body
     const B = this.built, nT = this.tail.length;
@@ -414,7 +418,10 @@ export class DinoModel {
     y = hipY + (tb[0].y - hips.y) * Math.cos(bp) - (tb[0].z - hips.z) * Math.sin(bp);
     const tp = [], ty = [];
     const curl = (L.tail ?? 2.3) * (sp.tailCurl ?? 1);
-    const fsum = this.tailFlex.reduce((x, q) => x + q, 0) || 1;
+    // lying, a stiff tail (spec.tailStiff) is not stiff: it curls evenly like any other. Curled only near the hips, the
+    // stiff rest of a Pachycephalosaurus tail stuck out (and up) like a spike (#111 review). update() blends the
+    // stiffness away by how far it lies, × (1 − lie).
+    const fsum = nT;
     for (let k = 0; k < nT; k++) {
       const nx = k < nT - 1 ? tb[k + 1] : R.tailTip;
       const dy = nx.y - tb[k].y, dz = nx.z - tb[k].z;
@@ -425,7 +432,7 @@ export class DinoModel {
       acc += r;
       y += dy * Math.cos(acc) - dz * Math.sin(acc);
       tp.push(r);
-      ty.push((-side * curl * this.tailFlex[k]) / fsum);
+      ty.push((-side * curl) / fsum);
     }
     this.lieTail = { pit: tp, yaw: ty };
     // back to the rest pose: update() owns these bones from here on
@@ -539,7 +546,8 @@ export class DinoModel {
     for (let i = 1; i < n; i++) {
       const isNeck = i > this.iChest && i < n - 1;
       if (i <= this.iChest) pit[i] += sitBack / this.iChest;
-      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75 + su * SU.neck) / Math.max(1, nNeck);
+      if (isNeck) pit[i] += (lookP * 0.55 + upP * 0.75 + su * SU.neck + C.roll * this.rollPose.lift * 0.7) / Math.max(1, nNeck);
+      if (i === this.iChest) pit[i] += C.roll * this.rollPose.lift * (nNeck ? 0 : 0.7); // (no neck bones: from the chest)
       if (i === n - 1) pit[i] += lookP * (nNeck ? 0.45 : 1) + C.nod * 0.35 * Math.sin(t * 9) + br * 0.008 * stand + su * (SU.head + (nNeck ? 0 : SU.neck)) + pwr * PW.rear + C.rear * JP.rear * 0.7;
     }
     pit[this.iChest] += br * 0.006 * stand;
@@ -561,7 +569,7 @@ export class DinoModel {
       let yaw = yawL * LIE.yaw[i], roll = 0;
       if (i <= this.iChest) yaw += -swayYaw * 0.5 / this.iChest - wig * 0.6 / this.iChest + lookY * 0.12 / this.iChest;
       if (isNeck) yaw += (lookY * 0.5 + shake * 0.4) / Math.max(1, nNeck);
-      if (i === n - 1) { yaw += lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5 + (C.roll * this.rollPose.ang * this.rollPose.head + fs * FP.ang * FP.head) * this.rollPose.side; }
+      if (i === n - 1) { yaw += lookY * (nNeck ? 0.38 : 0.88) + shake * 0.6; roll = C.headTilt + wig * 0.5 + (C.roll * this.rollPose.ang * this.rollPose.head + fs * FP.ang * FP.head) * this.rollPose.side + lie * LIE.roll; }
       b.rotation.set(pit[i], yaw, roll, 'YXZ');
     }
     // breathing: deeper and slower when asleep, so a sleeping animal visibly breathes
@@ -576,7 +584,7 @@ export class DinoModel {
     const wagF = [9, 7.5, 6][this.stage];
     const TL = this.lieTail, flex = this.tailFlex, liftK = this.spec.tailLiftK ?? 1;
     for (let i = 0; i < nT; i++) {
-      const u = (i + 1) / nT, fx = flex[i];
+      const u = (i + 1) / nT, fx = lerp(flex[i], 1, lie); // (lying down a stiff tail goes soft)
       const idle = 0.05 * u * Math.sin(t * 1.3 - i * 0.7) * stand;
       const walk = -swayYaw * 0.9 * u * 1.2 + amp * 0.06 * u * Math.sin(TAU * ph - i * 0.6);
       const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55) * (1 - lie * 0.75) * (1 - fs * (0.92 - 0.6 * u * u)); // (flopped on its side: only the tip wags, #108)

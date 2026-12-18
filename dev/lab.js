@@ -49,7 +49,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-for (const k of ['paw', 'sit']) if (q.get(k)) for (const sp of Object.values(SPECIES)) sp[k] = { ...(sp[k] ?? {}), ...JSON.parse(q.get(k)) }; // (variants to compare, #83)
+for (const k of ['paw', 'sit', 'roll']) if (q.get(k)) for (const sp of Object.values(SPECIES)) sp[k] = { ...(sp[k] ?? {}), ...JSON.parse(q.get(k)) }; // (variants to compare, #83)
 const stage = num('stage', 2);
 const seed = num('seed', 7);
 const outfit = q.get('outfit') ? (([hat, eyes, neck]) => ({ hat: hat || null, eyes: eyes || null, neck: neck || null }))(q.get('outfit').split(',')) : null;

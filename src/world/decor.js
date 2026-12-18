@@ -49,6 +49,20 @@ function stick(b, a, c, r, ca, cc = ca, pre = null) {
   if (pre) m.premultiply(pre);
   b.add(CYL, m, (v) => (v.y > 0 ? cc : ca));
 }
+/** A boulder (#111, the bonk stone): a lumpy icosahedron with a few faces cut flat, flat-shaded; its foot cut flat too. */
+const BOULDER = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new V3();
+  const cuts = [[0.75, 0.35, 0.55, 0.8], [-0.65, 0.3, -0.6, 0.82], [0.15, 0.55, -0.85, 0.84], [-0.7, 0.2, 0.65, 0.86], [0, 1, 0, 0.9], [0, -1, 0, 0.86]].map(([x, y, z, d]) => [new V3(x, y, z).normalize(), d]);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const h = Math.sin(Math.round(v.x * 50) * 12.9898 + Math.round(v.y * 50) * 78.233 + Math.round(v.z * 50) * 37.719) * 43758.5453;
+    v.multiplyScalar(0.9 + 0.18 * (h - Math.floor(h)));
+    for (const [n, d] of cuts) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k); }
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); // (not indexed: one normal a face, the facets show)
+  return g;
+})();
 /** A lumpy ball: an icosahedron pushed in and out by a hash of the corner (the same corner moves the same way, so there are no cracks). The clipped hedge. */
 const LEAFY = (() => {
   const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new V3();
@@ -1206,27 +1220,29 @@ const BUILD = {
   // ---- #111: the favourite things of the two species after the first eight ----
 
   /**
-   * Pachycephalosaurus: a big round mossy stone on a little bed of moss, a roly-poly: it rocks back and forth when its
-   * dinosaur bonks it with its dome (favourites.js, `userData.hit` = the push in world x/z) or a finger taps it. It never falls over.
+   * Pachycephalosaurus: a squat, lumpy granite boulder with a few flat faces and a band of moss round its foot, a roly-poly:
+   * it rocks back and forth when its dinosaur bonks it with its dome (favourites.js, `userData.hit` = the push in world
+   * x/z) or a finger taps it. It never falls over. (A round pale stone on a bed of moss ringed with flowers was a big grey
+   * egg in a nest: #111 review.)
    */
   bonkstone() {
     const g = new THREE.Group();
-    const lo = col(0x8d93a8), hi = col(0xb9bfd0), speck = col(0xd8dce6), moss = col(0x6fae4f), mossL = col(0x9bd36a), earth = col(0x5d6b34), earthL = col(0x7a8a44);
-    const R = BONK_R, Y = BONK_Y;
-    soup(g, (b) => { // the bed of moss it sits in (it stays put while the stone rocks)
-      mound(b, [[R * 1.25, 0], [R * 1.12, 0.05], [R * 0.7, 0.07]], 12, (i, j) => (i > 1 ? earthL : (j % 2 ? earth : earthL)), (a) => 0.08 * Math.sin(a * 3 + 1), 0.9);
-      for (const [x, z, c] of [[0.5, 0.3, 0xffd23f], [-0.46, 0.36, 0xffffff], [0.12, 0.55, 0xff6f91]]) for (let k = 0; k < 3; k++) b.add(ICO0, M4([x + (k - 1) * 0.05, 0.07, z + (k % 2) * 0.04], [0.035, 0.03, 0.035]), () => col(c));
-    });
-    const rock = new THREE.Group(); rock.position.y = 0.05; g.add(rock); // (it rocks about the point it sits on)
-    const STONE = new THREE.IcosahedronGeometry(1, 2);
+    const lo = col(0x5d6270), hi = col(0x878d9c), speck = col(0xb3b8c3), dark = col(0x454955), moss = col(0x5f9c43), mossL = col(0x8cc25c), peb = col(0x7d828e);
+    const R = BONK_R, Y = BONK_Y, H = BONK_H;
+    const rock = new THREE.Group(); rock.position.y = 0; g.add(rock); // (it rocks about the point it sits on)
     soup(rock, (b) => {
-      b.add(STONE, M4([0, Y - 0.05, 0], [R, R * 0.96, R]), (v) => {
-        if (v.y > 0.62 + 0.12 * Math.sin(v.x * 7 + v.z * 5)) return v.y > 0.85 ? mossL : moss; // a cap of moss on top
-        const h = Math.sin(Math.round(v.x * 40) * 12.9898 + Math.round(v.y * 40) * 78.233 + Math.round(v.z * 40) * 37.719) * 43758.5453;
+      const bp = BOULDER.attributes.position, f = new V3(), q = new V3();
+      b.add(BOULDER, M4([0, Y, 0], [R, H, R * 0.94], [0, 0.4, 0]), (_, i) => { // one colour a face (on a low stone a colour per corner smeared into mush)
+        f.set(0, 0, 0); for (let k = i - (i % 3); k < i - (i % 3) + 3; k++) f.add(q.fromBufferAttribute(bp, k)); f.multiplyScalar(1 / 3);
+        const w = 0.1 * Math.sin(f.x * 6 + f.z * 4) + 0.06 * Math.sin(f.z * 11 - f.x * 3); // a wavy band of moss round its middle, not a cap
+        if (f.y < 0.06 + w && f.y > -0.5 + w * 0.5) return f.y > -0.22 + w ? mossL : moss;
+        const h = Math.sin(Math.round(f.x * 40) * 12.9898 + Math.round(f.y * 40) * 78.233 + Math.round(f.z * 40) * 37.719) * 43758.5453;
         const n = h - Math.floor(h);
-        return n > 0.86 ? speck : mixc(lo, hi, 0.35 + 0.5 * v.y + 0.25 * n);
+        return n > 0.9 ? speck : n < 0.06 ? dark : mixc(lo, hi, 0.35 + 0.3 * f.y + 0.3 * n);
       });
-      b.add(ICO, M4([0.16, Y + R * 0.9, 0.12], [0.08, 0.045, 0.08]), () => mossL); // a tuft
+    });
+    soup(g, (b) => { // a few pebbles round it on the grass (they stay put while it rocks)
+      for (const [x, z, r] of [[0.56, 0.22, 0.07], [-0.5, 0.34, 0.05], [0.18, -0.55, 0.06]]) b.add(ICO0, M4([x, r * 0.4, z], [r, r * 0.6, r * 0.8], [0, x * 3, 0]), () => peb);
     });
     let wob = 0, t0 = 0, dx = 0, dz = 1;
     g.userData.rocks = 0; // (tests: how often it was set rocking)
@@ -1272,7 +1288,7 @@ export const TENT = { w: 0.8, h: 1.08, d: 0.85 };
 /** The height of the perch's ledge, where the Pteranodon sits (world/visitors.js). */
 export const PERCH_TOP = 1.3;
 /** The Pachycephalosaurus' stone (#111): its radius and the height of its middle; the Iguanodon's cones' radius. */
-export const BONK_R = 0.42, BONK_Y = 0.5, CONE_R = 0.14;
+export const BONK_R = 0.46, BONK_H = 0.38, BONK_Y = 0.33, CONE_R = 0.14; // (BONK_H: its half height, squat: ~0.75 as tall as wide)
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
