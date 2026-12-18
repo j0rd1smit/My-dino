@@ -1377,3 +1377,24 @@ failing step log more instead of re-running it:
   random. Now a flatter, wider triangle is tried next, and the director starts the other game when the one it drew
   does not fit (`_pickAndStart`). Lesson: when a flake depends on the park, reproduce it per species and size (an
   experiment with a seeded save, `addInitScript` setting localStorage before the game loads).
+
+## Tug rope and tug of war (#107, #21 second slice, December 2026)
+
+- **A mouth point is half a head deep.** The rope ends sit at `mouthPos()`, inside the snout, so a fixed gap
+  between the two spots made the snouts touch and hid the rope. The gap is now a base plus half of each head
+  length; with a thick rope (radius 6.5 cm) and big knots it reads on a phone held sideways.
+- **A lunge is drawn, not walked.** The pull leans the model along its heading (`lunge`), so the body never
+  slides off its spot; but a lean left on when the game ends snaps back. `bakeLean` moves the lean into the
+  real position at the end and on release.
+- **At `fast=8` a short phase lives between frames.** A big heave from a tap lasts about a second of game
+  time, which is eight game steps per drawn frame: sampling it from `requestAnimationFrame` (or the wall clock)
+  missed the peak. Record such things per game step (wrap the game's own `update`), not per frame.
+- **Helpers installed in the page die with a reload.** A step file that reloads must put its helpers and
+  wrappers back afterwards (a `setup()` it calls again).
+- **A step that grows a dinosaur changes the pairs for every later step.** Put it last.
+- **A step that starts a game must first wait for both to be free.** After the puppy shake the shaker was
+  still cheering (an emote: not free), so a tug started at once did not start; the game was right.
+- **A toy that is a prop can still get under things.** The rope lies long and low: it checks every second
+  whether something now stands on it and hops to a free spot along its own line (or waits if there is none,
+  so a crowded park cannot make it hop forever).
+

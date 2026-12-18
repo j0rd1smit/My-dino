@@ -407,6 +407,16 @@ does something. Every tap is a boom at once; the pattern does not pile up under 
 those standing about, sitting or strolling dance (never one on its way to its food, playing, or in a
 squabble). Its free-play star is the dance's (36 s cool-down per dinosaur, the park-wide 30 s clock).
 
+**The tug rope** (a gift, after the kite): a thick knotted rope (blue and yellow bands, a red knot in the
+middle, a knobbly knot at each end). Taken out it drops onto the grass with a small bounce, inside the park
+and never on top of a thing (it hops aside if something is put down on it). It is the prop of **tug of
+war** (see *They play together*): two free dinosaurs of about the same size come for it. With nobody to
+tug with the nearest free one comes alone and shakes it like a puppy (head shakes, hops, a giggling growl),
+lets go after a few seconds and cheers, so the rope always does something. A tap on the lying rope does the
+same as bringing it. It pays like the kite: once, for bringing or tapping it (`reward('play', 1, 36)`, within
+30 s, not when a wish was just done by it); a game they start with the rope lying there pays nothing. It is
+a toy for the cap; in a tug it is in use, so never the one sent home.
+
 Both can be wished for (a play wish): bringing it out pays the wish (the frisbee's throw; the drum
 dropping in, or a tap on the drum). The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
@@ -444,8 +454,8 @@ plays touches far more often than once a minute, so the pace did not change ("Re
 
 The owner: "i still really like this that they are playing and interacting more with each other
 to keep it lively when you are just watching." The first slice is built (`src/dino/together.js`):
-**tag** and **follow the leader**, and joining with a tap. Tug of war and the ball together
-are the next slice.
+**tag** and **follow the leader**, and joining with a tap. The second slice adds **tug of war**
+(with the tug rope, below). The ball together is not built yet.
 
 **When a game comes.** The first about a minute to a minute and a half after the park opens
 (and after a reload, or arriving in another area), then every one and a half to two and a half
@@ -484,6 +494,21 @@ exactly a tap**: the same `reward('tap', 1, 60)`, so the same minute cool-down a
 free-star clock as tapping a dinosaur that is not playing; a game never pays more than the park
 around it. A game played to its end gives each player a little fun (+0.1), as a ball would.
 Nothing of a game is saved: a reload is a quiet park, the next game a minute away.
+
+**Tug of war** (second slice). Only while the tug rope is out, and only two **of about the same
+size** (`similar()`: at most one stage apart, length within 1.6×, head height within 2.2×): never a
+grown-up T. rex with a baby, so a big carnivore never stands over a little one pulling. They stand
+facing each other along a free straight line (checked against fences, the trampoline, decorations),
+mouths far enough apart that the rope shows between them. Beats: *grab* (walk to the ends, bite),
+*pull* (to and fro, little hops, dust, goofy growls; the red knot wobbles), *last* (one gives a big
+playful tug and the other hops forward), *end* (both let go, tumble back and sit, giggle, then turn to
+him and cheer). Nobody loses: no winner is shown and both get the same ending. **He joins with a tap**
+on a player: its side gets a big heave with a cheer and the other heaves back, so the game goes on; a
+tap on the red knot does the same for the side it leans to. It cannot fail. Pay: a tap pays as a tap;
+the rope pays once when he brought or tapped it (as the kite), at the first pull; a tug they started by
+themselves pays nothing. The director weighs tug higher when the rope lies there, so he sees it.
+**Who may play** (also for tag and follow): no wish, no ouch, **no mud**, not in a close-up, and
+nothing in his hand: **something picked up in his hand ends a running game** (kindly: it is his turn).
 
 **Toddler rules.** A tap anywhere on a player is a join (no target to hit); taps are
 debounced per player (one join per 0.8 s), so mashing gives one hop at a time; a game always

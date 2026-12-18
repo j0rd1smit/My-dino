@@ -51,6 +51,38 @@ function kiteBow(b, p, c, k = 1) {
   b.add(ico, M4([p.x, p.y, p.z], [0.03 * k, 0.03 * k, 0.03 * k]), () => C);
 }
 
+/**
+ * The tug rope's braid (#107): a piece of rope, a unit cylinder along y (Rope stretches it from point to point), with
+ * diagonal bands of yellow and blue face by face, so the pieces strung together read as a twisted rope.
+ */
+const ROPE_A = col(0xffc531), ROPE_B = col(0x2b78e4);
+function ropePiece(b, m = null) {
+  const N = 8, H = 2, p = (a, y) => new V3(Math.cos(a), y, Math.sin(a)), n = (a) => new V3(Math.cos(a), 0, Math.sin(a));
+  const nm = m && new THREE.Matrix3().getNormalMatrix(m), at = (v) => (m ? v.applyMatrix4(m) : v), an = (v) => (m ? v.applyMatrix3(nm).normalize() : v);
+  for (let c = 0; c < N; c++) for (let r = 0; r < H; r++) {
+    const a0 = (c / N) * Math.PI * 2, a1 = ((c + 1) / N) * Math.PI * 2, y0 = r / H - 0.5, y1 = (r + 1) / H - 0.5, C = ((c + r * 2) & 3) < 2 ? ROPE_A : ROPE_B;
+    b.tri(at(p(a0, y0)), at(p(a0, y1)), at(p(a1, y1)), C, C, C, an(n(a0)), an(n(a0)), an(n(a1)));
+    b.tri(at(p(a0, y0)), at(p(a1, y1)), at(p(a1, y0)), C, C, C, an(n(a0)), an(n(a1)), an(n(a1)));
+  }
+}
+/** A fat knot at the end of the rope: a knobbly ball of the same braid. */
+function ropeKnot(b, p, k) {
+  for (const [x, y, z, s] of [[0, 0, 0, 0.1], [0.035, 0.03, 0.02, 0.075], [-0.03, 0.025, -0.03, 0.07]]) {
+    b.add(ico, M4([p.x + x * k, p.y + y * k, p.z + z * k], [s * k, s * k, s * k]), (v) => (Math.sin(Math.atan2(v.z, v.x) * 3 + v.y * 5) > 0 ? ROPE_A : ROPE_B));
+  }
+}
+/** The red knot in the middle of the rope with a bow on top (local x is along the rope): it is what wobbles between them. */
+function ropeMid(b, p, k) {
+  const red = col(0xe8333a), dark = col(0xb01f2a);
+  b.add(ico, M4([p.x, p.y, p.z], [0.12 * k, 0.11 * k, 0.12 * k]), () => red);
+  const q = (y, z) => new V3(p.x, p.y + y * k, p.z + z * k);
+  for (const s of [-1, 1]) { // two loops up and out, two tails hanging down (the material is two-sided)
+    b.tri(q(0.08, 0), q(0.24, 0.16 * s), q(0.12, 0.2 * s), red, dark, dark);
+    b.tri(q(0.02, 0.06 * s), q(-0.2, 0.09 * s), q(-0.18, 0.15 * s), red, dark, dark);
+  }
+  b.add(ico, M4([p.x, p.y + 0.1 * k, p.z], [0.05 * k, 0.05 * k, 0.05 * k]), () => dark);
+}
+
 const BUILDERS = {
   fern(b) {
     const dark = col(0x2f7a35), light = col(0x7fd05a);
@@ -159,6 +191,16 @@ const BUILDERS = {
     cyl.dispose();
   },
   ...Object.fromEntries([0, 1, 2].map((k) => ['kiteBow' + k, (b) => kiteBow(b, new V3(0, 0, 0), BOW_COLS[k], 1.4)])),
+  // ---- the tug rope (#107, #21): a thick braided rope in two bright colours, a big knot at each end, a red knot with a bow in the middle
+  ropeSeg(b) { ropePiece(b); }, // one piece of the rope (Rope strings them from point to point)
+  ropeKnot(b) { ropeKnot(b, new V3(0, 0, 0), 1.4); }, // a knot at an end (a fat ball of the same braid)
+  ropeMid(b) { ropeMid(b, new V3(0, 0, 0), 1.3); }, // the red knot in the middle, with a bow: the thing that wobbles between them
+  tugrope(b) { // the pocket picture: the rope lying in an S, its two end knots and the red one in the middle
+    const pts = [];
+    for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push(new V3((u - 0.5) * 1.15, 0.06, Math.sin(u * Math.PI * 2) * 0.16)); }
+    for (let i = 1; i < pts.length; i++) ropePiece(b, segM(pts[i - 1], pts[i], 0.06));
+    ropeKnot(b, pts[0], 1.15); ropeKnot(b, pts[16], 1.15); ropeMid(b, pts[8].clone().setY(0.08), 1.1);
+  },
   // ---- the doctor's things (see dino/care.js): a plaster for a bump, a spoon of syrup for the sniffles ----
   plaster(b) { // two crossed strips with a soft pad, a little bent so it hugs a snout
     const strip = col(0xf6cfa4), edge = col(0xe9b382), pad = col(0xfff6ea), heart = col(0xff6f8f);
@@ -277,7 +319,7 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope'];
 /**
  * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
  * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum). One more
@@ -816,7 +858,7 @@ class Frisbee {
 }
 
 /** A dinosaur in one of these states is playing with its `toy` (the toy cap leaves that one alone, #107). */
-const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite'];
+const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite', 'torope', 'rope'];
 
 /** Dinosaurs this close to the drum dance when it is played (#107). */
 const DRUM_NEAR = 4.5;
@@ -1069,6 +1111,179 @@ class Kite {
   }
 }
 
+/**
+ * The tug rope (#107, #21 slice 2): a thick, bright, braided rope with a big knot at each end and a red knot with a bow in
+ * the middle. It drops into the park and lies across the picture. Two dinosaurs of about the same size take an end each
+ * in their mouths and play tug of war (dino/together.js: the game holds it, `user`); one alone shakes it like a puppy
+ * (`solo`, Items.ropeStep). Its ends follow the mouths that hold them (`hold`), and whatever lets go, it falls onto the
+ * grass where it is, inside the park and clear of things that stand there. Phases: 'drop' (falling in), 'lie', 'held'
+ * (one end or both in a mouth), 'fall' (let go: the ends drop onto the grass). Nothing is saved.
+ */
+export const ROPE_LEN = 1.6;
+const ROPE_SEG = 16, ROPE_R = 0.065, ROPE_Y = 0.065;
+const _rp = [], _rv = new V3(), _rw = new V3(), _rM = new THREE.Matrix4();
+for (let i = 0; i <= ROPE_SEG; i++) _rp.push(new V3());
+class Rope {
+  constructor(items, pos) {
+    this.items = items; this.type = 'tugrope'; this.radius = 0.8;
+    this.pos = pos.clone().setY(0); // the middle, where it lies
+    this.dir = new V3(1, 0, 0); // along it, lying (across the picture: both players are seen side by side)
+    this.lie = [new V3(), new V3()]; // where its ends lie on the grass
+    this.E = [new V3(), new V3()]; // where its ends are now
+    this.src = [new V3(), new V3()]; // where an end is held (a mouth), or was when it was let go
+    this.hold = [null, null]; this.holdK = [0, 0]; // who has each end in its mouth; 0 on the grass … 1 in the mouth
+    this.user = null; this.solo = null; this.claimedBy = null; // a game of tug of war; one shaking it; one on its way to it
+    this.jig = 0; // how much the middle knot wobbles (the game sets it)
+    this.phase = 'drop'; this.t = 0; this.age = 0; this.idle = 0; this.wob = 0; this.gone = false; this.y = 3.2; this.vy = 0; this.lookT = 1;
+    this.byChild = false; this.byAt = -1e9; this.wantPlay = false;
+    this.obj = new THREE.Group();
+    this.segs = new THREE.InstancedMesh(build('ropeSeg', BUILDERS.ropeSeg), mat, ROPE_SEG);
+    this.segs.castShadow = true; this.segs.frustumCulled = false;
+    this.knots = [makeItemMesh('ropeKnot'), makeItemMesh('ropeKnot')];
+    this.mid = makeItemMesh('ropeMid');
+    this.obj.add(this.segs, ...this.knots, this.mid);
+    this._lay();
+    for (let i = 0; i < 2; i++) this.E[i].copy(this.lie[i]).setY(this.y);
+    items.game.scene.add(this.obj);
+  }
+
+  get mesh() { return this.obj; }
+  get landed() { return this.phase !== 'drop'; }
+  get flying() { return this.phase === 'drop' || this.phase === 'fall'; }
+  /** The middle knot, where it is now (the tug's middle, a tap on it joins). */
+  get midPos() { return this.obj.position; }
+
+  /** Lie along `dir` round `pos`: both ends inside the park, and the middle between them. */
+  _lay() {
+    const W = this.items.game.world;
+    W.clamp(this.pos, 0.9);
+    for (let i = 0; i < 2; i++) W.clamp(this.lie[i].copy(this.pos).addScaledVector(this.dir, (i ? 0.5 : -0.5) * ROPE_LEN), 0.35).setY(ROPE_Y);
+    this.pos.copy(this.lie[0]).add(this.lie[1]).multiplyScalar(0.5).setY(0);
+    this.dir.subVectors(this.lie[1], this.lie[0]).setY(0);
+    if (this.dir.lengthSq() < 1e-4) this.dir.set(1, 0, 0);
+    this.dir.normalize();
+  }
+
+  /** Into the park at p: it falls in from above (a toss from the pocket, or put somewhere else), or hops aside (low). */
+  drop(p, from = 3.2) {
+    this.letGo(false);
+    this.pos.copy(p).setY(0); this.dir.set(1, 0, 0);
+    this._lay();
+    this.phase = 'drop'; this.y = from; this.vy = from < 1 ? 2.5 : 0; this.t = 0; this.idle = 0;
+    for (let i = 0; i < 2; i++) { this.holdK[i] = 0; this.E[i].copy(this.lie[i]).setY(ROPE_Y + this.y); }
+  }
+
+  /** Everybody lets go: it falls onto the grass where it is, along the line between its ends (inside, clear of things). */
+  letGo(fall = true) {
+    const was = this.hold[0] || this.hold[1];
+    this.hold[0] = this.hold[1] = null; this.user = null;
+    this._soloOff();
+    if (!fall || this.phase === 'drop') return;
+    if (!was && this.phase === 'lie') return;
+    for (let i = 0; i < 2; i++) this.src[i].copy(this.E[i]);
+    this.pos.copy(this.E[0]).add(this.E[1]).multiplyScalar(0.5).setY(0);
+    this.dir.subVectors(this.E[1], this.E[0]).setY(0);
+    if (this.dir.lengthSq() < 1e-4) this.dir.set(1, 0, 0);
+    this.dir.normalize();
+    this.items.clearSpot(this.pos, 0.7, 0.9);
+    this._lay();
+    this.phase = 'fall'; this.t = 0;
+  }
+
+  /** The one shaking it (or on its way to it) is done or was taken away: it is free again. */
+  _soloOff() {
+    for (const a of [this.solo, this.claimedBy]) {
+      if (a && a.toy === this) { a.toy = null; if ((a.state === 'rope' || a.state === 'torope') && !a.removed) { a.stop(); a.setState('idle'); a.idleFor = 1; } }
+    }
+    if (this.solo) { const i = this.hold.indexOf(this.solo); if (i >= 0) this.hold[i] = null; }
+    this.solo = this.claimedBy = null;
+  }
+
+  update(dt) {
+    const G = this.items.game;
+    this.age += dt; this.t += dt; this.wob = Math.max(0, this.wob - dt * 2);
+    // let go the moment the game is over, or anything else has the one shaking it (a stroke, a close-up, the whistle, night …)
+    if (this.user && (this.user.done || this.user.rope !== this)) this.letGo();
+    const s = this.solo, c = this.claimedBy;
+    if (s && (s.removed || s.frozen || s.asleep || s.state !== 'rope' || s.toy !== this || s.script || s.growing || s.data.ouch || G.mode !== 'play' || G.night)) this.letGo();
+    if (c && (c.removed || c.frozen || c.asleep || c.state !== 'torope' || c.toy !== this || c.script || G.mode !== 'play' || G.night || this.phase !== 'lie')) {
+      this.claimedBy = null;
+      if (c.toy === this) { c.toy = null; if (c.state === 'torope') { c.stop(); c.setState('idle'); c.idleFor = 0.5; } }
+    }
+    if (this.phase === 'drop') { // falling in, wriggling a little, and a bounce
+      this.vy -= 14 * dt; this.y += this.vy * dt;
+      if (this.y <= 0) {
+        this.y = 0;
+        if (this.vy < -3) { this.vy *= -0.25; G.audio.sfx('plop', { gain: 0.6 }); G.fx.puff(_rv.copy(this.pos).setY(0.1), 4, 0xe9dfc4, 0.5); }
+        else { this.vy = 0; this.phase = 'lie'; this.t = 0; if (this.wantPlay) { this.wantPlay = false; this.items._ropeCall(this); } }
+      }
+      const w = Math.min(1, this.y) * Math.sin(this.age * 9) * 0.25;
+      for (let i = 0; i < 2; i++) this.E[i].copy(this.lie[i]).setY(ROPE_Y + this.y + (i ? w : -w));
+    } else {
+      // each end: in a mouth (it follows it), or on the grass (an end let go drops there)
+      let held = false;
+      for (let i = 0; i < 2; i++) {
+        const a = this.hold[i];
+        if (a && !a.removed) { a.mouthPos(this.src[i]); this.src[i].y -= 0.02; held = true; }
+        this.holdK[i] = a ? Math.min(1, this.holdK[i] + dt * 5) : Math.max(0, this.holdK[i] - dt * 4);
+        const k = this.holdK[i], e = k * k * (3 - 2 * k);
+        this.E[i].lerpVectors(this.lie[i], this.src[i], e);
+      }
+      if (held) this.phase = 'held';
+      else if (this.phase === 'held') this.phase = 'fall';
+      if (this.phase === 'fall' && this.holdK[0] + this.holdK[1] <= 0) {
+        this.phase = 'lie'; this.t = 0;
+        G.audio.sfx('plop', { gain: 0.5 }); G.fx.puff(_rv.copy(this.pos).setY(0.1), 3, 0xe9dfc4, 0.45);
+      }
+      // something put down on top of it (a decoration, the trampoline): it hops aside, never stuck under it
+      if (this.phase === 'lie' && !this.claimedBy && (this.lookT -= dt) < 0) {
+        this.lookT = 1;
+        if (this._under()) {
+          const q = this.items.clearSpot(this.pos.clone(), 0.8, 0.9);
+          if (!this._under(q)) { this.drop(q, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } else this.lookT = 4; // (nowhere better in a full park: it stays)
+        }
+      }
+    }
+    this.idle = this.phase === 'lie' && !this.claimedBy ? this.idle + dt : 0;
+    this.jig = Math.max(0, this.jig - dt * 3);
+    this._draw();
+  }
+
+  /** The rope from end to end: a curve that hangs a little between two mouths and lies in a gentle bend on the grass. */
+  _draw() {
+    const [A, B] = this.E, k = Math.max(this.holdK[0], this.holdK[1], this.phase === 'drop' ? 1 : 0);
+    const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l;
+    // the control point: halfway, lower while it hangs, bent sideways while it lies; the middle wobbles in a tug and when tapped
+    const j = this.jig + this.wob, bend = 0.14 * (1 - k) + Math.sin(this.age * 9) * 0.05 * j, sag = 0.1 * k * (1 + 0.4 * Math.sin(this.age * 6)) + Math.sin(this.age * 13) * 0.05 * j;
+    const mx = (A.x + B.x) / 2 + sx * 2 * bend, my = (A.y + B.y) / 2 - 2 * sag + this.wob * 0.25 * Math.abs(Math.sin(this.age * 14)), mz = (A.z + B.z) / 2 + sz * 2 * bend;
+    for (let i = 0; i <= ROPE_SEG; i++) {
+      const u = i / ROPE_SEG, a0 = (1 - u) * (1 - u), a1 = 2 * u * (1 - u), a2 = u * u;
+      _rp[i].set(a0 * A.x + a1 * mx + a2 * B.x, Math.max(ROPE_Y, a0 * A.y + a1 * my + a2 * B.y), a0 * A.z + a1 * mz + a2 * B.z);
+    }
+    const o = this.obj.position.copy(_rp[ROPE_SEG / 2]);
+    for (let i = 1; i <= ROPE_SEG; i++) this.segs.setMatrixAt(i - 1, segM(_rv.subVectors(_rp[i - 1], o), _rw.subVectors(_rp[i], o), ROPE_R, _rM));
+    this.segs.instanceMatrix.needsUpdate = true;
+    this.knots[0].position.subVectors(A, o); this.knots[1].position.subVectors(B, o);
+    this.knots[0].rotation.y = 0.4; this.knots[1].rotation.y = 2.2;
+    this.mid.position.set(0, 0.02, 0);
+    this.mid.rotation.set(0, Math.atan2(-dz, dx), 0.15 * Math.sin(this.age * 11) * Math.min(1, j));
+  }
+
+  /** Does something that stands in the park (a decoration, the trampoline, a present, the drum) lie on it (centred on c)? */
+  _under(c = this.pos) {
+    const dx = c.x - this.pos.x, dz = c.z - this.pos.z;
+    for (const o of this.items._solids()) for (const p of [this.pos, ...this.lie]) if (Math.hypot(p.x + dx - o.pos.x, p.z + dz - o.pos.z) < o.radius + 0.12) return true;
+    return false;
+  }
+
+  remove() {
+    this.gone = true;
+    this.hold[0] = this.hold[1] = null; this.user = null;
+    this._soloOff();
+    this.items.game.scene.remove(this.obj);
+  }
+}
+
 /** A toy going home (#107): its copy hops up where it lay, then its picture flies into the toys tile (Hud.flyHome). */
 class Hop {
   constructor(items, toy) {
@@ -1106,6 +1321,7 @@ export class Items {
     this.frisbees = [];
     this.drums = [];
     this.kites = [];
+    this.ropes = []; // the tug rope (#107, #21): one at most
     this.hops = []; // toys on their way home (#107)
     this.poops = [];
     this.homed = 0; // how many toys went home (tests)
@@ -1158,8 +1374,7 @@ export class Items {
    * the trampoline), so whatever lands there can be reached by a dinosaur.
    */
   clearSpot(p, r = 0.3, margin = 0.7) {
-    const G = this.game;
-    const solids = [...(G.obstacles ?? []), ...(G.decor?.list ?? []).filter((d) => d.solid).map((d) => ({ pos: d.pos, radius: d.solid })), ...this.tramps.filter((t) => !t.gone)];
+    const G = this.game, solids = this._solids();
     for (let i = 0; i < 3; i++) {
       for (const o of solids) {
         let dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz);
@@ -1171,6 +1386,12 @@ export class Items {
       G.world.clamp(p, margin);
     }
     return p;
+  }
+
+  /** Things that stand in the park and are walked round: { pos, radius } (presents, the drum, solid decorations, the trampoline). */
+  _solids() {
+    const G = this.game;
+    return [...(G.obstacles ?? []), ...(G.decor?.list ?? []).filter((d) => d.solid).map((d) => ({ pos: d.pos, radius: d.solid })), ...this.tramps.filter((t) => !t.gone)];
   }
 
   /** Put the trampoline down (there is only one: a second tap moves it). */
@@ -1500,9 +1721,112 @@ export class Items {
     return true;
   }
 
+  // ------------------------------------------------------------ the tug rope (#107, #21)
+  /**
+   * The tug rope out of the toy box: it drops into the park (at pos, or a spot in the front half) and once it lies there
+   * two free dinosaurs of about the same size play tug of war with it (together.js), or, with nobody to play with, the
+   * nearest free one comes and shakes it. Brought by him: that pays (once). Already out: it drops in at the new spot.
+   */
+  spawnRope(pos = null) {
+    const G = this.game, B = G.world.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35));
+    this.clearSpot(p, 0.85, 0.9);
+    let r = this.ropes[0];
+    if (r) r.drop(p); else { r = new Rope(this, p); this.ropes.push(r); }
+    r.byChild = true; r.byAt = G.time; r.wantPlay = true;
+    for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = r.pos; a.lookTime = 2.5; }
+    this._out(r);
+    return r;
+  }
+
+  /**
+   * A tap on the rope. Lying: two come and play tug of war, or one shakes it (paid: he did that); somebody has it or is on
+   * its way to it: it wobbles. (In a tug a tap on the middle knot joins the game: Game, together.js.) Never nothing.
+   */
+  tapRope(r) {
+    const G = this.game;
+    if (!r || r.gone) return false;
+    r.idle = 0; r.wob = 1;
+    G.audio.sfx('boing', { gain: 0.5 });
+    r.byChild = true; r.byAt = G.time;
+    if (r.phase === 'drop') { r.wantPlay = true; return true; }
+    if (r.phase !== 'lie' || r.user || r.solo || r.claimedBy) return true;
+    this._ropeCall(r);
+    return true;
+  }
+
+  /** Somebody comes to play with the rope he brought or tapped: a tug of war if two can, else one alone. Returns who, or null. */
+  _ropeCall(r) {
+    const G = this.game;
+    if (!r || r.gone || r.phase !== 'lie' || r.user || r.solo || r.claimedBy || G.mode !== 'play' || G.night) return null;
+    const g = G.together?.childTug?.(r);
+    if (g) return g.players;
+    return this._ropeSolo(r);
+  }
+
+  /** May this one come to the rope by itself? Awake, free, not in a game, not sore, not eating or busy with something. */
+  _ropeFree(a) { return this._kiteFree(a); }
+
+  /** The nearest free one runs to the nearer end of the rope to shake it. Returns it (null: nobody free). */
+  _ropeSolo(r) {
+    const G = this.game;
+    const a = G.actors.filter((x) => this._ropeFree(x)).reduce((m, o) => (!m || o.distTo(r.pos) < m.distTo(r.pos) ? o : m), null);
+    if (!a) return null;
+    const i = a.distTo(r.lie[0]) <= a.distTo(r.lie[1]) ? 0 : 1, end = r.lie[i];
+    const out = _v.subVectors(end, r.pos).setY(0);
+    if (out.lengthSq() < 1e-4) out.set(i ? 1 : -1, 0, 0);
+    out.normalize();
+    r.claimedBy = a; a.toy = r;
+    a.stop();
+    if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
+    a.lookTarget = end; a.lookTime = 3;
+    a.say('chirp');
+    const fwd = Math.max(0.2, a.model.dims.front * a.model.scale * 0.85);
+    a.goTo(end.clone().setY(0).addScaledVector(out, fwd), { run: true, arrive: 0.25, state: 'torope', then: () => this._ropeUp(r, a, i) });
+    return a;
+  }
+
+  /** It has the end in its mouth: a puppy's shake (Items.ropeStep). Paid when he brought it or tapped it, once. */
+  _ropeUp(r, a, i) {
+    const G = this.game;
+    if (r.gone || r.claimedBy !== a || r.phase !== 'lie' || r.user || a.toy !== r) { if (a.toy === r) a.toy = null; a.setState('idle'); a.idleFor = 0.5; return; }
+    r.claimedBy = null; r.solo = a; r.hold[i] = a;
+    a.facePoint(r.pos); a.setState('rope');
+    a.say('grr');
+    a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.2);
+    if (r.byChild) { r.byChild = false; if (G.time - r.byAt < 30 && !G.wishes.did(a, 'play', 'tugrope')) a.reward('play', 1, 36); } // (what he did pays once; one that comes by itself is watched)
+    this.ropeShakes = (this.ropeShakes ?? 0) + 1; // (tests)
+  }
+
+  /** Called by Actor._behave in the states 'torope' (on its way to the rope) and 'rope' (shaking it). */
+  ropeStep(a, dt, P) {
+    const r = a.toy;
+    P.tailWag = 1;
+    if (a.state === 'torope') {
+      if (!r || r.gone || r.type !== 'tugrope' || r.claimedBy !== a || a.stateT > 12) { if (r?.claimedBy === a) r.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
+      return;
+    }
+    if (!r || r.gone || r.type !== 'tugrope' || r.solo !== a) { a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
+    // a puppy with a rope: head shaking side to side, bouncing on its feet, a happy little growl now and then
+    const t = a.stateT;
+    a.target = null;
+    P.jaw = 0.1; P.lidL = 0.6; P.tailLift = 0.7; P.wiggle = 0.5; P.crouch = 0.25; P.bodyPitch = 0.06;
+    P.shake = 0.55 * Math.max(0, Math.sin(t * 2.4));
+    a.hopY = Math.abs(Math.sin(t * 8)) * a.hopHeight * 0.12;
+    r.jig = 1;
+    if ((a._ropeGrr = (a._ropeGrr ?? 0) - dt) < 0) { a._ropeGrr = 1.1; a.say(Math.random() < 0.5 ? 'grr' : 'giggle'); }
+    if (t > 3) {
+      r.letGo();
+      a.toy = null;
+      a.stop(); a.setState('idle'); a.idleFor = 2; a.faceCamera();
+      a.play('hop', true); a.play('cheer');
+      this.game.fx.stars(a.bubbleAnchor(), 3);
+    }
+  }
+
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
-  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites].filter((t) => !t.gone); }
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes].filter((t) => !t.gone); }
 
   /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
   isOut(id) { return this.toysOut().some((t) => t.type === id); }
@@ -1610,6 +1934,10 @@ export class Items {
     for (const f of this.frisbees) if (!f.gone && !f.carrier) test(f, 0.62, 'frisbee');
     for (const d of this.drums) if (!d.gone && d.landed) test(d, 0.75, 'drum', _w.copy(d.pos).setY(0.3));
     for (const k of this.kites) if (!k.gone) { if (k.phase === 'lie') { test(k, 1.0, 'kite', _w.copy(k.pos).setY(0.1)); test(k, 0.65, 'kite', _w.copy(k.spoolAt).setY(0.1)); } else test(k, 1.1, 'kite', k.k); } // (generous: the sail or the spool; in the air the sail)
+    for (const r of this.ropes) if (!r.gone) { // (lying: anywhere along it; held in a tug only the middle knot, so a tap on a player is the player's)
+      if (r.phase === 'held') test(r, 0.45, 'tugrope', r.midPos);
+      else { test(r, 0.8, 'tugrope', _w.copy(r.pos).setY(0.1)); for (const e of r.lie) test(r, 0.5, 'tugrope', _w.copy(e).setY(0.1)); }
+    }
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
@@ -1628,7 +1956,7 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.hops, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     this._capCheck(dt);
@@ -1640,9 +1968,9 @@ export class Items {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.hops]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.hops = [];
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.hops = [];
     this.newest = null;
   }
 }

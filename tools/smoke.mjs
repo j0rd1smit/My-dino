@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
+import { runTug } from './smoke-tug.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 
@@ -1974,6 +1975,9 @@ await runVisitors({ browser, base, check });
     onKite === 'kite' && up && !!let_ && let_.phase === 'lie' && !let_.carrier && let_.runner !== 'kite' && !let_.toy && let_.pays === 1 && errs.length === 0, JSON.stringify({ onKite, up, let_, errs }));
   await ctx.close();
 }
+
+// the tug rope and tug of war (#107, #21): in a page of its own (tools/smoke-tug.mjs)
+await runTug({ browser, base, check, errors });
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep

@@ -1043,6 +1043,10 @@ export class Game {
       this.together.end('toy');
       this.items.spawnKite(pos, fan && !fan.busy && !fan.frozen ? fan : null);
       this.audio.sfx('whoosh');
+    } else if (id === 'tugrope') { // it drops in, and two of about the same size play tug of war with it (or one shakes it; #107, #21)
+      this.together.end('toy');
+      this.items.spawnRope(pos);
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
       this.party();
@@ -1735,8 +1739,8 @@ export class Game {
     }
     if (this.mode === 'play') {
       let it = this.items.pick(ray);
-      // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite, takes the touch, review of #110)
-      const flat = { kite: 1, drum: 0 }[it?.kind];
+      // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
+      const flat = { kite: 1, tugrope: 1, drum: 0 }[it?.kind];
       if (flat != null && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';
@@ -1753,6 +1757,11 @@ export class Game {
         else if (it.kind === 'ball' || it.kind === 'frisbee') this._startFlick(P, it.kind); // thrown when the finger lets go (#50, #107)
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
         else if (it.kind === 'kite') { this.together.end('toy'); this.wishes.brought('kite'); this.items.tapKite(it.item); } // somebody runs with it; in the air a roll (#107)
+        else if (it.kind === 'tugrope') { // in a tug of war a tap on the middle knot joins it (a heave for the one being pulled); lying, they come and play
+          const g = it.item.user;
+          if (g && !g.done && g === this.together.game && g.beat !== 'end') g.touched(g.s > 0 ? g.A : g.B, 'tap');
+          else if (!g) { this.together.end('toy'); this.items.tapRope(it.item); }
+        }
         return;
       }
       if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
