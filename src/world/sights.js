@@ -7,9 +7,15 @@
 // (smaller, further, in a tree, or it comes and goes), 3 hard (tiny and still,
 // or only there now and then). See scenes/lookout.js for the looking and
 // notes/architecture.md ("Binoculars") for how to add one.
+// A new park has the first fourteen. The later ones (LATER_SIGHTS in engine/save.js: a giant
+// flying reptile, a geyser, runners on the far hill, butterflies, lava, …) arrive one at a time
+// on the play clock (#109, "The later sights" below), so there is always something new to find.
 import * as THREE from '../three.js';
 import { GeoBuf, col } from './props.js';
 import { THEMES } from './world.js';
+import { fxTexture } from './fx.js';
+import { LATER_SIGHTS } from '../engine/save.js';
+import { XP_KID, XP_ADULT } from '../dino/growth.js';
 
 const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
@@ -39,7 +45,30 @@ export const SIGHTS = {
   ammonite: { level: 3 },
   mammal: { level: 3 },
   shootingstar: { level: 3, when: 'night' },
+  // the later sights (#109): they arrive one at a time as he plays (`Sights._clock`), in the order of LATER_SIGHTS
+  quetzalcoatlus: { level: 1, when: 'day' },
+  geyser: { level: 2, not: 'water' },
+  gallimimus: { level: 2, when: 'day' },
+  butterflies: { level: 2, when: 'day', not: 'snowfall' },
+  lava: { level: 1, needs: 'volcano' },
+  compsognathus: { level: 3, when: 'day' },
+  mammals: { level: 2 },
+  deinosuchus: { level: 3, when: 'day', needs: 'water' },
+  fireflies: { level: 2, when: 'night', not: 'snowfall' },
 };
+
+/**
+ * The later sights' clock (#109; the plan in #112): minutes of play (`save.playT`: play in the park, not the night, a
+ * present, a close-up's … time standing still or a hidden page) at which the n-th is due. The first at 150 minutes,
+ * then the gap grows from about half an hour to three quarters, so the last arrive around hour eight.
+ */
+export const SIGHT_DUE = [150, 182, 217, 255, 295, 337, 381, 426, 471];
+/** Minutes of play at least between two arrivals; a park from before (sanitize sets sightAt = playT) also waits this long. */
+export const SIGHT_GAP = 30;
+/** Minutes of play in which nothing else new happened (a gift box, a hatch, growing up, a learned trick) before one may arrive: a gap filler, never on top of a gift. */
+export const SIGHT_QUIET = 4;
+/** When the n-th later sight is due, in seconds of play. */
+export const sightDue = (n) => 60 * (SIGHT_DUE[n] ?? SIGHT_DUE[SIGHT_DUE.length - 1] + 45 * (n - SIGHT_DUE.length + 1));
 
 // ------------------------------------------------------------------ building blocks
 /** A squashed ball. c = one colour, or a function of the point on the unit ball. */
@@ -351,6 +380,127 @@ function makeGlint(mat) {
   return new THREE.Mesh(b.build(), mat);
 }
 
+// ------------------------------------------------------------------ the later sights' animals (#109)
+/**
+ * Quetzalcoatlus, the biggest flying reptile (a pterosaur, not a dinosaur): a long stiff neck, a huge beak, a small
+ * crest, very long wings. Nose at +Z, wing span ≈ 13. Unlit like the Pteranodon (always seen from below against the sky).
+ */
+function makeQuetzal() {
+  const grey = col(0xd9d4c8), pale = col(0xf6f1e4), wing = col(0x9a6a46), tip = col(0x5e3f2a), beak = col(0xeedfb6), red = col(0xe2573b), eye = col(0x2a2a33);
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  b.add(ico, M4([0, 0, 0], [0.32, 0.27, 0.8]), (v) => (v.y < -0.2 ? pale : grey));
+  tube(b, [P(0, 0.08, 0.6), P(0, 0.22, 1.4), P(0, 0.34, 2.2)], [0.17, 0.12, 0.1], () => grey, 5);
+  b.add(ico, M4([0, 0.38, 2.42], [0.15, 0.17, 0.3]), (v) => (v.y < -0.2 ? pale : grey)); // head
+  const tipP = new V3(0, 0.12, 4.1);
+  for (const s of [1, -1]) { // the beak: a long wedge, red at the root
+    b.tri(new V3(0.1 * s, 0.44, 2.6), new V3(0, 0.26, 2.6), tipP, red, red, beak);
+    b.tri(new V3(0.1 * s, 0.44, 2.6), tipP, new V3(0, 0.5, 2.6), red, beak, red);
+  }
+  b.tri(new V3(0, 0.52, 2.55), new V3(0, 0.5, 2.25), new V3(0, 0.95, 2.05), red); // the crest
+  for (const s of [1, -1]) b.add(ico0, M4([0.13 * s, 0.45, 2.5], [0.04, 0.04, 0.04]), () => eye);
+  for (const s of [1, -1]) b.tri(new V3(0.12 * s, -0.05, -0.6), new V3(0.18 * s, -0.1, -1.25), new V3(0.03 * s, -0.05, -0.7), tip); // feet trailing
+  g.add(new THREE.Mesh(b.build(), mat));
+  g.userData.wings = [];
+  for (const s of [1, -1]) {
+    const inner = new THREE.Group(); inner.position.set(0.22 * s, 0.08, 0.25);
+    const ib = new GeoBuf();
+    ib.tri(new V3(0, 0, 0.4), new V3(3.0 * s, 0, 0.45), new V3(0, 0, -1.25), wing, wing, pale);
+    ib.tri(new V3(3.0 * s, 0, 0.45), new V3(2.6 * s, 0, -0.95), new V3(0, 0, -1.25), wing, pale, pale);
+    inner.add(new THREE.Mesh(ib.build(), mat));
+    const outer = new THREE.Group(); outer.position.set(3.0 * s, 0, 0.35);
+    const ob = new GeoBuf();
+    ob.tri(new V3(0, 0, 0), new V3(3.4 * s, 0, -0.85), new V3(-0.4 * s, 0, -1.4), wing, tip, pale);
+    outer.add(new THREE.Mesh(ob.build(), mat));
+    inner.add(outer);
+    g.add(inner);
+    g.userData.wings.push({ inner, outer, s });
+  }
+  return g;
+}
+
+/**
+ * A small fast runner on two long legs, nose at +Z, feet at y = 0, ≈ 2.8 tall: Gallimimus (sandy, like an ostrich
+ * without feathers to fly) and, much smaller, Compsognathus (green). The body and two legs that swing at the hip.
+ */
+function makeRunner(mat, c) {
+  const skin = col(c.skin), back = col(c.back), belly = col(c.belly), eye = col(0x1c2126), beak = col(c.beak ?? c.belly);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 1.55, 0], [0.36, 0.4, 0.72], (v) => (v.y < -0.35 ? belly : v.y > 0.55 ? back : skin), [-0.08, 0, 0], ico);
+  tube(b, [P(0, 1.68, 0.5), P(0, 2.05, 0.82), P(0, 2.45, 1.0), P(0, 2.62, 1.06)].map((p) => p.setY(1.55 + (p.y - 1.55) * c.neck)), [0.17, 0.12, 0.09, 0.08], (i) => (i % 2 ? skin : back), 6);
+  const hy = 1.55 + 1.12 * c.neck;
+  blob(b, [0, hy + 0.06, 1.12], [0.11, 0.1, 0.17], (v) => (v.y < -0.3 ? belly : skin));
+  const tip = P(0, hy, 1.46);
+  for (const s of [1, -1]) { b.tri(P(0.06 * s, hy + 0.08, 1.22), P(0, hy - 0.03, 1.22), tip, beak); b.tri(P(0.06 * s, hy + 0.08, 1.22), tip, P(0, hy + 0.12, 1.22), beak); }
+  dot(b, 0.075, hy + 0.11, 1.15, 0.03, eye);
+  tube(b, [P(0, 1.62, -0.55), P(0, 1.6, -1.3), P(0, 1.55, -2.1), P(0, 1.5, -2.85)], [0.3, 0.19, 0.1, 0.02], (i) => (i % 2 ? skin : back), 6);
+  for (const s of [1, -1]) tube(b, [P(0.22 * s, 1.5, 0.45), P(0.27 * s, 1.28, 0.62), P(0.24 * s, 1.2, 0.8)], [0.06, 0.045, 0.03], () => skin, 4); // little arms
+  g.add(new THREE.Mesh(b.build(), mat));
+  g.userData.legs = [];
+  for (const s of [1, -1]) {
+    const hip = new THREE.Group(); hip.position.set(0.2 * s, 1.42, 0.02);
+    const lb = new GeoBuf();
+    tube(lb, [P(0, 0.1, 0), P(0, -0.55, 0.16), P(0, -1.08, -0.14), P(0, -1.4, -0.06), P(0, -1.42, 0.2)], [0.19, 0.11, 0.065, 0.05, 0.05], (i) => (i < 2 ? skin : back), 5);
+    hip.add(new THREE.Mesh(lb.build(), mat));
+    g.add(hip);
+    g.userData.legs.push(hip);
+  }
+  return g;
+}
+/** Run (speed 0 … 1): the legs swing. ph: the stride's phase in radians. Returns how far the body bobs up (in its own units). */
+function runPose(g, ph, speed) {
+  g.userData.legs.forEach((hip, i) => { hip.rotation.x = Math.sin(ph + i * Math.PI) * 0.75 * speed; });
+  return Math.abs(Math.cos(ph)) * 0.1 * speed;
+}
+
+/** What shows of a Deinosuchus (a giant crocodile): its snout, its eyes and a few bumps of its back. Nose at +Z, the water line at y = 0. */
+function makeCroc(mat) {
+  const olive = col(0x55643a), light = col(0x7d8a52), dark = col(0x3a4527), eyeY = col(0xe9cf45), pupil = col(0x15171a);
+  const b = new GeoBuf();
+  blob(b, [0, -0.04, 0], [0.32, 0.14, 0.38], (v) => (v.y > 0.4 ? olive : light), [0, 0, 0], ico);
+  blob(b, [0, -0.03, 0.62], [0.2, 0.1, 0.62], (v) => (v.y > 0.3 ? olive : light), [0.03, 0, 0]);
+  blob(b, [0, 0.02, 1.2], [0.1, 0.07, 0.09], dark); // the nose bump
+  for (const s of [1, -1]) {
+    blob(b, [0.14 * s, 0.1, -0.06], [0.1, 0.1, 0.11], olive);
+    blob(b, [0.16 * s, 0.15, -0.01], [0.06, 0.06, 0.05], eyeY, [0, 0, 0], ico0);
+    blob(b, [0.17 * s, 0.155, 0.03], [0.02, 0.045, 0.02], pupil, [0, 0, 0], ico0);
+    for (let k = 0; k < 4; k++) blob(b, [0.1 * s, -0.01, -0.55 - k * 0.38], [0.05, 0.07, 0.11], dark, [0, 0, 0], ico0); // its back
+  }
+  return new THREE.Mesh(b.build(), mat);
+}
+
+/** A butterfly: a little body and two wings (each a fore and a hind wing) that clap. Faces +Z, ≈ 0.3 across. */
+function makeButterfly(mat, hex) {
+  const c = col(hex), edge = col(hex).multiplyScalar(0.45), body = col(0x2c2433);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 0, 0], [0.018, 0.018, 0.07], body, [0, 0, 0], ico0);
+  g.add(new THREE.Mesh(b.build(), mat));
+  g.userData.wings = [];
+  for (const s of [1, -1]) {
+    const w = new THREE.Group();
+    const wb = new GeoBuf();
+    wb.tri(P(0, 0, 0.03), P(0.16 * s, 0, 0.1), P(0.15 * s, 0, -0.02), c, edge, c);
+    wb.tri(P(0, 0, -0.01), P(0.11 * s, 0, -0.04), P(0.06 * s, 0, -0.11), c, c, edge);
+    w.add(new THREE.Mesh(wb.build(), mat));
+    g.add(w);
+    g.userData.wings.push({ w, s });
+  }
+  return g;
+}
+
+/** The geyser's water: a foamy column one unit tall (scaled to its height), a crown of spray on top. */
+function makeSpout() {
+  const white = col(0xffffff), blue = col(0xa9dcf2), foam = (v) => (v.y > -0.2 ? white : blue);
+  const b = new GeoBuf();
+  tube(b, [P(0, 0, 0), P(0, 0.35, 0), P(0, 0.7, 0), P(0, 1, 0)], [0.24, 0.18, 0.15, 0.17], (i) => (i % 2 ? white : blue), 7);
+  for (let i = 0; i < 9; i++) { const y = 0.08 + i * 0.1, a = i * 2.2, r = 0.13 - i * 0.004; blob(b, [Math.sin(a) * 0.08, y, Math.cos(a) * 0.08], [r, 0.07, r], foam); } // lumps of foam up the column
+  for (const [x, y, z, r] of [[0, 1.02, 0, 0.26], [0.2, 0.96, 0.08, 0.17], [-0.18, 0.97, -0.06, 0.19], [0.04, 0.93, -0.2, 0.16], [-0.06, 1.1, 0.14, 0.15], [0.12, 0.9, 0.2, 0.12]]) blob(b, [x, y, z], [r, r * 0.55, r], foam);
+  return new THREE.Mesh(b.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, transparent: true, opacity: 0.93 }));
+}
+
 // ------------------------------------------------------------------ what they sit on (rebuilt for every place: its rock and bark colours)
 /** Each returns a GeoBuf around the origin, the camera side at +Z, plus where its animal goes. */
 const PERCH = {
@@ -386,6 +536,41 @@ const PERCH = {
     tube(b, [P(0.7, 2.0, 0.35), P(0.86, 2.3, 0.3)], [0.03, 0.006], c, 4);
     return { b, seat: P(0.72, 2.07, 0.36), h: 2.4 };
   },
+  // ---- the later sights' (#109)
+  geyser(T) { // a low ring of crusted stone round a pool of hot water
+    const b = new GeoBuf();
+    stone(b, P(0, 0, 0), 0.95, 0.34, 0.85, col(0xe9e0c6), col(T.rock[0]), 5.3, 0.42);
+    const deep = col(0x1f86b3), blue = col(0x56c3e3), c = P(0, 0.29, 0);
+    for (let j = 0; j < 12; j++) {
+      const a0 = (j / 12) * Math.PI * 2, a1 = ((j + 1) / 12) * Math.PI * 2;
+      b.tri(c, P(Math.sin(a0) * 0.55, 0.29, Math.cos(a0) * 0.5), P(Math.sin(a1) * 0.55, 0.29, Math.cos(a1) * 0.5), deep, blue, blue);
+    }
+    for (let j = 0; j < 9; j++) { const a = (j / 9) * Math.PI * 2 + 0.3; blob(b, [Math.sin(a) * 0.62, 0.27, Math.cos(a) * 0.57], [0.11, 0.06, 0.11], col(0xf5efdc), [0, 0, 0], ico0); } // the white crust
+    return { b, seat: P(0, 0.3, 0), h: 2.6 };
+  },
+  bush(T) { // a low round bush in flower: butterflies by day, fireflies at night
+    const b = new GeoBuf();
+    const leaf = col(T.leaf), dark = col(T.leafDark), petals = [0xff7eb6, 0xffffff, 0xffd84a, 0xb98cff].map(col), eye = col(0xffd84a);
+    for (const [x, y, z, r] of [[0, 0.34, 0, 0.4], [0.27, 0.26, 0.06, 0.28], [-0.29, 0.25, 0.03, 0.29], [0.06, 0.52, -0.06, 0.26]]) {
+      blob(b, [x, y, z], [r, r * 0.85, r], (v) => (v.y > 0.1 ? leaf : dark), [x * 3, y, z * 3], ico);
+    }
+    for (let i = 0; i < 18; i++) { // flowers over its front and top: a coloured ball with a yellow middle
+      const a = ((i * 2.4) % (Math.PI * 1.6)) - Math.PI * 0.8, h = ((i * 0.37) % 1), r = 0.42 * Math.sqrt(1 - h * h * 0.75);
+      const x = Math.sin(a) * r, y = 0.22 + h * 0.48, z = Math.cos(a) * r * 0.85 + 0.04;
+      blob(b, [x, y, z], [0.055, 0.055, 0.055], petals[i % petals.length], [0, 0, 0], ico1);
+      blob(b, [x * 1.08, y + 0.01, z * 1.08], [0.022, 0.022, 0.022], eye, [0, 0, 0], ico0);
+    }
+    return { b, seat: P(0, 0.75, 0.03), h: 0.8 };
+  },
+  mammals(T) { // a bigger mound: a family's burrow, one wide hole
+    const b = new GeoBuf();
+    const dirt = col(T.dirt).multiplyScalar(0.78), dark = col(T.dirt).multiplyScalar(0.48), hole = col(0x1d1410);
+    blob(b, [0, 0.02, 0], [0.8, 0.26, 0.62], (v) => (v.y > 0.6 ? dirt : dark), [0, 0, 0], ico);
+    const c = P(0, 0.285, 0.08);
+    for (let j = 0; j < 12; j++) { const a0 = (j / 12) * Math.PI * 2, a1 = ((j + 1) / 12) * Math.PI * 2; b.tri(c, P(Math.sin(a0) * 0.36, 0.285, 0.08 + Math.cos(a0) * 0.22), P(Math.sin(a1) * 0.36, 0.285, 0.08 + Math.cos(a1) * 0.22), hole); }
+    for (const [x, z, r] of [[0.62, 0.32, 0.11], [-0.66, 0.2, 0.13], [0.2, -0.5, 0.1], [-0.35, 0.5, 0.08]]) blob(b, [x, r * 0.5, z], [r, r * 0.7, r], dirt);
+    return { b, seat: P(0, 0.29, 0.08), h: 0.6 };
+  },
   ammonite(T) { // a boulder with a coiled shell in it
     const b = new GeoBuf();
     stone(b, P(0, 0, 0), 0.78, 0.95, 0.6, col(T.rock[0]), col(T.rock[1]), 7.7);
@@ -407,6 +592,10 @@ const RIM = [
   { id: 'snail', deg: 97, out: 2.8 },
   { id: 'archaeopteryx', deg: 127, out: 3.1 },
   { id: 'ammonite', deg: 147, out: 2.5 },
+  // the later sights' (#109): only there once one of their sights has arrived (`ids`: the sights that use it)
+  { id: 'geyser', deg: 80, out: 3.0 },
+  { id: 'bush', ids: ['butterflies', 'fireflies'], deg: 112, out: 2.8 },
+  { id: 'mammals', deg: 166, out: 2.6 },
 ];
 /** Where round the rim a perch may move to (degrees from its own place), nearest first, to be seen (more room towards the back: the left edge holds the areas' windows). */
 const NEAR = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, -36, -42, -48, -54, -60];
@@ -418,6 +607,7 @@ export const ridgeY = (x) => { const s = (x - RIDGE.x0) / (RIDGE.x1 - RIDGE.x0);
 export const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along its back
 /** The height of the hill, `d` metres in front of (+) or behind the line along its back. */
 export const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1, 1) * Math.PI / 2); return ridgeY(x) * k * k - 0.6; };
+const GALLI_STOP = -20; // where the Gallimimus leader stops for a look (x on the far hill: the lane through the trees aims at −22)
 const HERD = [{ k: 1, back: 0 }, { k: 0.52, back: 8.5 }, { k: 0.88, back: 17 }]; // size, metres behind the leader
 // the rock of the Pteranodon nest: it stands among the trees and is taller than any of them
 // (to the right, clear of the volcano and the moon; the Pteranodon's loop passes right over it)
@@ -436,7 +626,7 @@ export class Sights {
     this._v = new V3();
 
     const mat = game.world.sceneryMat; // lit, vertex-coloured, two-sided: shared with the plants
-    const glow = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const glow = (this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     const add = (o, s = 1) => { o.scale.setScalar(s); o.visible = false; game.scene.add(o); return o; };
     this.herd = HERD.map((h) => add(makeLongneck(mat), h.k));
     this.herdU = 0.3; // 0 … 1 along the ridge, then a rest out of sight
@@ -454,6 +644,38 @@ export class Sights {
     this.star = add(makeStreak(glow));
     this.starT = 6; this.starLife = -1; this.starYaw = 0; this.starPitch = 0;
     this.glint = add(makeGlint(glow), 0.3);
+    // the later sights (#109): built now, shown once they have arrived
+    this.quetzal = makeQuetzal(); this.quetzal.scale.setScalar(1.05); this.quetzal.visible = false; game.scene.add(this.quetzal);
+    this.qz = { t: 30, dir: 1, u: -1 }; // u: 0 … 1 across the sky (−1: resting out of sight)
+    this.gallis = [1, 0.92, 0.85, 0.96, 0.7].map((k) => add(makeRunner(mat, { skin: 0xc9a46a, back: 0x8f6c40, belly: 0xf2e4c2, neck: 1 }), k));
+    this.gal = { t: 12, u: -1 }; this.galPos = new V3();
+    this.compy = add(makeRunner(mat, { skin: 0x76a24c, back: 0x3f6030, belly: 0xe6e2a6, beak: 0x76a24c, neck: 0.75 }), 0.2);
+    this.cg = { deg: 40, dir: 1, run: 0, t: 6, hide: 0 };
+    this.croc = add(makeCroc(mat), 1.6);
+    this.ripple = add(new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false })));
+    this.crocS = { up: 0, t: 14, phase: 'down', pos: new V3(0, 0, -16), yaw: 0 };
+    this.flies = [0xff8a1f, 0xffd23f, 0x4aa8ff, 0xff6fb5].map((c) => add(makeButterfly(mat, c), 1.3));
+    { // fireflies round the bush at night
+      const n = 22, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      this.glow = add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.42, map: fxTexture('puff'), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+      this.glow.frustumCulled = false;
+    }
+    this.spout = add(makeSpout());
+    { // the spray falling round it
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(28 * 3), 3));
+      this.spray = add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.22, map: fxTexture('puff'), color: 0xeaf8ff, transparent: true, opacity: 0.9, depthWrite: false })));
+      this.spray.frustumCulled = false;
+    }
+    this.steam = [0, 1, 2].map((i) => { const m = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }))); m.userData.t = i / 3; return m; });
+    this.gy = { t: 9, phase: 'rest', h: 0, k: 0 };
+    this.family = [1.5, 0.95, 0.95].map((k) => add(makeMammal(mat), k));
+    this.fam = { up: 0, t: 4, out: false };
+    this.lava = null; // (built per place, on its volcano)
+    this.lavaGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0xff6a1a, transparent: true, depthWrite: false, fog: false })));
+    this.burp = [0, 1, 2].map(() => add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0x8a8079, transparent: true, opacity: 0, depthWrite: false, fog: false }))));
+    this.burpT = 12;
+    this.clockT = 0; this.news = null; this.newsAt = -Infinity; // (what was new, and when: the gap-filler rule)
     this.rim = RIM.map((r) => ({ ...r, pos: new V3(), seat: new V3(), yaw: 0, on: false, h: 1 }));
     this.spot = Object.fromEntries(this.rim.map((r) => [r.id, r]));
     this.near = null; this.far = null; // the things they sit on: two meshes
@@ -463,12 +685,73 @@ export class Sights {
     this.update(0);
   }
 
-  /** Does this sight exist in this place at this time of day? */
-  here(id) {
+  /** Does this sight exist in this place at this time of day? (A later one only once it has arrived.) */
+  here(id) { return this.arrived(id) && this._fits(id); }
+
+  /** Could this sight live in this place (and, with `time`, at this time of day)? */
+  _fits(id, time = true) {
     const S = SIGHTS[id], T = this.game.world.theme, night = this.game.world.night;
     if (!S || !T) return false;
     if ((S.needs && !T[S.needs]) || (S.not && T[S.not])) return false;
+    if (!time) return true;
     return S.when === 'day' ? night < 0.6 : S.when === 'night' ? night > 0.6 : true;
+  }
+
+  // ---------------------------------------------------------------- the later sights (#109)
+  /** Is it in his world? The first fourteen always are; a later one once it has arrived (`save.sights`). */
+  arrived(id) { return !LATER_SIGHTS.includes(id) || (this.game.save.sights ?? []).includes(id); }
+
+  /** The later sights that have arrived and that he has not found yet: the binoculars twinkle for them. */
+  unseen() { const S = this.game.save; return (S.sights ?? []).filter((id) => !(S.found ?? []).includes(id)); }
+
+  /** Which comes next: the first not yet arrived that lives here and can be seen now; else one that lives here; else the first. */
+  nextLater() {
+    const left = LATER_SIGHTS.filter((id) => !this.arrived(id));
+    return left.find((id) => this._fits(id)) ?? left.find((id) => this._fits(id, false)) ?? left[0] ?? null;
+  }
+
+  /**
+   * Something new happened that is his to enjoy: a gift box, a new dinosaur, growing up, a learned trick, a new
+   * place. Read from the save (one number each), so nothing else has to tell the sights.
+   */
+  _newsKey() {
+    const S = this.game.save;
+    let grown = 0, tricks = 0;
+    for (const d of S.dinos) { grown += (d.xp >= XP_KID) + (d.xp >= XP_ADULT); tricks += (d.tricks ?? []).length; }
+    return `${S.rewards}|${S.unlocked.length}|${S.dinos.length}|${grown}|${tricks}`;
+  }
+
+  /**
+   * The play clock (#109): the next later sight arrives when `save.playT` has reached its time (`sightDue`), at least
+   * SIGHT_GAP minutes after the last one, and only in a quiet moment: SIGHT_QUIET minutes of play with nothing else
+   * new, in the park, no present waiting or flying, no nest. Checked once a second.
+   */
+  _clock(dt) {
+    const G = this.game, S = G.save;
+    if ((this.clockT -= dt) > 0) return;
+    this.clockT = 1;
+    const key = this._newsKey(), now = S.playT ?? 0;
+    if (key !== this.news) { if (this.news !== null) this.newsAt = now; this.news = key; } // (not the save it started with: a park from before waits SIGHT_GAP anyway)
+    if (G.present || G.presentFlying) this.newsAt = now;
+    const n = (S.sights ?? []).length;
+    if (n >= LATER_SIGHTS.length || !G.started || G.mode !== 'play' || G.night || G.still || G.rewards.active || G.growShow || G.here?.pending) return;
+    if (now < sightDue(n) || now - (S.sightAt ?? 0) < SIGHT_GAP * 60 || now - this.newsAt < SIGHT_QUIET * 60) return;
+    this.arrive(this.nextLater());
+  }
+
+  /** The next later sight arrives now (tests, the scenarios page, the grown-ups' tools): its id, or null when all are here. */
+  arriveNext() { return this.arrive(this.nextLater()); }
+
+  /** A later sight arrives: it is in his world from now on (saved), and the binoculars twinkle until he finds it. */
+  arrive(id) {
+    const G = this.game, S = G.save;
+    if (!id || !LATER_SIGHTS.includes(id) || this.arrived(id)) return null;
+    (S.sights ??= []).push(id);
+    S.sightAt = Math.max(0, S.playT ?? 0);
+    this.key = ''; // (its perch, if it has one, finds its spot)
+    G.persistSoon();
+    G.hud.sightArrived?.();
+    return id;
   }
 
   /**
@@ -482,6 +765,16 @@ export class Sights {
     at.dragonfly = this.bug.position; add('dragonfly', 0.45);
     if (W.volcanoTop) { at.volcano = W.volcanoTop; add('volcano', 9); }
     at.moon = W.moon.position; add('moon', 6, true, true);
+    // the later ones (#109)
+    at.quetzalcoatlus = this.quetzal.position; add('quetzalcoatlus', 4.5, this.quetzal.visible, true);
+    add('gallimimus', 4, this.gallis.some((g) => g.visible));
+    add('geyser', 1.2, this.spot.geyser.on && this.gy.h > 1.6);
+    add('butterflies', 0.6, this.spot.bush.on);
+    add('fireflies', 0.8, this.spot.bush.on && this.glow.visible);
+    add('lava', 4, !!this.lava?.visible);
+    add('compsognathus', 0.35, this.compy.visible);
+    add('mammals', 0.42, this.spot.mammals.on && this.fam.up > 0.7);
+    add('deinosuchus', 1.2, this.crocS.up > 0.75);
     add('turtle', 0.5);
     add('longnecks', 6, this.herdPos.y > 7 && this.herd.some((g) => g.visible));
     add('nest', 1.5);
@@ -519,16 +812,18 @@ export class Sights {
     const cam = W.camBase, taken = [], p = new V3();
     const b = new GeoBuf();
     for (const R of this.rim) {
-      R.on = !!T && !(SIGHTS[R.id].not && T[SIGHTS[R.id].not]);
+      R.on = (R.ids ?? [R.id]).some((id) => this.arrived(id) && this._fits(id, false)); // (in this place, and arrived: #109)
       if (!R.on) continue;
       const perch = this.perch[R.id];
       // the nearest spot to its own place that can be seen (or the best seen): seen comes first (it must be
       // found with the binoculars), then how much of it shows.
-      let best = -1;
+      let best = -1, room = -1;
       for (let i = 0; i < NEAR.length; i++) {
         if (i === 7 && best >= 8) break; // (further than 18° only when nothing nearer can be seen: the others stay where they always were)
         this._rimPoint(R.deg + NEAR[i], R.out, p);
-        if (taken.some((q) => q.distanceTo(p) < 1.5)) continue;
+        const near = taken.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9);
+        // (no spot 1.5 m from the others in a small park: the roomiest one, never the middle of the park, #109)
+        if (near < 1.5) { if (best < 0 && near > room) { room = near; R.pos.copy(p); } continue; }
         const n = this._shows(p, perch.h), score = (n > 0) * 8 + n;
         if (score > best) { best = score; R.pos.copy(p); }
         if (n === 3) break;
@@ -583,6 +878,26 @@ export class Sights {
     if (this.far) { G.scene.remove(this.far); this.far.geometry.dispose(); }
     this.far = new THREE.Mesh(b.build(), W.sceneryMat);
     G.scene.add(this.far);
+    // the lava (#109): two glowing streams down the side of the volcano that faces the park, on its real slope
+    if (this.lava) { G.scene.remove(this.lava); this.lava.geometry.dispose(); this.lava.material.dispose(); this.lava = null; }
+    if (T.volcano && W.volcanoTop && W.far) {
+      const ray = new THREE.Raycaster(), lb = new GeoBuf(), hot = col(0xffa21c), red = col(0xe02a0a), V = W.volcanoTop;
+      const on = (x, y) => { ray.set(P(x, y, V.z + 45), P(0, 0, -1)); const h = ray.intersectObject(W.far)[0]; return h && h.point.z > V.z ? h.point.add(P(0, 0, 0.6)) : null; };
+      for (const [x0, drift] of [[-1.8, -0.55], [1.6, 0.4]]) {
+        const pts = [];
+        for (let k = 0; k <= 9; k++) { const p = on(V.x + x0 + drift * k * (1 + k * 0.08), V.y - 0.6 - k * 1.25); if (p) pts.push(p); }
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const a = pts[k], c = pts[k + 1], w0 = 0.55 + k * 0.12, w1 = w0 + 0.12, c0 = hot.clone().lerp(red, k / 9), c1 = hot.clone().lerp(red, (k + 1) / 9);
+          lb.quad(P(a.x - w0, a.y, a.z), P(a.x + w0, a.y, a.z), P(c.x + w1, c.y, c.z), P(c.x - w1, c.y, c.z), c0, c0, c1, c1);
+        }
+      }
+      if (lb.pos.length) {
+        // (unlit and solid: added light on the hazy grey slope came out white by day; unlit, it glows by itself at night)
+        this.lava = new THREE.Mesh(lb.build(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, side: THREE.DoubleSide }));
+        this.lava.visible = false;
+        G.scene.add(this.lava);
+      }
+    }
     this.chick.position.set(TOWER.x, TOWER.h + 0.35, TOWER.z + 0.45);
     this.pos.nest.set(TOWER.x, TOWER.h + 1.0, TOWER.z + 0.4);
     this.sea.phase = 'down'; this.sea.up = 0; this.sea.t = 3;
@@ -618,13 +933,14 @@ export class Sights {
 
     if (!W.theme) return; // (the park is still being built)
     if (W.themeId !== this.themeId) { this._theme(); this.key = ''; }
+    this._clock(dt); // (the later sights arrive on the play clock, #109)
     // has the park changed? (not while somebody is looking: nothing may hop away under the glass)
     this.keyT -= dt;
     if (!this.key || (this.keyT < 0 && G.mode !== 'look')) {
       this.keyT = 0.5;
       let sig = 0;
       for (const d of G.decor?.list ?? []) if (!d.far && !d.held) sig += d.pos.x * 13.7 + d.pos.z * 7.1 + 1;
-      const key = `${W.themeId}|${b.rx.toFixed(2)}|${b.rz.toFixed(2)}|${W.camBase.z.toFixed(1)}|${sig.toFixed(1)}`;
+      const key = `${W.themeId}|${b.rx.toFixed(2)}|${b.rz.toFixed(2)}|${W.camBase.z.toFixed(1)}|${sig.toFixed(1)}|${(G.save.sights ?? []).length}`;
       if (key !== this.key) { this.key = key; this._settle(); }
     }
     const S = this.spot, cam = W.camBase;
@@ -803,6 +1119,215 @@ export class Sights {
         St.rotateZ(-0.4);
         St.scale.setScalar(1.5 * Math.sin(Math.PI * Math.min(1, u * 1.1)) ** 0.5);
         this.pos.shootingstar.copy(St.position);
+      }
+    }
+    this._later(dt, t, day, night, cam);
+  }
+
+  /** The later sights (#109), every frame: hidden until they have arrived. */
+  _later(dt, t, day, night, cam) {
+    const G = this.game, W = G.world, S = this.spot, has = (id) => this.here(id);
+
+    // Quetzalcoatlus: very high, in long straight glides right across the sky, now and then two slow beats of its wings
+    {
+      const Q = this.quetzal, q = this.qz, on = has('quetzalcoatlus');
+      if (q.u < 0) { q.t -= dt; if (q.t < 0 && on) { q.u = 0; q.dir = -q.dir; q.z = -38 - Math.random() * 8; } }
+      else { q.u += dt * 3.2 / 170; if (q.u > 1 || !on) { q.u = -1; q.t = 18 + Math.random() * 14; } }
+      Q.visible = on && q.u >= 0;
+      if (Q.visible) {
+        const x = q.dir * (q.u * 170 - 85);
+        Q.position.set(x, 33 + Math.sin(t * 0.21) * 1.5, q.z + Math.sin(q.u * 5) * 3);
+        Q.rotation.set(Math.sin(t * 0.3) * 0.04, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, Math.sin(t * 0.17) * 0.12, 'YXZ');
+        const beat = (t % 11) < 2.6 ? Math.sin(((t % 11) / 2.6) * Math.PI * 2) : 0; // (two slow beats, then it sails on)
+        for (const w of Q.userData.wings) { w.inner.rotation.z = w.s * (0.06 + beat * 0.35); w.outer.rotation.z = w.s * (beat * 0.25 - 0.05); }
+      }
+    }
+
+    // Gallimimus: a little herd runs along the far hill (in front of the long-necks' path), stops in the lane to look, and runs on
+    {
+      const Gm = this.gal, on = has('gallimimus');
+      if (Gm.u < 0) { Gm.t -= dt; if (Gm.t < 0 && on) { Gm.u = 0; Gm.stop = -1; } }
+      else {
+        // (they stop for a few seconds where the lane through the trees lets him see them from a small park)
+        if (Gm.stop < 0 && RIDGE.x1 + 6 - Gm.u < GALLI_STOP) Gm.stop = 4.5;
+        if (Gm.stop > 0) Gm.stop -= dt; else Gm.u += dt * 4.2;
+        if (RIDGE.x1 + 6 - Gm.u < RIDGE.x0 - 16 || !on) { Gm.u = -1; Gm.t = 26 + Math.random() * 20; }
+      }
+      const lead = RIDGE.x1 + 6 - Gm.u, running = !(Gm.stop > 0);
+      let n = 0;
+      this.gallis.forEach((g, i) => {
+        const x = lead + [0, 3.2, 5.8, 8.6, 10.4][i], d = 3.4 + [0, -0.9, 0.8, 0.2, -0.4][i];
+        g.visible = on && Gm.u >= 0 && x > RIDGE.x0 + 1 && x < RIDGE.x1 - 1;
+        if (!g.visible) return;
+        const ph = t * 9 + i * 1.7, slope = ridgeAt(x + 0.5, d) - ridgeAt(x - 0.5, d);
+        const bob = runPose(g, ph, running ? 1 : 0);
+        g.position.set(x, ridgeAt(x, d) - 0.1 + bob * g.scale.y, ridgeZ(x) + d);
+        g.rotation.set(Math.atan(slope) * 0.8, -Math.PI / 2 + (running ? 0 : Math.sin(t * 1.3 + i) * 0.5), 0, 'YXZ'); // (stopped: they look about)
+        if (!n++) this.galPos.set(0, 0, 0);
+        this.galPos.add(g.position);
+      });
+      if (n) { this.galPos.divideScalar(n); this.galPos.y += 2; this.pos.gallimimus.copy(this.galPos); }
+    }
+
+    // the geyser: steam rises from its pool; now and then it bubbles and shoots up with a whoosh
+    {
+      const R = S.geyser, Gy = this.gy, on = R.on && has('geyser');
+      Gy.t -= dt;
+      if (Gy.phase === 'rest' && Gy.t < 0) { Gy.phase = 'bubble'; Gy.t = 1.4; }
+      else if (Gy.phase === 'bubble' && Gy.t < 0) { Gy.phase = 'up'; Gy.t = 5.5; if (on && ['play', 'look'].includes(G.mode)) G.audio.sfx('gush', { gain: G.mode === 'look' ? 0.8 : 0.45 }); }
+      else if (Gy.phase === 'up' && Gy.t < 0) { Gy.phase = 'rest'; Gy.t = 16 + Math.random() * 14; }
+      const want = Gy.phase === 'up' ? 4.3 + Math.sin(t * 7) * 0.25 : 0;
+      Gy.h += (want - Gy.h) * Math.min(1, dt * (want > Gy.h ? 5 : 1.6));
+      const Sp = this.spout;
+      Sp.visible = on && Gy.h > 0.05;
+      if (Sp.visible) {
+        Sp.position.copy(R.seat);
+        Sp.scale.set(1 + Math.sin(t * 13) * 0.05, Gy.h, 1 + Math.cos(t * 11) * 0.05);
+        this.pos.geyser.set(R.seat.x, R.seat.y + Gy.h * 0.6, R.seat.z);
+        const P = this.spray.geometry.attributes.position; // (drops thrown out of the top, falling back round the pool)
+        for (let i = 0; i < P.count; i++) {
+          const u = (t * 0.9 + i * 0.37) % 1, a = i * 2.4, out = u * (0.7 + (i % 3) * 0.25);
+          P.setXYZ(i, R.seat.x + Math.sin(a) * out, R.seat.y + Gy.h * (1 - u * u * 0.95) + u * 0.4, R.seat.z + Math.cos(a) * out);
+        }
+        P.needsUpdate = true;
+      }
+      this.spray.visible = Sp.visible && Gy.h > 1;
+      for (const m of this.steam) {
+        m.visible = on;
+        if (!on) continue;
+        m.userData.t = (m.userData.t + dt * (Gy.phase === 'up' ? 0.5 : 0.16)) % 1;
+        const u = m.userData.t, big = Gy.phase === 'up' ? 1.6 : 1;
+        m.position.set(R.seat.x + Math.sin(u * 4 + t * 0.3) * 0.3, R.seat.y + 0.2 + u * 2.4 * big, R.seat.z);
+        m.scale.setScalar((0.5 + u * 1.3) * big);
+        m.material.opacity = Math.sin(Math.PI * u) * (Gy.phase === 'bubble' ? 0.7 : 0.4) * (W.theme?.snowfall ? 1.2 : 0.8);
+      }
+    }
+
+    // butterflies round the bush in flower by day; fireflies at night
+    {
+      const R = S.bush, by = R.on && has('butterflies');
+      this.flies.forEach((f, i) => {
+        f.visible = by;
+        if (!f.visible) return;
+        const ph = t * (0.35 + i * 0.07) + i * 1.6, rest = Math.sin(t * 0.23 + i * 2.1) > 0.55; // (now and then one sits on a flower)
+        const r = rest ? 0.42 : 0.55 + 0.2 * Math.sin(ph * 1.7), y = rest ? 0.7 + 0.06 * Math.sin(i) : 0.55 + 0.5 * (0.5 + 0.5 * Math.sin(ph * 2.3 + i));
+        f.position.set(R.seat.x + Math.sin(ph) * r, R.seat.y - 0.75 + y, R.seat.z + Math.cos(ph) * r * 0.8);
+        f.rotation.set(0, ph + Math.PI / 2, 0);
+        const flap = rest ? 0.9 + Math.sin(t * 2 + i) * 0.25 : 0.2 + Math.sin(t * 22 + i) * 0.9; // (sitting: the wings fold up, open slowly)
+        for (const w of f.userData.wings) w.w.rotation.z = w.s * flap;
+      });
+      this.pos.butterflies.set(R.seat.x, R.seat.y - 0.1, R.seat.z);
+      const ff = R.on && has('fireflies'), P = this.glow.geometry.attributes.position, C = this.glow.geometry.attributes.color;
+      this.glow.visible = ff;
+      if (ff) {
+        for (let i = 0; i < P.count; i++) {
+          const a = t * (0.2 + (i % 5) * 0.05) + i * 2.4, r = 0.5 + (i % 4) * 0.25;
+          P.setXYZ(i, R.seat.x + Math.sin(a) * r, R.seat.y - 0.55 + ((i * 0.37) % 1) * 1.3 + Math.sin(t * 0.8 + i) * 0.2, R.seat.z + Math.cos(a) * r * 0.8);
+          const k = 0.15 + 0.85 * Math.max(0, Math.sin(t * (1.3 + (i % 3) * 0.4) + i * 1.9)) ** 1.5;
+          C.setXYZ(i, 0.85 * k, 1 * k, 0.4 * k);
+        }
+        P.needsUpdate = true; C.needsUpdate = true;
+        this.pos.fireflies.set(R.seat.x, R.seat.y, R.seat.z);
+      }
+    }
+
+    // lava glows down the side of the volcano (brighter at night); now and then the volcano puffs a big cloud
+    {
+      const L = this.lava, on = !!L && has('lava'), V = W.volcanoTop;
+      if (L) L.visible = on;
+      this.lavaGlow.visible = on;
+      if (on) {
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.7) * Math.sin(t * 0.6 + 1);
+        L.material.opacity = lerp(0.8, 1, night) * (0.85 + 0.15 * pulse);
+        this.lavaGlow.position.set(V.x, V.y + 0.8, V.z + 1);
+        this.lavaGlow.scale.setScalar(lerp(6, 9, night) * pulse);
+        this.lavaGlow.material.opacity = lerp(0.6, 0.9, night) * pulse;
+        this.pos.lava.set(V.x, V.y - 0.8, V.z + 4); // (the glowing top: lower down, the trees hide it from a small park)
+      }
+      this.burpT -= dt;
+      if (this.burpT < 0 && on) { this.burpT = 18 + Math.random() * 14; this.burp.forEach((m, i) => { m.userData.u = -i * 0.12; }); }
+      for (const m of this.burp) {
+        const u = m.userData.u ?? 1;
+        m.visible = on && u < 1;
+        if (!m.visible) continue;
+        m.userData.u = u + dt * 0.11;
+        if (u < 0) { m.material.opacity = 0; continue; }
+        m.position.set(V.x - 1 + u * 5, V.y + 1 + u * 13, V.z);
+        m.scale.setScalar(4 + u * 11);
+        m.material.opacity = Math.sin(Math.PI * Math.min(1, u * 1.2)) * lerp(0.75, 0.3, night);
+      }
+    }
+
+    // Compsognathus: a tiny dinosaur dashes along behind the fence, stops to look about, and dives into the ferns again
+    {
+      const Cm = this.compy, c = this.cg, on = has('compsognathus');
+      if (c.hide > 0 || !on) { c.hide -= dt; Cm.visible = false; if (c.hide <= 0 && on) { c.dir = Math.random() < 0.5 ? 1 : -1; c.deg = c.dir > 0 ? 26 : 154; c.hide = 0; c.run = 1; c.t = 1 + Math.random(); } }
+      else {
+        c.t -= dt;
+        if (c.t < 0) { c.run = c.run ? 0 : 1; c.t = c.run ? 0.8 + Math.random() * 1.6 : 1.4 + Math.random() * 2.2; if (!c.run && Math.random() < 0.2) c.dir = -c.dir; }
+        const b = W.bounds, rad = (b.rx + b.rz) / 2 + 1.35;
+        c.deg += c.run * c.dir * dt * (2.6 / rad) * (180 / Math.PI);
+        if (c.deg < 22 || c.deg > 158) { c.hide = 14 + Math.random() * 16; Cm.visible = false; }
+        else {
+          Cm.visible = true;
+          this._rimPoint(c.deg, 1.35, Cm.position);
+          this._rimPoint(c.deg + c.dir, 1.35, this._v);
+          const bob = runPose(Cm, t * 16, c.run);
+          Cm.position.y = bob * Cm.scale.y;
+          Cm.rotation.set(0, Math.atan2(this._v.x - Cm.position.x, this._v.z - Cm.position.z) + (c.run ? 0 : Math.round(Math.sin(t * 1.9) * 1.3) * 0.6), 0, 'YXZ');
+          this.pos.compsognathus.set(Cm.position.x, 0.32, Cm.position.z);
+        }
+      }
+    }
+
+    // the family of little mammals: mother and two young look out of their burrow together (by day more often)
+    {
+      const R = S.mammals, Q = this.fam;
+      Q.t -= dt;
+      if (Q.t < 0) { Q.out = !Q.out; Q.t = Q.out ? 6 + Math.random() * 3 : lerp(4, 10, night) + Math.random() * 5; }
+      Q.up = clamp(Q.up + (Q.out && R.on ? dt * 2.2 : -dt * 3.5), 0, 1);
+      const on = R.on && has('mammals');
+      this.family.forEach((M, i) => {
+        const k = smooth(Q.up * 1.5 - i * 0.25); // (the mother first, then the young ones)
+        M.visible = on && k > 0.01;
+        if (!M.visible) return;
+        const side = [0, -0.17, 0.17][i], back = [-0.03, 0.06, 0.06][i];
+        M.position.set(R.seat.x + Math.cos(R.yaw) * side + Math.sin(R.yaw) * back, R.seat.y - 0.42 * (1 - k) + Math.sin(t * 9 + i) * 0.004, R.seat.z - Math.sin(R.yaw) * side + Math.cos(R.yaw) * back);
+        M.rotation.set(-0.15 + Math.sin(t * 11 + i) * 0.03, R.yaw + Math.round(Math.sin(t * 0.9 + i * 2) * 1.3) * 0.4 * k, 0, 'YXZ');
+      });
+      this.pos.mammals.set(R.seat.x, R.seat.y + 0.12, R.seat.z);
+    }
+
+    // Deinosuchus: only its eyes and the tip of its snout above the water; it drifts, blinks, sinks, and comes up somewhere else
+    {
+      const Cr = this.crocS, on = has('deinosuchus');
+      Cr.t -= dt;
+      if (Cr.phase === 'down' && Cr.t < 0 && on && G.mode !== 'intro') {
+        const v = this._v, sea = this.sea.pos;
+        for (let i = 0; i < 40; i++) {
+          const x = -22 + Math.random() * 50, z = -13.5 - Math.random() * 7;
+          if (Math.hypot(x - sea.x, z - sea.z) < 8) continue; // (not on top of the plesiosaur)
+          Cr.pos.set(x, 0, z); Cr.yaw = (x > 0 ? -1 : 1) * (Math.PI / 2) + (Math.random() - 0.5) * 0.6;
+          if (!W.blocked(cam, v.set(x, 0.25, z)) && !W.blocked(cam, v.set(x + Math.sin(Cr.yaw) * 1.5, 0.2, z + Math.cos(Cr.yaw) * 1.5))) break;
+        }
+        Cr.phase = 'up'; Cr.t = 18 + Math.random() * 8;
+      } else if (Cr.phase === 'up' && (Cr.t < 0 || !on)) { Cr.phase = 'down'; Cr.t = 8 + Math.random() * 6; }
+      Cr.up = clamp(Cr.up + (Cr.phase === 'up' ? dt * 0.5 : -dt * 0.6), 0, 1);
+      const M = this.croc, wy = W.water?.position.y ?? 0;
+      M.visible = on && Cr.up > 0.01;
+      this.ripple.visible = M.visible;
+      if (M.visible) {
+        Cr.pos.x += Math.sin(Cr.yaw) * dt * 0.12; Cr.pos.z += Math.cos(Cr.yaw) * dt * 0.12;
+        const k = smooth(Cr.up);
+        M.position.set(Cr.pos.x, wy - 0.45 * (1 - k) + Math.sin(t * 1.1) * 0.02, Cr.pos.z);
+        M.rotation.set(0, Cr.yaw + Math.sin(t * 0.4) * 0.08, 0, 'YXZ');
+        const blink = (t % 5.3) < 0.18 ? 0.15 : 1; // (it blinks)
+        M.scale.set(1.6, 1.6 * lerp(1, blink, 0.25), 1.6);
+        const rp = this.ripple, u = (t * 0.35) % 1;
+        rp.position.set(M.position.x + Math.sin(Cr.yaw) * 0.8, wy + 0.02, M.position.z + Math.cos(Cr.yaw) * 0.8);
+        rp.scale.setScalar(0.8 + u * 1.6);
+        rp.material.opacity = 0.4 * (1 - u) * k;
+        this.pos.deinosuchus.set(M.position.x + Math.sin(Cr.yaw) * 0.6, wy + 0.25, M.position.z + Math.cos(Cr.yaw) * 0.6);
       }
     }
   }

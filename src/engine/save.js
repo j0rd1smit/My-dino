@@ -4,7 +4,7 @@
 // Shape (see notes/architecture.md):
 // { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?}],
 //   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
-//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], tips:{}, night, flowers, …,
+//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, tips:{}, night, flowers, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
 // `area`: the place he is in. The places are areas, each with room for AREA_ROOM dinosaurs
 // (notes/game-loop.md, "Areas"): a dinosaur lives in one, the decorations and a waiting present belong to one.
@@ -52,6 +52,11 @@ export const areasOwned = (s) => AREA_IDS.filter((id) => id === 'valley' || (s.u
  * `wash`: the sponge, which stays in the close-up's care pocket once a dinosaur has been muddy (#72).
  */
 export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call', 'wash', 'whistle'];
+/**
+ * The sights that arrive one at a time as he plays (#109; world/sights.js has their models and the clock), in the
+ * order they are offered. APPEND ONLY: `save.sights` keeps the ids that have arrived, and sanitize drops any other.
+ */
+export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies'];
 
 /** MIGRATIONS[n] turns a version-n save (plain parsed JSON, not yet sanitized) into version n + 1. */
 export const MIGRATIONS = {
@@ -182,6 +187,7 @@ export function freshSave() {
     open: {}, // which buttons have arrived (OPEN_KEYS); a new game starts with none
     intro: 0, playT: 0, dayT: 0, wishes: 0, flowers: 0,
     found: [], // what he has found with the binoculars so far (ids from world/sights.js), in the order he found them
+    sights: [], sightAt: 0, // the later sights that have arrived (LATER_SIGHTS), and the playT of the last arrival (#109)
     tips: {}, // how often each hint was followed (the pointing hand stops after a few)
     area: 'valley', // the place he is in (AREA_IDS)
     // per area: its decorations (what and where: u, v = fractions of the paddock) and a present waiting there:
@@ -224,6 +230,10 @@ export function sanitize(raw) {
   if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
   s.t = Number(raw.t) || Date.now();
   s.playT = Math.max(0, Number(raw.playT) || 0); // seconds played (buttons also arrive by the clock)
+  // the later sights that have arrived (#109; optional, no version): known ids only, in the order they came. A park from
+  // before has none, and its clock starts now (sightAt = playT): the first comes a while into this visit, not at once
+  s.sights = [...new Set((Array.isArray(raw.sights) ? raw.sights : []).filter((x) => LATER_SIGHTS.includes(x)))];
+  s.sightAt = raw.sightAt != null && Number.isFinite(+raw.sightAt) ? Math.min(s.playT, Math.max(0, +raw.sightAt)) : s.playT;
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);
   s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
@@ -373,6 +383,7 @@ export const LINK_IDS = [
   'frisbee', 'drum',
   'jump', 'flop', 'roll', // (tricks learned as it grows, #108)
   'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie', // (#106 second block)
+  'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies', // (later sights, #109)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
@@ -404,6 +415,8 @@ export async function encodeSave(save) {
     save.dinos.flatMap((d) => [d.id, toNum(d.sp), d.seed, Math.floor(d.xp * 10), AREA_IDS.indexOf(d.area), toNum(d.outfit.hat), toNum(d.outfit.eyes), toNum(d.outfit.neck)]),
     // (#108: what each learned, in the same order as the dinosaurs; an older game reads the list without it)
     save.dinos.map((d) => [(d.tricks ?? []).map(toNum), Math.floor((d.learn ?? 0) * 10)]),
+    // (#109: the later sights that have arrived, and when the last came; an older game reads the list without it)
+    [(save.sights ?? []).map(toNum), Math.round(save.sightAt ?? 0)],
   ];
   const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
@@ -415,13 +428,14 @@ export async function encodeSave(save) {
 /** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
 function fromList(L) {
   if (!Array.isArray(L)) throw new Error('not a save code');
-  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned] = L;
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later] = L;
   const s = {
     v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
     open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
     settings: { lang: fromNum(lang), ...Object.fromEntries(FLAGS.map((k, i) => [k, !!(flags & (1 << i))])) },
     found: (found ?? []).map(fromNum).filter(Boolean),
     ...(Array.isArray(x) ? { intro: x[0], playT: x[1], wishes: x[2], flowers: x[3] } : {}),
+    ...(Array.isArray(later) ? { sights: (Array.isArray(later[0]) ? later[0] : []).map(fromNum).filter(Boolean), sightAt: later[1] } : {}),
     areas: {}, dinos: [],
   };
   (Array.isArray(areas) ? areas : []).forEach((A, i) => {

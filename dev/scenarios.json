@@ -973,6 +973,87 @@
     "moon",
     "turtle",
     "longnecks"
+   ],
+   "sights": [
+    "quetzalcoatlus",
+    "geyser",
+    "gallimimus",
+    "butterflies",
+    "lava",
+    "compsognathus",
+    "mammals",
+    "deinosuchus",
+    "fireflies"
+   ],
+   "sightAt": 900
+  }
+ },
+ {
+  "id": "new-sight",
+  "title": "Something new to find arrives",
+  "test": "Two and a half hours into play, just before the first later sight is due (#109). Play for about a minute: the binoculars pop and twinkle, because a Quetzalcoatlus now glides high over the park. Find it with the binoculars: the twinkle goes. The next one comes half an hour of play later (on a computer, game.sights.arriveNext() in the console brings it now).",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "stick",
+    "roarrock"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 8940,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 90,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 30,
+     "area": "valley"
+    }
+   ],
+   "sightAt": 0,
+   "sights": [],
+   "found": [
+    "pteranodon",
+    "dragonfly",
+    "volcano"
    ]
   }
  },
