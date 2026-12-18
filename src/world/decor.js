@@ -1186,7 +1186,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 0.9, minivolcano: 0.7, perch: 0.6 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened

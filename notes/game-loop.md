@@ -504,9 +504,13 @@ mouths far enough apart that the rope shows between them. Beats: *grab* (walk to
 playful tug and the other hops forward), *end* (both let go, tumble back and sit, giggle, then turn to
 him and cheer). Nobody loses: no winner is shown and both get the same ending. **He joins with a tap**
 on a player: its side gets a big heave with a cheer and the other heaves back, so the game goes on; a
-tap on the red knot does the same for the side it leans to. It cannot fail. Pay: a tap pays as a tap;
-the rope pays once when he brought or tapped it (as the kite), at the first pull; a tug they started by
-themselves pays nothing. The director weighs tug higher when the rope lies there, so he sees it.
+tap on the red knot does the same for the side being pulled (in the happy ending: hearts, the ending is
+never cut off). It cannot fail. Pay: a tap pays as a tap; the rope pays once when he brought or tapped it
+(as the kite), at the first pull, also when the director starts that tug within 30 s and nobody came; a
+tug with nothing of his pays nothing. The director weighs tug highest (`WEIGHT`) whenever the rope lies
+there, so he sees it. When there is only room for the tug a little way from the rope (by a fence), the
+rope hops there first, so it never stretches. While a game holds the rope, nothing put down on it moves
+it (it would let go), so the toy cap can never send it home mid-tug.
 **Who may play** (also for tag and follow): no wish, no ouch, **no mud**, not in a close-up, and
 nothing in his hand: **something picked up in his hand ends a running game** (kindly: it is his turn).
 

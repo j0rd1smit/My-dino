@@ -1759,8 +1759,8 @@ export class Game {
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
         else if (it.kind === 'kite') { this.together.end('toy'); this.wishes.brought('kite'); this.items.tapKite(it.item); } // somebody runs with it; in the air a roll (#107)
         else if (it.kind === 'tugrope') { // in a tug of war a tap on the middle knot joins it (a heave for the one being pulled); lying, they come and play
-          const g = it.item.user;
-          if (g && !g.done && g === this.together.game && g.beat !== 'end') g.touched(g.s > 0 ? g.A : g.B, 'tap');
+          const tg = this.together.game, g = it.item.user ?? (tg && !tg.done && tg.rope === it.item ? tg : null); // (in the happy ending the rope is already let go)
+          if (g && !g.done && g === tg) g.touched(g.beat === 'end' ? g.A : g.s > 0 ? g.A : g.B, 'tap'); // (the ending: hearts, never cut off)
           else if (!g) { this.together.end('toy'); this.items.tapRope(it.item); }
         }
         return;

@@ -1421,3 +1421,16 @@ failing step log more instead of re-running it:
   the fountain's spout fall from 1 to 0.6 before it was read. Check a decaying value against its rest value (0
   before the tap), not against a number near its peak. The block's steps (`tools/smoke-block3.mjs`) pass at
   `CPU=4` too (57 s, 100 s throttled; most of it is building 8 × 3 dinosaurs and waiting for the volcano's own puff).
+
+## Review of the tug rope, third block and visitors (December 2026)
+
+- **A toy that "hops aside" must ask every owner, not one.** The rope checked only `claimedBy` before
+  hopping off a decoration; the hop calls `drop()` → `letGo()`, which silently unhooked the running tug
+  (`user = null`), so the toy cap could send the rope home mid-game. Any self-moving rule on a toy has to
+  skip while *any* of `user`, `hold`, `claimedBy`, `solo` is set, and `_inUse` should ask the game itself
+  (`together.game.rope`), because a game can outlive its hold on the toy (the tug's happy ending).
+- **A play spot shifted toward the middle drags the toy with it.** `tugLine` may play the tug up to the
+  park's middle when the rope lies by a fence; the ends then flew 2 m across the grass. The rope now
+  hops to the chosen middle first. Whenever a game picks a spot near a toy, move the toy, not just the players.
+- **Notes drift fastest in pay and weights.** Three game-loop.md claims about the tug (director weight,
+  which side a knot tap helps, when a director-started tug pays) were wrong a day after they were written.

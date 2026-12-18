@@ -39,7 +39,7 @@ const CAP = { tag: 45, follow: 50, tug: 30 }, JOIN_CAP = 60;
 /** The moves of follow the leader (no move twice in one game). */
 const MOVES = ['hop', 'spin', 'wave', 'sniff', 'giggle', 'cheer', 'roar'];
 /** How often each game is picked (the kind played last counts a quarter). */
-const WEIGHT = { tag: 3, follow: 4, tug: 3 };
+const WEIGHT = { tag: 3, follow: 4, tug: 5 }; // (tug only while the rope is out: then it is the likeliest, so he sees it)
 /**
  * The tug: how much rope shows between the two snouts (the ends are held half a head deep in the mouths, so the mouths
  * are this plus half of each head apart), and how far a pull moves them.
@@ -712,6 +712,8 @@ const GAMES = {
     },
     after(g) {
       const { tl: L, rope } = g;
+      // played a little way off (room by a fence): the rope hops there first, so it never stretches across the grass
+      if (Math.hypot(rope.pos.x - L.c.x, rope.pos.z - L.c.z) > 0.3) { rope.drop(L.c, 0.01, L.u); g.G.audio.sfx('pop', { gain: 0.4 }); }
       rope.user = g; rope.idle = 0;
       // the field: the rope and both of them, nose to tail
       const p0 = L.sa.clone().addScaledVector(L.u, -2 * g.A.sepOff - g.A.sepR), p1 = L.sb.clone().addScaledVector(L.u, 2 * g.B.sepOff + g.B.sepR);

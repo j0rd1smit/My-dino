@@ -1165,9 +1165,10 @@ class Rope {
   }
 
   /** Into the park at p: it falls in from above (a toss from the pocket, or put somewhere else), or hops aside (low). */
-  drop(p, from = 3.2) {
+  drop(p, from = 3.2, dir = null) {
     this.letGo(false);
-    this.pos.copy(p).setY(0); this.dir.set(1, 0, 0);
+    this.pos.copy(p).setY(0);
+    if (dir) this.dir.copy(dir).setY(0).normalize(); else this.dir.set(1, 0, 0);
     this._lay();
     this.phase = 'drop'; this.y = from; this.vy = from < 1 ? 2.5 : 0; this.t = 0; this.idle = 0;
     for (let i = 0; i < 2; i++) { this.holdK[i] = 0; this.E[i].copy(this.lie[i]).setY(ROPE_Y + this.y); }
@@ -1236,7 +1237,7 @@ class Rope {
         G.audio.sfx('plop', { gain: 0.5 }); G.fx.puff(_rv.copy(this.pos).setY(0.1), 3, 0xe9dfc4, 0.45);
       }
       // something put down on top of it (a decoration, the trampoline): it hops aside, never stuck under it
-      if (this.phase === 'lie' && !this.claimedBy && (this.lookT -= dt) < 0) {
+      if (this.phase === 'lie' && !this.claimedBy && !this.user && !this.hold[0] && !this.hold[1] && (this.lookT -= dt) < 0) { // (never while a game holds it: hopping aside lets go of it)
         this.lookT = 1;
         if (this._under()) {
           const q = this.items.clearSpot(this.pos.clone(), 0.8, 0.9);
@@ -1281,6 +1282,7 @@ class Rope {
     this.hold[0] = this.hold[1] = null; this.user = null;
     this._soloOff();
     this.items.game.scene.remove(this.obj);
+    this.segs.dispose(); // (its own instance matrix on the GPU; the geometry is shared)
   }
 }
 
@@ -1307,7 +1309,10 @@ class Hop {
     }
   }
 
-  remove() { this.gone = true; this.items.game.scene.remove(this.mesh); }
+  remove() {
+    this.gone = true; this.items.game.scene.remove(this.mesh);
+    this.mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); // (a copied rope or kite line has its own instance matrix)
+  }
 }
 
 export class Items {
@@ -1845,6 +1850,7 @@ export class Items {
     const G = this.game;
     if (t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
     if (t.vel && (t.vel.length() > 0.3 || this._air(t))) return true;
+    const tg = G.together?.game; if (tg && !tg.done && tg.rope === t) return true; // (a tug in its happy ending has let go already)
     if (G.actors.some((a) => !a.removed && a.toy === t && PLAYING.includes(a.state))) return true; // (a.toy may be left over from a game that ended)
     if (G.wishes?.list.some((w) => w.kind === 'play' && w.item === t.type)) return true;
     for (const P of G.pointers?.values() ?? []) if (P.kind === t.type) return true;
