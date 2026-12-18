@@ -14,8 +14,8 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
   close-up's tricks at their peak, `jump` in the air, `stomp` a heavy grown-up's front up (#108).
 - `&trick=paw|sit|roll|bow|jump|flop &t=1.5` plays a trick's timeline (dino/tricks.js) and freezes it at t
   (`&learn=1`: the learning version, a wobbly try of 1.4 s first);
-  `&paw={"ang":120}` / `&sit={"pitch":0.9}` (JSON) is merged over every species' `spec.paw` /
-  `spec.sit`: the quick way to compare versions side by side (#83).
+  `&paw={"ang":120}` / `&sit={"pitch":0.9}` / `&roll={"lift":0.9}` (JSON) is merged over every species'
+  `spec.paw` / `spec.sit` / `spec.roll`: the quick way to compare versions side by side (#83).
 - `&game=1` looks from the game's camera (front, ~20° above, game grass colour);
   `&pitch=18` sets the camera elevation; `&face=1&views=50` is a close-up of the head;
   `&outfit=party,glasses,scarf` dresses them (hat, eyes, neck).
@@ -65,15 +65,26 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
    `quills`, `feathers` (rows of flat feathers), `fan` (tail fan), `plume` (head tuft).
    They address the spine by station index (`f0`, `f1`). Feathers and plates are flat and
    double-sided: one smoothing part per face, or the normals cancel out.
-   `dome` (#111, the Pachycephalosaurus): a thick ellipsoid of bone on the skull (`t` along the
-   head, `y` up, `r` its radii), bone-tan at the top going pink at the rim (`color`, `rim`), a
-   ring of **blunt** knobs round its back half (`knobs`) and two on the nose (`nose`). Never
-   white or flat-coloured: a pale smooth dome read as an egg on its head, and a baby's skull
-   poked through a dome that was too low (the baby's dome is raised and flattened in `applyAge`).
-   A hat sits on top of the dome (`crown()` in build.js), like on a tube crest.
-   `foot.thumb` (#111, the Iguanodon): a bone-coloured spike on the inner side of a front foot,
-   skinned to the last bone of the limb only (so it moves with the hand), pointing in and up
-   (`dir`), `len`, `r`, `at` (how far down the last segment), `fwd`. It shrinks to a nub on a baby.
+   `dome` (#111, the Pachycephalosaurus): a thick, broad, fairly flat ellipsoid of bone on the skull
+   (`t` along the head, `y` up, `r` its radii, about as wide as the head). It is drawn with the
+   **skin** material and mapped onto the head's own texture as seen from above (`DOME_V` in
+   build.js; skin.js paints the bone into the top strip of the head, which the dome hides): so
+   its lower half is the head's pink, matte and pebbly, and only the top is bone, a darker ochre
+   (`color`, 0xc9925e) with freckles and pits (`freckle`), fading out from `cap[0]` to `cap[1]`
+   of its radius. At the back corners of the skull a few **blunt** knobs of uneven size
+   (`knobs`: `n` a side, `sizes`, the arc `a0`/`a1` × π where π is straight back, `col` → `tip`,
+   dome ochre going rose-brown), and two skin-coloured bumps on the nose (`nose`). History: a
+   pale smooth dome read as an egg on its head; a tan one with a pale ring of knobs still read as
+   an egg (asleep, in front of the curled body) or a bald scalp with a pearl headband (a tiara
+   under the crown); mapped by the angle from its top, the texture smeared into rings (a
+   cinnamon bun). A baby's skull poked through a dome that was too low (the baby's dome is raised
+   and flattened in `applyAge`). A hat sits on top of the dome (`crown()` in build.js).
+   `foot.thumb` (#111, the Iguanodon): an ivory spike with a darker tip (`col`, `tip`, `fade`) on
+   the inner front of the wrist (`at` along the forearm, `in`, `fwd`), skinned to the last bone of
+   the limb only (so it moves with the hand), standing **up and a little forward** at rest
+   (`dir [0.15, 1, 0.6]`), `len`, `r`. Two spikes pointing in and up crossed into a white X between
+   the front feet: from the game camera, crossed bones on the grass. It shrinks to a nub on a baby.
+   `spike()` takes `fade` (> 1: the tip colour only near the tip).
 5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
@@ -100,8 +111,8 @@ what tells them apart, so do not add a second palette that drifts towards a neig
 | Parasaurolophus | golden yellow | magenta crest |
 | Velociraptor | ginger over white | blue-tipped wing and tail feathers |
 | Spinosaurus | blue-violet | orange / red banded sail |
-| Pachycephalosaurus | rose pink | tan dome, pink at the rim, a ring of knobs |
-| Iguanodon | plum purple | pale lilac stripes, bone-white thumb spikes |
+| Pachycephalosaurus | rose pink | dome: the head's pink below, freckled ochre top; rose-brown knobs at the back corners |
+| Iguanodon | plum purple | pale lilac stripes, ivory thumb spikes with dark tips, a light horn beak |
 
 A 512×256 canvas per individual: back → flank → belly gradient from the palette (shifted
 only a little by the individual's `seed`, so every individual keeps the species colour),
@@ -153,7 +164,13 @@ formula never fitted eight body plans; `update` only blends towards the stored a
   rope and curled to one side until the chin rests on the ground (checked through the real
   bone matrices), the tail lies down and curls round the same side (the side depends on the
   seed), legs fold under, free arms fold against the chest, breathing gets slow and deep.
-  Tune per species with `spec.lie = { yaw, head, tail, level, sink, flat, chest, joint, ground }`.
+  Tune per species with `spec.lie = { yaw, head, tail, level, sink, flat, chest, joint, ground, roll }`.
+  `roll` (radians, #111) lays the head on its cheek, the top of the head towards the body, so the
+  face (the shut eye) looks up at the camera: the Pachycephalosaurus (−1.1), whose dome in front of
+  the curled body was an egg from above. The head is settled on the ground through its sides
+  (`rest.headSide`, the dome's too) as well as its chin. A stiff tail (`tailStiff`) is not stiff
+  lying down: its curl is spread evenly and update() blends the stiffness away × (1 − lie); curled
+  only near the hips, the stiff rest of the Pachycephalosaurus tail stuck up like a spike.
 - **Eating** (`pose.headDown = 1`): the mouth must reach the ground where actor.js puts the
   food **without the head tucking under the chest**. The snout never points further down
   than `nose` degrees; a grid search over body pitch, lean-back and how the bend is shared
@@ -195,6 +212,9 @@ Pose channels (model.js), solved once per build in `_solveTricks` from the spec:
 - `roll` with `spec.roll = { ang, wide, head, side }`: rolled over onto its back round the long axis
   (away from the camera, so the pale belly faces the child), lifted so it rests on its back, legs
   pedalling in the air, the head turned back by `head` so the face stays nearly upright.
+  `roll.lift` (#111, the Pachycephalosaurus 0.9, with `head 1.0`): the neck curls towards the belly so
+  the head is held up off the grass, the right way up; on its back with the head turned only part
+  way, its dome sank into the ground, upside down, the mouth open.
 - `bow` uses existing channels (`bodyPitch` = −`spec.bow` (0.55), `tailLift`, `lookPitch`): chest
   down, tail up high, eyes on the child.
 
@@ -213,16 +233,22 @@ for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the
 | Velociraptor | **paw**: the feathered arm held out wide, like a wing to shake (`arm [2.0, −0.3, 1.6], rear 0.5`) | sits upright (1.0) | raised straight up the arm vanished behind the neck; out to the side the blue-tipped feathers show. A bow (tail fan up) was clearer still: an option for the owner |
 | Spinosaurus | **paw**: a big clawed hand up beside the head (`arm [2.8, 0.4, 1.2], rear 0.45`) | sits upright (0.9), sail high | arms long enough; a hind foot hid under the belly |
 | Pachycephalosaurus | **bow** (deep, 0.65: it shows the child its dome) | sits up like a teddy (0.95) | arms far too small for a paw |
-| Iguanodon | **paw** = thumbs up: stands up, one hand held out at the shoulder (`ang 50, out 0.9, rear 0.85, tuck 1`) and **twisted** (`twist −2.0`) so the thumb spike points at the sky | sits on its haunches (0.95) | see "The thumb" below |
+| Iguanodon | **paw** = thumbs up: stands up, one hand held out low at the shoulder (`ang 35, out 0.8, rear 0.85, tuck 1`) and **twisted** (`twist −1.1`) so the thumb spike points at the sky | sits on its haunches (0.95) | see "The thumb" below |
 
 **The Iguanodon's thumb** (#111). A spike that points along the arm (down when the arm hangs) can
 never point up with the arm raised high: lifted beside the head it pointed down past the mouth
-and read as a **tusk**; in front of the face as a nose horn. So the spike points mostly *inwards*
-(`dir [1, 0.7, 0.3]`), the arm is held out at shoulder height, not up, and the forearm is turned
-round its own length (`spec.paw.twist`, radians: model.js turns `bones[1]` about its own axis with
-rotation order XYZ, so the twist happens before the elbow bends). The spike then points ≈ 0.87
-straight up at every stage (probed numerically: the spike's direction through the bone matrices).
-Walking, the two spikes point inwards and a little up, between the front legs: never near the head.
+and read as a **tusk**; in front of the face as a nose horn. The first version pointed the spike
+*inwards* (`dir [1, 0.7, 0.3]`): in the paw that worked, but standing and walking the two spikes
+crossed into a white X between the front feet (crossed bones on the grass, from the game camera).
+Since the review the spike stands **up and a little forward** at the wrist (`dir [0.15, 1, 0.6]`),
+which points *back along* the forearm: so the hand is held out **low**, at the shoulder (`ang 35`),
+the hand below the elbow, and the forearm is turned round its own length (`spec.paw.twist −1.1`,
+radians: model.js turns `bones[1]` about its own axis with rotation order XYZ, so the twist happens
+before the elbow bends). The spike then points ≥ 0.92 straight up at every stage in the paw and
+≥ 0.91 in the two thumbs up, ≥ 1.1 head lengths from the mouth on a grown-up (probed numerically:
+the spike's base and tip through the bone matrices; the full suite checks it, smoke-species2).
+More forward in `dir` gives the twist more to turn (an inward lean made it worse). Raising the
+hand higher would point this spike down again.
 
 The close-up steps back for every trick but spin (`Visit._wide`) and accounts for how much taller
 the pose is (`sitUp.tall`, `pawPose.tall`, `jumpPose.tall`, estimated from the solved pose); at the peak it frames
@@ -276,7 +302,8 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
   same in the close-up and the park); eyes on it, head down so the dome is in front, a wiggle of the
   bottom; a little lunge and at `BONK_HIT` (1.3 s) a gentle bonk: the ball flies up in a high, slow
   arc to one side, bounces twice and goes with a sparkle; it watches it, giggles, hops. Never a
-  friend or the child, and no dizzy stars (spinning stars read as "it hurt"). The ball mesh is 1 m
+  friend or the child, and no stars at its head (stars round a head read as "seeing stars", it hurt):
+  the boing is a sparkle at the ball, and in the park's stone act the sparkles come off the top of the stone. The ball mesh is 1 m
   round: scale it by `BALL_R` (the first version filled the close-up with a giant beach ball).
 - **thumbs** (Iguanodon, the `thumbs` channel, 4.4 s): the paw's stance with both hands at once (both
   twisted), a sparkle at each thumb, a proud call, a little pump of the hands, a hop.

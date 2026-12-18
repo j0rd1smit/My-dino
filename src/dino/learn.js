@@ -33,7 +33,7 @@ export function trickFx(G, a, kind, what) {
   // #111: the bonk's ball pops in, is bonked (boing!), bounces; the two thumbs up sparkle at both spikes, and a proud call
   const B = a.trickBall;
   if (kind === 'bonk' && what === 'ball') G.audio.sfx('pop', { gain: 0.5 });
-  if (kind === 'bonk' && what === 'peak') { G.audio.sfx('boing', { gain: 0.8 }); if (B) G.fx.stars(B.mesh.position, 3); a.say('happy', 0.15); }
+  if (kind === 'bonk' && what === 'peak') { G.audio.sfx('boing', { gain: 0.8 }); if (B) G.fx.sparkle(B.mesh.position, 6, 0.25); a.say('happy', 0.15); } // (sparkles: stars at the dome read as "seeing stars")
   if (kind === 'bonk' && what === 'bounce' && B) G.audio.sfx('bounce', { gain: 0.45 });
   if (kind === 'bonk' && what === 'giggle') a.say('giggle');
   if (kind === 'thumbs' && what === 'peak') {

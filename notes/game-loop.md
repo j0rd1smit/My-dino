@@ -139,7 +139,7 @@ can reach it.
 | T. rex | roar rock | jumps on, roars, an echo answers |
 | Velociraptor | tall grass | hides, peeks, pounces out (at a friend if one is near) |
 | Parasaurolophus | hollow log | toots into one end, the notes come out of the other |
-| Pachycephalosaurus (#111) | round wobble-stone | dome down, a wiggle, little steps, a gentle bonk: the stone rocks, boing boing; a happy head wag, a giggle (never a friend or the child, no dizzy stars) |
+| Pachycephalosaurus (#111) | round wobble-stone (a squat granite boulder with a band of moss) | dome down, a wiggle, little steps, a gentle bonk: the stone rocks, boing boing, sparkles off its top; a happy head wag, a giggle (never a friend or the child, no stars at its head) |
 | Iguanodon (#111) | heap of monkey-puzzle cones | a cone rolls to its feet, a front foot up high, a stamp: the cone cracks open, it munches the nuts |
 
 - **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby

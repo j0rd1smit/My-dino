@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_Y, CONE_R, makeCone } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -405,7 +405,8 @@ const ACTS = {
   /**
    * Pachycephalosaurus (#111): eyes on its round stone, head down so the dome is in front, a wiggle of the bottom … a few
    * little steps and a gentle BONK: the stone rocks to and fro, boing boing, and it wags its head, giggling. Only ever its
-   * stone, never a friend or the child; no dizzy stars (spinning stars read as "it hurt").
+   * stone, never a friend or the child; no stars at its head (stars round a head read as "seeing stars", it hurt): the
+   * sparkles come off the top of the stone.
    */
   bonkstone: {
     spot: (M, a, it, F) => standBeside(M.game, a, it, F, BONK_R + a.reach * 0.8 + 0.3),
@@ -428,14 +429,14 @@ const ACTS = {
         F.hit = t; // BONK
         it.obj.userData.hit = [f.x, f.z]; it.wob = Math.max(it.wob, 0.35);
         G.audio.sfx('boing', { gain: 0.8 }); G.audio.sfx('tap', { gain: 0.5 });
-        G.fx.stars(dome.clone(), 3);
+        G.fx.sparkle(M._v.set(c.x - f.x * 0.1, c.y + BONK_H * it.pop + 0.05, c.z - f.z * 0.1), 6, 0.25); // (from the top of the stone: stars from the dome were "seeing stars", it hurt)
         a.say('happy', 0.15);
       }
       const h = t - F.hit;
       const back = ramp(h, 0.1, 0.6); // and back again
       F.spot.copy(F.home).addScaledVector(f, (F.go ?? 0) * (1 - back * back * (3 - 2 * back)));
       if (once(F, 'b1', F.hit + 0.42) || once(F, 'b2', F.hit + 0.84) || once(F, 'b3', F.hit + 1.26)) G.audio.sfx('bounce', { gain: 0.4 }); // boing, boing
-      if (once(F, 'spark', F.hit + 0.5)) G.fx.sparkle(M._v.set(c.x, c.y + BONK_R + 0.25, c.z), 8, 0.3);
+      if (once(F, 'spark', F.hit + 0.5)) G.fx.sparkle(M._v.set(c.x, c.y + BONK_H * it.pop + 0.25, c.z), 8, 0.3);
       if (h > 0.5 && h < 2.3) { // a happy wag of the head, watching it rock
         a.lookTarget = c; a.lookTime = 0.3;
         P.headTilt = 0.32 * Math.sin(h * 9) * ramp(h, 0.5, 0.8) * (1 - ramp(h, 2.0, 2.3)); P.jaw = 0.35; P.lidL = 0.6; P.tailWag = 1;

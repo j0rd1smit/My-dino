@@ -14,6 +14,10 @@ import { MeshBuilder, SKIN, HARD } from './meshbuilder.js';
 const V3 = THREE.Vector3;
 const DEG = Math.PI / 180;
 export const U_BODY = 0.84; // texture U range [0,U_BODY] = tail→neck, [U_BODY,1] = head
+/** A dome (#111) is mapped onto the head's texture as seen from above: u along the head as usual, v = 1 − DOME_V × (how far
+ * out to the side, × its half-width). skin.js paints the bone into that strip at the top of the head (the skull under the
+ * dome is hidden by it). (Mapped by the angle from its top, the sides smeared one column of texels round the dome: rings.) */
+export const DOME_V = 0.2;
 const BUMP_DENSITY = 5.5; // scale-bump repeats per design unit
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -234,7 +238,7 @@ export function buildDino(spec) {
    * Tapered, optionally curved spike/horn/claw/tooth.
    * dir = initial direction, bend = vector the tip curls towards.
    */
-  const spike = (base, dir, len, rad, skin, colBase, colTip, { bend = null, curl = 0, seg = 6, rings = 4, group = HARD, flat = 1, side = null, uv = [0.5, 0.5], name = 'spike', blunt = false } = {}) => {
+  const spike = (base, dir, len, rad, skin, colBase, colTip, { bend = null, curl = 0, seg = 6, rings = 4, group = HARD, flat = 1, side = null, uv = [0.5, 0.5], name = 'spike', blunt = false, fade = 1 } = {}) => {
     const part = mb.newPart(name);
     const d = dir.clone().normalize();
     // ring frame: right = sideV, up = d × sideV, so that right × up = d (outward faces)
@@ -253,7 +257,7 @@ export function buildDino(spec) {
       for (let j = 0; j <= seg; j++) {
         const th = (2 * Math.PI * j) / seg;
         tmp.copy(pos).addScaledVector(sideV, Math.sin(th) * r * flat).addScaledVector(upV, Math.cos(th) * r);
-        row.push(mb.v(tmp, uv, [j / seg, t], mixc(colBase, colTip, t), skin, part));
+        row.push(mb.v(tmp, uv, [j / seg, t], mixc(colBase, colTip, Math.pow(t, fade)), skin, part)); // (fade > 1: the tip colour only near the tip)
       }
       grid.push(row);
       pos.addScaledVector(d, step);
@@ -632,14 +636,17 @@ export function buildDino(spec) {
       }
     }
     if (F.thumb) {
-      // Iguanodon (#111): a conical thumb spike on the inner side of the hand, pointing up and in. Skinned to the last
-      // arm bone, not the foot (the foot bone keeps a walking hand flat on the ground, and a spike on it floated beside
-      // the raised hand); the paw trick twists that bone (spec.paw.twist, model.js) so the spike points at the sky.
-      // thumb = { len, r (× the wrist's radius), at (along the forearm), fwd (forward, × the radius), dir: [in, up, fwd] }
+      // Iguanodon (#111): a conical thumb spike on the inner front of the wrist, standing up like a little horn. Skinned
+      // to the last arm bone, not the foot (the foot bone keeps a walking hand flat on the ground, and a spike on it floated
+      // beside the raised hand); the paw trick twists that bone (spec.paw.twist, model.js) so the spike points at the sky.
+      // It points UP at rest, never inwards: two spikes pointing in and up crossed into a white X between the front feet,
+      // and from the game camera that read as crossed bones on the grass. Ivory with a darker tip, not bone-white.
+      // thumb = { len, r (× the wrist's radius), at (along the forearm), in / fwd (where on the wrist, × its radius),
+      //   dir: [in, up, fwd], col, tip }
       const T = F.thumb, inn = -Math.sign(end.x || side);
-      const base = pts[n - 1].clone().lerp(end, T.at ?? 0.85).addScaledVector(X, inn * rEnd * flat * 0.8).add(new V3(0, 0, rEnd * (T.fwd ?? 0.3)));
+      const base = pts[n - 1].clone().lerp(end, T.at ?? 0.85).addScaledVector(X, inn * rEnd * flat * (T.in ?? 0.8)).add(new V3(0, 0, rEnd * (T.fwd ?? 0.3)));
       const dir = new V3(inn * (T.dir?.[0] ?? 0.55), T.dir?.[1] ?? 0.8, T.dir?.[2] ?? 0.35);
-      spike(base, dir, T.len * k, rEnd * (T.r ?? 0.42), [[B[names[n - 1]], 1]], COL.horn, COL.ivory, { seg: 7, rings: 4, name: 'thumb' });
+      spike(base, dir, T.len * k, rEnd * (T.r ?? 0.42), [[B[names[n - 1]], 1]], T.col != null ? lin(T.col) : COL.horn, T.tip != null ? lin(T.tip) : COL.ivory, { seg: 7, rings: 4, name: 'thumb', fade: T.fade ?? 1 });
     }
     legs.push({
       kind, side, bones: names.map((nm) => B[nm]), foot: B[footName], parent: B[parent],
@@ -749,6 +756,11 @@ export function buildDino(spec) {
     rest: {
       // underside of the head, relative to the head joint (sagittal plane): [{y, z}]
       headBottom: hs.filter((_, i) => i % 2 === 0 || i === hs.length - 1).map((r) => { const q = hl(0, -r.bot, r.t * H.len).sub(headJoint); return { y: q.y, z: q.z }; }),
+      // the sides of the head (and of a dome on it): what touches the ground when it lies on its cheek (spec.lie.roll)
+      headSide: [
+        ...hs.filter((_, i) => i % 2 === 0).flatMap((r) => [hl(r.w, 0, r.t * H.len), hl(r.w * 0.75, r.top * 0.6, r.t * H.len), hl(r.w * 0.75, -r.bot * 0.6, r.t * H.len)]),
+        ...(spec.extras ?? []).filter((e) => e.type === 'dome').flatMap((e) => [0, 0.5, 1].map((a) => hl(e.r[0] * Math.cos(a), e.y + e.r[1] * Math.sin(a), e.t * H.len))),
+      ].map((p) => p.sub(headJoint)),
       // half thickness of the tail at each tail bone, base → tip
       tailR: tailS.map((ts) => spine.atS(ts).hb).concat([spine.rings[0].hb]),
       tailTip: new V3(0, spine.rings[0].y, spine.rings[0].z),
@@ -1123,32 +1135,55 @@ const EXTRAS = {
   },
 
   /**
-   * Pachycephalosaurus (#111): the thick bony dome on the skull roof, in its own colour (`color` at the crown going to
-   * `rim` lower down), with a ring of round, BLUNT knobs round the back half of its rim and a few on the snout. Nothing
-   * on it is sharp. cfg = { t, y, r: [rx, ry, rz] (head-local), color, rim,
-   *   knobs: { n, r, len, ring (× r of the dome), drop (below its middle, × ry), up (how much they point up), a0, a1 (the arc, × π) },
+   * Pachycephalosaurus (#111): the thick bony dome on the skull roof. It is drawn with the SKIN material and mapped onto
+   * the head's own texture (skin.js paints the dome's ochre into the skull-top strip of it, `DOME_V`), so its lower half
+   * is the head's pink, matte and pebbly, and only the top is bone: a darker ochre with freckles and pits. A smooth,
+   * shiny, flat-coloured dome read as an egg or a bald scalp, the first time pale, the second tan (two reviews).
+   * At the back corners of the skull a few BLUNT knobs of uneven size, coloured like the dome going rose-brown (a ring
+   * of pale knobs all round read as a pearl headband, with a crown on it as a tiara), and two little skin-coloured
+   * bumps on the snout. Nothing on it is sharp.
+   * cfg = { t, y, r: [rx, ry, rz] (head-local), cap: [a, b] (seen from above, the bone fades out from a to b × its radius),
+   *   color, freckle (skin.js),
+   *   knobs: { n (a side), r, len, sizes: [× r], ring (× r of the dome), drop (below its middle, × ry), up, a0, a1 (the arc, × π), col, tip },
    *   nose: { n, t, dt, r } }. The hat sits on top of it (anchors.hat: domeTop).
    */
   dome(c, cfg) {
-    const top = c.lin(cfg.color ?? 0xe9b98c), low = c.lin(cfg.rim ?? 0xd47d8e);
-    const C = c.hl(0, cfg.y, cfg.t * c.H.len);
-    c.ellipsoid(C, cfg.r[0], cfg.r[1], cfg.r[2], c.headSkin, (v) => c.mixc(top, low, sstep(0.1, 0.55, v)), HARD, [c.X, c.hu, c.hf], [0.5, 0.5], 12, 7);
+    const C = c.hl(0, cfg.y, cfg.t * c.H.len), [rx, ry, rz] = cfg.r;
+    { // the dome: an ellipsoid skinned to the head, its texture coordinates on the head's (skin.js paints the bone there)
+      const part = c.mb.newPart('dome'), seg = 14, rows = 8, grid = [], p = new V3();
+      for (let i = 0; i <= rows; i++) {
+        const ph = (Math.PI * i) / rows, row = [];
+        for (let j = 0; j <= seg; j++) {
+          const th = (2 * Math.PI * j) / seg;
+          p.copy(C).addScaledVector(c.X, rx * Math.sin(ph) * Math.sin(th)).addScaledVector(c.hu, ry * Math.cos(ph)).addScaledVector(c.hf, rz * Math.sin(ph) * Math.cos(th));
+          const t = cfg.t + (rz * Math.sin(ph) * Math.cos(th)) / c.H.len;
+          // (colour and scale bump projected from above, DOME_V: wrapped round the dome they made rings, a cinnamon bun)
+          row.push(c.mb.v(p, [c.headU(t), 1 - DOME_V * Math.abs(Math.sin(ph) * Math.sin(th))], [rx * Math.sin(ph) * Math.sin(th) * 9, rz * Math.sin(ph) * Math.cos(th) * 9], WHITE, c.headSkin, part));
+        }
+        grid.push(row);
+      }
+      c.mb.grid(grid, SKIN);
+    }
     const K = cfg.knobs;
-    if (K) for (let i = 0; i < K.n; i++) {
-      const a = (K.a0 ?? 0.35) * Math.PI + (i / Math.max(1, K.n - 1)) * (K.a1 ?? 0.65) * Math.PI; // round the back half of the rim, seen from above
-      for (const sd of [1, -1]) {
-        const dx = Math.sin(a) * sd, dz = Math.cos(a);
-        const p = C.clone().addScaledVector(c.X, dx * cfg.r[0] * (K.ring ?? 1)).addScaledVector(c.hf, dz * cfg.r[2] * (K.ring ?? 1)).addScaledVector(c.hu, -cfg.r[1] * (K.drop ?? 0.35));
-        const out = new V3().addScaledVector(c.X, dx).addScaledVector(c.hf, dz).addScaledVector(c.hu, K.up ?? 0.4).normalize();
-        c.spike(p, out, K.len ?? K.r * 1.6, K.r, c.headSkin, c.COL.horn, c.COL.ivory, { seg: 6, rings: 3, blunt: true, name: 'knob' });
+    if (K) {
+      const kc = c.lin(K.col ?? 0xc9925e), kt = c.lin(K.tip ?? 0x9c5a52), sizes = K.sizes ?? [1];
+      for (let i = 0; i < K.n; i++) {
+        const a = (K.a0 ?? 0.35) * Math.PI + (i / Math.max(1, K.n - 1)) * (K.a1 ?? 0.65) * Math.PI; // round the back of the rim, seen from above (π = straight back)
+        const sz = sizes[i % sizes.length];
+        for (const sd of [1, -1]) {
+          const dx = Math.sin(a) * sd, dz = Math.cos(a);
+          const p = C.clone().addScaledVector(c.X, dx * rx * (K.ring ?? 1)).addScaledVector(c.hf, dz * rz * (K.ring ?? 1)).addScaledVector(c.hu, -ry * (K.drop ?? 0.35) * (0.7 + 0.3 * sz));
+          const out = new V3().addScaledVector(c.X, dx).addScaledVector(c.hf, dz).addScaledVector(c.hu, K.up ?? 0.4).normalize();
+          c.spike(p, out, (K.len ?? K.r * 1.6) * sz, K.r * sz, c.headSkin, kc, kt, { seg: 6, rings: 3, blunt: true, name: 'knob', fade: 1.5 });
+        }
       }
     }
     const N = cfg.nose;
-    if (N) for (let i = 0; i < N.n; i++) {
+    if (N) for (let i = 0; i < N.n; i++) { // skin-coloured: the head's own texture under them
       const sd = N.n === 1 ? 0 : (i % 2 ? 1 : -1), t = N.t + Math.floor(i / 2) * (N.dt ?? 0.08);
       const r = c.hs.reduce((b, q) => (Math.abs(q.t - t) < Math.abs(b.t - t) ? q : b), c.hs[0]);
       const p = c.hl(sd * r.w * 0.45, r.top * 0.85, t * c.H.len);
-      c.spike(p, new V3().addScaledVector(c.X, sd * 0.5).addScaledVector(c.hu, 1).addScaledVector(c.hf, 0.3), N.r * 1.4, N.r, c.headSkin, c.COL.horn, c.COL.ivory, { seg: 6, rings: 3, blunt: true, name: 'knob' });
+      c.spike(p, new V3().addScaledVector(c.X, sd * 0.5).addScaledVector(c.hu, 1).addScaledVector(c.hf, 0.3), N.r * 1.4, N.r, c.headSkin, WHITE, WHITE, { seg: 6, rings: 3, blunt: true, name: 'knob', group: SKIN, uv: [c.headU(t), 0.9] });
     }
   },
 };
