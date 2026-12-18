@@ -283,7 +283,10 @@ the front whatever the neck does use `neckFrame(a)`: the standing dinosaur's dow
 (the bell hangs straight down from a Brachiosaurus's upright neck; the bow tie faces the front, swept back a little
 so the side view shows a face, not an edge). `dev/pocket.html?px=96&ids=…` shows pocket pictures
 at the size the pocket draws them. `applyOutfit(model, outfit)`
-re-attaches after a rebuild (growth). To add one: a builder function + an entry in
+re-attaches after a rebuild (growth). Face pieces other than glasses (`FACE` in outfits.js: the snorkel) get the
+eyes and `faceFrame(model)` (the head's up and forward from the hat anchor, the eyes' half span, how far the skull top
+is over them); a part tagged `userData.blow` becomes `model.blower` (the snorkel's top: the `blub` emote's bubbles
+come out there). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in game.js if it should come out of a gift box).
 After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.
 

@@ -216,13 +216,14 @@ for (const file of files) {
     'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop', 'roll',
     'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie',
     'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies',
-    'perch'];
+    'perch',
+    'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
   // a name the list does not know (a new thing, added before its number) travels as itself
-  const n = sanitize({ v: SAVE_VERSION, unlocked: ['zebra'], dinos: [{ id: 1, sp: 'trex', area: 'valley', outfit: { hat: 'sombrero' } }] });
+  const n = sanitize({ v: SAVE_VERSION, unlocked: ['zebra'], dinos: [{ id: 1, sp: 'trex', area: 'valley', outfit: { hat: 'notyetahat' } }] });
   const m = await decodeSave(await encodeSave(n));
-  check(m.unlocked.includes('zebra') && m.dinos[0].outfit.hat === 'sombrero', 'a name not in LINK_IDS does not survive a transfer link');
+  check(m.unlocked.includes('zebra') && m.dinos[0].outfit.hat === 'notyetahat', 'a name not in LINK_IDS does not survive a transfer link');
 }
 
 // the size he has seen it at ("shown", #40: a growing-up show cut off by a reload comes again) is kept; nonsense is dropped,

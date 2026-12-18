@@ -74,6 +74,7 @@ export const UNLOCK_ORDER = [
   'frisbee', 'drum', // (#107: toys come one at a time, at most three lie in the park)
   'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie', // (second block: an outfit, a decoration, a toy in turn)
   'perch', // (#110: a Pteranodon comes to sit on it)
+  'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn', // (third block: the tug rope is the toy, #107)
 ];
 
 export class Game {

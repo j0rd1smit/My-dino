@@ -131,6 +131,37 @@ function mound(b, rings, seg, colAt, wob = () => 0, sz = 1, at = [0, 0, 0]) {
 }
 
 /**
+ * A little pool of soft cloud puffs (sprites) for a thing that smokes (the train, the little volcano): puff() sends one
+ * up from a spot (in the parent's space), tick() moves them, dispose() frees their materials.
+ */
+function puffer(parent, n = 8) {
+  const list = Array.from({ length: n }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft(), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    s.visible = false; s.scale.setScalar(0.001); s.position.y = 0.5; parent.add(s); // (tiny until used: no room in a picture's frame)
+    return { s, age: 1, life: 1, p0: new V3(), size: 0.2, up: 0.5, dx: 0, dz: 0 };
+  });
+  return {
+    puff(p, size, color = 0xffffff, up = 0.5, life = 1.6) {
+      const P = list.find((q) => q.age >= q.life) ?? list.reduce((a, q) => (q.age / q.life > a.age / a.life ? q : a));
+      P.p0.copy(p); P.size = size; P.up = up; P.age = 0; P.life = life; P.dx = (Math.random() - 0.5) * 0.2; P.dz = (Math.random() - 0.5) * 0.2;
+      P.s.material.color.set(color); P.s.visible = true;
+    },
+    tick(dt) {
+      for (const P of list) {
+        if (P.age >= P.life) continue;
+        P.age += dt;
+        const k = Math.min(1, P.age / P.life);
+        P.s.position.set(P.p0.x + P.dx * k, P.p0.y + P.up * k, P.p0.z + P.dz * k);
+        P.s.scale.setScalar(P.size * (0.6 + 1.6 * k));
+        P.s.material.opacity = 0.95 * (1 - k) * Math.min(1, k * 8);
+        if (k >= 1) P.s.visible = false;
+      }
+    },
+    dispose() { for (const P of list) P.s.material.dispose(); },
+  };
+}
+
+/**
  * Builders return a Group standing on y = 0, roughly 1–2 m big.
  * userData.tick(group, time, dt) animates it; userData.poke = what a tap does.
  */
@@ -778,6 +809,236 @@ const BUILD = {
     return g;
   },
 
+  // ---- the gift ladder, third block (#106) ----
+
+  /**
+   * Three tall sunflowers in a little heap of earth. Their big heads turn to watch the nearest dinosaur go by (slowly,
+   * as flowers do, never right round: Decor.update tells them who is near), sway a little when nobody is, and hang their heads asleep at
+   * night. A tap: they all nod "hello" with a wiggle.
+   */
+  sunflowers() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.15); g.add(w); // (built at 1, shown a little bigger)
+    const stemC = col(0x3f9a3a), stemL = col(0x7ccc52), leaf = col(0x4fae3f), leafD = col(0x2f7f30), soil = col(0x7a5232), soilL = col(0x9a6a40);
+    const petal = col(0xffd21f), petalD = col(0xffa81f), seed = col(0x5a3418), seedL = col(0x8a5426), back = col(0x4f9a3a);
+    soup(w, (b) => { mound(b, [[0.42, 0], [0.38, 0.06], [0.2, 0.11]], 10, (i, j) => (j % 2 ? soil : soilL), (a, i) => 0.06 * Math.sin(a * 3 + i)); });
+    const DISC = new THREE.CylinderGeometry(1, 1, 1, 18, 1);
+    const heads = [[-0.2, 0.06, 1.2, 0.3], [0.2, -0.1, 1.5, 0.34], [0.03, 0.2, 0.92, 0.27]].map(([x, z, h, r], k) => {
+      soup(w, (b) => {
+        stick(b, new V3(x, 0.05, z), new V3(x * 1.08, h, z), 0.04, stemC, stemL);
+        for (const [f, s] of [[0.38, 1], [0.6, -1]]) { // two broad leaves
+          const y = h * f, a = s * 0.9 + k;
+          b.add(ICO, M4([x + Math.cos(a) * 0.16, y, z + Math.sin(a) * 0.16], [0.17, 0.025, 0.09], [0, -a, -s * 0.5]), (v) => (v.y > 0 ? leaf : leafD));
+        }
+      });
+      const yaw = new THREE.Group(); yaw.position.set(x * 1.08, h, z); w.add(yaw);
+      const nod = new THREE.Group(); nod.rotation.order = 'YXZ'; yaw.add(nod);
+      soup(nod, (b) => { // the head looks along +z: a brown seed disc in a ring of yellow petals, green at the back
+        b.add(DISC, M4([0, 0, 0.04], [r * 0.46, 0.07, r * 0.46], [Math.PI / 2, 0, 0]), (v) => (v.y > 0.4 && Math.hypot(v.x, v.z) < 0.8 ? ((Math.round(v.x * 5) + Math.round(v.z * 5)) % 2 ? seed : seedL) : seed));
+        b.add(DISC, M4([0, 0, -0.02], [r * 0.55, 0.05, r * 0.55], [Math.PI / 2, 0, 0]), () => back);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          b.add(ICO, M4([Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, 0.02 - (i % 2) * 0.012], [r * 0.36, r * 0.15, 0.025], [0, 0, a]), () => (i % 2 ? petalD : petal));
+        }
+      });
+      return { yaw, nod, y: 0, p: 0, ph: k * 1.7, x: x * 1.08, z, h };
+    });
+    let wig = 0;
+    const loc = new V3();
+    g.userData.watch = true; // (Decor.update: o.userData.near is the nearest dinosaur's head, or null)
+    g.userData.heads = heads; // (tests)
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; wig = 1.6; }
+      wig = Math.max(0, wig - dt);
+      const near = night < 0.5 ? o.userData.near : null;
+      if (near) { loc.copy(near); w.worldToLocal(loc); }
+      for (const H of heads) {
+        let wy = 0.18 * Math.sin(t * 0.35 + H.ph), wp = -0.1;
+        if (near) { wy = Math.max(-1.25, Math.min(1.25, Math.atan2(loc.x - H.x, loc.z - H.z))); wp = -Math.atan2(loc.y - H.h, Math.hypot(loc.x - H.x, loc.z - H.z)) * 0.6; } // (never quite round: their faces stay in sight)
+        wp = Math.max(-0.5, Math.min(0.6, wp));
+        if (night > 0.5) wp = 1.0; // asleep: heads down
+        let d = wy - H.y; d = Math.atan2(Math.sin(d), Math.cos(d)); // (the short way round)
+        H.y += d * Math.min(1, dt * 1.6);
+        H.p += (wp - H.p) * Math.min(1, dt * 1.2);
+        const w = wig > 0 ? Math.sin((1.6 - wig) * 9 + H.ph) * Math.min(1, wig) : 0;
+        H.yaw.rotation.y = H.y + 0.25 * w;
+        H.nod.rotation.x = H.p + 0.35 * Math.abs(w) + 0.04 * Math.sin(t * 1.3 + H.ph);
+      }
+    };
+    g.userData.poke = 'sunflowers';
+    g.userData.pickY = 1.0;
+    return g;
+  },
+
+  /**
+   * A round pool with a ring of blue and white tiles, and in it a little stone long-neck on a rock that spouts an arc of
+   * water from its mouth. A tap: a big high spout with a splash.
+   */
+  fountain() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.25); g.add(w);
+    const stone = col(0xd9d2c2), stoneD = col(0xb3ab98), tile = col(0x3f9fe8), tileW = col(0xffffff), water = col(0x7fd3f2), deep = col(0x3c9fd6);
+    const statue = col(0x6cc4a6), statueD = col(0x4f9e86), eye = col(0x24323a), rock = col(0x9a948a);
+    const RO = 0.74, RI = 0.6, WY = 0.2;
+    soup(w, (b) => {
+      mound(b, [[RO, 0], [RO + 0.02, 0.2], [RO - 0.01, 0.27], [RI + 0.02, 0.28], [RI, 0.15]], 24, (i, j) => (i === 0 ? (j % 2 ? tile : tileW) : i < 3 ? stone : stoneD));
+      mound(b, [[0.22, 0.1], [0.24, 0.24], [0.17, 0.36], [0.12, 0.4]], 8, (i, j) => (j % 2 ? rock : stoneD), (a, i) => 0.08 * Math.sin(a * 3 + i), 1, [0, 0, -0.2]); // the rock it stands on
+      // the little long-neck, facing the front
+      const Y = 0.52, Z = -0.22;
+      b.add(ICO, M4([0, Y, Z], [0.15, 0.14, 0.24]), (v) => (v.y > 0.2 ? statue : statueD));
+      for (const [x, z] of [[-0.08, 0.12], [0.08, 0.12], [-0.08, -0.12], [0.08, -0.12]]) stick(b, new V3(x, Y - 0.05, Z + z), new V3(x, 0.37, Z + z * 1.1), 0.045, statueD, statue);
+      stick(b, new V3(0, Y + 0.05, Z + 0.15), new V3(0, 0.98, Z + 0.36), 0.06, statue); // the neck
+      stick(b, new V3(0, Y, Z - 0.2), new V3(0, 0.42, Z - 0.48), 0.05, statue, statueD); // the tail
+      b.add(ICO, M4([0, 0.42, Z - 0.5], [0.04, 0.04, 0.05]), () => statueD);
+      b.add(ICO, M4([0, 1.0, Z + 0.42], [0.075, 0.07, 0.115]), (v) => (v.y > 0 ? statue : statueD)); // the head
+      for (const s of [-1, 1]) b.add(ICO0, M4([s * 0.06, 1.03, Z + 0.45], [0.02, 0.022, 0.02]), () => eye);
+    });
+    soup(w, (b) => { // the water
+      for (let k = 0; k < 24; k++) { const a0 = (k / 24) * Math.PI * 2, a1 = ((k + 1) / 24) * Math.PI * 2, r = RI + 0.01; b.tri(new V3(0, WY, 0), new V3(Math.cos(a1) * r, WY, Math.sin(a1) * r), new V3(Math.cos(a0) * r, WY, Math.sin(a0) * r), deep, water, water); }
+    }, wetMat).castShadow = false;
+    // the spout: drops along an arc from the mouth into the pool
+    const mouth = new V3(0, 0.97, -0.22 + 0.53), land = new V3(0, WY, 0.34);
+    const dropGeo = new THREE.SphereGeometry(1, 8, 6), dropMat = M(0xbfeaff, { roughness: 0.15, emissive: 0x2a6f90, emissiveIntensity: 0.35 });
+    const N = 16, drops = Array.from({ length: N }, () => { const m = new THREE.Mesh(dropGeo, dropMat); m.castShadow = false; w.add(m); return m; });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2; w.add(ring);
+    let boost = 0, flow = 0;
+    const at = (u, H, out = new V3()) => out.set(0, mouth.y + (land.y - mouth.y) * u + H * 4 * u * (1 - u), mouth.z + (land.z + boost * 0.12 - mouth.z) * u);
+    const place = (t) => {
+      const H = 0.12 + 0.5 * boost;
+      drops.forEach((m, k) => { const u = (flow + k / N) % 1; at(u, H, m.position); m.scale.set(0.035, 0.045, 0.06).multiplyScalar(1 + boost * 0.4); });
+      const k = (t * 1.4) % 1; ring.position.set(0, WY + 0.01, land.z + boost * 0.12); ring.scale.setScalar(0.05 + k * 0.16 * (1 + boost)); ring.material.opacity = 0.7 * (1 - k);
+    };
+    place(0);
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; boost = 1; }
+      boost = Math.max(0, boost - dt * 0.4);
+      flow = (flow + dt * (0.9 + 1.2 * boost)) % 1;
+      place(t);
+    };
+    g.userData.spout = () => boost; // (tests)
+    g.userData.dispose = () => { ring.material.dispose(); ring.geometry.dispose(); dropGeo.dispose(); };
+    g.userData.poke = 'fountain';
+    g.userData.pickY = 0.5;
+    return g;
+  },
+
+  /**
+   * A little toy train that goes round and round a track about a grassy hill: a red engine that puffs, a yellow wagon with
+   * balls and a green one with a big spotted egg. A dinosaur coming by gets a "toot toot" (now and then); a tap: toot toot
+   * and a quick lap. At night it stops and rests.
+   */
+  train() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.2); g.add(w);
+    const R = 0.74;
+    const grass = col(0x6fbf4a), grassD = col(0x4f9a3a), ballast = col(0xb9ab94), ballastD = col(0x9a8e7a), sleeper = col(0x8a5a34), rail = col(0x8a95a3), railL = col(0xd0d8e0);
+    soup(w, (b) => {
+      for (let k = 0; k < 40; k++) { // the bed of the track
+        const a0 = (k / 40) * Math.PI * 2, a1 = ((k + 1) / 40) * Math.PI * 2, r0 = R - 0.15, r1 = R + 0.15, c = k % 2 ? ballast : ballastD;
+        b.quad(new V3(Math.cos(a0) * r0, 0.02, Math.sin(a0) * r0), new V3(Math.cos(a0) * r1, 0.02, Math.sin(a0) * r1), new V3(Math.cos(a1) * r1, 0.02, Math.sin(a1) * r1), new V3(Math.cos(a1) * r0, 0.02, Math.sin(a1) * r0), c);
+      }
+      for (let k = 0; k < 26; k++) { const a = (k / 26) * Math.PI * 2; b.add(BOX, M4([Math.cos(a) * R, 0.035, Math.sin(a) * R], [0.3, 0.03, 0.06], [0, -a, 0]), () => sleeper); }
+      for (const r of [R - 0.08, R + 0.08]) b.add(new THREE.TorusGeometry(r, 0.016, 4, 48), M4([0, 0.06, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), (v) => (v.z < 0 ? railL : rail));
+      mound(b, [[0.52, 0], [0.46, 0.1], [0.32, 0.22], [0.14, 0.29]], 14, (i, j) => (j % 2 ? grass : grassD), (a, i) => 0.05 * Math.sin(a * 4 + i)); // the hill in the middle
+      for (const [x, z, c] of [[0.12, 0.1, 0xff6f91], [-0.18, -0.05, 0xffd23f], [0.05, -0.22, 0xffffff]]) for (let k = 0; k < 3; k++) b.add(ICO0, M4([x + (k - 1) * 0.05, 0.27 - Math.hypot(x, z) * 0.25, z + (k % 2) * 0.04], [0.035, 0.03, 0.035]), () => col(c));
+    });
+    // the cars, each built along +z (its front) and put on the track by the tick
+    const red = col(0xe8303c), redD = col(0xb8262f), blue = col(0x2f6fe0), yellow = col(0xffd21f), green = col(0x3fbf5a), black = col(0x2a2d36), gold = col(0xffc21f), dark = col(0x3a4458);
+    const wheels = [];
+    const car = (len, body) => {
+      const c = new THREE.Group(); w.add(c);
+      soup(c, (b) => { b.add(BOX, M4([0, 0.1, 0], [0.24, 0.05, len]), () => dark); body(b); });
+      for (const z of [-len * 0.3, len * 0.3]) for (const s of [-1, 1]) {
+        const wh = new THREE.Group(); wh.position.set(s * 0.13, 0.08, z); c.add(wh); wheels.push(wh);
+        soup(wh, (b) => { b.add(new THREE.CylinderGeometry(1, 1, 1, 10), M4([0, 0, 0], [0.065, 0.04, 0.065], [0, 0, Math.PI / 2]), (v) => (Math.abs(v.y) > 0.4 && Math.hypot(v.x, v.z) < 0.45 ? red : black)); b.add(BOX, M4([0, 0, 0], [0.042, 0.1, 0.02]), () => gold); });
+      }
+      return c;
+    };
+    const engine = car(0.5, (b) => {
+      b.add(new THREE.CylinderGeometry(1, 1, 1, 14), M4([0, 0.24, 0.07], [0.11, 0.32, 0.11], [Math.PI / 2, 0, 0]), (v) => (Math.abs(v.y) > 0.3 && Math.abs(v.y) < 0.38 ? gold : red)); // the boiler, with gold bands
+      b.add(new THREE.CylinderGeometry(1, 1, 1, 14), M4([0, 0.24, 0.235], [0.105, 0.02, 0.105], [Math.PI / 2, 0, 0]), () => black); // its round front
+      b.add(new THREE.CylinderGeometry(1, 0.7, 1, 10), M4([0, 0.39, 0.16], [0.055, 0.16, 0.055]), () => black); // the chimney
+      b.add(ICO, M4([0, 0.36, 0.0], [0.045, 0.04, 0.045]), () => gold); // a dome
+      b.add(BOX, M4([0, 0.27, -0.15], [0.26, 0.24, 0.17]), (v) => (v.y > 0.1 && Math.abs(v.z) < 0.3 && Math.abs(v.x) > 0.45 ? col(0xbfe6ff) : blue)); // the cab with its windows
+      b.add(BOX, M4([0, 0.405, -0.15], [0.3, 0.035, 0.23]), () => yellow); // its roof
+      b.add(new THREE.ConeGeometry(1, 1, 4), M4([0, 0.1, 0.29], [0.13, 0.1, 0.09], [-Math.PI / 2, Math.PI / 4, 0]), () => yellow); // the cow-catcher
+      b.add(ICO, M4([0, 0.3, 0.245], [0.03, 0.03, 0.02]), () => col(0xfff2a0)); // a lamp
+    });
+    const wagon1 = car(0.34, (b) => {
+      b.add(BOX, M4([0, 0.19, 0], [0.25, 0.13, 0.32]), (v) => (v.y > 0.45 ? col(0xffe27a) : yellow));
+      [[0xe8303c, -0.06, 0.07], [0x2f9bff, 0.06, 0], [0xff6fb0, -0.04, -0.08]].forEach(([c, x, z]) => b.add(ICO, M4([x, 0.29, z], [0.065, 0.065, 0.065]), () => col(c)));
+    });
+    const wagon2 = car(0.34, (b) => {
+      b.add(BOX, M4([0, 0.17, 0], [0.25, 0.09, 0.32]), (v) => (v.y > 0.45 ? col(0x7fe08a) : green));
+      b.add(ICO, M4([0, 0.3, 0], [0.1, 0.13, 0.1]), (v) => ((Math.round(v.x * 3) + Math.round(v.y * 3) + Math.round(v.z * 3)) % 3 === 0 ? col(0x6fb0ff) : col(0xfff6e0))); // a big spotted egg
+    });
+    const cars = [[engine, 0], [wagon1, 0.62], [wagon2, 1.1]];
+    const smoke = puffer(w, 7), chim = new V3();
+    let ang = 0.6, speed = 0.45, boost = 0, puffT = 0, tootCool = 4;
+    const lay = () => { for (const [c, off] of cars) { const a = ang - off; c.position.set(Math.cos(a) * R, 0.02, Math.sin(a) * R); c.rotation.y = -a; } };
+    lay();
+    g.userData.watch = true;
+    g.userData.toots = 0; g.userData.laps = () => ang / (Math.PI * 2); // (tests)
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      dt = Math.min(dt, 0.05);
+      tootCool -= dt;
+      const toot = () => { o.userData.sfx = 'toot'; o.userData.toots++; tootCool = 14; for (let k = 0; k < 3; k++) smoke.puff(chim, 0.16 + k * 0.04, 0xffffff, 0.5 + k * 0.1, 1.5); };
+      if (o.userData.kick) { o.userData.kick = 0; boost = 1; toot(); tootCool = 6; }
+      boost = Math.max(0, boost - dt * 0.3);
+      const want = night > 0.5 ? 0 : 0.45 + 1.4 * boost;
+      speed += (want - speed) * Math.min(1, dt * 1.2);
+      ang += speed * dt;
+      lay();
+      for (const wh of wheels) wh.rotation.x += (speed * R / 0.065) * dt;
+      engine.localToWorld(chim.set(0, 0.48, 0.16)); w.worldToLocal(chim);
+      if (speed > 0.15 && (puffT -= dt) < 0) { puffT = 0.9 / (0.6 + speed); smoke.puff(chim, 0.13, 0xffffff, 0.45, 1.3); }
+      const near = o.userData.near;
+      if (near && night < 0.5 && tootCool < 0 && o.userData.nearD < R * 1.2 + 1.2) toot(); // somebody is coming by: "toot toot!"
+      smoke.tick(dt);
+    };
+    g.userData.dispose = () => smoke.dispose();
+    g.userData.poke = 'train';
+    g.userData.pickY = 0.25;
+    g.userData.low = true; // (it is flat: the pocket picture shows it from above)
+    return g;
+  },
+
+  /**
+   * A small round volcano with grass round its foot and a warm orange glow in its crater (brighter at night). Now and
+   * then it puffs a little white cloud; a tap: "pfft!" and a bigger puff with a few warm sparks. Never anything more.
+   */
+  minivolcano() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.25); g.add(w);
+    const grass = col(0x5fb04a), grassD = col(0x3f8f3a), rockA = col(0x8a4e36), rockB = col(0xa8603e), rockD = col(0x6e3c2c), peb = col(0x8f8a80);
+    soup(w, (b) => {
+      mound(b, [[0.66, 0], [0.62, 0.07], [0.5, 0.2], [0.38, 0.42], [0.26, 0.64], [0.2, 0.72], [0.15, 0.7], [0.12, 0.62]], 16,
+        (i, j) => (i < 2 ? (j % 2 ? grass : grassD) : i > 5 ? rockD : (i + j) % 3 ? rockA : rockB), (a, i) => (i > 0 && i < 6 ? 0.06 * Math.sin(a * 3 + i * 1.3) : 0));
+      for (const [x, z, r] of [[0.6, 0.32, 0.09], [-0.55, 0.4, 0.07], [0.2, 0.66, 0.06], [-0.4, -0.5, 0.08]]) b.add(ICO0, M4([x, 0.04, z], [r, r * 0.6, r]), () => peb);
+      for (const [x, z, c] of [[0.5, 0.5, 0xffd23f], [-0.62, 0.15, 0xff6f91], [0.1, 0.72, 0xffffff]]) for (let k = 0; k < 3; k++) b.add(ICO0, M4([x + (k - 1) * 0.06, 0.06, z + (k % 2) * 0.05], [0.04, 0.035, 0.04]), () => col(c));
+    });
+    const mat = glowMat(); // the warm glow: the crater and two little lava streaks
+    const lava = col(0xff7a1f), lavaL = col(0xffc23a);
+    soup(w, (b) => {
+      b.add(new THREE.CylinderGeometry(1, 1, 1, 14), M4([0, 0.635, 0], [0.13, 0.02, 0.13]), (v) => (Math.hypot(v.x, v.z) < 0.5 ? lavaL : lava));
+      for (const a of [0.5, 2.4]) b.add(ICO, M4([Math.cos(a) * 0.24, 0.6, Math.sin(a) * 0.24], [0.045, 0.12, 0.03], [0, -a + Math.PI / 2, -0.55]), () => lava);
+    }, mat).castShadow = false;
+    const smoke = puffer(w, 8), top = new V3(0, 0.75, 0);
+    let next = 2.5, flare = 0;
+    g.userData.puffs = 0; // (tests)
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; flare = 1; o.userData.puffs++; for (let k = 0; k < 5; k++) smoke.puff(top, 0.26 + k * 0.05, [0xffffff, 0xfff0e0, 0xffe0f0][k % 3], 0.7 + k * 0.12, 1.9); }
+      if ((next -= dt) < 0) { next = 5 + Math.random() * 4; o.userData.puffs++; for (let k = 0; k < 2; k++) smoke.puff(top, 0.2 + k * 0.05, 0xf4f4f4, 0.55 + k * 0.1, 1.7); }
+      flare = Math.max(0, flare - dt * 0.8);
+      mat.emissiveIntensity = 0.55 + 0.15 * Math.sin(t * 2.1) + 0.9 * night + 0.8 * flare;
+      smoke.tick(dt);
+    };
+    g.userData.dispose = () => { mat.dispose(); smoke.dispose(); };
+    g.userData.poke = 'volcano';
+    g.userData.pickY = 0.45;
+    return g;
+  },
+
   // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
 
   /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
@@ -925,7 +1186,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, perch: 0.6 };
+const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 0.9, minivolcano: 0.7, perch: 0.6 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -1194,6 +1455,10 @@ export class Decor {
     else if (kind === 'birds') { G.audio.sfx('plop', { gain: 0.6 }); G.audio.sfx('tweet', { delay: 0.1 }); G.fx.drops(it.pos.clone().setY(BATH_Y + 0.1), 8, { speed: 0.9, up: 1.6, spread: 0.3 }); } // (the birds fly off: its tick)
     else if (kind === 'windmill') { G.audio.sfx('whoosh'); G.audio.sfx('whoosh', { delay: 0.3, gain: 0.7 }); G.audio.sfx('whoosh', { delay: 0.6, gain: 0.5 }); G.fx.stars(top.setY(1.3), 3); }
     else if (kind === 'perch') { G.audio.sfx('tap'); G.audio.sfx('bounce', { delay: 0.12 }); G.fx.stars(top.setY(PERCH_TOP + 0.2), 3); G.visitors?.perchPoked(it); } // (the Pteranodon on it flaps and calls)
+    else if (kind === 'sunflowers') { G.audio.sfx('heart', { gain: 0.8 }); G.fx.burst('crumb', top.setY(1.3), 6, { speed: 0.8, up: 1.2, gravity: -2.5, life: 1.3, size: 0.12, spread: 0.5, colors: [0xffd21f, 0xffa81f] }); } // (they nod hello: its tick)
+    else if (kind === 'fountain') { G.audio.sfx('gush', { gain: 0.6 }); G.fx.drops(it.pos.clone().setY(0.5), 10, { speed: 1, up: 2.2, spread: 0.4 }); G.fx.ripple(it.pos, 0xffffff, 1.6); } // (the big spout: its tick)
+    else if (kind === 'train') { G.fx.stars(top.setY(0.7), 3); } // (toot toot and a quick lap: its tick)
+    else if (kind === 'volcano') { G.audio.sfx('pfft'); G.fx.sparkle(top.setY(0.9), 8, 0.35); } // (a big puff: its tick)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;
       if (a) { a.say('giggle'); F.boo = true; } else G.audio.voice('chirp', 0, 'giggle');
@@ -1201,6 +1466,21 @@ export class Decor {
       G.fx.stars(it.pos.clone().setY(0.9).addScaledVector(_w.set(Math.sin(it.obj.rotation.y), 0, Math.cos(it.obj.rotation.y)), TENT.d), 3);
     }
     else { G.audio.sfx(kind === 'wobble' ? 'wobble' : 'boing'); G.fx.stars(top, 3); }
+  }
+
+  /** The head of the nearest awake dinosaur within 6 m of a decoration that watches (o.userData.near, nearD), or null. */
+  _near(it) {
+    const o = it.obj;
+    let best = null, bd = 6;
+    for (const a of this.game.actors) {
+      if (a.asleep || a.removed || a.outside) continue;
+      const d = Math.hypot(a.pos.x - it.pos.x, a.pos.z - it.pos.z);
+      if (d < bd) { bd = d; best = a; }
+    }
+    if (!best) { o.userData.near = null; o.userData.nearD = Infinity; return; }
+    const h = best.model.dims.height * best.model.scale;
+    o.userData.near = (it.nearV ??= new V3()).set(best.pos.x, Math.max(0.3, h * 0.85), best.pos.z);
+    o.userData.nearD = bd;
   }
 
   update(dt, time) {
@@ -1217,6 +1497,7 @@ export class Decor {
       o.position.y = it.lift;
       const sq = 1 + Math.sin(it.wobT * 16) * (it.wob + (it.held ? 0.25 : 0)) * 0.12;
       o.scale.set(it.pop / Math.sqrt(sq), it.pop * sq, it.pop / Math.sqrt(sq));
+      if (o.userData.watch) this._near(it); // (who is near: the sunflowers watch them, the train toots)
       o.userData.tick?.(o, time, dt, night, wind);
       if (o.userData.sfx) { if (this.game.mode === 'play') this.game.audio.sfx(o.userData.sfx, { gain: 0.6 }); o.userData.sfx = null; } // (a sound a tick asks for: a bird lands)
     }
