@@ -384,6 +384,7 @@ export const LINK_IDS = [
   'jump', 'flop', 'roll', // (tricks learned as it grows, #108)
   'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie', // (#106 second block)
   'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies', // (later sights, #109)
+  'perch', // (#110)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

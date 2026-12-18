@@ -215,7 +215,8 @@ for (const file of files) {
     'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
     'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop', 'roll',
     'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie',
-    'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies'];
+    'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies',
+    'perch'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
   // a name the list does not know (a new thing, added before its number) travels as itself

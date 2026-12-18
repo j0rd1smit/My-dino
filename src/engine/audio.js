@@ -286,6 +286,7 @@ export class AudioSys {
       case 'drumhit': this._tone(t, 150, 55, 0.3, 0.45 * g, 'sine'); this._noise(t, 0.06, 500, 0.8, 0.22 * g); break; // one boom
       case 'boop': this._tone(t, 620, 880, 0.07, 0.22 * g, 'triangle'); this._tone(t + 0.09, 880, 1320, 0.09, 0.2 * g, 'triangle'); break; // a nose poke in a game of tag (#21): two quick rising notes
       case 'tweet': this._tone(t, 2900, 3700, 0.05, 0.07 * g, 'triangle'); this._tone(t + 0.08, 3200, 4100, 0.05, 0.06 * g, 'triangle'); this._tone(t + 0.16, 3000, 2500, 0.07, 0.05 * g, 'triangle'); break; // a little bird at the bird bath (#106)
+      case 'kraa': this._vocal({ f: 310, wave: 'sawtooth', noise: 0.3, rough: 36, formants: [[1150, 4, 1], [2300, 5, 0.45]], dur: 0.42, drive: 1.5, gain: 0.3 * g, glide: [[0, 1.05], [0.25, 1.22], [1, 0.82]] }, t); break; // the Pteranodon visitor's soft call (#110): a raspy "kraa"
       case 'flutter': for (let i = 0; i < 4; i++) this._noise(t + i * 0.07, 0.05, 1200 + i * 150, 1.4, 0.07 * g, 'bandpass'); break; // the kite's sail in the wind (#107)
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'gush': { // the geyser (#109): a soft rising whoosh of water and steam, a second and a half

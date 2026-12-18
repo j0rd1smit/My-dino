@@ -30,6 +30,7 @@ import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
 import { Sights } from './world/sights.js';
+import { Visitors } from './world/visitors.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -72,6 +73,7 @@ export const UNLOCK_ORDER = [
   'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge',
   'frisbee', 'drum', // (#107: toys come one at a time, at most three lie in the park)
   'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie', // (second block: an outfit, a decoration, a toy in turn)
+  'perch', // (#110: a Pteranodon comes to sit on it)
 ];
 
 export class Game {
@@ -169,6 +171,7 @@ export class Game {
     this._catchUp();
     this.decor = new Decor(this);
     this.beds = new Beds(this);
+    this.visitors = new Visitors(this); // a Pteranodon on the perch, a plesiosaur in the pond: they come and go (world/visitors.js, #110)
     for (const d of save.dinos) if (d.area === save.area) this._spawn(d); // (the other areas stand still: nobody there is built, notes/game-loop.md "Areas")
     this.world.onBounds = () => { this.decor.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
     this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id)));
@@ -551,6 +554,7 @@ export class Game {
     this.squabble?.cancel?.(); this.squabble = null;
     this.items.clear();
     this.weather.clear();
+    this.visitors.clear();
     this.garden.clear();
     if (this.present) { this.scene.remove(this.present.prop.group); this.present = null; } // (it waits in that area's save: it lands again when he is back)
     this.obstacles = this.obstacles.filter((o) => !o.present);
@@ -1759,6 +1763,8 @@ export class Game {
     if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
     if (this.mode !== 'play') return;
+    const vis = this.visitors.pick(ray); // a visitor on the perch or in the pond: a flap, a peekaboo (it pays nothing, like any scenery)
+    if (vis) { P.kind = 'visitor'; this.visitors.tap(vis); return; }
     const dc = this.decor.pick(ray);
     if (dc) { P.kind = 'decor'; P.decor = dc; this.decor.poke(dc); return; }
     const g = this._ground(ray);
@@ -2040,6 +2046,7 @@ export class Game {
     this.learning.step(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
+    this.visitors.update(dt);
     this.beds.update(dt);
     this._zoomFollowStep(dt);
     this.rewards.update(dt);

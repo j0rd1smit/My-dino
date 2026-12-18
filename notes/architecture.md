@@ -351,6 +351,12 @@ little from the start (so the pocket picture shows the dark door), wide while `u
   one mesh = one draw call. `mound()` makes slabs, boulders and puddles. Sizes the acts need
   are exported (`TREE_TIERS`, `SUNROCK_TOP`, `ROARROCK_TOP`, `LOG_R`, `LOG_LEN`).
   `userData.low` / `.flat`: the picture is taken from above.
+- The **perch** (#110) is where the Pteranodon visitor lands (`PERCH_TOP` = its ledge height, `SOLID` 0.6, poke
+  kind `perch` calls `game.visitors.perchPoked`). It is not in `INSIDE_IDS` (it may be dragged out), but its first
+  spot is `_freeSpot(true, 0.3, 1.6)`: just inside the fence, near the back middle. `_freeSpot(inside, mid, room)`
+  scores a rim spot by its distance to the others, capped at `room`, minus `mid` per step from the middle: a spot
+  that only maximises distance lands at the screen edges, and a tall thing on the back rim sits under the top
+  buttons of a sideways phone. The other decorations keep the old defaults (same spots as before).
 
 ## Favourite things (`src/dino/favourites.js`, issue #12)
 
@@ -805,6 +811,32 @@ the paddock ellipse; deterministic, so everybody finds the same place every nigh
 after morning. `Actor.sleep()` → state `tobed` (walk) → `_lieDown()` → `drowsy` → `sleep`;
 a sleeping actor keeps gliding to its bed spot, so beds may move (new baby, rotated
 screen). Without beds (`spot()` returns null) the old sleep-where-you-stand still works.
+
+## Visitors (`src/world/visitors.js`, #110)
+
+Wild animals that come to a decoration and go again: watched, never paid, nothing saved (only `save.tips.ptero` /
+`.plesio`, the one hand pointer of the first visit). `game.visitors` is the manager; `Game.step` calls
+`visitors.update(dt)` after the decorations, `_swapArea` calls `visitors.clear()`, and `Game._down` asks
+`visitors.pick(ray)` **before** `decor.pick` (pointer kind `visitor`, `tap(kind)`), so a tap on the Pteranodon is
+not a tap on its perch.
+
+- **Pteranodon** on a perch (`this.pt`): `away` (wait `PTERO.first`, then `PTERO.again` seconds of game time) →
+  `in` (a Bézier glide from high behind the park, over the middle) → `land` (rears up, wings beating, legs down)
+  → `fold` → `sit` (`PTERO.stay`; little acts: looks at a dinosaur or the camera, preens, calls `kraa`, stretches)
+  → `off` (crouch, jump, a climbing curve) → `away`. Two wing meshes (folded and open) instead of a skinned mesh;
+  `span` scales the open ones. It sits three-quarter to the camera. Free dinosaurs within 9 m look up at it.
+- **Plesiosaur** in a pond (`this.pl`): `away` (`PLESIO`) → `rise` → `up` (spout `fx.drops` + `pfft`, looks at the
+  nearest dinosaur, blinks) → `dive` → `away`. Only the neck and head stand out of the water; `makeShadow()` is
+  a transparent decal of the body and four paddling flippers under the surface. It never comes while the pond is
+  held, used (`it.user`) or a dinosaur stands in it. A tap = peekaboo: `dive` → `wait` → `rise` on the far end
+  of the pond (`_faceFor`: the long axis end facing the nearest dinosaur, turned a little to the camera).
+- `_canCome()`: started, mode `play`, day (`G.night` false and `world.night` < 0.3), not still, not travelling, no
+  reward show, no grow show, no present. `_canStay()` also allows mode `look` (binoculars). When a condition
+  fails, the Pteranodon flies off at once and the plesiosaur dives; the close-up sends both away. The perch or
+  pond gone or picked up: same.
+- Test hooks: `visitors.here` (`{ ptero, plesio }` states), `callNow(kind)`, `visits`, `taps`, `pt`, `pl`.
+  Steps: `tools/smoke-visitors.mjs` (run by `tools/smoke.mjs`; also alone: `node tools/smoke-visitors.mjs`).
+- `blob` and `tube` are exported from `sights.js` for these models; the call is `kraa` in `audio.js`.
 
 ## Close-up visit (`src/scenes/visit.js`), mode `visit`
 

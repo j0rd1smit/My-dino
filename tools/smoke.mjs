@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
 import { sightSteps } from './smoke-sights.mjs';
+import { runVisitors } from './smoke-visitors.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -1762,6 +1763,10 @@ await state('(game.hud.closeOverlay(), 1)');
   check('…an old save with 1,000 stars and one new thing gets one gift box, not a flood of them', back.box && back.stars < back.need, JSON.stringify(back));
   await ctx.close();
 }
+
+// visitors from the air and the water (#110): a Pteranodon on the perch, a plesiosaur in the pond (tools/smoke-visitors.mjs,
+// in a park of its own: it also switches areas and reloads)
+await runVisitors({ browser, base, check });
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
