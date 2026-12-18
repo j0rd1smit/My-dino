@@ -293,6 +293,9 @@ export class AudioSys {
       case 'kraa': this._vocal({ f: 310, wave: 'sawtooth', noise: 0.3, rough: 36, formants: [[1150, 4, 1], [2300, 5, 0.45]], dur: 0.42, drive: 1.5, gain: 0.3 * g, glide: [[0, 1.05], [0.25, 1.22], [1, 0.82]] }, t); break; // the Pteranodon visitor's soft call (#110): a raspy "kraa"
       case 'flutter': for (let i = 0; i < 4; i++) this._noise(t + i * 0.07, 0.05, 1200 + i * 150, 1.4, 0.07 * g, 'bandpass'); break; // the kite's sail in the wind (#107)
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
+      case 'bigboing': this._tone(t, 120, 330, 0.22, 0.32 * g, 'triangle'); this._tone(t + 0.03, 240, 170, 0.26, 0.1 * g); this._noise(t, 0.04, 400, 0.8, 0.12 * g); break; // the big ball: a deep, rubbery boing
+      case 'sand': for (let i = 0; i < 3; i++) this._noise(t + i * 0.05, 0.09, 1800 + i * 500, 0.9, 0.12 * g, 'bandpass'); break; // a scoop of sand: a soft shhh-shh
+      case 'find': this._bell(t, 1047, 0.35, 0.13 * g); this._bell(t + 0.09, 1568, 0.45, 0.12 * g); this._tone(t, 400, 700, 0.06, 0.08 * g, 'triangle'); break; // something turned up in the sand: a little "ta-da"
       case 'gush': { // the geyser (#109): a soft rising whoosh of water and steam, a second and a half
         const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
         const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.5); f.frequency.exponentialRampToValueAtTime(700, t + 1.5);

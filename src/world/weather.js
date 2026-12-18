@@ -320,6 +320,7 @@ export class Weather {
         let d = 9;
         for (const o of this.puddles) d = Math.min(d, o.pos.distanceTo(p) - 2.6 * k);
         if (G.present) d = Math.min(d, G.present.pos.distanceTo(p) - 1.6);
+        for (const s of G.items.sandpits ?? []) if (!s.gone) d = Math.min(d, s.pos.distanceTo(p) - (1.1 + 1.6 * k)); // (never in the sandpit)
         d -= Math.abs(p.x) * 0.08;
         if (d > bd) { bd = d; best = p; }
       }

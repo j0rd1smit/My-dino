@@ -22,31 +22,36 @@ const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if
 /** How often it plays on instead of bringing the ball straight back, and how often it brings it back after playing. */
 export const PLAY_ON = 0.5, BRING_AFTER = 0.65;
 const MOVES = ['kick', 'nose', 'pounce', 'juggle'];
+const BIG_MOVES = ['kick', 'nose', 'pounce'];
 
 /**
  * The fetcher has caught up with the ball. Returns true if it plays on (state 'ballplay');
  * false: bring it straight back (the caller carries it home). game.ballChoice ('bring' |
  * 'play' | 'friend') fixes the choice for tests.
  */
-export function startBallPlay(a, b) {
-  const G = a.game, force = G.ballChoice;
-  if (force === 'bring' || G.night || a.data.ouch || G.mode !== 'play' || G.zone) return false;
-  if (!force && Math.random() >= PLAY_ON) return false;
+export function startBallPlay(a, b, { big = false } = {}) {
+  const G = a.game, force = big ? G.bigChoice : G.ballChoice;
+  if ((!big && force === 'bring') || G.night || a.data.ouch || G.mode !== 'play' || G.zone) return false;
+  if (!big && !force && Math.random() >= PLAY_ON) return false;
   const n = force ? 2 : Math.random() < 0.5 ? 2 : 3;
   let moves = [];
-  for (let i = 0; i < n; i++) moves.push(pick(MOVES.filter((m) => m !== moves[i - 1])));
+  // (the big ball is far too big for a nose to bounce it on, and two pass it in a game of their own: together.js)
+  const kinds = big ? BIG_MOVES : MOVES;
+  for (let i = 0; i < n; i++) moves.push(pick(kinds.filter((m) => m !== moves[i - 1])));
   // a friend comes and joins in, now and then (once per game, and only if somebody is free)
-  if (force === 'friend' || (!force && Math.random() < 0.35)) moves.splice(Math.min(1, moves.length), 0, 'friend');
-  let end = force ? 'bring' : Math.random() < BRING_AFTER ? 'bring' : 'leave';
-  if (typeof force === 'object' && force) { moves = [...force.moves]; end = force.end ?? 'bring'; } // (tests: { moves: ['kick', …], end: 'leave', passes: 2, cap: 90 })
-  a.bp = { moves, i: -1, phase: '', t: 0, total: 0, end, mate: null, log: [], wantPasses: force?.passes, cap: force?.cap ?? 40 };
+  if (!big && (force === 'friend' || (!force && Math.random() < 0.35))) moves.splice(Math.min(1, moves.length), 0, 'friend');
+  let end = big ? 'leave' : force ? 'bring' : Math.random() < BRING_AFTER ? 'bring' : 'leave';
+  if (typeof force === 'object' && force) { moves = [...force.moves]; end = big ? 'leave' : force.end ?? 'bring'; } // (tests: { moves: ['kick', …], end: 'leave', passes: 2, cap: 90 })
+  a.bp = { moves, i: -1, phase: '', t: 0, total: 0, end, mate: null, log: [], wantPasses: force?.passes, cap: force?.cap ?? (big ? 30 : 40), big };
   b.claimedBy = a; b.carrier = null; b.thrown = false; b.waitT = 0; b.puppet = null;
   a.toy = b;
   a.stop(); a.setState('ballplay');
   a.lookTarget = b.pos; a.lookTime = 1e9;
   a.say('chirp');
-  // the first time it plays with what he threw: that was fun (a ball wish he brought is paid by the wish)
-  if (!G.wishes.did(a, 'play', 'ball')) a.reward('play', 1, 36);
+  // the first time it plays with what he threw: that was fun (a ball wish he brought is paid by the wish). The big ball
+  // pays only what he did (brought or flicked it, in the last 30 s), once; one that plays with it by itself is watched
+  if (!big) { if (!G.wishes.did(a, 'play', 'ball')) a.reward('play', 1, 36); }
+  else if (b.byChild) { b.byChild = false; if (G.time - b.byAt < 30) { b.paidAt = G.time; if (!G.wishes.did(a, 'play', 'bigball')) a.reward('play', 1, 36); } }
   next(a);
   return true;
 }
@@ -107,7 +112,7 @@ function kickDir(a, b) {
 }
 
 /** How far it can go from p the way of dir before the edge of the park (0.6 m in from it) or a trampoline (up to 4 m). */
-function room(G, p, dir) {
+export function room(G, p, dir) {
   for (let d = 0.25; d <= 4; d += 0.25) {
     _r.set(p.x + dir.x * d, 0, p.z + dir.z * d);
     if (G.world.clamp(_t.copy(_r), 0.6).distanceTo(_r) > 0.01) return d - 0.25;
@@ -117,7 +122,7 @@ function room(G, p, dir) {
 }
 
 /** Where to stand to push or kick the ball the way of dir: behind it, nose at the ball. */
-function behind(a, b, dir, out = new V3()) {
+export function behind(a, b, dir, out = new V3()) {
   const back = a.reach * 0.85 + b.radius;
   return a.game.world.clamp(out.set(b.pos.x - dir.x * back, 0, b.pos.z - dir.z * back), a.radius * 0.5);
 }
@@ -127,8 +132,7 @@ function behind(a, b, dir, out = new V3()) {
  * nose at the ball it only turns round (not walk round the ball and back again). keep: dir may
  * not change (a pass to the friend).
  */
-function lineUp(a, p, dir, near = 0.35, keep = false) {
-  const b = a.toy ?? a.mate?.toy;
+export function lineUp(a, p, dir, near = 0.35, keep = false, b = a.toy ?? a.mate?.toy) {
   let atBall = b && noseAt(a, b, 0.3);
   let face = Math.atan2(dir.x, dir.z);
   if (atBall) { // (the ball is not in front, the way it should go: then it goes the way the dinosaur faces, if there is room;
@@ -153,7 +157,7 @@ function lineUp(a, p, dir, near = 0.35, keep = false) {
 }
 
 /** Is its snout at the ball (within this much)? */
-function noseAt(a, b, slack) {
+export function noseAt(a, b, slack) {
   const m = a.mouthPos(_r);
   return Math.hypot(m.x - b.pos.x, m.z - b.pos.z) < b.radius + slack && b.pos.y < b.radius + 0.5;
 }
@@ -184,7 +188,7 @@ function chase(a, b) {
 }
 
 /** The kick: off it goes, with a boing, and the dinosaur is delighted. */
-function kick(a, b, dir, speed, up) {
+export function kick(a, b, dir, speed, up) {
   const G = a.game;
   b.puppet = null;
   b.kick(dir.x, dir.z, speed, up);

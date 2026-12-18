@@ -44,7 +44,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
-| play | ball / stick / bubbles / trampoline / frisbee / drum | gives it that toy | it plays alone |
+| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves, or one it learned: jump, flop, roll; #108); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
@@ -314,6 +314,15 @@ so single runs vary by about 1½ hours. Five-minute sessions without an event: 7
 the last sight (minute 500); before it 35 of 100. After about 8⅓ hours nothing new arrives: the next content
 should land between hours 6½ and 10 (#112).
 
+**The last two toys** (December 2026: the big ball and the sandpit, rungs 58 and 59, appended after the unicorn horn:
+"toys come last", once everything else is his) make **59 gifts**. `BASE=… node tools/pace.mjs 600 1` (18 December
+2026, one run each): keen: every dinosaur grown up 372, box 57 at 381, **the big ball at 386, the sandpit at 392**
+(every gift 393), every species 238; casual: every dinosaur grown up 473, box 57 at 591, the big ball at 598, the
+sandpit not within 600 minutes; ignoring: box 45 at 590 (grown up 446). In these runs both toys come after every
+dinosaur has grown up, but that is the ladder's order and the pace, not a rule in the code: a child who earns
+stars fast with few dinosaurs could open them earlier. Five-minute sessions without an event: 49 / 43 / 55 of 120;
+longest stretch 92 / 23 / 21 min (keen: after its last gift). Time stood still: 0 s.
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by appending, and none of it needs a save migration:
@@ -450,7 +459,40 @@ same as bringing it. It pays like the kite: once, for bringing or tapping it (`r
 a toy for the cap; in a tug it is in use, so never the one sent home.
 
 Both can be wished for (a play wish): bringing it out pays the wish (the frisbee's throw; the drum
-dropping in, or a tap on the drum). The drum was chosen over the other #101 ideas (kite, tug rope,
+dropping in, or a tap on the drum).
+
+**Every toy can be wished for** (owner, December 2026: "yes if not already present, apply to all toys"):
+`WISH_TOYS` in `wishes.js` lists all eleven, and `_toys()` leaves out any toy that is lying in the park
+(`items.isOut`) and the bubbles while they float. The director never starts a wish for a toy that is out (nothing
+left: no play wish); a wish asked by name (the first play wish is the ball, before the pocket opens; tests) is as asked. Every one is fulfilled the same way: taking it
+out of the pocket (`Game.useItem` → `wishes.brought`, paid at the toy's own moment or 7 s later); the music
+pays its wisher through the dance (`party(fan)`). The big ball, the tug rope and the sandpit pay the wish the moment
+somebody is called to play (`Items._granted`): the wisher's cheer is cut short so it is free to play (together.js
+leaves dinosaurs with a wish alone), it is the one that plays, and the toy's own pay is off for 30 s: one star.
+
+**The big ball** (the second-last rung, December 2026): a striped beach ball, radius 0.55 (`BIGBALL_R`),
+light and bouncy (its own flight, `bigStep`: high bounces, slow roll). Too big for a mouth: never carried or
+fetched. Brought (beside the one that wished for it) or flicked (a tap is a short push), it bounces in, and once
+it is down two free dinosaurs play **pass** with it (*They play together*); if only one is free it plays alone
+with the ball-play moves (kick, nose, pounce: `startBallPlay(a, b, { big: true })`). Pay: once, at the first
+pass (or the solo kick) within 30 s of his bringing or flicking it (`reward('play', 1, 36)`; brought for a wish:
+the wish instead, paid when it is called), then
+nothing for 30 s (`paidAt`): flicking it again and again is no star farm. A game they start themselves pays
+nothing, and now and then (one in 40–80 s) a free dinosaur plays with it alone, unpaid. Not a big standing toy;
+it counts for the cap.
+
+**The sandpit** (the last rung): a red toy frame of sand, 2.6 m across (a grown-up digs at it and an Ankylosaurus
+bathes in it; the bright frame shows it on the beach and in the desert too), flat (walkable, like the rope). Every
+tap on it or up to 0.4 m beside it answers: darker sand flies up at the finger with a ring and a soft scoop (one
+scoop sound per 0.12 s when mashed); at most once per 1.5 s a find pops up (duck, bone, shell, sea star; never an
+egg: an egg means a new dinosaur), twice life size, holds 0.4 m up facing him for 1.2 s and sinks; bringing it
+always calls a digger (the wisher first), sometimes with a friend (one coin flip per dig). The Brachiosaurus digs
+with its eat-pose reach; the Ankylosaurus may take a sand bath (lying across the picture, sunk 0.1 m, its mud
+wallow in sand colours, no mud; a tap on it is a tap on the sandpit: sand and a wriggle, never its close-up).
+Pay: once for the first dig he caused (a tap or bringing it), then nothing for 30 s; taps while one digs give
+sand, no pay. At night it stays out (the only toy that does, and it is not tidied away at night): a tap is a soft
+puff, nobody comes, nothing turns up. It never lies under a thing
+(hops aside), puddles keep off it, rain darkens it. Not a big standing toy; it counts for the cap. The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
 park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
 
@@ -487,7 +529,7 @@ plays touches far more often than once a minute, so the pace did not change ("Re
 The owner: "i still really like this that they are playing and interacting more with each other
 to keep it lively when you are just watching." The first slice is built (`src/dino/together.js`):
 **tag** and **follow the leader**, and joining with a tap. The second slice adds **tug of war**
-(with the tug rope, below). The ball together is not built yet.
+(with the tug rope, below). The third adds **pass** with the big ball (December 2026, below).
 
 **When a game comes.** The first about a minute to a minute and a half after the park opens
 (and after a reload, or arriving in another area), then every one and a half to two and a half
@@ -548,6 +590,23 @@ plant-eaters; a T. rex tugging a Triceratops read as the famous fight), the voic
 wide, a slow press on a player joins for 1.5 s (`Romp.touched` 'pet') before it counts as a stroke that ends the
 game, a rope he brings waits up to 3 s for a pair (`Items._ropeCall`, `tugWait`), and watchers keep their own
 radius further off the tug field.
+**Pass** (third slice, with the big ball). Any two free dinosaurs near the still ball (the two nearest; the
+one that wished for it first): unlike tug a grown-up may play with a baby, and then the big one only trots
+(`unequal()`, mouth shut). Beats: *come* (both to the ball), *line* (the other waits on a spot 3.6 m beyond its
+own mouth on the far side of the ball from the kicker, crouched and wiggling, so the kicker at the ball only turns
+to it: at most 0.8 s, never walking round the ball; a kicker that cannot reach the ball in 9 s ends the game with
+the cheer), *bump* (a lofted bump up to ~0.7 m, one big bounce, rolling to the other, which steps 1 m forward to
+meet it; a wind-up, then a head-butt on two
+legs, a dome bonk for the Pachycephalosaurus, a nose bump on four legs, the Brachiosaurus reaching down as it
+eats; a boing and stars), *roll* (the other stops it with its nose: a heart), and so on, four to six passes, then
+*end* (both cheer, hearts). A tap on a player joins (paid as a tap; one more pass); his flick on the ball keeps
+the game going (whoever is nearer gets it when it comes down). Pay: the first pass of a game he started (brought
+or flicked the ball in the last 30 s) pays once; a game the director starts pays nothing, even after a flick
+(`passPay` needs the game's own `opts.byChild`). The director weighs
+pass like tug (`WEIGHT.pass = 5`) whenever the ball lies still; cap 40 s. The spot is scored so both players
+stay a metre inside the screen strip no button covers (`hud.screenCover`), across the picture, near its middle. Rain holds back the director's games but
+not his flick. The night puts the ball away; a close-up, food, the whistle end the game kindly as any other.
+
 **Who may play** (also for tag and follow): no wish, no ouch, **no mud**, not in a close-up, and
 nothing in his hand: **something picked up in his hand ends a running game** (kindly: it is his turn).
 

@@ -21,6 +21,7 @@
 //              times its beats on its own clock (no Game.after timers: ending it ends everything),
 //              steers and poses every player each frame (Actor._behave → step)
 import * as THREE from '../three.js';
+import { lineUp, behind, noseAt } from './ballplay.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -35,11 +36,11 @@ export const FRESH = 30;
 /** Five minutes without a touch: nobody is watching any more, no new game (#64's still rule covers the rest). */
 export const NOBODY = 300;
 /** How long a game may last at most (seconds), and with him joining in. */
-const CAP = { tag: 45, follow: 50, tug: 30 }, JOIN_CAP = 60;
+const CAP = { tag: 45, follow: 50, tug: 30, pass: 40 }, JOIN_CAP = 60;
 /** The moves of follow the leader (no move twice in one game). */
 const MOVES = ['hop', 'spin', 'wave', 'sniff', 'giggle', 'cheer', 'roar'];
 /** How often each game is picked (the kind played last counts a quarter). */
-const WEIGHT = { tag: 3, follow: 4, tug: 5 }; // (tug only while the rope is out: then it is the likeliest, so he sees it)
+const WEIGHT = { tag: 3, follow: 4, tug: 5, pass: 5 }; // (tug only while the rope is out, pass while the big ball is: then they are the likeliest, so he sees them)
 /**
  * The tug: how much rope shows between the two snouts (the ends are held half a head deep in the mouths, so the mouths
  * are this plus half of each head apart), and how far a pull moves them.
@@ -119,6 +120,9 @@ export class Together {
     // tug of war: the rope lies free in the park, and two of about the same size can play with it
     const pair = this.tugPair(null, free);
     if (pair) out.push({ kind: 'tug', players: pair, w: WEIGHT.tug });
+    // pass: the big ball lies still in the park, and two free ones are near it (any two: a big one with a small one trots)
+    const two = this.passPair(null, free);
+    if (two) out.push({ kind: 'pass', players: two, w: WEIGHT.pass });
     for (const o of out) if (o.kind === this.last) o.w *= 0.25; // (variety)
     return out;
   }
@@ -150,14 +154,16 @@ export class Together {
    * Two free ones of about the same size to play tug of war with the rope lying in the park, nearest to it (with room
    * for the tug where it lies). null: the rope is not free, or nobody can.
    */
-  tugPair(rope = null, free = null) {
+  tugPair(rope = null, free = null, fan = null) {
     const G = this.G;
     rope ??= G.items.ropes?.[0];
     if (!rope || rope.gone || rope.phase !== 'lie' || rope.user || rope.solo || rope.claimedBy) return null;
     free ??= G.actors.filter((a) => this.free(a));
+    const only = fan && free.includes(fan);
     let best = null;
     for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
       const a = free[i], b = free[j], d = a.distTo(rope.pos) + b.distTo(rope.pos);
+      if (only && a !== fan && b !== fan) continue; // (the one that wished for the rope plays: with a friend, or else by itself, Items._ropeSolo)
       if (a.distTo(rope.pos) > 10 || b.distTo(rope.pos) > 10 || !similar(a, b) || (best && d >= best.d)) continue;
       if (tugLine(G, a, b, rope)) best = { d, pair: [a, b] };
     }
@@ -175,11 +181,29 @@ export class Together {
     return false;
   }
 
-  childTug(rope) {
+  childTug(rope, fan = null) {
     const G = this.G;
     if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
-    const pair = this.tugPair(rope);
+    const pair = this.tugPair(rope, null, fan);
     return pair ? this.start('tug', pair, { byChild: true }) : null;
+  }
+
+  /** The two free ones nearest the big ball (the fan first), if it lies there free. null: it does not, or nobody can. */
+  passPair(ball = null, free = null, fan = null) {
+    const G = this.G;
+    ball ??= G.items.bigballs?.[0];
+    if (!ball || ball.gone || ball.user || ball.claimedBy || ball.puppet) return null;
+    free ??= G.actors.filter((a) => this.free(a));
+    const near = free.filter((a) => a.distTo(ball.pos) < 10).sort((p, q) => (p === fan ? -1 : q === fan ? 1 : p.distTo(ball.pos) - q.distTo(ball.pos)));
+    return near.length >= 2 ? near.slice(0, 2) : null;
+  }
+
+  /** He brought or flicked the big ball: a game of pass now, if two can play (it pays once: passPay). Returns the game, or null. */
+  childPass(ball, fan = null) {
+    const G = this.G;
+    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    const pair = this.passPair(ball, null, fan);
+    return pair ? this.start('pass', pair, { byChild: true }) : null;
   }
 
   /** Stop the game now, wherever it is (the stage is taken: a close-up, the night, a trip …). */
@@ -256,6 +280,9 @@ class Romp {
     for (const x of this.extra.values()) { x.burstT -= dt; x.jumpT -= dt; x.camT -= dt; x.waitT -= dt; }
     GAMES[this.kind].beat(this, dt);
   }
+
+  /** He flicked the ball of this game (pass): it goes on with it. */
+  flicked() { if (!this.done) GAMES[this.kind].flicked?.(this); }
 
   /** Wrap up with the end beat (everybody friends), wherever it is. */
   finish(why) { if (this.beat === 'end' || this.done) return; this.why ??= why; GAMES[this.kind].finish(this); }
@@ -852,6 +879,142 @@ const GAMES = {
     },
     finish(g) { for (const a of g.players) { bakeLean(a); a.target = null; } g.go('end'); },
   },
+  /**
+   * Pass, with the big bouncy ball. come (both trot to the ball; once it lies still the one nearer takes it) → line (it
+   * gets behind the ball facing the other, which waits on its spot, ready) → bump (a nose bump, a head butt, the dome's
+   * bonk, the long neck reaching down: off it bounces) → roll (the other stops it with its nose, a little hop: now it is its
+   * turn) … → end (both cheer, hearts). A grown-up and a baby may play together: the big one only trots, mouth shut. His
+   * flick keeps it going (back to come: whoever is nearer gets it); a tap on a player joins (paid as a tap: more passes).
+   */
+  pass: {
+    begin(g) {
+      const b = g.G.items.bigballs?.[0], [a, c] = g.players;
+      if (!b || b.gone || b.user || b.claimedBy) return false;
+      g.ball = b;
+      a.trot = c.trot = false;
+      if (unequal(a, c)) (a.radius >= c.radius ? a : c).trot = true;
+      g.want = g.opts.passes ?? 4 + Math.floor(Math.random() * 3);
+      g.passes = 0; g.kicker = null; g.recv = null; g.spot = new V3(); g.meet = new V3(); g.to = new V3(1, 0, 0); g.ready = false;
+      return true;
+    },
+    after(g) {
+      const b = g.ball;
+      b.user = g; b.idle = 0; b.wantPlay = null;
+      for (const a of g.players) { a.jawShut = a.trot; a.lungeDist = 0.25; a.lunge = 0; }
+      g.inField = (p, r = 0) => Math.hypot(p.x - g.ball.pos.x, p.z - g.ball.pos.z) < 2.4 + r; // (round the ball, wherever it rolls)
+      clearField(g);
+      g.players[0].say('chirp'); g.players[1].say('chirp', 0.2);
+      g.go('come');
+    },
+    beat(g, dt) {
+      const b = g.ball, G = g.G;
+      if (!b || b.gone) { g.end('toy'); return; } // (tidied away: the night, another place)
+      watchers(g, b.pos, dt);
+      const [A, B] = g.players;
+      switch (g.beat) {
+        case 'come': // both to the ball; once it lies still the one nearer has it
+          if ((b.still && g.bt > 0.5) || g.bt > 8) passTurn(g, A.distTo(b.pos) <= B.distTo(b.pos) ? A : B);
+          break;
+        case 'line': { // the kicker gets to the ball and turns to the other one (drive); then the bump. At the ball it never takes
+          // more than 0.8 s (no walking round it: UX review); one that cannot get to the ball at all ends the game kindly
+          const K = g.kicker;
+          if (g.atBall) g.nearT += dt; // (time at the ball, added up: turning can swing its nose off and on the ball)
+          if ((g.ready || g.nearT > 0.8) && (g.there || g.bt > 3)) { g.go('bump'); K.target = null; } // (the other one at its spot first: the ball goes a good way)
+          else if (g.bt > 9) GAMES.pass.finish(g);
+          break;
+        }
+        case 'bump': {
+          const K = g.kicker, R = g.recv;
+          if (g.n === 0 && g.bt > BUMP_HIT) { // off it bounces, to the other one
+            g.n = 1;
+            const to = _u.set(R.pos.x - b.pos.x, 0, R.pos.z - b.pos.z), D = to.length() || 1;
+            to.divideScalar(D);
+            // a lofted bump (up to ~0.7 m, one big bounce), and it rolls on to where the other one steps forward to meet it
+            b.roll(to.x, to.z, G.items.bigSpeed(Math.max(0.8, D - R.reach - b.radius * 0.5 - PASS_STEP * 0.8), PASS_UP), PASS_UP);
+            g.meet.set(R.pos.x - to.x * PASS_STEP, 0, R.pos.z - to.z * PASS_STEP); G.world.clamp(g.meet, R.radius * 0.6);
+            const style = bumpStyle(K);
+            G.audio.sfx(style === 'head' || style === 'dome' ? 'bonk' : 'boop', { gain: 0.7 });
+            G.audio.sfx('bigboing', { gain: 0.6, delay: 0.05 });
+            G.fx.stars(_v.copy(b.pos).addScaledVector(to, -b.radius * 0.8), 3);
+            K.say(Math.random() < 0.5 ? 'giggle' : 'happy');
+            g.passes++; g.log.push('pass');
+            if (g.passes === 1) passPay(g);
+          } else if (g.n === 1 && g.bt > BUMP_HIT + 0.4) g.go('roll');
+          break;
+        }
+        case 'roll': { // the other stops it with its nose (or it stops by itself): its turn now
+          const R = g.recv, x = g.extra.get(R);
+          const at = g.bt > 0.3 && (noseAt(R, b, 0.3) || Math.hypot(R.pos.x - b.pos.x, R.pos.z - b.pos.z) < R.sepR + b.radius + 0.1);
+          if (at || g.bt > 7) {
+            if (at) { b.vel.x *= 0.15; b.vel.z *= 0.15; x.jumpT = 0.5; G.fx.hearts(R.bubbleAnchor(_w), 1); R.say('happy'); g.log.push('catch'); }
+            if (g.passes >= g.want) GAMES.pass.finish(g);
+            else passTurn(g, at ? R : (A.distTo(b.pos) <= B.distTo(b.pos) ? A : B));
+          }
+          break;
+        }
+        case 'end': // both cheer, hearts between them
+          if (g.n === 0) {
+            g.n = 1;
+            for (const a of g.players) { a.target = null; a.faceCamera(); a.play('cheer', true); }
+            G.fx.hearts(A.centre(_v).lerp(B.centre(_w), 0.5).setY(Math.min(A.bubbleAnchor(_u).y, B.bubbleAnchor(_w).y)), 4);
+          } else if (g.n === 1 && g.bt > 2.6) g.end(g.why ?? 'done');
+          break;
+        default: break;
+      }
+    },
+    drive(g, a, dt, P) {
+      const b = g.ball, look = g.lookAt.get(a);
+      P.tailWag = 1;
+      a.lookTarget = look.copy(b.pos); a.lookTime = 0.3;
+      if (g.beat !== 'bump' || a !== g.kicker) a.lunge = (a.lunge ?? 0) * Math.exp(-dt * 8);
+      const walk = (p, near) => { const d = a.distTo(p); if (d > near) { a.target = (a.target ?? new V3()).copy(p); a.arriveR = near * 0.6; a.run = !a.trot && d > 1.8; return false; } a.target = null; return true; };
+      switch (g.beat) {
+        case 'come': // to the ball (it may still be bouncing)
+          if (walk(b.pos, a.reach + b.radius + 0.7)) a.facePoint(b.pos);
+          break;
+        case 'line': case 'bump':
+          if (a === g.kicker) {
+            if (g.beat === 'line') {
+              const to = g.to.set(g.recv.pos.x - b.pos.x, 0, g.recv.pos.z - b.pos.z);
+              if (to.lengthSq() < 1e-4) to.set(1, 0, 0);
+              to.normalize();
+              g.atBall = noseAt(a, b, g.atBall ? 1.4 : 0.9); // (once there it stays there while it turns: no flapping between walking and turning)
+              if (g.atBall) { // at the ball: it only turns to the other one (never walks round the ball)
+                a.target = null;
+                const face = Math.atan2(g.recv.pos.x - a.pos.x, g.recv.pos.z - a.pos.z);
+                a.faceTo = face;
+                if (Math.abs(Math.atan2(Math.sin(face - a.heading), Math.cos(face - a.heading))) < 0.45) g.ready = true;
+              } else if (g.bt < 2.5) { if (lineUp(a, behind(a, b, to, _v), to, 0.4, true, b) && noseAt(a, b, 0.75)) g.ready = true; }
+              else if (walk(b.pos, a.reach * 0.6 + b.radius * 0.6)) a.facePoint(b.pos); // (its spot behind the ball cannot be got to, by the fence or somebody in the way: straight to the ball, and it turns there)
+              if (a.trot) a.run = false;
+            } else { a.target = null; bumpPose(a, g.bt, P); }
+          } else if (walk(g.spot, 0.35)) { g.there = true; a.facePoint(b.pos); P.crouch = 0.25; P.tailLift = 0.7; P.wiggle = 0.3; } // ready for it
+          break;
+        case 'roll':
+          if (a === g.recv) { // it steps forward to meet the ball (and goes to one that stops short)
+            const sp = Math.hypot(b.vel.x, b.vel.z);
+            if (sp < 0.6 || a.distTo(b.pos) < a.reach + b.radius + 0.5) walk(b.pos, a.reach * 0.6 + b.radius * 0.6);
+            else { if (walk(g.meet, 0.25)) a.facePoint(b.pos); else a.run = false; P.crouch = 0.2; }
+          } else { a.target = null; a.facePoint(b.pos); }
+          break;
+        case 'end':
+          a.target = null; P.lidL = 0.6; P.jaw = a.jawShut ? 0 : 0.3;
+          break;
+        default: break;
+      }
+    },
+    touched(g, a) {
+      if (g.beat === 'end') { g.G.fx.hearts(a.bubbleAnchor(), 1); return; }
+      g.want = Math.min(g.want + 1, 10); // (joining makes more game, not more stars)
+    },
+    flicked(g) { // his flick: the ball bounces off, and whoever is nearer gets it when it comes down (the game goes on)
+      if (g.beat === 'end') return;
+      for (const a of g.players) a.target = null;
+      g.kicker = g.recv = null; g.ready = false;
+      g.log.push('flick'); g.go('come');
+    },
+    finish(g) { for (const a of g.players) a.target = null; g.go('end'); },
+  },
 };
 
 // tag ----------------------------------------------------------------------
@@ -970,6 +1133,87 @@ function tugPay(g) {
   for (const a of [g.A, g.B]) if (!G.wishes.did(a, 'play', 'tugrope') && a.reward('play', 1, 36)) { g.log.push('paid'); break; }
 }
 
+// pass ---------------------------------------------------------------------
+/** When in the bump the ball goes (seconds): a little wind-up first, so it reads as a push. */
+const BUMP_HIT = 0.42;
+/** How this one bumps the big ball: the dome's bonk (Pachycephalosaurus), the long neck reaching down (Brachiosaurus), a head butt (on two legs), a nose bump (on four). */
+function bumpStyle(a) { return a.spec.ballBonk ? 'dome' : a.data.sp === 'brachiosaurus' ? 'reach' : a.model.quad ? 'nose' : 'head'; }
+/** The bump, t seconds into it: a wind-up (leaning back a little), the push at BUMP_HIT, then back. */
+function bumpPose(a, t, P) {
+  const w = Math.min(1, t / BUMP_HIT), hit = bump01((t - BUMP_HIT * 0.75) / 0.45), s = bumpStyle(a);
+  P.tailLift = 0.8; P.lidL = 0.5;
+  a.lunge = t < BUMP_HIT ? -0.35 * w : hit;
+  if (s === 'nose') { P.headDown = 0.55 * w; P.lookPitch = t < BUMP_HIT ? -0.1 * w : 0.25 * hit; }
+  else if (s === 'head') { P.headDown = 0.35 * w; P.lookPitch = t < BUMP_HIT ? -0.25 * w : 0.5 * hit; P.bodyPitch = -0.12 * hit; }
+  else if (s === 'dome') { P.lookPitch = 0.75 * w; P.bodyPitch = -0.2 * w; P.wiggle = t < BUMP_HIT * 0.8 ? 0.8 : 0; }
+  else { P.headDown = w; P.lookPitch = 0.18 * hit; } // (reach: as it eats from the ground)
+}
+
+/** The pass: the bump's lift (m/s: up to ~0.7 m), and how far the one it goes to steps forward to meet it (m). */
+const PASS_UP = 3.6, PASS_STEP = 1;
+
+/**
+ * Whose turn it is: K bumps it to the other, which waits on a spot 3–4 m from the ball, on the far side of the ball from
+ * K (so K is behind it already, and only turns: UX review), inside the park, clear of things, and with both of them well
+ * inside the part of the screen no button covers (across the picture, near its middle, is best).
+ */
+function passTurn(g, K) {
+  const G = g.G, b = g.ball, R = g.players[0] === K ? g.players[1] : g.players[0];
+  g.kicker = K; g.recv = R; g.ready = g.there = g.atBall = false; g.nearT = 0;
+  let ux = b.pos.x - K.pos.x, uz = b.pos.z - K.pos.z;
+  const l = Math.hypot(ux, uz);
+  if (l < 1e-3) { ux = R.pos.x - b.pos.x; uz = R.pos.z - b.pos.z; } // (on top of it: towards the other one)
+  const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
+  const L = 3.6 + R.reach + b.radius, view = screenView(G);
+  let best = null, bs = -1e9;
+  for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 2, -2, Math.PI]) {
+    const c = Math.cos(da), s = Math.sin(da), dx = ux * c + uz * s, dz = uz * c - ux * s;
+    for (const k of [1, 0.85, 0.7]) {
+      const p = new V3(b.pos.x + dx * L * k, 0, b.pos.z + dz * L * k), back = new V3(b.pos.x - dx * (K.reach + b.radius), 0, b.pos.z - dz * (K.reach + b.radius));
+      const off = G.world.clamp(p.clone(), R.radius * 0.6).distanceTo(p) + G.world.clamp(back.clone(), K.radius * 0.5).distanceTo(back);
+      let sc = -off * 5 - Math.abs(da) * 1.2 - (1 - k) * 1.5 + Math.min(0, clearance(G, p, R.radius * 0.6)) * 3;
+      if (view) sc += onScreen(view, p, R.radius) + onScreen(view, back, K.radius) + view.across(dx, dz) * 0.5 - view.middle(b.pos, p) * 0.8;
+      else sc += Math.abs(dx) > 0.6 ? 0.4 : 0; // (across the picture is best: both are seen)
+      if (sc > bs) { bs = sc; best = G.world.clamp(p, R.radius * 0.6); }
+    }
+  }
+  g.spot.copy(best);
+  g.go('line');
+}
+
+/** The park's overview camera and the part of the screen no button covers (null: not laid out, or no buttons): for passTurn. */
+function screenView(G) {
+  const cam = G.world.overviewCam ?? G.camera, V = G.world.view, cover = G.hud?.screenCover?.();
+  if (!cam || !V?.width || !cover) return null;
+  cam.updateMatrixWorld();
+  const right = new V3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
+  const px = (p) => { _v.set(p.x, 0.5, p.z).project(cam); return (_v.x * 0.5 + 0.5) * V.width; };
+  return {
+    cam, W: V.width, cover, px,
+    across: (dx, dz) => Math.abs(dx * right.x + dz * right.z), // (1: straight across the picture)
+    middle: (a, c) => Math.abs((px(a) + px(c)) / 2 - (cover.left + cover.right) / 2) / V.width, // (0: the pass is in the middle)
+  };
+}
+
+/** Penalty (≤ 0) for a player standing at p (body radius r) less than 1 m inside the button-free strip of the screen. */
+function onScreen(view, p, r) {
+  const x = view.px(p), ppm = Math.abs(view.px(_w.set(p.x, 0, p.z).addScaledVector(_x.setFromMatrixColumn(view.cam.matrixWorld, 0).setY(0).normalize(), 1)) - x) || 1; // (pixels a metre, there)
+  const room = Math.min(x - view.cover.left, view.cover.right - x) / ppm - r - 1;
+  return Math.min(0, room) * 2;
+}
+
+/**
+ * A game he started (he brought the ball or flicked it, in the last 30 s) pays once, at the first pass: one play star
+ * through the free-play clock (a ball wish pays instead). Within 30 s of that, a flick pays nothing more (Items._byChild).
+ */
+function passPay(g) {
+  const G = g.G, b = g.ball;
+  if (!g.opts.byChild || !b.byChild || G.time - b.byAt > 30) return; // (a game they started by themselves never pays, even after a flick that found nobody)
+  b.byChild = false; b.paidAt = G.time;
+  for (const a of [g.kicker, g.recv]) if (G.wishes.did(a, 'play', 'bigball')) { g.log.push('paid'); return; }
+  for (const a of [g.kicker, g.recv]) if (a.reward('play', 1, 36)) { g.log.push('paid'); return; }
+}
+
 // the end, the same beat for everybody: nobody loses -------------------------------------
 /** Tag: both flop down, pant, giggle, then a nuzzle and hearts. Follow: a cheer all together, then the leader nuzzles the first in line. */
 function endBeat(g, G) {
@@ -1001,4 +1245,4 @@ function endPose(g, a, other, P) {
   if (other && other !== a) { a.lookTarget = other.bubbleAnchor(g.lookAt.get(a)); a.lookTime = 0.3; }
 }
 
-const _v = new V3(), _w = new V3(), _u = new V3();
+const _v = new V3(), _w = new V3(), _u = new V3(), _x = new V3();

@@ -43,8 +43,11 @@ const INTRO = [['food', 'food'], ['toys', 'play'], ['visit', 'cuddle']];
 const INTRO_TIME = 40;
 /** Seconds of play after which a button is there whatever happened (never stuck on a step). */
 const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420, place: 600 };
-/** Toys a dinosaur can wish for (if they are in the toy box). */
-const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite'];
+/**
+ * Toys a dinosaur can wish for (if they are in the toy box): every one of them (owner, December 2026). Each is answered the
+ * same way, by taking it out of the pocket (Game.useItem → brought): music is a dance, the rest come into the park.
+ */
+const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'music', 'tugrope', 'bigball', 'sandpit'];
 
 export class Wishes {
   constructor(game) {
@@ -103,7 +106,11 @@ export class Wishes {
     return id && G.opened('place') && G.decorOwned.includes(id) && !G.decor.has(id) ? id : null;
   }
 
-  _toys() { return this.game.toysOwned.filter((t) => WISH_TOYS.includes(t)); }
+  /** The toys it may wish for now: in the toy box, and not already in the park (owner: never a wish for a toy lying there, nor for bubbles still floating). */
+  _toys() {
+    const G = this.game;
+    return G.toysOwned.filter((t) => WISH_TOYS.includes(t) && !G.items.isOut(t) && !(t === 'bubbles' && G.items.bubbles.some((b) => !b.gone)));
+  }
 
   update(dt) {
     const G = this.game;
@@ -186,7 +193,7 @@ export class Wishes {
     const G = this.game;
     if (this.of(actor)) return null;
     if (kind === 'food') item ??= Math.random() < 0.7 ? actor.spec.likes[0] : pick(actor.spec.likes); // mostly its favourite: "a T. rex eats meat"
-    if (kind === 'play') item ??= pick(this._toys().length ? this._toys() : ['ball']);
+    if (kind === 'play') { item ??= pick(this._toys()); if (!item) return null; } // (picked here: never one that is out already; none left: no wish. Asked by name (the first play wish, a test): as asked)
     if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
     if (kind === 'trick') item = item ? trickFor(actor.spec, item, actor.data) : pick(knownTricks(actor.spec, actor.data)); // (its own tricks: a T. rex bows, an Ankylosaurus rolls over, #83; and any it has learned, #108)

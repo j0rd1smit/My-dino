@@ -1533,3 +1533,52 @@ failing step log more instead of re-running it:
   missed (1 run in 3). Pick along the whole visible animal (the neck from the water to the head), and aim tests at
   the steady part.
 
+
+## The big ball and the sandpit, every toy wishable (December 2026)
+
+- **A long head moves the catch point.** The first passes rolled under a metre: the receiver "caught" the ball with
+  `noseAt`, and a grown-up T. rex's nose is about 1.9 m in front of its feet, so a spot 3 m from the ball was 0.5 m of
+  roll. Measure play distances from the mouth (`reach`), not from `pos`, and wait for the receiver to reach its spot
+  before the bump (or 3 s): passes became 1.5–2.5 m, which reads as passing from across the room.
+- **At `fast=8` in software WebGL a frame is 0.2–0.8 game seconds.** Sampling per animation frame missed whole
+  beats. Record inside the game's own step (the smoke wraps `Items.update`, as the tug smoke wraps `Romp.update`),
+  and for "ten taps within a second" accept a span under the next limit (1.5 s), not exactly one second.
+- **Record a short phase when it happens, not afterwards.** The flick step first asked "is anybody in ballplay?"
+  after waiting: a solo play that had already ended read as "nobody played" (1 run in 2). A flag set in the wait's
+  own condition fixed it (3 of 3 green). Same rule as in "Writing smoke steps".
+- **Pay-once rules need a "paid at" clock, not only a flag.** The sandpit first set `byChild` on every tap that sent
+  a digger: tap, dig, tap again 4 s later paid again (the free-star clock hid most stars, but not the growth). Both
+  new toys now keep `paidAt` and only arm a pay when the last one is 30 s old.
+- **Importing a helper can make a cycle.** The Ankylosaurus's sand bath reuses the mud wallow; importing it from
+  favourites.js into items.js would close favourites → items → favourites. It is called through the game
+  (`G.favourites.wallow`), and the mud stays in `behave` (only `ACTS.mud` muddies).
+- **The wish rule is a filter, not a fallback.** `start()` used to fall back to the ball when no toy was left; with
+  "never a toy lying in the park" the fallback could wish for exactly that. Now no toy left means no play wish.
+- **Test scenarios lack species.** play-together has no Ankylosaurus; the bath step lends a Triceratops the
+  species name for the step only. The screenshots (beach: Brachiosaurus, Ankylosaurus; desert: Pachycephalosaurus,
+  Spinosaurus; valley: T. rex) were taken from `?try=everything` with `goToArea`.
+- **A main-page species can break a step file that never mentions it.** The main suite's dinosaurs come from its
+  eggs; once the grown one was an Ankylosaurus, it rolled in its own mud before the play-together steps, a muddy
+  dinosaur does not play, and nine together checks failed with "alone". Those steps' `quiet()` now washes the mud off
+  first (as the tug and toy steps do), and their "not started" line says mud, food, outside and close-up too.
+- **A wish and a game both waiting for "free" never meet.** The together games leave a dinosaur with a wish alone,
+  and a given wish pays only after 7 s, while the big ball calls its players after ~4 s: the wisher was never picked,
+  two others played, and both the game and the wish paid (review, December 2026). Pay the wish when the players are
+  called, end the wisher's cheer so it is free, and switch the toy's own pay off; the smoke now checks "the wisher
+  plays, one star in all" with three free dinosaurs. Its first cut failed because paying the wish starts a cheer,
+  and an emote makes a dinosaur busy.
+- **Make a check able to fail.** "Comes out clean" read `!a.mud`, which the bath can never set; "every toy fulfils
+  the wish" read `w.given`, which `useItem` sets first thing; "a fourth toy sends one home" never asked which. Now
+  the bath wraps `mud.dirty`, the wish step runs the 7 s and looks for the pay and the toy in the park, and the cap
+  step records the toy that went home against the others' idle time. A "within 30 s" check pins its own clock
+  (`paidAt` at the flick), not whatever the step before left.
+- **Ask "what does it look like" with screenshots on a phone.** The 1.6 m pit was 60×33 px on an 844×390 phone,
+  the finds 12–15 px, the pass mostly the kicker circling behind the ball with its tail to the camera. 2.6 m, a red
+  frame, twice-size finds that stand up to face the camera, and a receiver spot on the far side (the kicker only
+  turns) read at a glance. The line-up fallback is "walk straight to the ball and turn", never "bump from afar".
+- **Two branches on one threshold flap.** The kicker turned to its partner when its nose was at the ball and walked to
+  the ball when it was not; turning swung the nose across the 0.9 m line, so it turned and walked back every frame and
+  never bumped (1 park in 3, worse with `CPU=4`). A wider "still there" threshold once there (1.4 m) and a time at the
+  ball that adds up instead of resetting fixed it: 8 of 8 random spots passed twice within 8 s.
+- **The dev server's background job dies at its time limit (2 h).** A pace run (all three children, 600 minutes:
+  about 2 h of wall time) outlived the server once; restart it before a long run, not during.

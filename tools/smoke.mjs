@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
+import { runToys2 } from './smoke-toys2.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
@@ -1955,8 +1956,12 @@ await species2Steps({ browser, base, check });
     window.__f0 = I.kiteFlights; window.__k0 = game.time;
     return { a: a.data.sp, ok };
   });
-  const selfDone = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (game.items.kiteFlights > window.__f0 && k.phase === "lie" && !k.carrier) || game.time > window.__k0 + 45; })()', null, { timeout: 240000, polling: 100 })
-    .then(() => tp.evaluate(() => ({ flights: game.items.kiteFlights - window.__f0, pays: window.__pays.filter((p) => p[1] === 'play').length })), () => null);
+  // (the flight is stepped here, in game time: under load 45 game seconds took longer than four minutes, #123)
+  const selfDone = await tp.evaluate(() => {
+    const over = () => { const k = game.items.kites[0]; return (game.items.kiteFlights > window.__f0 && k.phase === 'lie' && !k.carrier) || game.time > window.__k0 + 45; };
+    for (let i = 0; i < 2000 && !over(); i++) game.step(0.05);
+    return { flights: game.items.kiteFlights - window.__f0, pays: window.__pays.filter((p) => p[1] === 'play').length, t: +(game.time - window.__k0).toFixed(1) };
+  }).catch(() => null);
   check('…a dinosaur flying it by itself pays nothing (#107)', self.ok && !!selfDone && selfDone.flights === 1 && selfDone.pays === 0, JSON.stringify({ self, selfDone }));
   // a dinosaur standing on the lying kite takes the tap meant for it, not the kite under it (review of #110: the runner
   // puts the kite down under its own body, and a stroke there sent it off again)
@@ -1998,6 +2003,8 @@ await species2Steps({ browser, base, check });
 
 // the tug rope and tug of war (#107, #21): in a page of its own (tools/smoke-tug.mjs)
 await runTug({ browser, base, check, errors });
+// the last two toys (the big ball and its game of pass, the sandpit) and the toy-wish rule: in a page of its own (tools/smoke-toys2.mjs)
+await runToys2({ browser, base, check, errors });
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep
