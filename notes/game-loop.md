@@ -113,7 +113,7 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | What | Earned by | Feels like |
 | --- | --- | --- |
 | **Growing** (per dinosaur) | caring for *that* dinosaur: its wishes, playing with it | "I made it big" |
-| **A new egg** | the youngest dinosaur growing from baby to kid | "my baby is big, now there is room for a new one" |
+| **A new egg** | the youngest dinosaur growing from baby to kid (from the ninth egg on: to grown-up, #111) | "my baby is big, now there is room for a new one" |
 | **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
 

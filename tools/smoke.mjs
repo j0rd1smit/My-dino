@@ -570,6 +570,12 @@ check('the baby has grown: a nest of eggs arrives', await state('game.save.stars
 await state('game.openPresent()');
 await until('!game.rewards.active && game.actors.length === 2', 90000);
 check('…and a second dinosaur hatches', await state('game.actors[1].stage === 0 && game._eggDue() === false'));
+// from the ninth egg on, the youngest has to be all grown up, not just a kid (#111); a family of 8 with a species left
+check('from the ninth egg on, a nest waits until the youngest is all grown up (#111)', await state(`import("./src/game.js").then((m) => {
+  const due = (xps) => game._eggDue.call({ save: { dinos: xps.map((xp, i) => ({ sp: i ? ["trex", "triceratops", "stegosaurus", "brachiosaurus", "spinosaurus", "ankylosaurus", "trex", "trex"][i - 1] : "trex", xp })), areas: {} } });
+  const kid = 30, big = 200;
+  return due([big, big, big, kid]) === true && due([big, big, big, big, big, big, big, kid]) === false && due([big, big, big, big, big, big, big, big]) === true && due([big, big, big, big, big, big, big, 0]) === false && m.LATE_EGG === 8;
+})`));
 await until('game.arrivals.length === 0');
 check('with two dinosaurs comes the album (and no megaphone: #52)', await state('!game.hud.albumBtn.hidden && !game.hud.cats.call && !game.save.open.call'));
 // the close-up button always shows a face, also when it became visible while everybody slept (#42)

@@ -74,6 +74,8 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   such a park gets no second one.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
   more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
+  **From the ninth egg on** (8 dinosaurs in the family, `LATE_EGG`) the youngest has to be **all
+  grown up**, not just a kid (owner, #111: it spreads the last species into hours 3–4).
 - **The buttons arrive one at a time, but nothing can get stuck.** A new game starts with
   the baby, the **food button** and, after two seconds, its first wish: hungry. Then it wants
   to play (the toy box arrives), then to be stroked (the close-up arrives), and when the day

@@ -66,6 +66,9 @@ const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1;
  * The species' favourite things (the pond among them) are not in here: those are earned by
  * a dinosaur growing up (dino/favourites.js).
  */
+/** From this many dinosaurs on, a nest comes only when the youngest is all grown up (not when it is a kid): #111. */
+export const LATE_EGG = 8;
+
 export const UNLOCK_ORDER = [
   'look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'snow', 'flower',
   'medal', 'tophat', 'sandcastle', 'desert', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
@@ -765,11 +768,14 @@ export class Game {
   /**
    * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any
    * more (and there are species left), a nest with eggs is due. One baby at a time.
+   * From the ninth egg on (LATE_EGG dinosaurs in the family) the youngest has to be all grown up, not just a kid
+   * (owner, #111: it spreads the last species into the hours where little else happens).
    * (Written as a state, not as an event, so old saves and odd cases sort themselves out.)
    */
   _eggDue() {
-    if (!this.save.dinos.length || Object.values(this.save.areas).some((A) => A?.pending?.kind === 'egg')) return false;
-    if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) === 0)) return false;
+    if (!this.save.dinos.length || Object.values(this.save?.areas ?? {}).some((A) => A?.pending?.kind === 'egg')) return false;
+    const grown = this.save.dinos.length >= LATE_EGG ? 2 : 1; // (stage 1 kid · 2 grown-up)
+    if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) < grown)) return false;
     return SPECIES_IDS.some((s) => !this.save.dinos.some((d) => d.sp === s));
   }
 
