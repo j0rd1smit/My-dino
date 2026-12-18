@@ -126,7 +126,7 @@ export async function runVisitors({ browser, base, check }) {
   check('…no plesiosaur while a dinosaur stands at the pond; then it comes up in it, its head above the water reaching forward on a low neck, its body a shape below, the dinosaurs look',
     blocked.here === 'away' && blocked.visits === 0 && rose && up.head > 0.18 && up.head < up.ahead && up.ahead > 0.6 && up.headInPond < 0.86 && up.inPond < 0.5 && up.shadow && up.looks >= 1 && up.tip === 1, JSON.stringify({ pond, blocked, rose, up }));
   await state('(game.visitors.pl.stay = 1e9, 1)'); // (it stays up while the step aims)
-  const pat = await aimAt('game.visitors.plHead.clone().lerp(game.visitors.plesio.position, 0.3)');
+  const pat = await aimAt('game.visitors.plHead.clone().lerp(game.visitors.plesio.position, 0.55)'); // (the middle of its neck: the head swings as it looks round)
   const b2 = await st();
   if (pat.pick === 'plesio' && pat.canvas && !pat.actor && !pat.item) await page.mouse.click(pat.x, pat.y);
   const taps = await state('game.visitors.taps');

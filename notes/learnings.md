@@ -1461,3 +1461,15 @@ failing step log more instead of re-running it:
   (metres of room) and check the extremes with a debug print of every candidate.
 - **A check that passes with the fix removed checks nothing.** The phone decoration step was run once with the new
   scoring switched off: it failed (a windmill under the windows, a snowman under the rail), then passed with it.
+- **"Clear of the horns" is the wrong goal for a toddler's hat; "seen from across the room" is the goal.** The first
+  fix shrank Triceratops hats to a third so nothing touched: the fire helmet vanished. The owner's rule: a hat he
+  chose must be clearly visible; a small overlap is fine. Optimise for the child's goal, and make the check fail on
+  that goal (`check-outfits`: under 55 % of its size fails), not only on the technical one.
+- **A heron is an upright body plus a vertical neck.** The perched Pteranodon (body pitched 0.62 rad, neck straight
+  up) read as a bird. Pterosaurs perched on all fours, body leaning forward, the neck and head held out in front:
+  pitch 0.34 and a neck that reaches forward fixed it, in flight too.
+- **A neck that reaches forward swings its head with every look.** The plesiosaur's pick was one sphere near the
+  head; with the new forward neck the head moved 0.4 m when it looked round, and a smoke tap aimed a moment earlier
+  missed (1 run in 3). Pick along the whole visible animal (the neck from the water to the head), and aim tests at
+  the steady part.
+

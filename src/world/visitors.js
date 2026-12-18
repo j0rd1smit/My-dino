@@ -34,8 +34,10 @@ export const PTERO = { first: [45, 75], again: [150, 270], stay: [24, 38] };
 /** Plesiosaur timings: the first visit two minutes or more after a pond stands there (#112 §2). */
 export const PLESIO = { first: [120, 150], again: [120, 240], stay: [15, 20] };
 const PT_SIZE = 2.0; // (bigger than the park's scale would make it: it sits at the back, on a rock; on a phone bigger still: ptSize)
-const SIT_PITCH = 0.62; // the Pteranodon's body slopes up this much on all fours (shoulders high, hips low)
+const SIT_PITCH = 0.34; // the Pteranodon's body slopes up this much on all fours (shoulders a little higher than the hips: at 0.62, with its neck
+// straight up, it stood like a heron, and a boy who knows his dinosaurs calls that a bird)
 const HIP = new V3(0, 0.19, -0.14); // its hip joint, from the point between its feet
+const HEAD_AT = new V3(0, -0.1, 0.13); // the Pteranodon's head, moved forward and down from where an upright neck held it
 const WATER_Y = 0.088; // the pond's water surface (decor.js pond)
 const PL_SIZE = 1.3; // (the head ≈ 0.27 m up and ≈ 1 m ahead of where the neck leaves the water, still over the pond)
 
@@ -61,19 +63,20 @@ function makePteranodon(mat) {
   }
   const head = new THREE.Group(); head.position.set(0, 0.06, 0.37); head.rotation.order = 'YXZ'; torso.add(head);
   let jaw;
-  { // an S-shaped neck rising from the shoulders, a head with a big eye, a long pointed beak (no teeth) and the crest
-    const b = new GeoBuf();
-    tube(b, [P(0, -0.02, -0.02), P(0, 0.08, 0.05), P(0, 0.17, 0.04), P(0, 0.25, 0.08)], [0.055, 0.045, 0.038, 0.036], () => skin, 7);
-    blob(b, [0, 0.29, 0.12], [0.066, 0.072, 0.1], (v) => (v.y < -0.4 ? pale : skin));
-    tube(b, [P(0, 0.3, 0.18), P(0, 0.29, 0.3), P(0, 0.275, 0.42), P(0, 0.262, 0.54)], [0.042, 0.03, 0.018, 0.002], (i) => (i > 1 ? beak : beakD), 6);
+  { // a neck reaching forward and up from the shoulders (held out, the head in front of the body: not a heron's upright
+    // neck), a head with a big eye, a long pointed beak (no teeth) and the crest sweeping back
+    const b = new GeoBuf(), Hd = (x, y, z) => P(x, y + HEAD_AT.y, z + HEAD_AT.z); // (the head's parts, from where it sits on the neck)
+    tube(b, [P(0, -0.02, -0.02), P(0, 0.05, 0.07), P(0, 0.11, 0.15), P(0, 0.15, 0.21)], [0.055, 0.045, 0.038, 0.036], () => skin, 7);
+    const hb = Hd(0, 0.29, 0.12); blob(b, hb.toArray(), [0.066, 0.072, 0.1], (v) => (v.y < -0.4 ? pale : skin));
+    tube(b, [Hd(0, 0.3, 0.18), Hd(0, 0.29, 0.3), Hd(0, 0.275, 0.42), Hd(0, 0.262, 0.54)], [0.042, 0.03, 0.018, 0.002], (i) => (i > 1 ? beak : beakD), 6);
     for (const s of [-1, 1]) {
-      blob(b, [s * 0.055, 0.31, 0.15], [0.026, 0.028, 0.026], () => eye);
-      blob(b, [s * 0.073, 0.322, 0.162], [0.009, 0.009, 0.009], () => white, [0, 0, 0], ico0);
+      blob(b, Hd(s * 0.055, 0.31, 0.15).toArray(), [0.026, 0.028, 0.026], () => eye);
+      blob(b, Hd(s * 0.073, 0.322, 0.162).toArray(), [0.009, 0.009, 0.009], () => white, [0, 0, 0], ico0);
     }
-    const crest = [P(0, 0.34, 0.17), P(0, 0.375, 0.07), P(0, 0.47, -0.2), P(0, 0.3, 0.02)];
+    const crest = [Hd(0, 0.34, 0.17), Hd(0, 0.375, 0.07), Hd(0, 0.47, -0.2), Hd(0, 0.3, 0.02)];
     for (const dx of [-0.006, 0.006]) { const q = crest.map((p) => p.clone().setX(dx)); b.tri(q[0], q[1], q[2], red); b.tri(q[0], q[2], q[3], red); }
     head.add(mesh(b, mat));
-    jaw = new THREE.Group(); jaw.position.set(0, 0.272, 0.16); head.add(jaw);
+    jaw = new THREE.Group(); jaw.position.set(0, 0.272 + HEAD_AT.y, 0.16 + HEAD_AT.z); head.add(jaw);
     const j = new GeoBuf();
     tube(j, [P(0, 0, 0.02), P(0, -0.006, 0.15), P(0, -0.008, 0.26), P(0, -0.01, 0.35)], [0.03, 0.022, 0.013, 0.002], () => beakD, 6);
     jaw.add(mesh(j, mat));
@@ -96,7 +99,7 @@ function makePteranodon(mat) {
     const b = new GeoBuf(), sh = (s) => new V3(s * 0.085, 0.04, 0.33).applyAxisAngle(new V3(1, 0, 0), -SIT_PITCH).add(HIP);
     for (const s of [-1, 1]) {
       // (the wing finger lies back along the flank, its tip just over the hips: pointing up, it stood like an insect's antenna)
-      const S = sh(s), E = P(s * 0.19, 0.27, -0.02), W = P(s * 0.21, 0.18, 0.17), H = P(s * 0.2, 0.015, 0.29), K = P(s * 0.215, 0.06, 0.27), F = P(s * 0.16, 0.36, -0.34);
+      const S = sh(s), E = P(s * 0.19, 0.25, 0.05), W = P(s * 0.215, 0.19, 0.25), H = P(s * 0.2, 0.015, 0.36), K = P(s * 0.215, 0.06, 0.34), F = P(s * 0.16, 0.31, -0.3);
       tube(b, [S, E], [0.045, 0.036], () => skin, 6);
       tube(b, [E, W], [0.036, 0.028], () => skin, 6);
       tube(b, [W, H], [0.028, 0.02], () => skin, 6);
@@ -235,8 +238,9 @@ export class Visitors {
       if (ray.distanceSqToPoint(c) < (0.31 * k) ** 2) return 'ptero';
     }
     if (this.plesio.visible && (pl.st === 'up' || (pl.st === 'rise' && pl.up > 0.5))) {
-      const c = _v.copy(this.plHead).lerp(this.plesio.position, 0.35);
-      if (ray.distanceSqToPoint(c) < 0.45 * 0.45) return 'plesio';
+      // (anywhere along its neck, from the water to the head: the neck reaches forward and swings as it looks round,
+      // so one spot near the head moved out from under a finger that was already on it)
+      for (const f of [0, 0.3, 0.6, 0.85]) if (ray.distanceSqToPoint(_v.copy(this.plHead).lerp(this.plesio.position, f)) < 0.4 * 0.4) return 'plesio';
     }
     return null;
   }
@@ -340,7 +344,7 @@ export class Visitors {
     U.fold.visible = sitting;
     for (const w of U.wings) { w.root.visible = !sitting; w.root.scale.set(pt.span, 1, 0.6 + 0.4 * pt.span); }
     U.head.updateWorldMatrix(true, false);
-    this.head.set(0, 0.3, 0.2).applyMatrix4(U.head.matrixWorld);
+    this.head.set(0, 0.3 + HEAD_AT.y, 0.2 + HEAD_AT.z).applyMatrix4(U.head.matrixWorld);
   }
 
   _arrive(perch) {
