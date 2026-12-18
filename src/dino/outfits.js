@@ -276,7 +276,7 @@ const HATS = {
     }
     return g;
   },
-  firehelmet() { // a shiny red firefighter's helmet: a round dome with a ridge, a brim that is long at the back, a big gold badge in front
+  firehelmet() { // a shiny red firefighter's helmet: a round dome with a ridge and a silver band, a yellow brim that is long at the back, a big gold badge in front
     const g = new THREE.Group();
     const red = M(0xe0222e, { roughness: 0.25, metalness: 0.1 }), gold = M(0xffc21f, { metalness: 0.55, roughness: 0.28 });
     g.add(mesh(new THREE.SphereGeometry(0.38, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), red, [0, 0.02, 0], [0, 0, 0], [1, 1.05, 1.08]));
@@ -289,7 +289,8 @@ const HATS = {
       bp.setXYZ(i, Math.cos(a) * r, -(r - 0.36) * 0.35 * back - (r - 0.36) * 0.1, Math.sin(a) * r);
     }
     brim.computeVertexNormals();
-    g.add(mesh(brim, M(0xe0222e, { roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide }), [0, 0.03, 0]));
+    g.add(mesh(brim, M(0xffc21f, { roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), [0, 0.03, 0])); // a yellow brim: red on a red T. rex alone barely showed
+    g.add(mesh(new THREE.CylinderGeometry(0.392, 0.4, 0.075, 30, 1, true), M(0xe8eef2, { roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide }), [0, 0.065, 0], [0, 0, 0], [1, 1, 1.08])); // and a silver band round the dome
     g.add(mesh(new THREE.TorusGeometry(0.385, 0.03, 6, 30, Math.PI), gold, [0, 0.03, 0], [0, Math.PI / 2, 0], [1, 1.13, 1.08])); // a gold ridge over the top, front to back
     // the badge: a gold shield standing up at the front, a red ring and a white star on it
     const sh = new THREE.Shape();
@@ -303,21 +304,22 @@ const HATS = {
     g.add(badge);
     return g;
   },
-  unicorn() { // a unicorn's horn, spiral-striped like a rainbow, with two little white ears and a rainbow forelock
+  unicorn() { // a unicorn's horn: long, slim and pearly white with a deep spiral groove (not the party hat's rainbow cone), two pointed white ears and a little pink mane tuft behind it
     const g = new THREE.Group();
-    const L = 1.05, R0 = 0.21, horn = new THREE.ConeGeometry(R0, L, 20, 30);
+    const L = 1.0, R0 = 0.15, horn = new THREE.ConeGeometry(R0, L, 24, 40);
     const hp = horn.attributes.position, hc = [];
-    const cols = [0xff3f8e, 0xffd21f, 0x2f9bff, 0xa45cff].map((c) => new THREE.Color(c));
+    const pearl = new THREE.Color(0xfffaf4), blush = new THREE.Color(0xffa8d4), lilac = new THREE.Color(0xc3adff), c = new THREE.Color();
     for (let i = 0; i < hp.count; i++) {
       const y = hp.getY(i) + L / 2, a = Math.atan2(hp.getZ(i), hp.getX(i));
-      const ridge = 1 + 0.12 * Math.sin(a * 2 - y * 15); // the twist
-      hp.setX(i, hp.getX(i) * ridge); hp.setZ(i, hp.getZ(i) * ridge);
-      const c = cols[Math.floor(((a / (Math.PI * 2)) * 2 - y * 2.4 + 40) % 4)]; hc.push(c.r, c.g, c.b); // wide stripes, two and a half turns
+      const w = Math.sin(a * 2 - y * 17); // the spiral: two grooves winding up, three and a half turns
+      const k = 1 + 0.16 * Math.max(w, -0.4); // ridged, the grooves cut deep
+      hp.setX(i, hp.getX(i) * k); hp.setZ(i, hp.getZ(i) * k);
+      c.copy(pearl).lerp(w < 0 ? lilac : blush, w < 0 ? Math.min(1, -w * 2.5) * 0.85 : Math.max(0, w - 0.55) * 1.2); hc.push(c.r, c.g, c.b); // pearly: white, a pink and lilac sheen in the grooves
     }
     horn.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
     horn.computeVertexNormals();
-    g.add(mesh(horn, M(0xffffff, { vertexColors: true, roughness: 0.6 }), [0, L / 2 - 0.04, 0.1], [0.22, 0, 0]));
-    g.add(mesh(new THREE.TorusGeometry(R0, 0.05, 8, 22), M(0xffcf3f, { metalness: 0.5, roughness: 0.3 }), [0, 0.03, 0.1], [Math.PI / 2 + 0.22, 0, 0])); // a gold ring at its foot
+    g.add(mesh(horn, M(0xffffff, { vertexColors: true, roughness: 0.22, metalness: 0.15 }), [0, L / 2 - 0.04, 0.1], [0.22, 0, 0]));
+    g.add(mesh(new THREE.TorusGeometry(R0 * 1.05, 0.045, 8, 22), M(0xffcf3f, { metalness: 0.5, roughness: 0.3 }), [0, 0.03, 0.1], [Math.PI / 2 + 0.22, 0, 0])); // a gold ring at its foot
     const white = M(0xffffff, { roughness: 0.9 }), pink = M(0xff9cc8, { roughness: 0.8 });
     for (const sd of [1, -1]) { // little pointed ears
       const ear = new THREE.Group();
@@ -326,9 +328,13 @@ const HATS = {
       ear.add(mesh(new THREE.ConeGeometry(0.06, 0.18, 8), pink, [0, 0.11, 0.035], [0, 0, 0], [1, 1, 0.3]));
       g.add(ear);
     }
-    [0xff5fa2, 0xffd23f, 0x4fc3ff, 0xb57bff].forEach((c, i) => { // a rainbow forelock, falling back behind the horn
-      g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), M(c, { roughness: 0.8 }), [(i - 1.5) * 0.09, 0.05, -0.1 - (i % 2) * 0.06], [0.4, 0, (i - 1.5) * 0.3], [0.9, 0.6, 1.9]));
+    const tuft = new THREE.Group(); // a small pink mane tuft at the horn's foot, falling to one side; it bobs as it walks
+    tuft.position.set(-0.14, 0.06, 0.02);
+    tuft.userData.swing = { axis: 'z', rest: 0, k: 0.25, ph: 0.6 };
+    [[0xff4f9e, 0, 0.06, 0.04, 1.15], [0xff7fbd, -0.07, 0.01, -0.04, 1], [0xff4f9e, -0.12, -0.05, 0.05, 0.9], [0xffa8d4, -0.04, 0.0, -0.13, 0.9]].forEach(([col, x, y, z, sz]) => {
+      tuft.add(mesh(fluffGeometry(0.08 * sz), M(col, { roughness: 0.9 }), [x, y, z], [0, 0, 0.6], [1.5, 1, 1]));
     });
+    g.add(tuft);
     return g;
   },
 };
@@ -904,7 +910,7 @@ export const OUTFITS = {
   bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
   cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
   wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat', fitted: true }, bowtie: { slot: 'neck' },
-  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat' }, // (third block)
+  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085, iconTilt: 0.75 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat' }, // (third block)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
@@ -1058,7 +1064,12 @@ export function applyOutfit(model, outfit) {
 /** Stand-alone preview object for the wardrobe thumbnails. */
 export function outfitPreview(id) {
   const slot = OUTFITS[id]?.slot;
-  if (slot === 'hat') return HATS[id]();
+  if (slot === 'hat') { // (a flat, wide hat is tipped towards the camera: side on, the sombrero was a thin sliver)
+    const h = HATS[id](), t = OUTFITS[id].iconTilt;
+    if (!t) return h;
+    h.rotation.x = t;
+    return new THREE.Group().add(h);
+  }
   if (slot === 'neck') return NECK[id] ? NECK[id]({ w: 0.3, ht: 0.3, hb: 0.3 }) : BODY_PREVIEW[id]();
   if (slot === 'eyes') {
     const fake = { built: { eyes: [1, -1].map((s) => ({ side: s, pos: new V3(s * 0.22, 0, 0), dir: new V3(s * 0.25, 0, 1).normalize(), r: 0.13 })) } };
