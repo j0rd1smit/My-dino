@@ -11,6 +11,7 @@ import { runTug } from './smoke-tug.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
+import { species2Steps } from './smoke-species2.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -1250,13 +1251,13 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.waitForTimeout(300);
   check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
   await press('.round.album');
-  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  await until('document.querySelectorAll(".overlay .card").length === 10', 10000);
   check('…the album opens over the close-up, and the photo fills the T. rex card', await state('game.mode === "visit" && game.hud.albumOpen && document.querySelectorAll(".overlay .card.photo").length === 1 && document.querySelector(".overlay .card.photo").dataset.sp === "trex" && document.querySelector(".overlay .card.photo img").src === window.__shot'));
   await state('(game.hud.closeOverlay(), game.closeVisit(), game.persist(), 1)');
   await page.reload({ waitUntil: 'load' });
   await until('window.game && window.game.started');
   await state('(game.hud.openAlbum(), 1)');
-  await until('document.querySelectorAll(".overlay .card").length === 8', 10000);
+  await until('document.querySelectorAll(".overlay .card").length === 10', 10000);
   check('…the photo survives a reload', await state('document.querySelector(".overlay .card.photo")?.dataset.sp === "trex"'));
   await state('(game.hud.openParents(), 1)');
   check('…grown-ups find it in their panel (a tap saves or shares it)', await state('document.querySelectorAll(".photos .shot img").length === 1'));
@@ -1790,6 +1791,8 @@ await state('(game.hud.closeOverlay(), 1)');
 await runVisitors({ browser, base, check });
 // the gift ladder's third block (#106): six outfits on every species and stage, four decorations that do their thing (a page of its own)
 await block3Steps({ browser, base, check });
+// the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
+await species2Steps({ browser, base, check });
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
