@@ -120,7 +120,7 @@ without them, a saved file brings them along, "start over" removes them.
 Checked by machine on every push: the code loads, a one-minute play-through works (boot,
 hatch, feed, every button, an old save, a reload), old saves still open, English and Dutch are
 complete, the tags for search engines and link previews are up to date. The full play-through
-(171 steps) runs before every push on the developer's machine and nightly in CI. Now and then: a "toddler" that mashes the
+(172 steps) runs before every push on the developer's machine and nightly in CI. Now and then: a "toddler" that mashes the
 screen at random for a few hundred touches.
 
 **Not checked by anybody yet** (issues labelled `on-device`): speed on a real tablet, how
