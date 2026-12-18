@@ -1305,3 +1305,21 @@ A fresh reviewer read #21, #107 and #108 together, after both were merged. What 
   `playT` just before / after `sightDue(n)` and waits a couple of game seconds for the once-a-second
   check, so it needs no fast-forward of real time (`tools/smoke-sights.mjs`, also runnable alone on
   `?try=new-sight`).
+
+## Flakes after the second gift block and the sights (December 2026)
+
+Four steps failed now and then once the park held more things; each had a test-side cause, found by making the
+failing step log more instead of re-running it:
+
+- **A thing in front of the dinosaur takes a tap.** The #100 tap rhythm opened a close-up: the log of every
+  armed double tap showed only the *third* tap armed it, so the first had not counted as a tap on the dinosaur.
+  A bubble (or a pile, or food) lay in front of it and took the first tap; taps two and three were a fresh double
+  tap. The game is right. Steps that tap a dinosaur clear what lies in front of it first.
+- **"Back" is a moment, not a state.** The frisbee lay at the front (the poll saw it), and a moment later a
+  dinosaur picked it up again, so re-checking after the wait said "not back". Record success inside the poll.
+- **A step that waits for a dinosaur to *be* somewhere** (a watcher at its spot before it waves, #99) must wait
+  for that, not for a number of seconds: a watcher still walking out of the picture does not wave, by design.
+- **Long steps run into the close-up's 45 s idle close.** Reset `game.idle` before a step that waits, not only
+  before the touch that follows it.
+- **A trampoline walker stuck for 14 s again and again (#104)** is still open; the step now logs where it stands,
+  the trampoline, the park size and the obstacles, for the next time.
