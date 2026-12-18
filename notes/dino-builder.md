@@ -303,7 +303,13 @@ A hat or a fat neck piece is placed per species and stage by measuring, not by h
 - **Hats** (`fitHat` in outfits.js): from the species' `head.hatT` the hat may slide along the skull (back, or
   forward no further than just behind the eye), lift a little (up to `head.hatLift` hat units, default 0.1; the
   Triceratops 0.3, halved on a baby) and tip (±0.3 / 0.6 rad), and it shrinks only as much as it must
-  (binary search over sizes). Spots are tried cheapest first: moving, lifting and tipping all cost. A hat also
+  (binary search over sizes). Spots are tried cheapest first: moving, lifting and tipping all cost.
+  **Visible beats perfectly clear** (owner, after the first fix: the fire helmet on a grown Triceratops was a red
+  speck): a hat whose clean fit is under 65 % of the size it wants (`visibleHat`) perches on top of the species'
+  `head.hatPerch` parts (Triceratops: `['frill', 'frillBack']`, the crest of the frill, already under 70 %; a hat
+  there reads funny and clear; never a `brow` piece: the unicorn horn stays on the forehead), or, with no perch,
+  keeps at least 70 % of its size where the least pokes through it (`touch`: a Stegosaurus baby's brim touches its
+  first plate). A hat also
   has a **minimum size on screen**: `min` × body length (default 0.065, the sombrero 0.085), up to 1.8 × its own
   size, so a sombrero on a grown Brachiosaurus or Stegosaurus is not a coin. `fitted` hats (the headphones)
   keep their size and only slide; if nowhere is clean they stay at the default spot.
@@ -317,13 +323,12 @@ A hat or a fat neck piece is placed per species and stage by measuring, not by h
 - A fit is cached per species and stage (keyed by body length, head length and height): the first one on a
   Triceratops costs ≈ 40–110 ms on a desktop, later ones nothing.
 - `node tools/check-outfits.mjs` (part of `npm run check`, ≈ 7 s, no browser) builds every species at every stage
-  and fails if a non-fitted hat still clashes, a hat shrinks below 30 % of its size or a fat neck piece clashes;
-  `-v` prints each piece's size, shift, lift, tilt and clash count. **A new species with horns, a frill, plates or
-  spikes**: run it; if it fails, set `head.hatT` / `head.hatLift` / `ringAt` / `ringGrow` in its spec (nothing in
+  and fails if a hat is under 55 % of the size it wants (too small to see), a hat clashes (a `touch` hat: more than
+  30 hard points inside it) or a fat neck piece clashes; `-v` prints each piece's size, PERCH, shift, lift, tilt
+  and clash count. **A new species with horns, a frill, plates or
+  spikes**: run it; if it fails, set `head.hatT` / `head.hatLift` / `head.hatPerch` / `ringAt` / `ringGrow` in its spec (nothing in
   outfits.js names a species). Known and accepted: the headphones and the thin neck pieces still touch the side
-  horns, the frill or the scutes on Triceratops, Ankylosaurus and Stegosaurus (reported by `-v`, not failed), and the
-  wide-brim hats on a grown Triceratops are about a third of their wanted size (they fit between the frill and the
-  brow horns).
+  horns, the frill or the scutes on Triceratops, Ankylosaurus and Stegosaurus (reported by `-v`, not failed).
 
 Neck pieces take their size from `pieceSize(anchor)`: the *thin* side of the neck (the smaller
 of half-width and half-height), and never more than 0.3 × the head length. Only the ring

@@ -119,6 +119,7 @@ export const SPECIES = {
       beak: { t: 0.88, color: 0xe2d2a6 },
       nostril: { t: 0.8, v: 0.7 },
       hatT: 0.36, hatLift: 0.3, // (a hat may sit a little off the skull, wedged between the brow horns and the frill: outfits.js fitHat)
+      hatPerch: ['frill', 'frillBack'], // (…and one that would be small there perches on the crest of the frill instead: outfits.js visibleHat)
     },
     hind: {
       at: 5, x: 0.5, y: -0.1,

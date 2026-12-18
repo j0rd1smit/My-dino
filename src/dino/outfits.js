@@ -3,7 +3,7 @@
 // anchors that build.js derives from its skull and neck shape, so every piece
 // fits every species (yes, including the tiny Stegosaurus head).
 import * as THREE from '../three.js';
-import { hardPoints, pieceShape, countClashes } from './fit.js';
+import { hardPoints, pieceShape, countClashes, hardTop } from './fit.js';
 
 const V3 = THREE.Vector3;
 const mats = new Map();
@@ -910,7 +910,7 @@ export const OUTFITS = {
   bow: { slot: 'neck' }, scarf: { slot: 'neck' }, medal: { slot: 'neck' }, binocs: { slot: 'neck' }, flowers: { slot: 'neck' },
   cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
   wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat', fitted: true }, bowtie: { slot: 'neck' },
-  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085, iconTilt: 0.75 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat' }, // (third block)
+  beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085, iconTilt: 0.75 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat', brow: true }, // (third block)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
@@ -937,6 +937,9 @@ const HAT_DT = [0, -0.03, 0.03, -0.06, 0.06, -0.09, 0.09, -0.12, 0.12, -0.15, -0
 const HAT_K = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.45, 0.38, 0.32];
 const HAT_LIFT = [0, 0.05, 0.1, 0.15, 0.2, 0.3]; // off the skull, in hat units (of the size it wants); up to head.hatLift (0.1)
 const HAT_TILT = [0, 0.3, 0.6, -0.3]; // pushed back (radians): a brim tipped back lies along a Triceratops's brow horns, against its frill; tipped forward it clears a Stegosaurus's first plate
+// a hat whose clean fit is smaller than HAT_SMALL of the size it wants is a crumb: it perches, or keeps HAT_VIS of its
+// size and may touch a horn (visibleHat); HAT_SINK: how far a perched hat sits down over the rim (hat units)
+const HAT_SMALL = 0.65, HAT_VIS = 0.7, HAT_SINK = 0.12;
 const headPos = (built, a) => new V3().copy(built.bones[a.bone].pos).add(a.pos);
 /** The hard points within r of the hat's spot (the fit tries hundreds of placements: only these can matter). */
 function nearHead(built, a, r) {
@@ -985,7 +988,44 @@ export function fitHat(built, id) {
     if (!best || (r.clash === 0 && best.clash > 0) || ((r.clash === 0) === (best.clash === 0) && score > best.score)) best = { a, k: r.k, k0, lift, up, fwd, tilt, want, clash: r.clash, score, dt };
   }
   if (fitted && best.clash) best = { ...best, a: a0, k: k0, lift: 0, up: a0.up, fwd: a0.fwd, tilt: 0, dt: 0 }; // (nowhere clean: where it always sat)
+  const perch = a0.perch && !OUTFITS[id]?.brow ? a0.perch : null; // (a horn belongs on the brow)
+  if (!fitted && best.k < (perch ? HAT_VIS : HAT_SMALL) * want) best = visibleHat(built, a0, shape, pts, want, k0, spots, perch) ?? best;
   return (cache[id] = best);
+}
+
+/**
+ * Visible beats perfectly clear (owner, after the first fix): a hat he chose must be seen from across the room, and
+ * one shrunk to fit between a Triceratops's brow horns and its frill was a crumb. When the clean fit is smaller than
+ * HAT_SMALL of the size the hat wants, it perches on top of the species' `head.hatPerch` parts (a hat on the crest of
+ * the frill reads funny and clear; there already below HAT_VIS; never a `brow` piece: the unicorn horn), or else it keeps at least HAT_VIS of its size where the least pokes through
+ * it (a brim may touch a horn or a plate). Null: nothing better.
+ */
+function visibleHat(built, a0, shape, pts, want, k0, spots, perch) {
+  if (perch) {
+    const T = hardTop(built, perch, a0.up, 0.08 * a0.len);
+    if (T) {
+      const o = headPos(built, a0), up = T.clone().sub(o).normalize().lerp(a0.up, 0.5).normalize();
+      const fwd = a0.fwd.clone().addScaledVector(up, -a0.fwd.dot(up)).normalize();
+      const sink = HAT_SINK * want; // (it sits over the rim, as a hat sits on a head: not balanced on a point)
+      const a = { ...a0, pos: T.clone().sub(built.bones[a0.bone].pos).addScaledVector(up, -sink), up, fwd };
+      return { a, k: want, k0, lift: 0, up, fwd, tilt: 0, want, clash: 0, score: 0, dt: 0, perch: true };
+    }
+  }
+  let best = null;
+  for (const { dt, lift, tilt, top } of spots) {
+    const t = a0.t + dt;
+    if (t < 0.04 || (dt > 0 && t > Math.max(a0.t, a0.eyeT + 0.03))) continue;
+    const a = built.anchors.hatAt(t), right = new V3().crossVectors(a.up, a.fwd).normalize();
+    const up = a.up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(a.fwd, -Math.sin(tilt)), fwd = a.fwd.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(a.up, Math.sin(tilt));
+    const o = headPos(built, a).addScaledVector(a.up, lift * want);
+    for (const f of HAT_K) {
+      if (f < HAT_VIS - 1e-6) break;
+      const clash = countClashes(shape, pts, o, right, up, fwd, want * f, 0.03);
+      const score = top - (1 - f) - clash * 0.02;
+      if (!best || score > best.score) best = { a, k: want * f, k0, lift, up, fwd, tilt, want, clash, score, dt, touch: true };
+    }
+  }
+  return best;
 }
 
 /**

@@ -105,3 +105,18 @@ export function countClashes(shape, pts, o, right, up, fwd, k, margin, skin = nu
   }
   return n;
 }
+
+/**
+ * The highest vertex of the named parts along `up` (model space, rest pose), among those within `side` of the
+ * middle (x = 0): where a hat can perch on the top of a Triceratops's frill. Null if the dinosaur has none.
+ */
+export function hardTop(built, names, up, side = Infinity) {
+  const mb = built.geometry.userData.mb, P = mb.pos, want = new Set(names);
+  let best = null, bd = -Infinity;
+  for (const idx of mb.idx) for (const i of idx) {
+    if (!want.has(mb.partNames[mb.part[i]]) || Math.abs(P[i * 3]) > side) continue;
+    const d = P[i * 3] * up.x + P[i * 3 + 1] * up.y + P[i * 3 + 2] * up.z;
+    if (d > bd) { bd = d; best = i; }
+  }
+  return best == null ? null : new V3().fromArray(P, best * 3);
+}

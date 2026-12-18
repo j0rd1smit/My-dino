@@ -680,7 +680,7 @@ export function buildDino(spec) {
   // along the skull with hatAt, to keep it between horns and a frill or clear of the first plate)
   const hatAt = (ht) => {
     const r = topAt(ht), y = crown(ht);
-    return { bone: B.head, pos: hl(0, y, ht * H.len).sub(headJoint), size: Math.min(r.w * 1.5, r.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone(), w: r.w, top: r.top, bot: r.bot, y, crown: (dz) => crown(ht + dz / H.len), t: ht, len: H.len, eyeT: E.t, maxLift: H.hatLift };
+    return { bone: B.head, pos: hl(0, y, ht * H.len).sub(headJoint), size: Math.min(r.w * 1.5, r.top * 2.2) * (H.hatS ?? 1), up: hu.clone(), fwd: hf.clone(), w: r.w, top: r.top, bot: r.bot, y, crown: (dz) => crown(ht + dz / H.len), t: ht, len: H.len, eyeT: E.t, maxLift: H.hatLift, perch: H.hatPerch };
   };
   const neckEnd = spine.rings[spine.rings.length - 3];
   // the neck's section at f (0 the chest … 1 the head joint, a little past 1 is under the skull): where neck wear sits.
