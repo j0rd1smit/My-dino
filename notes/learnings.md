@@ -1434,3 +1434,30 @@ failing step log more instead of re-running it:
   hops to the chosen middle first. Whenever a game picks a spot near a toy, move the toy, not just the players.
 - **Notes drift fastest in pay and weights.** Three game-loop.md claims about the tug (director weight,
   which side a knot tap helps, when a director-started tug pays) were wrong a day after they were written.
+
+## Fixing the UX review of outfits, visitors and decoration spots (December 2026)
+
+- **Measure clashes, do not eyeball them.** A hat "on the head" went through the Triceratops's brow horns at every
+  stage, and nobody saw it until a reviewer looked from the side. `fit.js` samples the hard parts (horns, frill,
+  plates, scutes, sail) and counts the points inside a piece's cylinder grid; `tools/check-outfits.mjs` runs it for
+  every species, stage and piece in `npm run check` (≈ 7 s, no browser). Name new hard geometry with one of
+  those part names, or the check cannot see it (limb claws are `claw` on purpose: a hat never meets them).
+- **A generic solver for the neck failed; data per species works.** Searching the whole neck for a clean ring spot
+  made rings huge or sent them to odd places, because the Ankylosaurus's scutes and the Stegosaurus's plates are
+  rooted in the neck itself: there is no clean spot on it. Round the middle of the body (`ringAt < 0`) or round the
+  back of the skull (`ringAt > 1`) is. Let the data say where, and let the check prove it is clean.
+- **Every freedom a solver gets shows up somewhere.** Lift without a cost made hats float above the Stegosaurus;
+  a forward slide moved the Brachiosaurus's hat onto its nose. Each freedom has a price and a limit per species
+  (`head.hatLift`), and hats that must hug the head (`fitted`: the headphones) only slide.
+- **Fitting is cheap only when cached.** The first fit was 350 ms per hat on a Triceratops; inlining the cylinder
+  maths, a binary search on size, spots sorted by cost with an early stop, a prefilter near the head and a cache per
+  species and stage brought it to ≈ 40–110 ms once, nothing after.
+- **Project to the screen to keep things out from under the buttons.** World-space rules ("on the rim, spread out")
+  cannot know where a phone's buttons are: the rim's ends lie under them on a sideways phone. `Decor._unseen` takes the
+  park's overview camera (`world.overviewCam`, not the one he zoomed) and `hud.screenCover()`. A box from the base
+  alone is wrong at the side of the picture: a vertical pole leans there, so measure the width half-way up.
+- **Spacing that grows without bound beats any penalty.** `_freeSpot` scores the distance to the nearest other
+  decoration, which can be 9 m: a penalty of "2 × share hidden" lost to it. Weigh a penalty in the same unit
+  (metres of room) and check the extremes with a debug print of every candidate.
+- **A check that passes with the fix removed checks nothing.** The phone decoration step was run once with the new
+  scoring switched off: it failed (a windmill under the windows, a snowman under the rail), then passed with it.

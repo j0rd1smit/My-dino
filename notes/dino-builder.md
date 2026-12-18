@@ -69,7 +69,8 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
    (Triceratops: under the frill; Ankylosaurus: right behind the head), `head.hatT` /
-   `head.hatS` place and size the hat; a hat sits on top of a tube crest automatically.
+   `head.hatS` place and size the hat (`head.hatLift`, `spec.ringAt`, `spec.ringGrow`: "Keeping hats and the swim ring
+   out of horns" below); a hat sits on top of a tube crest automatically.
 
 `node tools/check-geometry.mjs [species]` prints triangle counts and the signed volume per
 part. Negative = inside-out winding for closed parts; open sheets (palate, cheeks, teeth,
@@ -264,7 +265,8 @@ feet down, a flop lies on its side (or belly down) with one eye open, a roll is 
    tricks in the real close-up (see "Tricks" above): the full smoke test checks they are big.
    Decide what it learns as it grows (`spec.learns`, `spec.jump`, `spec.flop`: "Learned tricks").
 4. Nothing else is needed: eggs, album, thumbnails and outfits pick it up automatically.
-   Hats fit through `head.hatT` (where on the skull the hat sits) if the default looks off.
+   Hats fit through `head.hatT` (where on the skull the hat sits) if the default looks off; `npm run check`
+   (`tools/check-outfits.mjs`) fails if a hat or the swim ring goes through its horns, frill, plates or spikes (parts named `spike`, `frill*`, `plate`, `scute`, `sail`).
 
 ## Outfits (`outfits.js`)
 
@@ -289,6 +291,39 @@ is over them); a part tagged `userData.blow` becomes `model.blower` (the snorkel
 come out there). To add one: a builder function + an entry in
 `OUTFITS` (+ `UNLOCK_ORDER` in ladder.js and the end of `LINK_IDS` if it should come out of a gift box).
 After reshaping a head or neck, check `?grid=1&outfit=party,glasses,scarf` at all stages.
+
+### Keeping hats and the swim ring out of horns, frills and plates (`fit.js`, UX review, December 2026)
+
+A hat or a fat neck piece is placed per species and stage by measuring, not by hand-tuned numbers alone:
+
+- `fit.js` `hardPoints(built)` samples the surface of the parts a piece must not go through (`spike`, `frill`,
+  `frillBack`, `frillRim`, `plate`, `scute`, `sail`; limb claws are named `claw` and do not count).
+  `pieceShape(obj)` turns a built piece into a small cylinder grid (24 sectors × height bins, the inner and outer
+  radius in each), and `countClashes` counts the hard points inside it at a spot.
+- **Hats** (`fitHat` in outfits.js): from the species' `head.hatT` the hat may slide along the skull (back, or
+  forward no further than just behind the eye), lift a little (up to `head.hatLift` hat units, default 0.1; the
+  Triceratops 0.3, halved on a baby) and tip (±0.3 / 0.6 rad), and it shrinks only as much as it must
+  (binary search over sizes). Spots are tried cheapest first: moving, lifting and tipping all cost. A hat also
+  has a **minimum size on screen**: `min` × body length (default 0.065, the sombrero 0.085), up to 1.8 × its own
+  size, so a sombrero on a grown Brachiosaurus or Stegosaurus is not a coin. `fitted` hats (the headphones)
+  keep their size and only slide; if nowhere is clean they stay at the default spot.
+- **Fat neck pieces** (`fat: true`, the swim ring; `fitNeck`): a species may move it with `ringAt` (the same scale as
+  `scarfAt`: 0–1 along the neck; **above 1 round the skull** at head t = f − 1; **below 0 round the body** behind
+  the chest) and widen it with `ringGrow`. Triceratops: `ringAt -0.75` (round its middle, behind the frill, like a
+  dog's); Stegosaurus `1.28, ringGrow 1.2` (round the back of the head: its plates start right behind it; it hides
+  a little of the eye from straight beside, which is the price); Ankylosaurus `-0.3, ringGrow 1.2` (round the middle,
+  loose over the armour, clear of the cheek horns). Thin neck pieces stay at `scarfAt`; a solver that moved them
+  too made rings huge or sent them to odd spots, because the scutes and plates are rooted in the neck itself.
+- A fit is cached per species and stage (keyed by body length, head length and height): the first one on a
+  Triceratops costs ≈ 40–110 ms on a desktop, later ones nothing.
+- `node tools/check-outfits.mjs` (part of `npm run check`, ≈ 7 s, no browser) builds every species at every stage
+  and fails if a non-fitted hat still clashes, a hat shrinks below 30 % of its size or a fat neck piece clashes;
+  `-v` prints each piece's size, shift, lift, tilt and clash count. **A new species with horns, a frill, plates or
+  spikes**: run it; if it fails, set `head.hatT` / `head.hatLift` / `ringAt` / `ringGrow` in its spec (nothing in
+  outfits.js names a species). Known and accepted: the headphones and the thin neck pieces still touch the side
+  horns, the frill or the scutes on Triceratops, Ankylosaurus and Stegosaurus (reported by `-v`, not failed), and the
+  wide-brim hats on a grown Triceratops are about a third of their wanted size (they fit between the frill and the
+  brow horns).
 
 Neck pieces take their size from `pieceSize(anchor)`: the *thin* side of the neck (the smaller
 of half-width and half-height), and never more than 0.3 × the head length. Only the ring
