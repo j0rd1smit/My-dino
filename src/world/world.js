@@ -421,6 +421,9 @@ export class World {
     this.farMat.color.setScalar(lerp(1, 0.32, n));
   }
 
+  /** The camera of the park's overview on this screen (not the one he zoomed or panned): null before the first layout. */
+  get overviewCam() { return this.laidOut ? this._cam : null; }
+
   /** Viewport changed (or the buttons along the bottom, or the rail of tiles on the right edge, grew/shrank). */
   resize(width, height, bottomInset = 0, rightInset = 0) {
     this.view = { width, height, inset: bottomInset, right: rightInset };

@@ -132,6 +132,31 @@ export async function block3Steps({ browser, base, check }) {
   check('…the fountain spouts high when tapped and settles again; the little volcano puffs by itself and when tapped; no tap pays a star',
     hitF && hitV && hitS && calm === 0 && high > 0.4 && low < high && p1 >= p0 + 1 && byItself && stars, JSON.stringify({ hitF, hitV, hitS, calm, high: +high.toFixed(2), low: +low.toFixed(2), p0, p1, byItself, stars }));
 
+  // on a phone held sideways, a decoration that picks its own spot stands where he sees it: not under the windows down
+  // the left, the rail down the right or the buttons top right (UX review); one he drags stays where he lets go
+  await tp.setViewportSize({ width: 844, height: 390 });
+  await wait('game.world.view.width === 844 && game.world.view.height === 390', 20000);
+  await gameSeconds(0.5);
+  const seen = await state(`(() => {
+    const G = game, D = G.decor, B = G.world.bounds, cam = G.world.overviewCam, c = G.hud.screenCover(), V = cam.position.constructor, W = G.world.view;
+    const px = (x, y, z) => { const p = new V(x, y, z).project(cam); return [Math.round((p.x * 0.5 + 0.5) * W.width), Math.round((-p.y * 0.5 + 0.5) * W.height)]; };
+    const ids = ['windmill', 'snowman', 'tent', 'hedge', 'perch', 'lanterns'], added = [], bad = [];
+    for (const id of ids) {
+      const it = D.add(id); added.push(it);
+      const h = it.size?.h ?? 1, a = px(it.pos.x, 0, it.pos.z), t = px(it.pos.x, h, it.pos.z);
+      for (const [x, y] of [a, t]) if (x < c.left || x > c.right || (x > c.topX && y < c.topY)) bad.push([id, x, y]);
+    }
+    // dragged under the windows on the left: it stays there
+    const it = added[1], g = new V(-B.rx * 1.2, 0, -0.2 * B.rz);
+    D.grab(it); D.carry(it, g); D.release(it);
+    const stays = Math.abs(it.pos.x - g.x) < 0.05 && Math.abs(it.pos.z - g.z) < 0.05;
+    for (const o of added) D.remove(o);
+    return { cover: { l: Math.round(c.left), r: Math.round(c.right), tx: Math.round(c.topX), ty: Math.round(c.topY) }, bad, stays, n: D.list.length };
+  })()`);
+  await tp.setViewportSize({ width: 1180, height: 820 });
+  await wait('game.world.view.width === 1180', 20000);
+  check('…on a phone a new decoration stands where he sees it, not under the buttons at the edges; one he drags stays put', !seen.bad.length && seen.stays && seen.n === 4, JSON.stringify(seen));
+
   // at night the sunflowers hang their heads asleep and the train rests; no error anywhere
   await state('(game.setNight(true), 1)');
   await wait('game.night && game.world.night > 0.95', 60000);
