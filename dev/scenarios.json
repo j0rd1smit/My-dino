@@ -801,7 +801,9 @@
     "mud",
     "log",
     "grass",
-    "pond"
+    "pond",
+    "bonkstone",
+    "cones"
    ],
    "stars": 19,
    "rewards": 30,
@@ -920,6 +922,20 @@
      "seed": 59,
      "xp": 150,
      "area": "desert"
+    },
+    {
+     "id": 9,
+     "sp": "pachycephalosaurus",
+     "seed": 63,
+     "xp": 150,
+     "area": "desert"
+    },
+    {
+     "id": 10,
+     "sp": "iguanodon",
+     "seed": 67,
+     "xp": 150,
+     "area": "beach"
     }
    ],
    "found": [

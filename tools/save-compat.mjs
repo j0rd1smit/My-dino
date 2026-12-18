@@ -115,6 +115,11 @@ for (const file of files) {
     const raw = JSON.parse(JSON.stringify(sc.save)); raw.unlocked = expandLadder(raw.unlocked); // ("*": the whole gift ladder, as src/main.js reads it)
     const s = sanitize(migrate(raw));
     check(s.dinos.length === (sc.save.dinos ?? []).length && areasOk(s), `scenario ${sc.id}: does not open as written (${s.dinos.length} of ${(sc.save.dinos ?? []).length} dinosaurs)`);
+    // "everything" is the late game: every species there and grown up (else a nest arrives and the tests that use it wait on it)
+    if (sc.id === 'everything') {
+      const miss = Object.keys(SPECIES).filter((sp) => !s.dinos.some((d) => d.sp === sp && stageForXp(d.xp ?? 0) === 2));
+      check(!miss.length, `scenario everything: add ${miss.join(', ')} as a grown-up (and its favourite thing to unlocked), so no nest comes`);
+    }
   }
 }
 
