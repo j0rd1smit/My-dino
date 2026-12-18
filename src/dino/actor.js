@@ -105,7 +105,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -884,6 +884,7 @@ export class Actor {
       }
       case 'ballplay': ballPlayStep(this, dt, P); break;
       case 'tokite': case 'kite': G.items.kiteStep(this, dt, P); break; // the kite (#107): on its way to the spool, running a loop with it
+      case 'torope': case 'rope': G.items.ropeStep(this, dt, P); break; // the tug rope with nobody to tug with (#107): on its way to it, shaking it
       case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;

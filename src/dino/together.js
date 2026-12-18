@@ -2,7 +2,11 @@
 // park is lively while he only watches. Slice 1: TAG (one chases, the other runs, they swap, and
 // both flop down giggling) and FOLLOW THE LEADER (a grown-up walks a little route with the
 // younger ones in a line behind it; at each stop it does a move and they copy it one by one).
-// Tug of war and ball together are for later (the design is on issue #21).
+// Slice 2: TUG OF WAR with the tug rope (#107): two of about the same size take an end each in
+// their mouths, pull to and fro with little hops and goofy growls, and both let go at once and
+// tumble onto their bottoms laughing (nobody wins). He brings the rope or taps it: they come and
+// play (that pays, once); lying in the park it is one of the games they pick by themselves.
+// Ball together is for later (the design is on issue #21).
 //
 // Something to watch, nothing to do: no bubble, no hand, no voice line, and nothing is paid for
 // watching. He can join by touching a player: it looks at him with a happy bounce and the game
@@ -31,11 +35,16 @@ export const FRESH = 30;
 /** Five minutes without a touch: nobody is watching any more, no new game (#64's still rule covers the rest). */
 export const NOBODY = 300;
 /** How long a game may last at most (seconds), and with him joining in. */
-const CAP = { tag: 45, follow: 50 }, JOIN_CAP = 60;
+const CAP = { tag: 45, follow: 50, tug: 30 }, JOIN_CAP = 60;
 /** The moves of follow the leader (no move twice in one game). */
 const MOVES = ['hop', 'spin', 'wave', 'sniff', 'giggle', 'cheer', 'roar'];
 /** How often each game is picked (the kind played last counts a quarter). */
-const WEIGHT = { tag: 3, follow: 4 };
+const WEIGHT = { tag: 3, follow: 4, tug: 3 };
+/**
+ * The tug: how much rope shows between the two snouts (the ends are held half a head deep in the mouths, so the mouths
+ * are this plus half of each head apart), and how far a pull moves them.
+ */
+const TUG_GAP = 1.15, TUG_SHIFT = 0.26;
 
 export class Together {
   constructor(G) {
@@ -53,7 +62,7 @@ export class Together {
   /** May this one be asked to play? (Nothing else has it: no wish, no toy, no favourite thing, no close-up …) */
   free(a) {
     const G = this.G;
-    return !a.removed && !a.asleep && !a.frozen && !a.script && !a.busy && !a.watching && !a.outside && !a.growing && !a.data.ouch
+    return !a.removed && !a.asleep && !a.frozen && !a.script && !a.busy && !a.watching && !a.outside && !a.growing && !a.data.ouch && !a.mud // (mud: it may ask for a wash any moment: #112 §4)
       && !G.wishes.of(a) && !(a.food && !a.food.gone) && !a.bp && !a.mate && !a.fav && G.zone?.owner !== a && ['idle', 'walk', 'sit'].includes(a.state);
   }
 
@@ -107,6 +116,9 @@ export class Together {
       const line = young.filter((x) => x.distTo(lead.pos) < 12).sort((x, y) => y.radius - x.radius).slice(0, 3); // (big to small: the smallest at the end, like ducklings)
       if (line.length) out.push({ kind: 'follow', players: [lead, ...line], w: WEIGHT.follow });
     }
+    // tug of war: the rope lies free in the park, and two of about the same size can play with it
+    const pair = this.tugPair(null, free);
+    if (pair) out.push({ kind: 'tug', players: pair, w: WEIGHT.tug });
     for (const o of out) if (o.kind === this.last) o.w *= 0.25; // (variety)
     return out;
   }
@@ -132,6 +144,35 @@ export class Together {
     if (g.done) return null; // (no room for it after all)
     this.game = g; this.last = kind; this.played++;
     return g;
+  }
+
+  /**
+   * Two free ones of about the same size to play tug of war with the rope lying in the park, nearest to it (with room
+   * for the tug where it lies). null: the rope is not free, or nobody can.
+   */
+  tugPair(rope = null, free = null) {
+    const G = this.G;
+    rope ??= G.items.ropes?.[0];
+    if (!rope || rope.gone || rope.phase !== 'lie' || rope.user || rope.solo || rope.claimedBy) return null;
+    free ??= G.actors.filter((a) => this.free(a));
+    let best = null;
+    for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+      const a = free[i], b = free[j], d = a.distTo(rope.pos) + b.distTo(rope.pos);
+      if (a.distTo(rope.pos) > 10 || b.distTo(rope.pos) > 10 || !similar(a, b) || (best && d >= best.d)) continue;
+      if (tugLine(G, a, b, rope)) best = { d, pair: [a, b] };
+    }
+    return best?.pair ?? null;
+  }
+
+  /**
+   * He brought the rope or tapped it: a tug of war now, if two can play (it pays once: Items, `byChild`). Not when the stage
+   * is someone else's; a fresh wish or a game's clock does not hold it back (he asked for it). Returns the game, or null.
+   */
+  childTug(rope) {
+    const G = this.G;
+    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    const pair = this.tugPair(rope);
+    return pair ? this.start('tug', pair, { byChild: true }) : null;
   }
 
   /** Stop the game now, wherever it is (the stage is taken: a close-up, the night, a trip …). */
@@ -174,6 +215,7 @@ class Romp {
 
   /** Give it back. Only one still in the game is set idle: the state that took it (a call, pet, eat, bed) is never undone. */
   release(a, idleFor = rand(1, 2)) {
+    if (this.kind === 'tug') bakeLean(a); // (where its body is drawn is where it stays: no jump back)
     if (a.script === this) a.script = null;
     a.paceK = 1; a.lunge = 0; a.jawShut = false; a.trot = false;
     a.lookTime = Math.min(a.lookTime, 1);
@@ -200,6 +242,7 @@ class Romp {
     // 3. a soft finish: a present comes in, or the game has gone on long enough
     if (this.beat !== 'end') {
       if (G.present || G.presentFlying) this.finish('present');
+      else if (G.held) this.finish('held'); // (food in his hand: play stops, so whoever it is for stands still: #112 §4)
       else if (this.t > (this.joins ? Math.max(this.cap, JOIN_CAP) : this.cap)) this.finish('cap');
     } else if (this.bt > 6) { this.end(this.why ?? 'done'); return; } // (the end beat has its own cap)
     this.t += dt; this.bt += dt;
@@ -247,7 +290,7 @@ class Romp {
     if (this.done) return;
     this.done = true;
     this.log.push('end:' + why);
-    const G = this.G, happy = why === 'done' || why === 'cap' || why === 'present';
+    const G = this.G, happy = why === 'done' || why === 'cap' || why === 'present' || why === 'held';
     for (const a of this.players) {
       const stay = a.state === 'game' && !a.removed;
       this.release(a);
@@ -264,6 +307,56 @@ const unequal = (a, b) => Math.abs(a.stage - b.stage) >= 2 || Math.max(a.radius,
 const topSpeed = (a) => a.walkSpeed * (a.trot ? 1 : 2);
 /** Between the two of them, nose to tail, when they touch (personal space keeps the bodies this far apart). */
 const touchDist = (a, b) => (a.sepR + a.sepOff + b.sepR + b.sepOff) * 1.05 + 0.3;
+/** How high its head is, standing (whatever it does right now): the squabble's rule (care.js). */
+const headY = (a) => a.model.built.bones[a.model.built.B.head].pos.y * a.model.scale;
+/**
+ * About the same size, for tug of war (#112 §4: never a giant and a little one, never one that looks like a hunt): at most
+ * one stage apart, bodies at most 1.6× as long, heads at most 2.2× as high (a rope between two mouths at very different
+ * heights would hang like a slide). A grown T. rex and a grown Triceratops just pass; a grown-up and a baby never do.
+ */
+export function similar(a, b) {
+  const len = (x) => x.model.dims.length * x.model.scale, r = (p, q) => Math.max(p, q) / Math.max(0.05, Math.min(p, q));
+  return Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 1.6 && r(headY(a), headY(b)) <= 2.2;
+}
+/** How far in front of its feet its mouth is (standing, along the way it faces). */
+function mouthFwd(a) {
+  const m = a.mouthPos(_u);
+  return Math.max(0.15, (m.x - a.pos.x) * Math.sin(a.heading) + (m.z - a.pos.z) * Math.cos(a.heading));
+}
+/** Where a tug leans it (`lunge`) becomes where it stands, so nothing jumps back when the game lets go. */
+function bakeLean(a) {
+  if (!a.lunge || a.removed) { a.lunge = 0; return; }
+  const l = a.lunge * a.lungeDist;
+  a.pos.x += Math.sin(a.heading) * l; a.pos.z += Math.cos(a.heading) * l;
+  a.game.world.clamp(a.pos, a.radius * 0.5);
+  a.lunge = 0;
+}
+
+/**
+ * Where a tug of war is played: the middle c (the rope's middle, or nearby), the line u it is pulled along (the way the
+ * rope lies, else across the picture, so both are seen side by side) and where each stands, its mouth at its end. Both
+ * spots inside the park and clear of solid things, and nothing solid between them. null: no room for a tug here.
+ */
+function tugLine(G, a, b, rope) {
+  const W = G.world.bounds, fa = mouthFwd(a), fb = mouthFwd(b), cs = [rope.pos.clone()];
+  const gap = TUG_GAP + 0.5 * (a.model.dims.headLen * a.model.scale + b.model.dims.headLen * b.model.scale);
+  const home = new V3(0, 0, W.rz * 0.15);
+  for (const k of [0.25, 0.5, 0.75, 1]) cs.push(rope.pos.clone().lerp(home, k));
+  for (const c of cs) for (const u of [rope.dir.clone(), new V3(1, 0, 0), new V3(Math.cos(0.35), 0, Math.sin(0.35)), new V3(Math.cos(-0.35), 0, Math.sin(-0.35))]) {
+    // (each takes the end on its own side: nobody walks round the other)
+    const side = (x) => (x.pos.x - c.x) * u.x + (x.pos.z - c.z) * u.z, [A, Bb] = side(a) <= side(b) ? [a, b] : [b, a];
+    const sa = c.clone().addScaledVector(u, -(gap / 2 + (A === a ? fa : fb))), sb = c.clone().addScaledVector(u, gap / 2 + (A === a ? fb : fa));
+    let ok = true;
+    for (const [s, x, k] of [[sa, A, -1], [sb, Bb, 1]]) {
+      const back = s.clone().addScaledVector(u, k * x.sepOff); // (its hips, behind it: inside too)
+      if (G.world.clamp(s.clone(), x.radius * 0.6).distanceTo(s) > 0.05 || G.world.clamp(back.clone(), x.radius * 0.5).distanceTo(back) > 0.3 || clearance(G, s, x.radius * 0.6) < 0) { ok = false; break; }
+    }
+    for (let i = 1; ok && i < 6; i++) if (clearance(G, sa.clone().lerp(sb, i / 6), 0.15) < 0) ok = false;
+    if (ok) return { c, u, sa, sb, A, B: Bb };
+  }
+  return null;
+}
+
 /** Is p free of decorations, presents and the trampoline, with room r? */
 function clearance(G, p, r) {
   let d = 1e9;
@@ -592,6 +685,146 @@ const GAMES = {
     },
     finish(g) { g.go('end'); for (const a of g.players) a.target = null; },
   },
+
+  /**
+   * Tug of war (slice 2, with the tug rope of #107). grab (each comes to its end of the rope and takes it in its mouth) →
+   * pull (to and fro: they lean back in turn, sliding a little, with little hops, dust and goofy growls; the red knot in
+   * the middle wobbles between them) → last (one playful last tug, the other lurches with a hop) → end (both let go at the
+   * same moment and tumble back onto their bottoms, giggle, then both stand up and cheer: nobody wins). Only two of about
+   * the same size (`similar`). A tap on one: a big heave its way with a cheer, then the other heaves back (fair).
+   */
+  tug: {
+    begin(g) {
+      const G = g.G, rope = G.items.ropes?.[0], [a, b] = g.players;
+      if (!rope || rope.gone || rope.phase !== 'lie' || rope.user || rope.solo || rope.claimedBy || !similar(a, b)) return false;
+      const L = tugLine(G, a, b, rope);
+      if (!L) return false;
+      g.A = L.A; g.B = L.B; g.tl = L; g.rope = rope;
+      g.s = 0; g.vs = 0; g.heaveAt = -9; g.heaveBy = null; g.lastBy = null; g.ph = rand(0, 6); g.grrT = 0.6;
+      g.pullFor = g.opts.pull ?? rand(7, 9.5);
+      return true;
+    },
+    after(g) {
+      const { tl: L, rope } = g;
+      rope.user = g; rope.idle = 0;
+      // the field: the rope and both of them, nose to tail
+      const p0 = L.sa.clone().addScaledVector(L.u, -2 * g.A.sepOff - g.A.sepR), p1 = L.sb.clone().addScaledVector(L.u, 2 * g.B.sepOff + g.B.sepR);
+      g.inField = (p) => segDist(p, p0, p1) < 1.1;
+      clearField(g);
+      for (const a of g.players) { a.trot = false; a.lungeDist = TUG_SHIFT; a.lunge = 0; }
+      g.A.say('chirp'); g.B.say('chirp', 0.2);
+      g.go('grab');
+    },
+    beat(g, dt) {
+      const { A, B, rope } = g, G = g.G;
+      if (!rope || rope.gone) { g.end('toy'); return; } // (tidied away: the night, another place)
+      watchers(g, g.tl.c, dt);
+      switch (g.beat) {
+        case 'grab': // each comes to its end and takes it in its mouth
+          for (const [i, a] of [[0, A], [1, B]]) {
+            if (rope.hold[i]) continue;
+            if ((a.distTo(i ? g.tl.sb : g.tl.sa) < 0.3 && a.speed < 0.4) || (g.bt > 6 && a.distTo(i ? g.tl.sb : g.tl.sa) < 1)) { rope.hold[i] = a; a.say('grr'); g.log.push('grab'); }
+          }
+          if (g.n === 0 && rope.hold[0] && rope.hold[1]) { g.n = 1; g.t0 = g.bt; }
+          else if (g.n === 1 && g.bt - g.t0 > 0.5) { g.go('pull'); tugPay(g); }
+          else if (g.n === 0 && g.bt > 7) GAMES.tug.finish(g); // (one cannot get to its end: they sit down together instead, never stuck)
+          break;
+        case 'pull': { // to and fro; a tap is a heave that way, and then the other heaves back the same (fair)
+          const t = g.bt + g.ph, ht = g.t - g.heaveAt, side = g.heaveBy === A ? -1 : 1;
+          const heave = ht < 1.1 ? side * bump01(ht / 1.1) * 1.4 : ht < 2.2 ? -side * bump01((ht - 1.1) / 1.1) * 1.1 : 0;
+          const want = Math.max(-1.5, Math.min(1.5, (0.6 * Math.sin(t * 1.7) + 0.35 * Math.sin(t * 2.9 + 1.3)) * (ht < 2.2 ? 0.3 : 1) + heave));
+          const ds = (want - g.s) * Math.min(1, dt * 5);
+          g.s += ds; g.vs = dt > 0 ? ds / dt : 0;
+          rope.jig = Math.min(1, 0.45 + Math.abs(g.vs) * 0.35);
+          if ((g.grrT -= dt) < 0) { g.grrT = rand(0.9, 1.4); (g.s < 0 ? A : B).say(Math.random() < 0.6 ? 'grr' : 'giggle'); } // (the one pulling: a goofy growl, happy eyes)
+          if (g.bt > g.pullFor && ht > 2.2) { g.lastBy = pick([A, B]); g.s0 = g.s; g.go('last'); }
+          break;
+        }
+        case 'last': { // one playful last tug: the other lurches with a hop …
+          const side = g.lastBy === A ? -1 : 1, u = Math.min(1, g.bt / 0.45);
+          g.s = g.s0 + (side * 1.6 - g.s0) * u * u; rope.jig = 1;
+          if (g.n === 0) { g.n = 1; g.lastBy.say('grr'); (g.lastBy === A ? B : A).play('hop', true); G.audio.sfx('boing'); }
+          if (g.bt > 0.55) GAMES.tug.finish(g);
+          break;
+        }
+        case 'end': // … both let go at the same moment and tumble back onto their bottoms, giggle, then both cheer: nobody wins
+          if (g.n === 0) {
+            g.n = 1;
+            rope.letGo();
+            for (const a of g.players) G.fx.puff(new V3(a.pos.x, 0.1, a.pos.z), 4, 0xe9dfc4, 0.5 + a.radius * 0.3);
+            G.audio.sfx('plop'); G.audio.sfx('plop', { delay: 0.12 });
+            A.say('happy'); B.say('happy', 0.15);
+            g.log.push('tumble');
+          } else if (g.n === 1 && g.bt > 1.0) {
+            g.n = 2;
+            for (const a of g.players) a.play('giggle', true);
+          } else if (g.n === 2 && g.bt > 2.4) {
+            g.n = 3;
+            for (const a of g.players) { a.faceCamera(); a.play('cheer', true); }
+            G.fx.hearts(A.centre(_v).lerp(B.centre(_w), 0.5).setY(Math.min(A.bubbleAnchor(_u).y, B.bubbleAnchor(_w).y)), 4);
+          } else if (g.n === 3 && g.bt > 3.9) g.end(g.why ?? 'done');
+          break;
+        default: break;
+      }
+    },
+    drive(g, a, dt, P) {
+      const { A, B, tl: L, rope } = g, i = a === A ? 0 : 1, k = i ? -1 : 1, other = i ? A : B, x = g.extra.get(a), look = g.lookAt.get(a);
+      const face = Math.atan2(L.u.x * k, L.u.z * k); // (A faces along the line, B back along it: towards each other)
+      a.run = false; P.tailWag = 1;
+      switch (g.beat) {
+        case 'grab': {
+          const s = i ? L.sb : L.sa;
+          if (!rope.hold[i]) { // to its end, looking at it
+            const d = a.distTo(s);
+            if (d > 0.25) { a.target = (a.target ?? new V3()).copy(s); a.arriveR = 0.1; a.run = d > 2.5; } else { a.target = null; a.faceTo = face; }
+            a.paceK = 1;
+            a.lookTarget = look.copy(rope.E[i]); a.lookTime = 0.3;
+          } else { // got it: "come on, take the other end!"
+            a.target = null; a.faceTo = face;
+            P.jaw = 0.12; P.lidL = 0.55; P.crouch = 0.2; P.tailLift = 0.6;
+            a.lookTarget = other.bubbleAnchor(look); a.lookTime = 0.3;
+          }
+          break;
+        }
+        case 'pull': case 'last': {
+          a.target = null; a.faceTo = face;
+          a.lungeDist = TUG_SHIFT; a.lunge = k * g.s; // (both slide the same way along the line: one leans back, the other is pulled)
+          const mine = Math.max(0, -k * g.s); // (its side is winning right now: it leans back and digs in)
+          P.jaw = 0.12; P.lidL = 0.55; P.tailLift = 0.8;
+          P.crouch = 0.2 + 0.3 * mine; P.bodyPitch = 0.04 + 0.12 * mine;
+          P.shake = 0.18 * Math.max(0, Math.sin(g.t * 3.1 + i * 2)); // (a puppy's head shake on the rope)
+          a.hopY = Math.abs(Math.sin(g.t * 9 + i * 1.3)) * a.hopHeight * (0.05 + 0.12 * mine); // (little hops)
+          a.lookTarget = other.mouthPos(look); a.lookTime = 0.3; // (eyes on the other end: the taller one looks down)
+          if (mine > 0.45 && (x.dustT = (x.dustT ?? 0) - dt) < 0) { // dust from its back feet as it digs in
+            x.dustT = 0.45; const h = a.heading, back = a.sepR + a.sepOff;
+            g.G.fx.puff(new V3(a.pos.x - Math.sin(h) * back, 0.08, a.pos.z - Math.cos(h) * back), 1, 0xe9dfc4, 0.2 + a.radius * 0.2);
+          }
+          break;
+        }
+        case 'end':
+          a.target = null; a.lunge = 0;
+          if (g.n >= 1 && g.bt < 0.35) { const v = (1 - g.bt / 0.35) * 1.6 * dt; a.pos.x -= Math.sin(a.heading) * v; a.pos.z -= Math.cos(a.heading) * v; } // (it slides back onto its bottom)
+          P.sit = g.n < 3 ? 1 : 0; P.lidL = 0.7;
+          if (g.n >= 1 && g.bt < 0.3) P.squash = -0.1; // (bump!)
+          if (g.n < 3 && !a.emote) P.jaw = 0.3 + 0.2 * Math.sin(g.t * 9 + i); // (laughing)
+          a.lookTarget = other.bubbleAnchor(look); a.lookTime = 0.3;
+          break;
+        default: break;
+      }
+    },
+    touched(g, a) {
+      const G = g.G;
+      if (g.beat === 'end') { G.fx.hearts(a.bubbleAnchor(), 1); return; }
+      g.pullFor = Math.min(g.pullFor + 4, 45); // (joining makes more game, not more stars)
+      if (g.beat !== 'pull') return;
+      g.heaveBy = a; g.heaveAt = g.t; // a big heave its way, with a cheer
+      a.say('happy'); G.audio.sfx('boing');
+      const h = a.heading, back = a.sepR + a.sepOff;
+      G.fx.puff(new V3(a.pos.x - Math.sin(h) * back, 0.08, a.pos.z - Math.cos(h) * back), 3, 0xe9dfc4, 0.3 + a.radius * 0.2);
+      g.log.push('heave');
+    },
+    finish(g) { for (const a of g.players) { bakeLean(a); a.target = null; } g.go('end'); },
+  },
 };
 
 // tag ----------------------------------------------------------------------
@@ -693,6 +926,21 @@ function segDist(p, q, r) {
   const ex = r.x - q.x, ez = r.z - q.z, l = ex * ex + ez * ez || 1;
   const u = Math.max(0, Math.min(1, ((p.x - q.x) * ex + (p.z - q.z) * ez) / l));
   return Math.hypot(p.x - q.x - ex * u, p.z - q.z - ez * u);
+}
+
+// tug ----------------------------------------------------------------------
+const bump01 = (u) => Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
+
+/**
+ * A tug he started (he brought the rope or tapped it, in the last 30 s) pays once, as the kite does, the moment both have
+ * the rope: one play star through the free-play clock, to the first of the two not on its cool-down. One they started
+ * by themselves pays nothing (watching is not progress).
+ */
+function tugPay(g) {
+  const G = g.G, r = g.rope;
+  if (!r.byChild || G.time - r.byAt > 30) return;
+  r.byChild = false;
+  for (const a of [g.A, g.B]) if (!G.wishes.did(a, 'play', 'tugrope') && a.reward('play', 1, 36)) { g.log.push('paid'); break; }
 }
 
 // the end, the same beat for everybody: nobody loses -------------------------------------
