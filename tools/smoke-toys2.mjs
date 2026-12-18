@@ -83,14 +83,15 @@ export async function toys2Steps({ state, until, check }) {
     one.pays === 1 && one.paid === 1 && one.stars === 1 && !one.carry && one.out < 0.05 && one.trot.trex === true && !one.trot.stegosaurus && one.top.trex <= 1.05, JSON.stringify(one));
   // (a tap on the ball, as a finger does it: a short push; they play again, and nothing more is paid within 30 s)
   await wait('__t2.free("trex", "stegosaurus") && __t2.ball().still', 30000);
-  await state('(window.__pays = [], window.__st = game.save.stars, window.__g = null, window.__t0 = game.time, 1)');
+  await state('(window.__pays = [], window.__st = game.save.stars, window.__g = null, window.__solo = false, window.__t0 = game.time, 1)');
   const flick = await state(`(() => { const b = __t2.ball(), p = __t2.screen(b.pos); if (!p) return { ok: false };
     const it = game.items.pick(game._ray(p[0], p[1])); if (it?.kind !== 'bigball') return { ok: false, it: it?.kind };
+    const I = game.items, c0 = I._bigCall.bind(I); window.__calls = []; I._bigCall = (bb, fan) => { const T = game.together, why = [T.on, game.rewards.active, game.growShow, game.present, game.held, bb.user, bb.claimedBy?.data.sp, bb.puppet, ...game.actors.map((a) => a.data.sp + ':' + T.free(a) + ':' + a.state + ':' + !!a.bp + ':' + !!game.wishes.of(a))]; const r = c0(bb, fan); window.__calls.push([r?.length ?? 0, why]); return r; };
     const x0 = b.pos.x, z0 = b.pos.z; __t2.tapAt(p); window.__fx = [x0, z0]; return { ok: true, v: +Math.hypot(b.vel.x, b.vel.z).toFixed(2), flicks: b.flicks }; })()`);
-  const again = flick.ok && await wait('(game.together.game?.kind === "pass" && (window.__g = game.together.game)) || game.actors.some((a) => a.state === "ballplay") || game.time - window.__t0 > 20', 120000);
+  const again = flick.ok && await wait('(game.together.game?.kind === "pass" && (window.__g = game.together.game)) || (game.actors.some((a) => a.state === "ballplay") && (window.__solo = true)) || game.time - window.__t0 > 20', 120000);
   await state('(window.__g && game.together.end("test"), 1)');
   await wait('__t2.free("trex", "stegosaurus")', 30000);
-  const flicked = await state('({ pays: window.__pays.filter((p) => p[1] === "play").length, stars: game.save.stars - window.__st, played: !!window.__g || game.actors.some((a) => a.state === "ballplay") })');
+  const flicked = await state('({ pays: window.__pays.filter((p) => p[1] === "play").length, stars: game.save.stars - window.__st, played: !!window.__g || !!window.__solo, calls: window.__calls, want: !!__t2.ball().wantPlay, still: __t2.ball().still })');
   check('…a tap on the ball pushes it (it bounces off), they come to play again, and within 30 s nothing more is paid',
     flick.ok && flick.v > 0.5 && again && flicked.played && flicked.pays === 0 && flicked.stars === 0, JSON.stringify({ flick, flicked }));
   await state('(__t2.by("triceratops").frozen = false, 1)');
