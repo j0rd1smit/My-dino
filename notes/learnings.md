@@ -1434,3 +1434,10 @@ failing step log more instead of re-running it:
   hops to the chosen middle first. Whenever a game picks a spot near a toy, move the toy, not just the players.
 - **Notes drift fastest in pay and weights.** Three game-loop.md claims about the tug (director weight,
   which side a knot tap helps, when a director-started tug pays) were wrong a day after they were written.
+
+- **A home-made runner for smoke steps must use the suite's `check(name, ok, extra)` order.** Mine had
+  `(ok, name)`, so every step "passed" (the name is truthy) for two rounds before a new step made it look
+  odd. Copy the runner's `check` from tools/smoke.mjs, and make one step fail on purpose before trusting it.
+- **A step that holds a finger must count game time, not wall time.** The tug suite runs at `fast=8`; a
+  press simulated with `setTimeout(50)` was 0.4 s of game time per step. Drive it per frame with
+  `game.time` deltas.

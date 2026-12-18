@@ -168,6 +168,13 @@ export class Together {
    * He brought the rope or tapped it: a tug of war now, if two can play (it pays once: Items, `byChild`). Not when the stage
    * is someone else's; a fresh wish or a game's clock does not hold it back (he asked for it). Returns the game, or null.
    */
+  /** Are there two in this park who could ever play tug of war together (awake, about the same size, same kind of eater)? */
+  couldTug() {
+    const L = this.G.actors.filter((a) => !a.removed && !a.asleep);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (similar(L[i], L[j])) return true;
+    return false;
+  }
+
   childTug(rope) {
     const G = this.G;
     if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
@@ -270,7 +277,17 @@ class Romp {
   touched(a, how = 'tap') {
     const G = this.G;
     if (this.done) return false;
-    if (how === 'pet') { this.end('pet'); return false; }
+    if (how === 'pet') {
+      // tug of war: a slow press on a player is how a toddler "helps" (UX review): for a second and a half it joins
+      // like a tap (a heave its way); only a stroke that goes on ends the game, and then it is a stroke as always
+      const y = this.kind === 'tug' && this.extra.get(a);
+      if (y) {
+        if (this.t - (y.petLast ?? -9) > 0.4) y.petFrom = this.t;
+        y.petLast = this.t;
+        if (this.t - y.petFrom < 1.5) { this.touched(a, 'tap'); return true; }
+      }
+      this.end('pet'); return false;
+    }
     const x = this.extra.get(a);
     if (!x) return false;
     G.fx.stars(a.centre(), 3);
@@ -312,11 +329,13 @@ const headY = (a) => a.model.built.bones[a.model.built.B.head].pos.y * a.model.s
 /**
  * About the same size, for tug of war (#112 §4: never a giant and a little one, never one that looks like a hunt): at most
  * one stage apart, bodies at most 1.6× as long, heads at most 2.2× as high (a rope between two mouths at very different
- * heights would hang like a slide). A grown T. rex and a grown Triceratops just pass; a grown-up and a baby never do.
+ * heights would hang like a slide), and both plant-eaters or both hunters. A grown-up and a baby never do.
  */
 export function similar(a, b) {
   const len = (x) => x.model.dims.length * x.model.scale, r = (p, q) => Math.max(p, q) / Math.max(0.05, Math.min(p, q));
-  return Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 1.6 && r(headY(a), headY(b)) <= 2.2;
+  // (and both plant-eaters, or both hunters: a T. rex nose to nose with a Triceratops is the famous fight, not a game; UX review)
+  const hunter = (x) => x.spec.diet !== 'plants';
+  return hunter(a) === hunter(b) && Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 1.6 && r(headY(a), headY(b)) <= 2.2;
 }
 /** How far in front of its feet its mouth is (standing, along the way it faces). */
 function mouthFwd(a) {
@@ -409,9 +428,9 @@ function clearField(g) {
   const G = g.G;
   for (const o of G.actors) {
     if (g.players.includes(o) || o.removed || o.asleep || o.busy || o.script || o.frozen || o.watching || o.food || G.wishes?.of(o) || !['idle', 'sit', 'walk'].includes(o.state)) continue; // (never one on its way to its food or with a wish)
-    if (!g.inField(o.pos) && !(o.target && g.inField(o.target))) continue;
+    if (!g.inField(o.pos, o.radius) && !(o.target && g.inField(o.target, o.radius))) continue;
     let p = null;
-    for (let i = 0; i < 8 && !p; i++) { const q = o._freeSpot(); if (!g.inField(q)) p = q; }
+    for (let i = 0; i < 8 && !p; i++) { const q = o._freeSpot(); if (!g.inField(q, o.radius)) p = q; }
     if (!p) continue; // (nowhere else to stand: personal space keeps them apart)
     o.goTo(p, { run: true, then: () => { o.setState('idle'); o.idleFor = rand(3, 5); } });
   }
@@ -717,7 +736,7 @@ const GAMES = {
       rope.user = g; rope.idle = 0;
       // the field: the rope and both of them, nose to tail
       const p0 = L.sa.clone().addScaledVector(L.u, -2 * g.A.sepOff - g.A.sepR), p1 = L.sb.clone().addScaledVector(L.u, 2 * g.B.sepOff + g.B.sepR);
-      g.inField = (p) => segDist(p, p0, p1) < 1.1;
+      g.inField = (p, r = 0) => segDist(p, p0, p1) < 1.1 + r; // (r: a big watcher stands its own size further off, UX review)
       clearField(g);
       for (const a of g.players) { a.trot = false; a.lungeDist = TUG_SHIFT; a.lunge = 0; }
       g.A.say('chirp'); g.B.say('chirp', 0.2);
@@ -731,7 +750,7 @@ const GAMES = {
         case 'grab': // each comes to its end and takes it in its mouth
           for (const [i, a] of [[0, A], [1, B]]) {
             if (rope.hold[i]) continue;
-            if ((a.distTo(i ? g.tl.sb : g.tl.sa) < 0.3 && a.speed < 0.4) || (g.bt > 6 && a.distTo(i ? g.tl.sb : g.tl.sa) < 1)) { rope.hold[i] = a; a.say('grr'); g.log.push('grab'); }
+            if ((a.distTo(i ? g.tl.sb : g.tl.sa) < 0.3 && a.speed < 0.4) || (g.bt > 6 && a.distTo(i ? g.tl.sb : g.tl.sa) < 1)) { rope.hold[i] = a; a.say('chirp'); g.log.push('grab'); }
           }
           if (g.n === 0 && rope.hold[0] && rope.hold[1]) { g.n = 1; g.t0 = g.bt; }
           else if (g.n === 1 && g.bt - g.t0 > 0.5) { g.go('pull'); tugPay(g); }
@@ -744,14 +763,14 @@ const GAMES = {
           const ds = (want - g.s) * Math.min(1, dt * 5);
           g.s += ds; g.vs = dt > 0 ? ds / dt : 0;
           rope.jig = Math.min(1, 0.45 + Math.abs(g.vs) * 0.35);
-          if ((g.grrT -= dt) < 0) { g.grrT = rand(0.9, 1.4); (g.s < 0 ? A : B).say(Math.random() < 0.6 ? 'grr' : 'giggle'); } // (the one pulling: a goofy growl, happy eyes)
+          if ((g.grrT -= dt) < 0) { g.grrT = rand(0.9, 1.4); (g.s < 0 ? A : B).say(Math.random() < 0.25 ? 'grr' : 'giggle'); } // (the one pulling: mostly giggles, now and then a goofy growl; never a fight)
           if (g.bt > g.pullFor && ht > 2.2) { g.lastBy = pick([A, B]); g.s0 = g.s; g.go('last'); }
           break;
         }
         case 'last': { // one playful last tug: the other lurches with a hop …
           const side = g.lastBy === A ? -1 : 1, u = Math.min(1, g.bt / 0.45);
           g.s = g.s0 + (side * 1.6 - g.s0) * u * u; rope.jig = 1;
-          if (g.n === 0) { g.n = 1; g.lastBy.say('grr'); (g.lastBy === A ? B : A).play('hop', true); G.audio.sfx('boing'); }
+          if (g.n === 0) { g.n = 1; g.lastBy.say('happy'); (g.lastBy === A ? B : A).play('hop', true); G.audio.sfx('boing'); }
           if (g.bt > 0.55) GAMES.tug.finish(g);
           break;
         }
@@ -789,7 +808,7 @@ const GAMES = {
             a.lookTarget = look.copy(rope.E[i]); a.lookTime = 0.3;
           } else { // got it: "come on, take the other end!"
             a.target = null; a.faceTo = face;
-            P.jaw = 0.12; P.lidL = 0.55; P.crouch = 0.2; P.tailLift = 0.6;
+            P.jaw = 0.12; P.lidL = 0.1; P.crouch = 0.2; P.tailLift = 0.6; P.tailWag = 0.8; // (wide happy eyes, a wagging tail: a game, not a fight)
             a.lookTarget = other.bubbleAnchor(look); a.lookTime = 0.3;
           }
           break;
@@ -798,7 +817,7 @@ const GAMES = {
           a.target = null; a.faceTo = face;
           a.lungeDist = TUG_SHIFT; a.lunge = k * g.s; // (both slide the same way along the line: one leans back, the other is pulled)
           const mine = Math.max(0, -k * g.s); // (its side is winning right now: it leans back and digs in)
-          P.jaw = 0.12; P.lidL = 0.55; P.tailLift = 0.8;
+          P.jaw = 0.12; P.lidL = 0.1; P.tailLift = 0.8; P.tailWag = 0.8;
           P.crouch = 0.2 + 0.3 * mine; P.bodyPitch = 0.04 + 0.12 * mine;
           P.shake = 0.18 * Math.max(0, Math.sin(g.t * 3.1 + i * 2)); // (a puppy's head shake on the rope)
           a.hopY = Math.abs(Math.sin(g.t * 9 + i * 1.3)) * a.hopHeight * (0.05 + 0.12 * mine); // (little hops)

@@ -104,10 +104,10 @@ export async function tugSteps({ page, state, until, check }) {
   check('…it pays once (for the bringing), and afterwards both are free and the rope lies on the grass inside the park', one.pays === 1 && one.clear && one.lies === true, JSON.stringify(one) + (one.clear ? '' : await dump()));
 
   // 2. only about the same size: with the rope out, the grown-up is never asked to tug (not with the kid, not with the baby)
-  const sizes = await state(`import('./src/dino/together.js').then((m) => { const [a, b] = __tu.pair(), B = __tu.big(); __tu.quiet(); __tu.lay(); return { ab: m.similar(a, b), aB: m.similar(a, B), bB: m.similar(b, B) }; })`);
+  const sizes = await state(`import('./src/dino/together.js').then((m) => { const [a, b] = __tu.pair(), B = __tu.big(); __tu.quiet(); __tu.lay(); const sp = b.spec; b.spec = { ...sp, diet: 'meat' }; const mixed = m.similar(a, b); b.spec = sp; return { ab: m.similar(a, b), aB: m.similar(a, B), bB: m.similar(b, B), mixed }; })`);
   await wait('__tu.rope()?.phase === "lie" && __tu.pair().every((a) => game.together.free(a))', 30000);
   const offered = await state(`(() => { const B = __tu.big(); const o = game.together.options().filter((x) => x.kind === 'tug'); return { n: o.length, big: o.some((x) => x.players.includes(B)), pair: game.together.tugPair()?.map((x) => x.data.sp) }; })()`);
-  check('…only two of about the same size tug: the grown-up never does', sizes.ab && !sizes.aB && !sizes.bB && offered.n === 1 && !offered.big, JSON.stringify({ sizes, offered }));
+  check('…only two of about the same size tug: the grown-up never does; and never a hunter with a plant-eater (UX review: no T. rex v Triceratops)', sizes.ab && !sizes.aB && !sizes.bB && sizes.mixed === false && offered.n === 1 && !offered.big, JSON.stringify({ sizes, offered }));
 
   // 2b. nobody to tug with: he brings the rope, and the nearest free one comes and shakes it like a puppy (paid once), then lets go
   await state('__tu.quiet()');
@@ -117,6 +117,18 @@ export async function tugSteps({ page, state, until, check }) {
     && await state('({ shakes: (game.items.ropeShakes ?? 0) - window.__s0, game: !!game.together.game, pays: window.__pays.filter((p) => p[1] === "play").length, clear: __tu.clear(), lies: __tu.lies() })');
   await state('(window.__pb.frozen = false, 1)');
   check('…with nobody to tug with, one comes and shakes the rope like a puppy (paid once), then lets go', !!shook && shook.shakes === 1 && !shook.game && shook.pays === 1 && shook.clear && shook.lies === true, JSON.stringify(shook) + (shook ? '' : await dump()));
+
+  // 2c. one of the pair is just busy when the rope lands (UX review): the rope waits a moment for the pair, no puppy shake
+  await state('__tu.quiet()');
+  await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
+  await state(`(() => { const [a, b] = __tu.pair(); b.frozen = true; window.__pb = b; window.__s0 = game.items.ropeShakes ?? 0; game.useItem('tugrope'); window.__t0 = game.time; return 1; })()`);
+  await wait('__tu.rope()?.phase === "lie" || game.time - window.__t0 > 10', 60000);
+  await gameSeconds(1.2);
+  await state('(window.__pb.frozen = false, 1)');
+  const waited = await wait('game.together.game?.kind === "tug" || (game.items.ropeShakes ?? 0) > window.__s0 || game.time - window.__t0 > 15', 120000)
+    && await state('({ tug: game.together.game?.kind === "tug", byChild: !!game.together.game?.opts?.byChild, shakes: (game.items.ropeShakes ?? 0) - window.__s0 })');
+  check('…one of the two busy for a moment when the rope lands: it waits for them, and they tug (no puppy shake)', !!waited && waited.tug && waited.shakes === 0, JSON.stringify(waited) + (waited?.tug ? '' : await dump()));
+  await state('game.together.end("test")');
 
   // 3. a tap joins: a tap on one gives its side a big heave (paid as a tap); a tap on the middle knot joins too; on it goes
   await state('__tu.quiet()');
@@ -147,6 +159,22 @@ export async function tugSteps({ page, state, until, check }) {
   check('…a tap on the red knot in the middle joins too', knot.ok && knot.joins === 1 && knot.on, JSON.stringify(knot));
   const joined = await wait('!window.__g || window.__g.done', 240000) && await state('!!window.__g');
   check('…and it still ends with both tumbling and cheering, both free', joined && (await state('window.__g.log.includes("tumble") && window.__g.log.at(-1) === "end:done" && __tu.clear()')), await dump());
+
+  // 3b. a slow press on a player (how a toddler "helps", UX review) joins like a tap; only a stroke that goes on ends the game
+  await state('__tu.quiet()');
+  await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
+  await state('__tu.lay()');
+  await wait('__tu.rope()?.phase === "lie"', 30000);
+  await state(`(() => { const [a, b] = __tu.pair(); window.__g = game.together.start('tug', [a, b], { pull: 30 }); window.__t0 = game.time; return !!window.__g; })()`);
+  await wait('!window.__g || window.__g.done || (window.__g.beat === "pull" && window.__g.bt > 0.5) || game.time - window.__t0 > 20', 120000);
+  // (pressed frame by frame in game time, as the finger would: the game runs fast here)
+  const press = await state(`new Promise((done) => { const g = window.__g, a = g.A, t0 = game.time; let last = t0, mid = null;
+    const step = () => { if (g.done && !mid) return done({ ok: false, early: g.log.at(-1), t: game.time - t0 }); a.pet(Math.max(0.001, game.time - last)); last = game.time; const t = game.time - t0;
+      if (t >= 1.0 && !mid) mid = { on: !g.done && game.together.game === g, joins: g.log.filter((x) => x === 'join').length };
+      if (t >= 2.2) return done({ ok: true, mid, end: g.done ? g.log.at(-1) : 'still on' }); requestAnimationFrame(step); };
+    step(); })`);
+  check('…a slow press on a player joins (a heave), it does not end the game; a stroke that goes on does end it, kindly', press.ok && press.mid?.on && press.mid.joins >= 1 && press.end === 'end:pet', JSON.stringify(press));
+  await state('game.together.end("test")');
 
   // 4. anything he does lets go kindly: food from the pocket, food in his hand, the whistle, a close-up, the night, a present
   const takers = {
@@ -200,7 +228,7 @@ export async function tugSteps({ page, state, until, check }) {
   await wait('game.items.sticks[0] && !game.items.sticks[0].flying', 30000);
   await state('(game.items.spawnDrum(), window.__t0 = game.time, 1)');
   await wait('game.items.homed > window.__h0 || game.time - window.__t0 > 6', 60000);
-  const cap = await state(`(() => { const I = game.items; return { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - window.__h0, rope: !!I.ropes[0] && !I.ropes[0].gone, game: !!window.__g && !window.__g.done && game.together.game === window.__g }; })()`);
+  const cap = await state(`(() => { const I = game.items; return { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - window.__h0, rope: !!I.ropes[0] && !I.ropes[0].gone, game: !!window.__g && !window.__g.done && game.together.game === window.__g, log: window.__g?.log.join(' '), why: window.__g?.why }; })()`);
   await state('(__tu.big().frozen = false, 1)');
   check('the toy cap holds with the rope out: one too many, the oldest unused toy goes home, never the rope in a tug', cap.homed === 1 && cap.out.split(' ').length === 3 && cap.rope && cap.game, JSON.stringify(cap));
   await state('(game.together.end("test"), 1)');

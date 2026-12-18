@@ -531,6 +531,11 @@ tug with nothing of his pays nothing. The director weighs tug highest (`WEIGHT`)
 there, so he sees it. When there is only room for the tug a little way from the rope (by a fence), the
 rope hops there first, so it never stretches. While a game holds the rope, nothing put down on it moves
 it (it would let go), so the toy cap can never send it home mid-tug.
+After the UX review: pairs are the same kind of eater too (`similar()`: hunters with hunters, plant-eaters with
+plant-eaters; a T. rex tugging a Triceratops read as the famous fight), the voices are mostly giggles and the eyes
+wide, a slow press on a player joins for 1.5 s (`Romp.touched` 'pet') before it counts as a stroke that ends the
+game, a rope he brings waits up to 3 s for a pair (`Items._ropeCall`, `tugWait`), and watchers keep their own
+radius further off the tug field.
 **Who may play** (also for tag and follow): no wish, no ouch, **no mud**, not in a close-up, and
 nothing in his hand: **something picked up in his hand ends a running game** (kindly: it is his turn).
 

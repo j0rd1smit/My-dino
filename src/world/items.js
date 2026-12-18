@@ -1236,6 +1236,11 @@ class Rope {
         this.phase = 'lie'; this.t = 0;
         G.audio.sfx('plop', { gain: 0.5 }); G.fx.puff(_rv.copy(this.pos).setY(0.1), 3, 0xe9dfc4, 0.45);
       }
+      // he brought it and a pair was not free yet: ask again now and then, and after 3 s one comes alone (Items._ropeCall)
+      if (this.tugWait > 0) {
+        if (this.phase !== 'lie' || this.user || this.solo || this.claimedBy) this.tugWait = 0;
+        else if ((this.tugAsk -= dt) < 0) { this.tugWait -= 0.3 - this.tugAsk; this.tugAsk = 0.3; if (!G.together?.childTug?.(this)) { if (this.tugWait <= 0) this.items._ropeCall(this, false); } else this.tugWait = 0; }
+      }
       // something put down on top of it (a decoration, the trampoline): it hops aside, never stuck under it
       if (this.phase === 'lie' && !this.claimedBy && !this.user && !this.hold[0] && !this.hold[1] && (this.lookT -= dt) < 0) { // (never while a game holds it: hopping aside lets go of it)
         this.lookT = 1;
@@ -1761,11 +1766,15 @@ export class Items {
   }
 
   /** Somebody comes to play with the rope he brought or tapped: a tug of war if two can, else one alone. Returns who, or null. */
-  _ropeCall(r) {
+  _ropeCall(r, wait = true) {
     const G = this.game;
+    r.tugWait = 0;
     if (!r || r.gone || r.phase !== 'lie' || r.user || r.solo || r.claimedBy || G.mode !== 'play' || G.night) return null;
     const g = G.together?.childTug?.(r);
     if (g) return g.players;
+    // nobody free for a tug this very moment (one finishing a little move, UX review): it waits up to 3 s for a pair
+    // (Rope.update asks again), and only then one comes alone to shake it
+    if (wait && G.together?.couldTug?.()) { r.tugWait = 3; r.tugAsk = 0.3; return null; }
     return this._ropeSolo(r);
   }
 
