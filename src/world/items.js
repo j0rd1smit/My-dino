@@ -1554,8 +1554,15 @@ class SandPit {
     } else if (!this.diggers.length && (this.lookT -= dt) < 0) { // something put down on top of it (a decoration, the trampoline): it hops aside
       this.lookT = 1;
       if (this._under()) {
-        const q = this.items.clearSpot(this.pos.clone(), SAND_W * 0.6, SAND_W * 0.62);
-        if (!this._under(q)) { this.drop(q, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } else this.lookT = 4; // (nowhere better in a full park: it stays)
+        // (from where it lies, else from a step each way round: by a fence one way is blocked, and a thing put down right
+        // on its middle pushes it straight back into the fence)
+        let q = null;
+        for (let k = -1; k < 8 && !q; k++) {
+          const c = this.pos.clone(); if (k >= 0) { c.x += Math.sin(k * Math.PI / 4) * 1.6; c.z += Math.cos(k * Math.PI / 4) * 1.6; }
+          const p = this.items.clearSpot(G.world.clamp(c, SAND_W * 0.62), SAND_W * 0.6, SAND_W * 0.62);
+          if (!this._under(p)) q = p;
+        }
+        if (q) { this.drop(q, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } else this.lookT = 4; // (nowhere better in a full park: it stays)
       }
     }
     // rain darkens the sand (wet sand), and it dries slowly

@@ -1533,3 +1533,27 @@ failing step log more instead of re-running it:
   missed (1 run in 3). Pick along the whole visible animal (the neck from the water to the head), and aim tests at
   the steady part.
 
+
+## The big ball and the sandpit, every toy wishable (December 2026)
+
+- **A long head moves the catch point.** The first passes rolled under a metre: the receiver "caught" the ball with
+  `noseAt`, and a grown-up T. rex's nose is about 1.9 m in front of its feet, so a spot 3 m from the ball was 0.5 m of
+  roll. Measure play distances from the mouth (`reach`), not from `pos`, and wait for the receiver to reach its spot
+  before the bump (or 3 s): passes became 1.5–2.5 m, which reads as passing from across the room.
+- **At `fast=8` in software WebGL a frame is 0.2–0.8 game seconds.** Sampling per animation frame missed whole
+  beats. Record inside the game's own step (the smoke wraps `Items.update`, as the tug smoke wraps `Romp.update`),
+  and for "ten taps within a second" accept a span under the next limit (1.5 s), not exactly one second.
+- **Record a short phase when it happens, not afterwards.** The flick step first asked "is anybody in ballplay?"
+  after waiting: a solo play that had already ended read as "nobody played" (1 run in 2). A flag set in the wait's
+  own condition fixed it (3 of 3 green). Same rule as in "Writing smoke steps".
+- **Pay-once rules need a "paid at" clock, not only a flag.** The sandpit first set `byChild` on every tap that sent
+  a digger: tap, dig, tap again 4 s later paid again (the free-star clock hid most stars, but not the growth). Both
+  new toys now keep `paidAt` and only arm a pay when the last one is 30 s old.
+- **Importing a helper can make a cycle.** The Ankylosaurus's sand bath reuses the mud wallow; importing it from
+  favourites.js into items.js would close favourites → items → favourites. It is called through the game
+  (`G.favourites.wallow`), and the mud stays in `behave` (only `ACTS.mud` muddies).
+- **The wish rule is a filter, not a fallback.** `start()` used to fall back to the ball when no toy was left; with
+  "never a toy lying in the park" the fallback could wish for exactly that. Now no toy left means no play wish.
+- **Test scenarios lack species.** play-together has no Ankylosaurus; the bath step lends a Triceratops the
+  species name for the step only. The screenshots (beach: Brachiosaurus, Ankylosaurus; desert: Pachycephalosaurus,
+  Spinosaurus; valley: T. rex) were taken from `?try=everything` with `goToArea`.

@@ -1214,6 +1214,23 @@ directions are chosen with room to roll (`room()`: in a one-baby park 3 m deep t
 much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`, `'play'`,
 `'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
 
+**The big ball and the sandpit** (December 2026, the last two rungs; all in `items.js`, no new files).
+`BigBall extends Ball` with its own mesh (a gore-by-gore beach ball) and flight (`bigStep`: g 9, bounce 0.72,
+slow roll; `Items.bigSpeed(dist, up)` finds the speed for a distance by running that same flight). It is never
+carried: `findThrownBall` only looks at `balls[0]`. Fields: `user` (a game of pass), `claimedBy` (a solo
+`startBallPlay(a, b, { big: true })`: moves kick/nose/pounce, `G.bigChoice` forces them), `byChild/byAt/paidAt`
+(pay once in 30 s), `wantPlay` (once it is down: `Items._bigCall` → `together.childPass`, else solo). Players of the
+game are not nudged by it (they steer it). Input: `Game._down` → `_startFlick(P, 'bigball')` → `_flick` →
+`Items.flickBigBall` (a running pass hears it through `Romp.flicked`). `SandPit` is a group (frame mesh + sand
+mesh with its own material, darkened by `weather.raining`); diggers are actors in states `tosand`/`dig`
+(`Actor._behave` → `Items.sandStep`, `a.toy` = the pit, `a.dig` = spot/mouth/face/bath). `_sandSpot` scores 12
+sides (inside the park, clear of things and of the other digger, rather behind the pit). The Ankylosaurus's bath
+reuses the mud wallow through `G.favourites.wallow(a, F, dt, P, { colors, ripple })` (called through the game
+object: importing favourites.js from items.js would be a cycle); only `ACTS.mud` makes mud. The finds are meshes
+owned by the pit (`s.finds`), never items. `Items.clear(true)` (the night) keeps the sandpit; an area swap clears
+it. `Items.goBigBall`/`goSand` (from `Actor.think`) are the unpaid self-play; tests stop them with
+`items.bigT = items.sandT = 1e9`, and `items.sandFriend` / `items.sandBath` force those coin flips.
+
 ## Squabbles and small ouches (`src/dino/care.js`)
 
 - `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases
@@ -1283,6 +1300,11 @@ much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`,
   nests): test any placement rule in the smallest park too. Players
   are moved with `_reachable` targets; `clearField` sends non-players standing on the field
   to a free spot, and they turn to watch (`watchers`, every 1.5 s).
+- **Pass** (`GAMES.pass`, the big ball): beats come/line/bump/roll/end; `passTurn` picks who kicks and the
+  receiver's spot (2.2–3.2 m beyond its own reach, rotated until it is inside the park and clear), `bumpStyle`/
+  `bumpPose` the bump per body (dome, head, nose, reach), `passPay` the one pay. It reuses ballplay's `lineUp`,
+  `behind`, `noseAt` (exported). The bump waits until the receiver is at its spot (or 3 s), so a pass is long enough
+  to read. A T. rex's nose is ~1.9 m in front of its feet: distances in this game are from the mouth, not `pos`.
 - New actor fields (none saved): `paceK` (a speed factor in `_move`), `jawShut` (caps the
   jaw after the emotes: a big one's trot is never a hunt), `lunge`, `trot`. Emotes `playbow`
   and `boop`; sfx `boop`. `wishes.update` waits while `together.on`; `_careStep` starts no

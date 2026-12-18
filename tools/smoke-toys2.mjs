@@ -34,10 +34,20 @@ export async function toys2Steps({ state, until, check }) {
       pit() { return I.sandpits[0] ?? null; },
       // a spot on the lawn as far as can be from everybody (and inside the park)
       open() { const V = G.actors[0].pos.constructor, B = G.world.bounds; let best = null, bd = -1;
-        for (let i = 0; i < 60; i++) { const p = G.world.clamp(new V((Math.random() - 0.5) * B.rx * 1.2, 0, (Math.random() - 0.4) * B.rz), 1.2); const d = Math.min(...G.actors.map((a) => a.distTo(p) - a.radius)); if (d > bd) { bd = d; best = p; } }
+        for (let i = 0; i < 60; i++) { const p = G.world.clamp(new V((Math.random() - 0.5) * B.rx * 1.2, 0, (Math.random() - 0.4) * B.rz), 1.2); const d = Math.min(...G.actors.map((a) => a.distTo(p) - a.radius - (a.pos.z > p.z && Math.abs(a.pos.x - p.x) < 2 ? 3 : 0))); if (d > bd) { bd = d; best = p; } } // (and nobody between it and him)
         return best; },
       // where on the screen a finger lands on this point (null: off the screen, or a button over it)
       screen(p) { const c = p.clone().project(G.camera), x = (c.x + 1) / 2 * innerWidth, y = (1 - c.y) / 2 * innerHeight; return document.elementFromPoint(x, y) === G.canvas ? [x, y] : null; },
+      // a point on the screen where a finger lands on this toy and the game gives the touch to it (no dinosaur in front
+      // or standing on it, no button over it: the game's own rule, Game._down's "flat"); null if there is none just now
+      reach(t, flat) { const V = t.pos.constructor, r = t.type === 'sandpit' ? 0.45 : 0;
+        for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) {
+          const q = new V(t.pos.x + dx, t.type === 'sandpit' ? 0.1 : t.pos.y, t.pos.z + dz), p = this.screen(q); if (!p) continue;
+          const ray = G._ray(p[0], p[1]), it = I.pick(ray); if (it?.item !== t) continue;
+          if (G._pickActor(ray) && G.pickDist < it.t + flat) continue;
+          return p;
+        }
+        return null; },
       tapAt(p, id = 91) {
         const ev = (type) => G.canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: p[0], clientY: p[1], bubbles: true, isPrimary: true, pointerType: 'touch' }));
         ev('pointerdown'); ev('pointerup'); return true;
@@ -84,16 +94,16 @@ export async function toys2Steps({ state, until, check }) {
   // (a tap on the ball, as a finger does it: a short push; they play again, and nothing more is paid within 30 s)
   await wait('__t2.free("trex", "stegosaurus") && __t2.ball().still', 30000);
   await state('(window.__pays = [], window.__st = game.save.stars, window.__g = null, window.__solo = false, window.__t0 = game.time, 1)');
-  const flick = await state(`(() => { const b = __t2.ball(), p = __t2.screen(b.pos); if (!p) return { ok: false };
-    const it = game.items.pick(game._ray(p[0], p[1])); if (it?.kind !== 'bigball') return { ok: false, it: it?.kind };
+  const flick = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => { const b = __t2.ball(), p = __t2.reach(b, 0);
+    if (!p) return performance.now() - t0 > 20000 ? done({ ok: false }) : requestAnimationFrame(look);
     const I = game.items, c0 = I._bigCall.bind(I); window.__calls = []; I._bigCall = (bb, fan) => { const T = game.together, why = [T.on, game.rewards.active, game.growShow, game.present, game.held, bb.user, bb.claimedBy?.data.sp, bb.puppet, ...game.actors.map((a) => a.data.sp + ':' + T.free(a) + ':' + a.state + ':' + !!a.bp + ':' + !!game.wishes.of(a))]; const r = c0(bb, fan); window.__calls.push([r?.length ?? 0, why]); return r; };
-    const x0 = b.pos.x, z0 = b.pos.z; __t2.tapAt(p); window.__fx = [x0, z0]; return { ok: true, v: +Math.hypot(b.vel.x, b.vel.z).toFixed(2), flicks: b.flicks }; })()`);
+    const x0 = b.pos.x, z0 = b.pos.z; __t2.tapAt(p); window.__fx = [x0, z0]; done({ ok: true, v: +Math.hypot(b.vel.x, b.vel.z).toFixed(2), flicks: b.flicks }); }; look(); })`);
   const again = flick.ok && await wait('(game.together.game?.kind === "pass" && (window.__g = game.together.game)) || (game.actors.some((a) => a.state === "ballplay") && (window.__solo = true)) || game.time - window.__t0 > 20', 120000);
   await state('(window.__g && game.together.end("test"), 1)');
   await wait('__t2.free("trex", "stegosaurus")', 30000);
   const flicked = await state('({ pays: window.__pays.filter((p) => p[1] === "play").length, stars: game.save.stars - window.__st, played: !!window.__g || !!window.__solo, calls: window.__calls, want: !!__t2.ball().wantPlay, still: __t2.ball().still })');
   check('…a tap on the ball pushes it (it bounces off), they come to play again, and within 30 s nothing more is paid',
-    flick.ok && flick.v > 0.5 && again && flicked.played && flicked.pays === 0 && flicked.stars === 0, JSON.stringify({ flick, flicked }));
+    flick.ok && flick.v > 0.5 && flick.flicks === 1 && again && flicked.played && flicked.pays === 0 && flicked.stars === 0, JSON.stringify({ flick, flicked }));
   await state('(__t2.by("triceratops").frozen = false, 1)');
 
   // 2. they play by themselves while he watches: with the big ball lying there the director picks pass, and nobody is paid
@@ -134,13 +144,14 @@ export async function toys2Steps({ state, until, check }) {
   await wait('__t2.free("trex", "triceratops", "stegosaurus")', 30000);
   await state(`(() => { const s = game.items.spawnSand(__t2.open()); s.wantDig = false; s.byChild = false; return 1; })()`);
   await wait('__t2.pit()?.phase === "lie"', 30000);
-  await state('(window.__pays = [], window.__st = game.save.stars, window.__d0 = game.items.digs ?? 0, window.__f0 = game.items.found ?? 0, window.__n0 = game.items.sandTaps ?? 0, 1)');
-  const mash = await state(`new Promise((done) => { const s = __t2.pit(), p = __t2.screen(s.pos.clone().setY(0.1)); if (!p) return done({ ok: false, why: 'off screen' });
-    const it = game.items.pick(game._ray(p[0], p[1])); if (it?.kind !== 'sandpit') return done({ ok: false, it: it?.kind });
+  await state('(window.__pays = [], window.__st = game.save.stars, window.__d0 = game.items.digs ?? 0, window.__f0 = game.items.found ?? 0, window.__n0 = game.items.sandTaps ?? 0, window.__t0 = game.time, 1)');
+  await wait('!!__t2.reach(__t2.pit(), 0.5)', 30000);
+  const mash = await state(`new Promise((done) => { const s = __t2.pit(); if (!__t2.reach(s, 0.5)) return done({ ok: false, why: 'no clear spot' });
     const t0 = game.time, finds = []; let n = 0;
     const f0 = game.items._find.bind(game.items); game.items._find = (...x) => { finds.push(game.time); return f0(...x); };
     const tap = () => { if (n >= 10) { game.items._find = f0; return done({ ok: true, span: +(game.time - t0).toFixed(2), finds }); }
-      __t2.tapAt([p[0] + (n % 3) * 6 - 6, p[1] + (n % 2) * 5], 100 + n); n++;
+      const p = __t2.reach(s, 0.5); if (!p) return requestAnimationFrame(tap); // (somebody in front of it this moment: the next frame)
+      __t2.tapAt(p, 100 + n); n++;
       if (game.time - t0 < 0.1 * n) requestAnimationFrame(tap); else tap(); };
     tap(); })`);
   const dug = mash.ok && await wait('(game.items.digs ?? 0) > window.__d0 || game.time - window.__t0 > 30', 120000);
@@ -180,8 +191,9 @@ export async function toys2Steps({ state, until, check }) {
   await state('(game.setNight(true), 1)');
   await wait('game.night', 30000);
   await state('(window.__pays = [], window.__d0 = game.items.digs ?? 0, window.__f0 = game.items.found ?? 0, window.__n0 = game.items.sandTaps ?? 0, window.__t0 = game.time, 1)');
-  const nightTap = await state(`(() => { const s = __t2.pit(); if (!s) return { ok: false, why: 'gone' }; const p = __t2.screen(s.pos.clone().setY(0.1)); if (!p) return { ok: false, why: 'off screen' };
-    const it = game.items.pick(game._ray(p[0], p[1])); if (it?.kind !== 'sandpit') return { ok: false, it: it?.kind }; __t2.tapAt(p); __t2.tapAt(p, 92); return { ok: true }; })()`);
+  const nightTap = await state(`new Promise((done) => { const s = __t2.pit(), t0 = performance.now(); if (!s) return done({ ok: false, why: 'gone' });
+    const look = () => { const p = __t2.reach(s, 0.5); if (!p) return performance.now() - t0 > 20000 ? done({ ok: false, why: 'never clear' }) : requestAnimationFrame(look);
+      __t2.tapAt(p); __t2.tapAt(p, 92); done({ ok: true }); }; look(); })`);
   await wait('game.time - window.__t0 > 3', 60000);
   const night = await state(`({ taps: (game.items.sandTaps ?? 0) - window.__n0, digs: (game.items.digs ?? 0) - window.__d0, found: (game.items.found ?? 0) - window.__f0, pays: window.__pays.length, coming: game.actors.some((a) => a.state === 'tosand' || a.state === 'dig') })`);
   await state('(game.setNight(false), 1)');
@@ -209,7 +221,7 @@ export async function toys2Steps({ state, until, check }) {
     for (let i = 0; i < 200; i++) { const w = W.start(a, 'play'); if (w) { seen.add(w.item); W._end(w, false, true); } }
     const w = W.start(a, 'play', 'bigball'); asked = w?.item ?? null; if (w) W._end(w, false, true);
     return { seen: [...seen].sort(), asked, owned: game.toysOwned.length }; })()`);
-  check('a dinosaur never wishes for a toy that lies in the park (the big ball is out: no wish for it)', !lying.seen.includes('bigball') && lying.asked !== 'bigball' && lying.seen.length === lying.owned - 1 && lying.seen.includes('sandpit'), JSON.stringify(lying));
+  check('a dinosaur never wishes for a toy that lies in the park (the big ball is out: no wish for it)', !lying.seen.includes('bigball') && lying.seen.length === lying.owned - 1 && lying.seen.includes('sandpit'), JSON.stringify(lying));
   const every = await state(`(() => { const W = game.wishes, G = game, out = {};
     for (const id of G.toysOwned) { window.__t2.quiet(); const a = __t2.by('stegosaurus'); const w = W.start(a, 'play', id); if (!w) { out[id] = 'no wish'; continue; }
       G.useItem(id); out[id] = w.given ? 'given' : W.list.includes(w) ? 'not given' : 'paid'; }

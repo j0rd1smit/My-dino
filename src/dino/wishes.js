@@ -193,7 +193,7 @@ export class Wishes {
     const G = this.game;
     if (this.of(actor)) return null;
     if (kind === 'food') item ??= Math.random() < 0.7 ? actor.spec.likes[0] : pick(actor.spec.likes); // mostly its favourite: "a T. rex eats meat"
-    if (kind === 'play') { const ok = this._toys(); if (item && !ok.includes(item)) item = null; item ??= pick(ok); if (!item) return null; } // (none left that is not out already: no wish)
+    if (kind === 'play') { item ??= pick(this._toys()); if (!item) return null; } // (picked here: never one that is out already; none left: no wish. Asked by name (the first play wish, a test): as asked)
     if (kind === 'outfit') { item ??= pick(this._outfits(actor)); if (!item) return null; }
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
     if (kind === 'trick') item = item ? trickFor(actor.spec, item, actor.data) : pick(knownTricks(actor.spec, actor.data)); // (its own tricks: a T. rex bows, an Ankylosaurus rolls over, #83; and any it has learned, #108)
