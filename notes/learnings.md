@@ -1323,3 +1323,8 @@ failing step log more instead of re-running it:
   before the touch that follows it.
 - **A trampoline walker stuck for 14 s again and again (#104)** is still open; the step now logs where it stands,
   the trampoline, the park size and the obstacles, for the next time.
+
+- **"Something new" must be findable where he is.** The review of #109 found the binoculars could twinkle for
+  hours for a beach sight in the snow, or for the fireflies by day: the twinkle promised something he could not
+  find. A twinkle (or any "look here!") is now only for what can be done here and now, and re-checked as the
+  place and the time of day change.

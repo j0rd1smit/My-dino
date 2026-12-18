@@ -168,7 +168,7 @@ export class Lookout {
     // find of a thing is its event and always pays; finding it again is free play, under the park's one star per 30 s
     // (FREE_STAR), so panning round more and more sights cannot pay more than answering wishes (#112 §4)
     const F = G.save.found, first = !!F && !F.includes(s.id) && !s.actor;
-    let pay = this.idle < DRIFT_AFTER && now - (this.paid.get(s.id) ?? -1e9) > 180;
+    let pay = (first || this.idle < DRIFT_AFTER) && now - (this.paid.get(s.id) ?? -1e9) > 180; // (a first find pays also when the drifting view found it: it is found for good, #109 review)
     if (pay && !first && !s.actor) { if (G.freeStarT > 0) pay = false; else G.freeStarT = FREE_STAR; } // (a dinosaur's star goes through the same clock in Actor.reward)
     if (pay) this.paid.set(s.id, now);
     G.hud.pingGlass();

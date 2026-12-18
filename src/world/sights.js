@@ -702,12 +702,16 @@ export class Sights {
   arrived(id) { return !LATER_SIGHTS.includes(id) || (this.game.save.sights ?? []).includes(id); }
 
   /** The later sights that have arrived and that he has not found yet: the binoculars twinkle for them. */
-  unseen() { const S = this.game.save; return (S.sights ?? []).filter((id) => !(S.found ?? []).includes(id)); }
+  // (only those he can find here and now: a beach sight does not make the binoculars twinkle in the snow, nor the fireflies by day)
+  unseen() { const S = this.game.save; return (S.sights ?? []).filter((id) => !(S.found ?? []).includes(id) && this._fits(id)); }
 
-  /** Which comes next: the first not yet arrived that lives here and can be seen now; else one that lives here; else the first. */
+  /**
+   * Which comes next: the first not yet arrived that lives here and can be seen now; else one that lives here (the
+   * fireflies come by day and twinkle at night). None that lives here: none comes now (it comes where it lives).
+   */
   nextLater() {
     const left = LATER_SIGHTS.filter((id) => !this.arrived(id));
-    return left.find((id) => this._fits(id)) ?? left.find((id) => this._fits(id, false)) ?? left[0] ?? null;
+    return left.find((id) => this._fits(id)) ?? left.find((id) => this._fits(id, false)) ?? null;
   }
 
   /**
@@ -731,12 +735,15 @@ export class Sights {
     if ((this.clockT -= dt) > 0) return;
     this.clockT = 1;
     const key = this._newsKey(), now = S.playT ?? 0;
-    if (key !== this.news) { if (this.news !== null) this.newsAt = now; this.news = key; } // (not the save it started with: a park from before waits SIGHT_GAP anyway)
+    const tw = G.hud?.lookBtn; if (tw && tw.classList.contains('new') !== this.unseen().length > 0) G.hud.refreshNew(); // (where he is and day or night decide whether the binoculars twinkle)
+    if (key !== this.news) { this.newsAt = now; this.news = key; } // (the start counts too: right after a reload a gift may just have opened)
     if (G.present || G.presentFlying) this.newsAt = now;
     const n = (S.sights ?? []).length;
-    if (n >= LATER_SIGHTS.length || !G.started || G.mode !== 'play' || G.night || G.still || G.rewards.active || G.growShow || G.here?.pending) return;
+    if (n >= LATER_SIGHTS.length || !G.started || G.mode !== 'play' || G.night || G.still || G.travelling || G.rewards.active || G.growShow || G.here?.pending) return;
+    if (G.hud.overlay && !G.hud.overlay.classList.contains('hidden')) return; // (not under the album or the grown-ups' panel)
     if (now < sightDue(n) || now - (S.sightAt ?? 0) < SIGHT_GAP * 60 || now - this.newsAt < SIGHT_QUIET * 60) return;
-    this.arrive(this.nextLater());
+    const id = this.nextLater();
+    if (id) this.arrive(id);
   }
 
   /** The next later sight arrives now (tests, the scenarios page, the grown-ups' tools): its id, or null when all are here. */
@@ -1174,7 +1181,7 @@ export class Sights {
       const R = S.geyser, Gy = this.gy, on = R.on && has('geyser');
       Gy.t -= dt;
       if (Gy.phase === 'rest' && Gy.t < 0) { Gy.phase = 'bubble'; Gy.t = 1.4; }
-      else if (Gy.phase === 'bubble' && Gy.t < 0) { Gy.phase = 'up'; Gy.t = 5.5; if (on && ['play', 'look'].includes(G.mode)) G.audio.sfx('gush', { gain: G.mode === 'look' ? 0.8 : 0.45 }); }
+      else if (Gy.phase === 'bubble' && Gy.t < 0) { Gy.phase = 'up'; Gy.t = 5.5; if (on && !G.night && ['play', 'look'].includes(G.mode)) G.audio.sfx('gush', { gain: G.mode === 'look' ? 0.8 : 0.45 }); }
       else if (Gy.phase === 'up' && Gy.t < 0) { Gy.phase = 'rest'; Gy.t = 16 + Math.random() * 14; }
       const want = Gy.phase === 'up' ? 4.3 + Math.sin(t * 7) * 0.25 : 0;
       Gy.h += (want - Gy.h) * Math.min(1, dt * (want > Gy.h ? 5 : 1.6));

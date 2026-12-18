@@ -97,6 +97,17 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
   check('…the geyser (medium: only while it spouts) is found and named, and the twinkle goes', g.level === 2 && g.said && g.found && ['Geyser', 'Geiser'].includes(g.name) && !g.twinkle, JSON.stringify(g));
   await state('(game.closeLook(), 1)');
   await wait('game.mode === "play"', 10000);
+  // a sight that cannot be found where he is (the Deinosuchus lives on the beach; the fireflies come out at night) does not make the
+  // binoculars twinkle here, and the clock only brings one that lives here (review of #109)
+  const away = await state(`(() => { const T = game.sights, S = game.save, was = [...S.sights], beach = !!game.world.theme.water;
+    const ff = T._fits('fireflies', false);
+    S.sights = [...was, 'deinosuchus', 'fireflies']; T.update(0); T.clockT = 0; T._clock(0.02);
+    const tw = game.hud.lookBtn.classList.contains('new'), un = T.unseen(), next = T.nextLater();
+    S.sights = was; T.clockT = 0; T._clock(0.02);
+    return { beach, night: game.night, tw, un, next, nextFits: next === null || T._fits(next, false), ff, back: !game.hud.lookBtn.classList.contains('new') || T.unseen().length > 0 };
+  })()`);
+  check('…a sight that lives elsewhere, or only at night, does not make the binoculars twinkle here by day; the next to come always lives here',
+    (away.beach || !away.un.includes('deinosuchus')) && (away.night || !away.un.includes('fireflies')) && away.tw === away.un.length > 0 && away.nextFits && away.back, JSON.stringify(away));
 
   if (alone) { // saved: after a reload both are there and found, and a third that arrives now twinkles across a reload too
     await state('(game.sights.arriveNext(), game.persist(), 1)');
