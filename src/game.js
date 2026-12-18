@@ -1741,7 +1741,7 @@ export class Game {
     if (this.mode === 'play') {
       let it = this.items.pick(ray);
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
-      const flat = { kite: 1, tugrope: 1, drum: 0 }[it?.kind];
+      const flat = { kite: 0.5, tugrope: 0.5, drum: 0 }[it?.kind]; // (how far behind a flat toy a dinosaur may stand and still take the touch)
       if (flat != null && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';

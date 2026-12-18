@@ -1961,8 +1961,9 @@ await block3Steps({ browser, base, check });
   const kz = await tp.evaluate(() => {
     game.items.kiteT = game.time + 1e6; window.__pays.length = 0; for (const a of game.actors) a.cool.play = 0; /* (the first run's cool-down: a dinosaur pays for play once a while) */
     const p = game.items.kites[0].pos.clone().setY(0.1).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight;
-    const a = game._pickActor(game._ray(x, y)); // (nobody standing on it: a dinosaur there would take the tap)
-    if (a) { const b = game.world.bounds; a.stop(); a.pos.set(-Math.sign(game.items.kites[0].pos.x || 1) * 0.7 * b.rx, 0, 0.5 * b.rz); a._place?.(); a.setState('idle'); a.idleFor = 2; }
+    // (nobody on it or just behind it: a dinosaur there takes the tap; they wait off to the side, and the nearest free one runs)
+    const k = game.items.kites[0], b = game.world.bounds, side = -Math.sign(k.pos.x || 1);
+    game.actors.forEach((a, i) => { if (a.removed || a.asleep || a.distTo(k.pos) > 3) return; a.stop(); a.pos.set(side * (0.75 - 0.12 * i) * b.rx, 0, (0.55 - 0.25 * i) * b.rz); a._place?.(); a.setState('idle'); a.idleFor = 0.5; });
     return [x, y];
   });
   const onKite = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, kz);
