@@ -123,7 +123,10 @@ for (const name of profilesArg.split(',')) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${base}/?autostart=1&q=1&nosw=1&fast=20`, { waitUntil: 'load' });
     await page.waitForFunction('window.game && window.game.started', null, { timeout: 60000 });
-    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${SPECIES_N}, ${XP_ADULT})`);
+    // (the species count comes from the game being played, not from this checkout: BASE may serve another one)
+    const nSpecies = await page.evaluate(`import('./src/dino/species.js').then((m) => m.SPECIES_IDS.length)`);
+    if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
+    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (10 + MINUTES * 0.12) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones) */);
     const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips })');
     // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
