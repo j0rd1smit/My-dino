@@ -11,6 +11,8 @@
 // The seat pose is the sit-up trick body (P.sitUp) plus model.js `seat`: hind feet hang over the tub's front rim, front feet
 // rest on it. The tub is sized to the rider from its own posed mesh (see seatFor). window.labReady when drawn;
 // window.seatInfo has the numbers.
+// (The game itself does not use this page's sit-up + seat mix: it poses a rider with P.seat alone, which blends to model.seatUp, a
+// sit-up solved at pitch 1.35 (species.js `seat` overrides it, the Stegosaurus 1.6), and world/seesaw.js sizes the tubs.)
 import * as THREE from '../src/three.js';
 import { DinoModel } from '../src/dino/model.js';
 import { SPECIES, SPECIES_IDS } from '../src/dino/species.js';

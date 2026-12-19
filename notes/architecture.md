@@ -1238,6 +1238,29 @@ owned by the pit (`s.finds`), never items. `Items.clear(true)` (the night) keeps
 it. `Items.goBigBall`/`goSand` (from `Actor.think`) are the unpaid self-play; tests stop them with
 `items.bigT = items.sandT = 1e9`, and `items.sandFriend` / `items.sandBath` force those coin flips.
 
+**The seesaw** (December 2026, `src/world/seesaw.js`; the game is `GAMES.seesaw` in together.js). `Seesaw` is a group:
+stand, axle, and a `plank` group (the board and two tub groups) that tilts ±`SEE.tilt` (17°) about the pivot; its +z
+faces the park camera (`_yawAt`). `e` is the plank (1: end 0 down … −1: end 1 down); `swingTo(down)` / `level()`
+key-frame it, `_landed(i)` (thump, dust, shake for a heavy grown-up, the top rider's giggle, `onLand`). Measures `D`
+grow towards targets `T` (`dimsFor(seats)`; `seatSize(sp, stage)` poses a throwaway `DinoModel` once per species and
+stage and measures the body's hull under the rim); a tub whose size changes puffs (`tubK`). Geometry is cached per
+size (vertex colours, one material). Riders are **not parented** to a tub: `a.perch = { s, i, off }` and
+`Actor._place` asks `Seesaw.placeRider(a)` (the hop in, the seat via `seatXf`, the hop off blend), and `_move` stops
+a perched one. So that a rider is drawn where its tub is this frame, `Game.step` calls `items.early(dt)` (→
+`Seesaw.step`: rock, grow, place, `_obsAt`) **before** the actors; `Seesaw.update` (late, in `Items.update`) handles
+the drop, unboards any rider whose game is gone (`a.state !== 'game' || a.script !== s.user`: that is how a stroke,
+the whistle, a close-up take it off), and the 3 s wait for a pair (`waitT`). Its circles go into `G.obstacles`
+(`seesaw: true`). `ready(P)` (from `begin`) picks sides, sizes the tubs and finds room (`_room`: candidates near it,
+towards the middle, then a grid over the park; tubs and plank inside and clear, scored on screen away from the
+buttons; where a rider gets in is clamped into the park and only scored), hopping there if it must. Items:
+`spawnSeesaw(pos, fan)`, `tapSeesaw(s, at)` (always an answer; a running game hears `together.seesawPush`),
+`_seesawCall` (wish → `_granted`; `childSeesaw` pair; else wait 3 s or `soloSeesaw`), picked by the tubs and five
+points along the plank with ~0.4 m margins (`Game._down` flat 0: a dinosaur in front takes the touch, so a tap on a
+rider is the rider's). `Items.clear` (the night) puts it away. Model: `P.seat` blends `sitUp` towards `seatUp` (a
+sit-up solved at pitch 1.35, `spec.seat` overrides) and `model.seatAt` (rim, foot hang, `gy0`/`gy`: the grass in the
+rider's own space, per leg) keeps dangling feet out of the grass at the low end. The `anyPair` option of a seesaw game
+(lab and screenshots only) skips `similar`.
+
 ## Squabbles and small ouches (`src/dino/care.js`)
 
 - `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases

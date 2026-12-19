@@ -44,7 +44,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
-| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
+| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves, or one it learned: jump, flop, roll; #108); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
@@ -492,7 +492,22 @@ wallow in sand colours, no mud; a tap on it is a tap on the sandpit: sand and a 
 Pay: once for the first dig he caused (a tap or bringing it), then nothing for 30 s; taps while one digs give
 sand, no pay. At night it stays out (the only toy that does, and it is not tidied away at night): a tap is a soft
 puff, nobody comes, nothing turns up. It never lies under a thing
-(hops aside), puddles keep off it, rain darkens it. Not a big standing toy; it counts for the cap. The drum was chosen over the other #101 ideas (kite, tug rope,
+(hops aside), puddles keep off it, rain darkens it. Not a big standing toy; it counts for the cap.
+
+**The seesaw** (rung 60, December 2026, appended after the sandpit; `tools/pace.mjs` was not re-run for it: with the
+pace above it arrives after every other gift, after every dinosaur has grown up in the keen run). How it plays: he
+brings it (or taps it) and two free ones of about the same size (`similar`, as for tug of war: the same kind of eater,
+within one stage, lengths within 1.6×) ride it, four to six rides, balance, hop off, cheer. With nobody to pair it waits
+up to 3 s for a pair to come free, then one rides alone and **he is the other rider**: every tap on the seesaw is a push
+(the empty end goes down, up goes the rider), which is the point of the toy for a park with one dinosaur or a
+Brachiosaurus nobody matches. Nothing can fail: every tap answers (the empty end bobs with a boing, stars at the
+finger; one boing per 0.12 s when mashed), a push while it is moving keeps the rider up a little longer, and a lone
+rider that gets nothing for 7 s (10 s if he never tapped) hops off happy. Pay: once for the first ride he caused (a
+pair's first ride, or the first push of a lone rider), then nothing for 30 s (`byChild`/`paidAt`, like the big ball);
+a tap on a rider is a tap (the usual tap pay); a ride they start themselves (the director, `WEIGHT.seesaw`) pays
+nothing; a wish for it pays the wish when it calls its riders (the wisher rides, with a friend or alone), and nothing
+else. A big standing toy for the cap (never sent home while ridden); the night, a close-up, a stroke or the whistle
+take the riders off at once. The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
 park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
 

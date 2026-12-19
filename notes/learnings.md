@@ -1582,3 +1582,19 @@ failing step log more instead of re-running it:
   ball that adds up instead of resetting fixed it: 8 of 8 random spots passed twice within 8 s.
 - **The dev server's background job dies at its time limit (2 h).** A pace run (all three children, 600 minutes:
   about 2 h of wall time) outlived the server once; restart it before a long run, not during.
+
+## The seesaw (December 2026)
+
+- **A rider must be placed after the thing it rides has moved.** `Items.update` runs after the actors, so a rider
+  placed from there would trail its tub by a frame. The seesaw steps in `Items.early` before the actors, and
+  `Actor._place` asks the seesaw where its rider is; nothing is parented, so a rider leaving is just `perch = null`.
+- **Name clashes on a toy class are silent until they run.** `this.board` (the plank mesh) shadowed `board(a, i)`, and
+  the first ride threw "s.board is not a function" every frame. Look at the screen and the console on the first run,
+  not only `npm run check` (which only parses).
+- **"Where it stands to get in" must not decide whether a toy fits.** A spot in front of the tub sized by the rider's
+  `front` (2.7 m for a grown Brachiosaurus) never fitted the beach (rz 2.4), so the Ankylosaurus and the Brachiosaurus
+  found "no room" and nothing happened. The spot is now `radius`-based, clamped into the park and only scored; a rider
+  may also hop in from right beside its tub, from any side (one stuck behind the seesaw never got round to the front).
+- **A test helper that freezes the others must also move them.** Frozen dinosaurs standing in front of the seesaw took
+  every tap (the game's own rule: a dinosaur in front takes the touch), so "tap the empty end" found no point to tap.
+

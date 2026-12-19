@@ -25,6 +25,14 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
   The seat pose is the sit-up body at pitch 1.35 (Stegosaurus 1.6) plus model.js `seat` (`model.seatAt`: hind feet hang
   over the front rim, front feet rest on it, the tail goes over the back rim; `floorY` keeps the low end's feet on the
   grass). The tub is sized from the posed mesh (`seatFor` in seesaw-lab.js); `window.seatInfo` has clipping counts.
+  In the game (December 2026) the seat is its own solved variant: `model.seatUp` (the sit-up solver at pitch 1.35, or
+  `spec.seat`, the Stegosaurus `{ pitch: 1.6 }`) blended in by `P.seat`, not `sitUp` plus an override; `seatAt.gy0/gy`
+  give the grass in the rider's own space and each hind leg's floor is worked out at its own hip (a tilted tub puts one
+  foot lower than the other). `seatSize(sp, stage)` in world/seesaw.js measures the tub from that pose. How each species
+  looks in it (December 2026 screenshots): the T. rex, Triceratops, Pachycephalosaurus, Iguanodon, Ankylosaurus and the
+  babies read well; the Brachiosaurus is a tall column with its head far up (fine, cartoonish); the Stegosaurus and
+  Spinosaurus sit very upright with their plates/sail to the back, so from the front they are a tall green/purple shape
+  with long legs (readable, the oddest two); the Velociraptor perches on a small tub with its tail standing up behind.
 
 Always judge three ways: close up (side, three-quarter, front), at game size
 (`?all=1&game=1`, a head is ~60 px) and from the game camera. Most problems only show in
