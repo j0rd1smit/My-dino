@@ -417,7 +417,9 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
 2. `favourite: '<id>'` in the species.
 3. The act in `ACTS` in favourites.js: `spot(M, a, it, F)` returns where to stand and sets
    `F.face` (helpers: `standOn`, `standAlong`, `standBeside`: three quarters towards the
-   child, inside the paddock); `act(M, a, F, dt, P)` writes pose targets from `F.t` (seconds
+   child, inside the paddock; `standBeside` also skips a side where a solid decoration, a gift box,
+   a nest (`game.obstacles`) or a trampoline stands: a spot inside one cannot be reached, and the
+   walk gave up after 16 s on every visit, #126); `act(M, a, F, dt, P)` writes pose targets from `F.t` (seconds
    since it stood ready) and returns true when over; `once(F, key, time)` for one-off moments;
    `height(a, it)` for a thing one stands on; `leave: true` if it should walk off afterwards;
    `end` to remove props. Emotes that set `hopY` (hop, cheer, giggle) must not be played while

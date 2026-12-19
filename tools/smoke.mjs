@@ -660,6 +660,19 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
   await state('(game.wishes.off = window.__wo, game.favourites._visit = game.favourites.__v0, 1)');
   await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
   check('the dinosaur goes to its favourite thing by itself and uses it', await state(`game.actors[0].cool.fav > 20 && game.decor.list.every((d) => !d.user) && game.favourites.thing(game.actors[1]) === null && Number.isFinite(game.actors[0].pos.x)`));
+  { // a nest (or a gift box) right where it would stand: it stands on another side of its thing, not walks at the nest for 16 s (#126)
+    const moved = await state(`(() => { const a = game.actors[0], F = game.favourites, V = a.pos.constructor; window.__wo = game.wishes.off; game.wishes.off = true;
+      for (const w of [...game.wishes.list]) game.wishes._end(w, false, true);
+      a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone();
+      if (!s1) return { s1: null }; F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+      window.__nest = { pos: s1.clone(), radius: 0.8, test: true }; game.obstacles.push(window.__nest); window.__fv0 = F.visits;
+      a.favNow = true; a.cool.fav = 0; F.go(a); const s2 = a.fav?.spot;
+      return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), s2: s2 && [s2.x, s2.z].map((v) => +v.toFixed(2)), clear: !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6 }; })()`);
+    const went = moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+    await state('(game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
+    check('…with a nest where it would stand, it stands on another side and still uses it (#126)', went, `(${JSON.stringify(moved)}, state ${await state('game.actors[0].state')})`);
+    await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
+  }
   // tidied away, it sometimes wishes for it: the picture of the thing, and putting it back is the wish done
   await state(`(() => { for (const it of game.decor.list.filter((d) => d.id === ${F})) game.decor.remove(it); game._decorChanged(); const a = game.actors[0]; a.stop(); a.setState('idle'); a.idleFor = 30; })()`);
   check('tidied away, it can wish for it (and only once the place tray is open)', await state(`(() => { const W = game.wishes, a = game.actors[0]; for (const w of [...W.list]) W._end(w, false, true);

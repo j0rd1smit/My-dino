@@ -1331,6 +1331,11 @@ failing step log more instead of re-running it:
   walker in the corner between them. `_steer` picked its way round the mat by the fence alone and aimed into the
   box. Lesson: when a walk gives up, log every circle near the walker, not only the one the step is about; and a
   steering choice must check the same obstacles that `_move` pushes the walker out of.
+- **The same blind spot twice (#126).** The favourite-thing spot (`standBeside`) checked the fence and solid
+  decorations, not gift boxes, nests or trampolines, so a nest beside the ferns made the Triceratops walk at it for
+  16 s on every visit and never use its ferns. Any "where to stand" helper must check every kind of thing that
+  pushes a walker out: `game.obstacles`, solid decorations and trampolines (`_move` is the list). Also: a test
+  that freezes the other dinosaurs makes them walls (frozen ones do not make room); unfreeze before a walk.
 
 - **"Something new" must be findable where he is.** The review of #109 found the binoculars could twinkle for
   hours for a beach sight in the snow, or for the fireflies by day: the twinkle promised something he could not

@@ -76,6 +76,10 @@ function standBeside(G, a, it, F, dist) {
     best ??= q;
     if (q.distanceTo(p) > 0.05) continue; // (that would be outside the paddock)
     if (G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6)) continue;
+    // (nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: it could never get there, and
+    // gave up on every visit after 16 s, #126)
+    if ((G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)) continue;
+    if ((G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1)) continue;
     best = p; break;
   }
   F.face = Math.atan2(c.x - best.x, c.z - best.z);
