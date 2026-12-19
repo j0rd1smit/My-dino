@@ -1072,9 +1072,11 @@ and state `tobounce`, `bounce` or `hopoff`) may be on it. Everybody else: `goTo`
 out of it and back inside the fence (`Actor._reachable`: a trampoline by the fence can leave the
 pushed-out spot outside the park, and then the nearest spot round the mat that is inside – review
 of #68: a carry home pressed against the fence for 16 s in 5 of 30 fetches), `_freeSpot` keeps away from it, `_steer` (in `_move`) aims past its edge when it lies
-between a walker and its target (on the side the walker is on; the other side if the fence is in
-the way there), and a firm push after the park's clamp (so the fence cannot squeeze a dinosaur
-into it) keeps it out. A small park can leave no way round at all: then the walker hops across
+between a walker and its target (on the side the walker is on; the other side if the fence, a gift box, a seesaw, a solid
+decoration or another mat is in the way there: `clear` in `_steer`. Only the fence counted before,
+and a walker stood pushing into the corner between a mat and a gift box until its 14 s give-up, #104), and a firm push after the park's clamp (so the fence cannot squeeze a dinosaur
+into it) keeps it out. When neither side is free (a small park, or a gift box on one side and the fence on the
+other), the walker hops across
 the mat (`crossing`, `_cross`: up over the rim, a boing in the middle, down the other side). The
 bouncer hops up onto the mat (`tobounce` raises `hopY` near the rim, `_onTramp`) and at the end
 hops off over the rim (`hopoff`) instead of walking through it. The ball bounces on the mat and

@@ -474,6 +474,11 @@ export class Actor {
     const ux = dx / dist, uz = dz / dist, B = this.game.world.bounds;
     const brx = Math.max(0.5, B.rx - this.radius * 0.5), brz = Math.max(0.5, B.rz - this.radius * 0.5);
     const inPark = (x, z) => ((this.pos.x + x) ** 2) / (brx * brx) + ((this.pos.z + z) ** 2) / (brz * brz) <= 1;
+    // (and not into something else standing there: a gift box, a seesaw, a rock, another mat. Between a
+    // mat and a gift box there may be no gap at all, and the walker stood pushing into the corner, #104)
+    const G = this.game; let solid = null;
+    const clear = (x, z, o) => inPark(x, z) && (solid ??= [...(G.obstacles ?? []).map((q) => [q.pos, q.radius]), ...(G.decor?.list ?? []).filter((q) => q.solid && !q.held && q.user !== this).map((q) => [q.pos, q.solid])]).every(([q, r]) => Math.hypot(this.pos.x + x - q.x, this.pos.z + z - q.z) >= r + this.radius * 0.6)
+      && this.game.items.tramps.every((k) => k === o || k.gone || this._myTurn(k) || Math.hypot(this.pos.x + x - k.pos.x, this.pos.z + z - k.pos.z) >= k.radius + this.radius * 0.6);
     for (const o of this.game.items.tramps) {
       if (o.gone || this._myTurn(o) || this.crossing === o) continue;
       const R = o.radius + this.radius * 0.7 + 0.25;
@@ -489,7 +494,7 @@ export class Actor {
       // a small park may have no way round at all: then it hops across the mat (boing!)
       const a1 = [cx - px * R * 1.1, cz - pz * R * 1.1], a2 = [cx + px * R * 1.1, cz + pz * R * 1.1];
       const w = R * 1.1 + this.radius * 0.6; // (room for its whole body between the trampoline and the fence)
-      const aim = inPark(cx - px * w, cz - pz * w) ? a1 : inPark(cx + px * w, cz + pz * w) ? a2 : null;
+      const aim = clear(cx - px * w, cz - pz * w, o) && clear(a1[0], a1[1], o) ? a1 : clear(cx + px * w, cz + pz * w, o) && clear(a2[0], a2[1], o) ? a2 : null;
       if (aim) { ba = along; best = aim; } else if (!o.user && along < R + 0.6) { this.crossing = o; this.crossBoing = false; }
     }
     return best;

@@ -439,6 +439,18 @@ check('…and it hops off over the rim, not walking through it (#69)', await sta
       if (legs < 3 && a.onArrive !== cb && again.length < 6) { again.push(legs + ':' + a.state + (a.emoteName ? '/' + a.emoteName : '') + ' at ' + [a.pos.x, a.pos.z].map((v) => v.toFixed(2)) + ' tramp ' + [t.pos.x, t.pos.z].map((v) => v.toFixed(2)) + ' bounds ' + [game.world.bounds.rx, game.world.bounds.rz].map((v) => v.toFixed(2)) + ' obstacles ' + game.obstacles.map((o) => [o.x ?? o.pos?.x, o.z ?? o.pos?.z, o.r ?? o.radius].map((v) => (+v).toFixed(1)).join('/')).join(' ') + ' by ' + who); leg(); } }, 20);
     setTimeout(() => { clearInterval(i); done(); }, 30000); })`);
   check('…and to everybody else it is in the way: walking across, round it or hopping over it (#69)', across.legs === 3 && across.deep === 0, `(${JSON.stringify(across)}: legs walked of 3, metres walked into it, samples hopping over it, legs started again after something else took over)`);
+  { // a gift box right beside the mat leaves no way round on that side: the other side, or a hop across (#104)
+    const past = await state(`new Promise((ok) => { const a = game.actors[0], t = game.items.tramps[0], V = a.pos.constructor, o = { pos: new V(t.pos.x - 0.4, 0, t.pos.z + (t.pos.z > 0 ? -1.15 : 1.15)), radius: 0.55, test: true };
+      const keep = t.pos.clone(); t.pos.set(Math.max(-0.6, Math.min(0.6, t.pos.x)), 0, t.pos.z > 0 ? 0.5 : -0.5); o.pos.set(t.pos.x - 0.4, 0, t.pos.z + (t.pos.z > 0 ? -1.15 : 1.15));
+      game.obstacles.push(o); const wo = game.wishes.off; game.wishes.off = true;
+      a.stop(); a.pos.copy(a._reachable(new V(t.pos.x - 2.6, 0, t.pos.z))); a.setState('idle'); a.idleFor = 1e9;
+      let arrived = false; const t0 = game.time;
+      a.goTo(new V(t.pos.x + 2.6, 0, t.pos.z + 0.05), { then: () => { arrived = true; a.setState('idle'); a.idleFor = 1e9; } });
+      const i = setInterval(() => { if (!arrived && game.time - t0 < 12) return; clearInterval(i);
+        game.obstacles.splice(game.obstacles.indexOf(o), 1); game.wishes.off = wo; t.pos.copy(keep);
+        ok({ arrived, secs: +(game.time - t0).toFixed(1), at: [a.pos.x, a.pos.z].map((v) => +v.toFixed(2)), state: a.state }); }, 20); })`);
+    check('…and with a gift box right beside it, it still gets past (#104)', past.arrived && past.secs < 9, `(${JSON.stringify(past)})`);
+  }
   await state('(game.actors[0].cool.tramp = 0, 1)');
 }
 await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("stick"))');

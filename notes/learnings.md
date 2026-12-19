@@ -1326,8 +1326,11 @@ failing step log more instead of re-running it:
   for that, not for a number of seconds: a watcher still walking out of the picture does not wave, by design.
 - **Long steps run into the close-up's 45 s idle close.** Reset `game.idle` before a step that waits, not only
   before the touch that follows it.
-- **A trampoline walker stuck for 14 s again and again (#104)** is still open; the step now logs where it stands,
-  the trampoline, the park size and the obstacles, for the next time.
+- **A trampoline walker stuck for 14 s again and again (#104) was a game bug, not a test race.** The log that
+  printed the walker, the mat, the park and `game.obstacles` showed it: a gift box waiting right beside the mat, the
+  walker in the corner between them. `_steer` picked its way round the mat by the fence alone and aimed into the
+  box. Lesson: when a walk gives up, log every circle near the walker, not only the one the step is about; and a
+  steering choice must check the same obstacles that `_move` pushes the walker out of.
 
 - **"Something new" must be findable where he is.** The review of #109 found the binoculars could twinkle for
   hours for a beach sight in the snow, or for the fireflies by day: the twinkle promised something he could not
