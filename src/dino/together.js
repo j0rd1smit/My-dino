@@ -178,12 +178,22 @@ export class Together {
    * He brought the rope or tapped it: a tug of war now, if two can play (it pays once: Items, `byChild`). Not when the stage
    * is someone else's; a fresh wish or a game's clock does not hold it back (he asked for it). Returns the game, or null.
    */
-  /** Are there two in this park who could ever play tug of war together (awake, about the same size, same kind of eater)? */
-  couldTug() {
-    const L = this.G.actors.filter((a) => !a.removed && !a.asleep);
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (similar(L[i], L[j])) return true;
+  /**
+   * Could two come free for a game together within a moment (about the same size by `test`)? Only ones that are just finishing
+   * a little move or a short close-up (`frozen`: a trick, a visit) count: never one asleep, sore, muddy, with a wish open,
+   * eating, away or growing (a toy he taps would wait for them in vain).
+   */
+  couldPair(test = similar) {
+    const G = this.G;
+    const L = G.actors.filter((a) => !a.removed && !a.asleep && !a.data.ouch && !a.mud && !a.outside && !a.growing && !G.wishes.of(a) && !(a.food && !a.food.gone) && G.zone?.owner !== a);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (test(L[i], L[j])) return true;
     return false;
   }
+
+  /** Could two play tug of war together soon (Items._ropeCall waits up to 3 s for them)? */
+  couldTug() { return this.couldPair(similar); }
+  /** Could two ride the seesaw together soon (Items._seesawCall waits up to 3 s for them)? */
+  couldSeesaw() { return this.couldPair(seesawSimilar); }
 
   childTug(rope, fan = null) {
     const G = this.G;
@@ -211,7 +221,7 @@ export class Together {
   }
 
   /**
-   * Two free ones of about the same size (`similar`, as for tug of war) to ride the seesaw standing free in the park, nearest
+   * Two free ones of about the same size (`seesawSimilar`, looser than for tug of war) to ride the seesaw standing free in the park, nearest
    * to it (the fan first). null: it is not free, or nobody can.
    */
   seesawPair(s = null, free = null, fan = null) {
@@ -224,7 +234,7 @@ export class Together {
     for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
       const a = free[i], b = free[j], d = a.distTo(s.pos) + b.distTo(s.pos);
       if (only && a !== fan && b !== fan) continue; // (the one that wished for it rides: with a friend, or else alone with him)
-      if (a.distTo(s.pos) > 12 || b.distTo(s.pos) > 12 || !similar(a, b) || (best && d >= best.d)) continue;
+      if (a.distTo(s.pos) > 12 || b.distTo(s.pos) > 12 || !seesawSimilar(a, b) || (best && d >= best.d)) continue;
       best = { d, pair: [a, b] };
     }
     return best?.pair ?? null;
@@ -406,6 +416,20 @@ export function similar(a, b) {
   // (and both plant-eaters, or both hunters: a T. rex nose to nose with a Triceratops is the famous fight, not a game; UX review)
   const hunter = (x) => x.spec.diet !== 'plants';
   return hunter(a) === hunter(b) && Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 1.6 && r(headY(a), headY(b)) <= 2.2;
+}
+/**
+ * May a plant-eater and a hunter ride the seesaw together? Not for now (as for every other game: a T. rex and a Triceratops
+ * face to face is the famous fight). The owner may change this: a one-line switch.
+ */
+export const SEESAW_MIXED_EATERS = false;
+/**
+ * About the same size, for the seesaw: looser than `similar` (the tubs grow to fit, and the two sit 3–4 m apart): at most one
+ * stage apart, bodies at most 2.2× as long, no rule for the heads; the same kind of eater unless SEESAW_MIXED_EATERS.
+ */
+export function seesawSimilar(a, b) {
+  const len = (x) => x.model.dims.length * x.model.scale, r = (p, q) => Math.max(p, q) / Math.max(0.05, Math.min(p, q));
+  const hunter = (x) => x.spec.diet !== 'plants';
+  return (SEESAW_MIXED_EATERS || hunter(a) === hunter(b)) && Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 2.2;
 }
 /** How far in front of its feet its mouth is (standing, along the way it faces). */
 function mouthFwd(a) {
@@ -1072,7 +1096,7 @@ const GAMES = {
     begin(g) {
       const G = g.G, s = G.items.seesaws?.[0], P = g.players;
       if (!s || s.gone || !s.landed || s.user || P.length > 2 || s.ride.some(Boolean)) return false;
-      if (P.length === 2 && !g.opts.anyPair && !similar(P[0], P[1])) return false; // (anyPair: the lab and screenshots only)
+      if (P.length === 2 && !seesawSimilar(P[0], P[1])) return false;
       const sides = s.ready(P); // (the tubs grow to fit them, and it hops to where there is room)
       if (!sides) return false;
       g.ss = s; g.sides = new Map(P.map((a, k) => [a, sides[k]]));
@@ -1084,7 +1108,7 @@ const GAMES = {
       const s = g.ss;
       s.user = g; s.idle = 0; s.wantPlay = null; s.waitT = 0;
       s.onLand = (i) => GAMES.seesaw.landed(g, i);
-      g.inField = (p, r = 0) => s.near(p, 1 + r);
+      g.inField = (p, r = 0) => s.near(p, 1 + r) || s.inView(p, r); // (and nobody stands between him and it)
       clearField(g);
       for (const a of g.players) { a.trot = false; a.lunge = 0; }
       g.players[0].say('chirp'); g.players[1]?.say('chirp', 0.2);
@@ -1108,8 +1132,8 @@ const GAMES = {
             if (s.ride[i]?.a === a) continue;
             const other = P.find((o) => o !== a);
             const turn = g.solo || i === s.lowSide() || (other && s.seated(other));
-            const d = a.distTo(s.spotFor(i, a)), t = s.tubAt(i, _u), byTub = Math.hypot(a.pos.x - t.x, a.pos.z - t.z) < s.D.tubs[i].r + a.radius + 0.45; // (right by its tub, from any side: in it hops)
-            if (turn && s.landed && !s.moving && (d < 0.35 || byTub || (g.bt > 6 && d < 1.6))) { s.board(a, i); g.log.push('on'); }
+            const d = a.distTo(s.spotFor(i, a)); // (or right by its tub, on its outer side: in it hops, never across the plank)
+            if (turn && s.landed && !s.moving && (d < 0.35 || s.byTub(i, a) || (g.bt > 6 && d < 1.6))) { s.board(a, i); g.log.push('on'); }
           }
           if (P.every((a) => s.seated(a))) {
             if (g.solo) { g.go('wait'); if (g.queued) { g.queued = false; GAMES.seesaw.push(g, false); } }
@@ -1133,7 +1157,9 @@ const GAMES = {
             if (g.t - g.upAt > g.upFor) { s.swingTo(i); g.upAt = null; }
           }
           // nothing from him for a while: the hand shows where (the first few times), then it hops off happy
-          if (!g.pushes && !g.hinted && g.bt > 3 && (G.save.tips.seesaw ?? 0) < 3) { g.hinted = true; G._tip?.('seesaw'); const p = s.tubAt(1 - i, _w).project(G.camera); G.hud?.pointAt?.((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4); }
+          if (!g.pushes && !g.hinted && g.bt > 3 && (G.save.tips.seesaw ?? 0) < 3) { g.hinted = true; g.hintAt = g.t; G._tip?.('seesaw'); const p = s.tubAt(1 - i, _w).project(G.camera); G.hud?.pointAt?.((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4); }
+          // while it waits at the bottom the empty end gives a little bob now and then: "push me" (a hint that never runs out)
+          if (!s.moving && s.lowSide() === i && g.t - (g.bobAt ?? g.t - 1.5) > 2.5) { g.bobAt = g.t; s.wob = Math.max(s.wob, 0.6); }
           if (!s.moving && s.lowSide() === i && (g.pushes ? g.t - g.lastPush > 7 : g.bt > 10)) GAMES.seesaw.finish(g);
           break;
         }
@@ -1163,7 +1189,7 @@ const GAMES = {
       }
       switch (g.beat) {
         case 'come': {
-          const spot = s.spotFor(i, a), d = a.distTo(spot);
+          const spot = s.approach(i, a, g.spotV ??= new V3()), d = a.distTo(spot); // (the front of its tub; from behind or between the tubs, round its far end first)
           if (d > 0.3) { a.target = (a.target ?? new V3()).copy(spot); a.arriveR = 0.15; a.run = d > 2.5; }
           else { a.target = null; a.facePoint(s.tubAt(i, _x)); P.crouch = 0.25; P.wiggle = 0.4; P.tailLift = 0.7; } // (ready to hop in)
           a.paceK = 1;
@@ -1182,9 +1208,10 @@ const GAMES = {
       if (g.beat === 'come') { g.queued = true; return; } // (not in yet: it goes up as soon as it sits)
       const a = g.players[0], i = g.sides.get(a);
       g.pushes++; g.lastPush = g.t; g.log.push('push');
+      if (g.hintAt != null && g.t - g.hintAt < 2.4) { G.hud?.hidePoint?.(); g.hintAt = null; } // (he got it: the hand goes, it would point at empty grass)
       G.items._byChild(s);
       if (s.lowSide() === i && !s.moving) { // the empty end goes down: up goes the rider
-        s.pushAt[1 - i] = G.time;
+        s.pushAt[1 - i] = G.time; s.bigPop = big;
         s.swingTo(1 - i, 0.65); g.upAt = null; g.upFor = big ? 1.3 : 0.8;
         G.audio.sfx('whee', { gain: big ? 0.8 : 0.6 }); a.say('happy');
         seesawPay(g);

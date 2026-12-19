@@ -903,6 +903,9 @@ export class Hud {
     return true;
   }
 
+  /** Hide the hand now (what it showed has been done). */
+  hidePoint() { clearTimeout(this._handT); this.hand?.classList.remove('show'); }
+
   /** Is the hand showing something now? */
   get pointing() { return !!this.hand?.classList.contains('show'); }
 

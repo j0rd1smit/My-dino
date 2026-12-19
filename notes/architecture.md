@@ -1239,7 +1239,8 @@ it. `Items.goBigBall`/`goSand` (from `Actor.think`) are the unpaid self-play; te
 `items.bigT = items.sandT = 1e9`, and `items.sandFriend` / `items.sandBath` force those coin flips.
 
 **The seesaw** (December 2026, `src/world/seesaw.js`; the game is `GAMES.seesaw` in together.js). `Seesaw` is a group:
-stand, axle, and a `plank` group (the board and two tub groups) that tilts ±`SEE.tilt` (17°) about the pivot; its +z
+stand, axle, and a `plank` group (the board and two tub groups) that tilts ±`s.tilt` (`SEE.tilt` 22°; `ready` lowers it to 19/16/14° only if the up rider's head would leave the
+picture, `_frame`) about the pivot; its +z
 faces the park camera (`_yawAt`). `e` is the plank (1: end 0 down … −1: end 1 down); `swingTo(down)` / `level()`
 key-frame it, `_landed(i)` (thump, dust, shake for a heavy grown-up, the top rider's giggle, `onLand`). Measures `D`
 grow towards targets `T` (`dimsFor(seats)`; `seatSize(sp, stage)` poses a throwaway `DinoModel` once per species and
@@ -1249,17 +1250,32 @@ size (vertex colours, one material). Riders are **not parented** to a tub: `a.pe
 a perched one. So that a rider is drawn where its tub is this frame, `Game.step` calls `items.early(dt)` (→
 `Seesaw.step`: rock, grow, place, `_obsAt`) **before** the actors; `Seesaw.update` (late, in `Items.update`) handles
 the drop, unboards any rider whose game is gone (`a.state !== 'game' || a.script !== s.user`: that is how a stroke,
-the whistle, a close-up take it off), and the 3 s wait for a pair (`waitT`). Its circles go into `G.obstacles`
+the whistle, a close-up take it off; `unboard` calls `a.stop()` only while the rider is still in state `game`, so the
+whistle's call is not wiped), the wait for a pair (`waitT`: `SEE.wait` 7 s, a pair asked for the first 3, then one
+alone until it runs out, `SEE.lone`), a once-a-second look while it lies unused (`lookT`: `_fits` false, i.e. something
+put on it or it stands in the pond, mud or a puddle (`WET`, `G.weather.puddles`) → hop via `_room`), and `warm`: the
+park's dinosaurs' `seatSize` worked out one per frame so a game never starts with a hitch. Its circles go into `G.obstacles`
 (`seesaw: true`). `ready(P)` (from `begin`) picks sides, sizes the tubs and finds room (`_room`: candidates near it,
-towards the middle, then a grid over the park; tubs and plank inside and clear, scored on screen away from the
-buttons; where a rider gets in is clamped into the park and only scored), hopping there if it must. Items:
+towards the middle, then a grid over the park; tubs and plank inside and clear (`_fits`), scored on screen away from
+the buttons and by `_frame`: the up rider's head top (with the pop) at least 8% below the top edge, the pivot near 62%
+of the height; where a rider gets in is clamped into the park and only scored), hopping there if it must. Riders sit
+turned `SEE.turn` (32°) towards the middle (`turnOf(i)`, `seatXf`: Ry(yaw)·Rz(lean)·Ry(turn)); `approach(i, a)` is the
+walk target (the front spot, or a waypoint round the outer end so nobody crosses the plank) and `byTub(i, a)` lets
+one board from beside its tub (outer side or front). `inView(p, r)` is the wedge from the camera to the seesaw (its
+width + 1 m) that the game's `inField` keeps watchers out of. Each tub has a red handle (`handleInto`/`handleAt`,
+rebuilt when `handKey` changes) for the fore feet. The top of a ride pops the rider up (`popAt`/`popH`, bigger after
+`pushOff(true)`: a tap on the rider). Items:
 `spawnSeesaw(pos, fan)`, `tapSeesaw(s, at)` (always an answer; a running game hears `together.seesawPush`),
-`_seesawCall` (wish → `_granted`; `childSeesaw` pair; else wait 3 s or `soloSeesaw`), picked by the tubs and five
-points along the plank with ~0.4 m margins (`Game._down` flat 0: a dinosaur in front takes the touch, so a tap on a
+`_seesawCall` (wish → `_granted`; `childSeesaw` pair; else wait if `together.couldSeesaw()` or `soloSeesaw`; a tap
+while `waitT` runs is answered and changes nothing), picked by the tubs, two points under a raised tub (r + 0.3) and
+five points along the plank with ~0.4 m margins (`Game._down` flat 0: a dinosaur in front takes the touch, so a tap on a
 rider is the rider's). `Items.clear` (the night) puts it away. Model: `P.seat` blends `sitUp` towards `seatUp` (a
 sit-up solved at pitch 1.35, `spec.seat` overrides) and `model.seatAt` (rim, foot hang, `gy0`/`gy`: the grass in the
-rider's own space, per leg) keeps dangling feet out of the grass at the low end. The `anyPair` option of a seesaw game
-(lab and screenshots only) skips `similar`.
+rider's own space, per leg; `handY`/`handZ`: the fore feet on the handle) keeps dangling feet out of the grass at the
+low end. Pairs: `seesawSimilar` (looser than `similar`, `SEESAW_MIXED_EATERS` off). `couldPair(test)` (and
+`couldTug`/`couldSeesaw` on it) counts only ones that could come free within a moment (a short close-up, `frozen`,
+counts; asleep, sore, muddy, wishing, eating, away or growing do not); the tug rope's `tapRope` likewise answers a tap
+during `tugWait` without starting the wait again.
 
 ## Squabbles and small ouches (`src/dino/care.js`)
 

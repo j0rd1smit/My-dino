@@ -73,7 +73,11 @@ export async function seesawSteps({ state, until, check }) {
     const w = new V(); let n = 0;
     window.__tub = [0, 0];
     const u0 = I.update.bind(I);
-    I.update = (dt) => { u0(dt); const s = I.seesaws[0]; if (!s || s.gone) return;
+    window.__calls = null; // (the whistle step: each rider's state and way, every step)
+    I.update = (dt) => { u0(dt);
+      if (window.__calls) for (const a of G.actors) if (!a.frozen) { const c = window.__calls[a.data.sp] ??= { called: false, way: false, perchedCalled: false, arrived: false };
+        if (a.state === 'called') { c.called = true; if (a.target) c.way = true; if (a.perch && !a.perch.off) c.perchedCalled = true; } else if (c.called) c.arrived = true; }
+      const s = I.seesaws[0]; if (!s || s.gone) return;
       for (let i = 0; i < 2; i++) window.__tub[i] = Math.max(window.__tub[i], s.tubAt(i, w).y);
       if (++n % 3) return;
       for (const r of s.ride) { if (!r || r.on) continue; const a = r.a, m = a.model; m.group.updateMatrixWorld(true); m.mesh.skeleton?.update?.();
@@ -83,10 +87,10 @@ export async function seesawSteps({ state, until, check }) {
     return 1;
   })()`);
   const dump = () => state('__ss.dump()');
-  const sim = await state('(() => { const T = game.together; import("./src/dino/together.js").then((m) => (window.__sim = [m.similar(__ss.by("triceratops"), __ss.by("stegosaurus")), m.similar(__ss.by("brachiosaurus"), __ss.by("triceratops")), m.similar(__ss.by("brachiosaurus"), __ss.by("stegosaurus"))])); return 1; })()');
+  const sim = await state('(() => { const T = game.together; import("./src/dino/together.js").then((m) => (window.__sim = [m.seesawSimilar(__ss.by("triceratops"), __ss.by("stegosaurus")), m.seesawSimilar(__ss.by("brachiosaurus"), __ss.by("triceratops")), m.seesawSimilar(__ss.by("brachiosaurus"), __ss.by("stegosaurus"))])); return 1; })()');
   await wait('window.__sim', 10000);
   const pairs = await state('window.__sim');
-  check('the park: the Triceratops and the Stegosaurus are a pair, the Brachiosaurus has nobody its size', sim && pairs[0] && !pairs[1] && !pairs[2], JSON.stringify(pairs));
+  check('the park: the Triceratops and the Stegosaurus are a seesaw pair', sim && pairs[0], JSON.stringify(pairs)); // (the Brachiosaurus rides alone in these steps: the others stand still)
 
   // 1. he takes the seesaw out of the toy box: the pair rides it (three rides at least), both end free and idle, and it pays
   // once; their feet never sink more than 3 cm into the grass as it rocks
@@ -128,8 +132,8 @@ export async function seesawSteps({ state, until, check }) {
   const solo = await state(`(() => { const g = __ss.g(); return { log: g?.log.join(','), players: g?.players.map((a) => a.data.sp), pays: window.__pays, stars: game.save.stars - window.__st, taps: (game.items.seesawTaps ?? 0) - ${taps0} }; })()`);
   check('alone: a tap on the seesaw brings the Brachiosaurus to the low end, his taps on the empty end lift it (0.2 m+), the first pays, the next five nothing',
     sat && lifts.length === 6 && lifts.every((h) => h > 0.2) && payAfter[0] === 1 && payAfter.every((n) => n === 1) && solo.stars === 1 && solo.players?.[0] === 'brachiosaurus',
-    JSON.stringify({ lifts, payAfter, solo }) + (sat ? '' : await dump()));
-  check('…a mashing hand (ten taps at once) on it: every tap answered, nothing breaks', !mashP || solo.taps === 10, JSON.stringify(solo));
+    JSON.stringify({ p0, lifts, payAfter, solo }) + (sat ? '' : await dump()));
+  check('…a mashing hand (ten taps at once) on it: every tap answered, nothing breaks', !!mashP && solo.taps === 10, JSON.stringify({ mashP, solo }));
 
   // 3. a tap on the rider: a big push (up it goes), paid as a tap
   await wait('(() => { const g = __ss.g(), s = __ss.ss(); return !g || g.done || (!s.moving && s.lowSide() === g.sides.get(g.players[0])); })()', 20000);
@@ -167,10 +171,15 @@ export async function seesawSteps({ state, until, check }) {
     await wait('__ss.free("triceratops", "stegosaurus") && __ss.ss()?.landed && !__ss.ss().moving', 30000);
     await state('(game.together.childSeesaw(__ss.ss(), null), 1)');
     const mid = await wait('(() => { const g = __ss.g(); return g && !g.done && g.beat === "ride" && __ss.riders().every(Boolean); })()', 60000);
-    await state(what === 'close-up' ? '(game.openVisit(__ss.by("triceratops")), window.__tp = game.time, 1)' : '(game.callAll(), window.__tp = game.time, 1)');
+    await state(what === 'close-up' ? '(game.openVisit(__ss.by("triceratops")), window.__tp = game.time, 1)' : '(window.__calls = {}, game.callAll(), window.__tp = game.time, 1)');
     const off = mid && await wait('__ss.riders().every((r) => !r) && ["triceratops", "stegosaurus"].every((s) => { const a = __ss.by(s); return !a.perch || a.perch.off; }) && __ss.g()?.done', 10000);
     const r = await state('({ dt: +(game.time - window.__tp).toFixed(2), riders: __ss.riders(), states: ["triceratops", "stegosaurus"].map((s) => __ss.by(s).state) })');
     check(`a ${what} mid-ride: both riders hop off at once, and the ride ends`, off && r.dt < 2, JSON.stringify(r) + (off ? '' : await dump()));
+    if (what === 'whistle') { // (and they come when called: the hop off never undoes the call)
+      const came = off && await wait('["triceratops", "stegosaurus"].every((s) => window.__calls[s]?.arrived)', 30000);
+      const calls = await state('(() => { const c = window.__calls; window.__calls = null; return c; })()');
+      check('…the whistle: both riders come when called (off the seesaw, on their way, and there)', came && ['triceratops', 'stegosaurus'].every((k) => calls[k]?.called && calls[k].way && calls[k].arrived), JSON.stringify(calls));
+    }
     if (what === 'close-up') { await state('(game.closeVisit(), 1)'); await wait('game.mode === "play"', 20000); }
   }
 

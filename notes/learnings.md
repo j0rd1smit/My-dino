@@ -1595,6 +1595,18 @@ failing step log more instead of re-running it:
   `front` (2.7 m for a grown Brachiosaurus) never fitted the beach (rz 2.4), so the Ankylosaurus and the Brachiosaurus
   found "no room" and nothing happened. The spot is now `radius`-based, clamped into the park and only scored; a rider
   may also hop in from right beside its tub, from any side (one stuck behind the seesaw never got round to the front).
+- **Taking a rider off a toy must not wipe what took it off.** `unboard()` called `a.stop()` always; the whistle had
+  already given the rider its call target, so it hopped off and stood still. Stop it only while it is still in the
+  toy's game state. A check that looks 1.2 s later saw them already arrived and could not tell; a per-step recorder
+  (called, on its way, arrived) did, and it failed on the old code before it passed on the new.
+- **"Could a pair come soon?" must count only the briefly busy.** The seesaw (and the tug rope) waited 3 s for a pair
+  whenever two awake ones matched, even if one was asleep-ish busy for minutes (a wish, food, mud), and every tap started
+  the wait again, so a mashing hand put the lone ride off forever. `couldPair` now leaves out the long blocks; a short
+  close-up (`frozen`) still counts (the tug test uses one as "busy for a moment"). And after the wait the lone call is
+  asked again for a few seconds: at CPU=4 the one lone dinosaur was mid-move at the 3 s mark and his tap came to nothing.
+- **Framing a tall rider on a phone cannot always be won by moving the toy.** On the 844×390 beach a grown Ankylosaurus up
+  at 22° had its head above the 8% line from every spot in the park; the seesaw now tips less (down to 14°) in that
+  park only. Score the head top with the pop, not just the seat, or the estimate says it fits when it does not.
 - **A test helper that freezes the others must also move them.** Frozen dinosaurs standing in front of the seesaw took
   every tap (the game's own rule: a dinosaur in front takes the touch), so "tap the empty end" found no point to tap.
 

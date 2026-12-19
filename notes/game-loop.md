@@ -496,9 +496,12 @@ puff, nobody comes, nothing turns up. It never lies under a thing
 
 **The seesaw** (rung 60, December 2026, appended after the sandpit; `tools/pace.mjs` was not re-run for it: with the
 pace above it arrives after every other gift, after every dinosaur has grown up in the keen run). How it plays: he
-brings it (or taps it) and two free ones of about the same size (`similar`, as for tug of war: the same kind of eater,
-within one stage, lengths within 1.6×) ride it, four to six rides, balance, hop off, cheer. With nobody to pair it waits
-up to 3 s for a pair to come free, then one rides alone and **he is the other rider**: every tap on the seesaw is a push
+brings it (or taps it) and two free ones of about the same size (`seesawSimilar`, looser than tug of war's `similar`:
+the same kind of eater unless `SEESAW_MIXED_EATERS`, within one stage, bodies within 2.2×, no head-height rule) ride it,
+four to six rides, balance, hop off, cheer. With nobody to pair it waits up to 3 s, but only if two could come free soon
+(`couldSeesaw`: not asleep, sore, muddy, wishing, eating, away or growing; a tap while it waits changes nothing, so a
+mashing hand cannot keep putting it off), then one rides alone (asked again for up to 4 s if nobody was free that very
+moment, so his tap is never lost) and **he is the other rider**: every tap on the seesaw is a push
 (the empty end goes down, up goes the rider), which is the point of the toy for a park with one dinosaur or a
 Brachiosaurus nobody matches. Nothing can fail: every tap answers (the empty end bobs with a boing, stars at the
 finger; one boing per 0.12 s when mashed), a push while it is moving keeps the rider up a little longer, and a lone
@@ -506,8 +509,9 @@ rider that gets nothing for 7 s (10 s if he never tapped) hops off happy. Pay: o
 pair's first ride, or the first push of a lone rider), then nothing for 30 s (`byChild`/`paidAt`, like the big ball);
 a tap on a rider is a tap (the usual tap pay); a ride they start themselves (the director, `WEIGHT.seesaw`) pays
 nothing; a wish for it pays the wish when it calls its riders (the wisher rides, with a friend or alone), and nothing
-else. A big standing toy for the cap (never sent home while ridden); the night, a close-up, a stroke or the whistle
-take the riders off at once. The drum was chosen over the other #101 ideas (kite, tug rope,
+else. A big standing toy for the cap (never sent home while ridden); the night, a close-up, a stroke that goes on (a
+press under 1.5 s is a big push, like a tap on the rider) or the whistle take the riders off at once (the whistle's
+call stands: they come to him). The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
 park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
 

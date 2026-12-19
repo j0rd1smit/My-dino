@@ -691,7 +691,8 @@ export class DinoModel {
           let floor = S.floorY ?? -1e9;
           if (S.gy) { const x = L.joint.x, G = S.gy; floor = Math.max(floor, (-S.gy0 - G[0] * x - G[2] * z) / Math.max(0.2, G[1]) + (S.sole ?? 1) * L.restFoot.y); }
           fy = lerp(fy, Math.max(S.rimY - len * (S.drop ?? 0.45), floor), k); fz = lerp(fz, z, k); footPitch = lerp(footPitch, S.toe ?? 0.5, k);
-        } else { fy = lerp(fy, S.rimY + (S.foreUp ?? 0.04), k); fz = lerp(fz, Math.max(S.rimZ - len * 0.1, jz + len * 0.35), k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); }
+        } else if (S.handY != null) { fy = lerp(fy, S.handY, k); fz = lerp(fz, S.handZ, k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); } // (holding the handle on the front rim)
+        else { fy = lerp(fy, S.rimY + (S.foreUp ?? 0.04), k); fz = lerp(fz, Math.max(S.rimZ - len * 0.1, jz + len * 0.35), k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); }
       }
       if (C.jump > 0.001 || fs > 0.001) { // in the air, legs tucked up (#108); flopped on its side, legs folded and relaxed
         const len = L.L[0] + L.L[1], k = Math.max(0, C.jump) * JP.tuck + fs * FP.fold;
@@ -728,7 +729,7 @@ export class DinoModel {
       const a1 = -(th1 - L.restAng[0]);
       const a2 = -(th2 - L.restAng[1]);
       L.bones[0].rotation.x = a1 - parAcc;
-      L.bones[0].rotation.z = L.side * pk * PW.out + L.side * flat * FP.splay; // (swung out sideways, beside the head where the child sees it; flopped belly down: splayed out flat)
+      L.bones[0].rotation.z = L.side * pk * PW.out + L.side * flat * FP.splay + (L.kind === 'hind' && C.seat > 0.001 ? L.side * C.seat * (this.seatAt?.splay ?? 0) : 0); // (swung out sideways, beside the head where the child sees it; flopped belly down: splayed out flat; in a seat: knees apart, seatAt.splay)
       L.bones[1].rotation.x = a2 - a1;
       if (PW.twist && L.kind === PW.leg) L.bones[1].rotation.y = -L.side * pk * PW.twist; // (#111: the hand turned so the thumb spike points up)
       let last = a2;

@@ -28,7 +28,13 @@ There are no model files. A species is ~60 lines of numbers in `src/dino/species
   In the game (December 2026) the seat is its own solved variant: `model.seatUp` (the sit-up solver at pitch 1.35, or
   `spec.seat`, the Stegosaurus `{ pitch: 1.6 }`) blended in by `P.seat`, not `sitUp` plus an override; `seatAt.gy0/gy`
   give the grass in the rider's own space and each hind leg's floor is worked out at its own hip (a tilted tub puts one
-  foot lower than the other). `seatSize(sp, stage)` in world/seesaw.js measures the tub from that pose. How each species
+  foot lower than the other). `seatSize(sp, stage)` in world/seesaw.js measures the tub from that pose (and the handle:
+  `handY`/`handW` from the fore shoulder and its reach to the rim). Since the UX review: the rim is `SEE.lip` (0.6) of
+  the hip height so the thighs show; the fore feet rest on a small red handle at the front of the tub (`seatAt.handY/
+  handZ`, the bar capped at h + 0.35 r: on a T. rex an uncapped bar was a tall red frame); the rider is turned
+  `SEE.turn` (32°) towards the middle with its head still turned to him. The knees stay parallel (`seatAt.splay`,
+  `SEE.splay` = 0): the leg IK works in the y-z plane only, so a 25° splay swung the leg on the plank's side along the
+  plank (it looked like it was kicking the board); spreading would need an IK that solves in the leg's own swung plane. How each species
   looks in it (December 2026 screenshots): the T. rex, Triceratops, Pachycephalosaurus, Iguanodon, Ankylosaurus and the
   babies read well; the Brachiosaurus is a tall column with its head far up (fine, cartoonish); the Stegosaurus and
   Spinosaurus sit very upright with their plates/sail to the back, so from the front they are a tall green/purple shape

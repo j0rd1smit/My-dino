@@ -5,7 +5,7 @@ import * as THREE from '../three.js';
 import { GeoBuf, frond, col } from './props.js';
 import { fxTexture } from './fx.js';
 import { startBallPlay } from '../dino/ballplay.js';
-import { Seesaw, seesawThumb } from './seesaw.js';
+import { Seesaw, SEE, seesawThumb } from './seesaw.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2091,6 +2091,7 @@ export class Items {
     if (G.time - (r.paidAt ?? -1e9) > 30) { r.byChild = true; r.byAt = G.time; } // (not again right after a wish paid for it)
     if (r.phase === 'drop') { r.wantPlay = true; return true; }
     if (r.phase !== 'lie' || r.user || r.solo || r.claimedBy) return true;
+    if (r.tugWait > 0) return true; // (already waiting a moment for a pair: a mashing hand never puts that off)
     this._ropeCall(r);
     return true;
   }
@@ -2484,10 +2485,11 @@ export class Items {
   spawnSeesaw(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.25, B.rx * 0.25), 0, rand(-B.rz * 0.1, B.rz * 0.3));
-    let s = this.seesaws[0];
+    let s = this.seesaws.find((x) => !x.gone); // (not one just sent home: it leaves the list next frame)
     if (s) { if (s.user) G.together?.end?.('toy'); s.unboardAll(); s.pos.copy(p); } else { s = new Seesaw(this, p); this.seesaws.push(s); }
     s.drop(p);
     s.fitGuess(fan && !fan.asleep ? fan : null); // (its size for a likely rider, and a spot with room for it: it lands fitting)
+    s.warm = G.actors.filter((a) => !a.removed); // (everybody else's seat size, one a frame while it drops in)
     s.yaw = s._yawAt(s.pos);
     this._byChild(s);
     s.wantPlay = { fan, at: G.time }; s.fan = fan;
@@ -2510,10 +2512,10 @@ export class Items {
     const now = performance.now(), loud = now - (this.seesawSfxAt ?? -1e9) > 120; // (a mashing hand: one sound every 0.12 s at most)
     if (loud) { this.seesawSfxAt = now; G.audio.sfx('boing', { gain: 0.45 }); }
     if (at) G.fx.stars(_v.copy(at).setY(0.3), 2);
-    if (s.phase === 'drop') { s.wantPlay ??= { fan: null, at: G.time }; this._byChild(s); return true; }
     const g = s.user;
     if (g && !g.done) { G.together?.seesawPush?.(g, false); return true; }
     if (G.night || G.mode !== 'play') return true;
+    if (s.waitT > 0) return true; // (already waiting a moment for a pair to come free: a mashing hand never puts that off)
     const was = [s.byChild, s.byAt];
     this._byChild(s);
     if (!this._seesawCall(s, null) && !s.waitT) [s.byChild, s.byAt] = was; // (nobody came: the next tap may still pay)
@@ -2529,8 +2531,8 @@ export class Items {
     const g = G.together?.childSeesaw?.(s, fan);
     if (g) { s.fan = null; return g.players; }
     // nobody free for a pair this very moment (one finishing a little move): it waits up to 3 s for a pair (Seesaw.update
-    // asks again), and only then one comes alone. (The fan never waits: it rides now, alone if it must.)
-    if (wait && !(fan && G.together?.free?.(fan)) && G.together?.couldTug?.()) { s.waitT = 3; s.askT = 0.3; s.fan = fan; return null; }
+    // asks again), and only then one comes alone, asking for that up to 4 s more. (The fan never waits: it rides now, alone if it must.)
+    if (wait && !(fan && G.together?.free?.(fan)) && G.together?.couldSeesaw?.()) { s.waitT = SEE.wait; s.askT = 0.3; s.fan = fan; return null; }
     const free = G.actors.filter((x) => G.together?.free?.(x));
     const a = fan && free.includes(fan) ? fan : free.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
     s.fan = null;
@@ -2665,7 +2667,10 @@ export class Items {
       if (t > 0 && t < bt && Math.abs(ray.origin.x + ray.direction.x * t - p.pos.x) < W && Math.abs(ray.origin.z + ray.direction.z * t - p.pos.z) < W) { bt = t; best = { kind: 'sandpit', item: p, t }; }
     }
     for (const s of this.seesaws) if (!s.gone && s.landed) { // (generous: the tubs, the plank and the stand, a hand's width round each)
-      for (let i = 0; i < 2; i++) { s.tubAt(i, _w).y += s.D.tubs[i].h * 0.5; test(s, s.D.tubs[i].r + 0.45, 'seesaw', _w); }
+      for (let i = 0; i < 2; i++) {
+        s.tubAt(i, _w).y += s.D.tubs[i].h * 0.5; test(s, s.D.tubs[i].r + 0.45, 'seesaw', _w);
+        const y = _w.y; for (const k of [0.66, 0.33]) if (y > 0.4) { _w.y = y * k; test(s, s.D.tubs[i].r + 0.3, 'seesaw', _w); } // (and under a raised tub, down to the grass: "push it down")
+      }
       for (let k = 0; k <= 4; k++) { s.plank.localToWorld(_w.set((k / 4 - 0.5) * 2 * s.D.d, 0, 0)); test(s, s.D.t + 0.4, 'seesaw', _w); }
     }
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)

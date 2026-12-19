@@ -20,9 +20,16 @@ const V3 = THREE.Vector3, DEG = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (u) => u * u * (3 - 2 * u);
 
-/** The plank's tilt at rest (either end on the grass), how much of it a rider leans with (the rest it leans back), and how long a hop on or off takes. */
-export const SEE = { tilt: 17 * DEG, lean: 0.5, hop: 0.6, off: 0.5 };
-const COL = { plank: 0xf2b84b, edge: 0xd9962f, pivot: 0x4f8fd8, pivotDark: 0x3a70b5, axle: 0xe8544e, wall: [0xe8544e, 0x3f8fe0], band: 0xffffff, pad: 0xfff0c8, floor: 0xd9c89c };
+/**
+ * The plank's tilt at rest (either end on the grass), how much of it a rider leans with (the rest it leans back), how long a
+ * hop on or off takes, how far a rider is turned from facing him towards the middle (so its side, sail or plates show and
+ * the two ride together; its head still looks at him), how low the tub's rim is (of the hip's height: the thighs show), and
+ * the "air pop" at the top (m: up out of its seat and back; a tap on the rider: big), and how far the knees go apart (0:
+ * turned towards the middle, a splayed leg on the plank's side reached along the plank; parallel knees read best), and how
+ * long his tap waits for somebody (s: a pair first, until `lone` is left; then one alone, asked again until it runs out).
+ */
+export const SEE = { tilt: 22 * DEG, lean: 0.5, hop: 0.6, off: 0.5, turn: 32 * DEG, lip: 0.6, pop: 0.18, bigPop: 0.32, splay: 0, wait: 7, lone: 4 };
+const COL = { plank: 0xf2b84b, edge: 0xd9962f, pivot: 0x4f8fd8, pivotDark: 0x3a70b5, axle: 0xe8544e, wall: [0xe8544e, 0x3f8fe0], band: 0xffffff, pad: 0xffd447, floor: 0xe8c86a, handle: 0xe8443a };
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
 const M4 = (pos, scl, rot = [0, 0, 0]) => new THREE.Matrix4().compose(new V3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new V3(...scl));
 
@@ -42,9 +49,21 @@ export function tubInto(b, r, h, hex, at = [0, 0, 0], rot = [0, 0, 0]) {
   put(new THREE.CylinderGeometry(r * 0.95, (r + wall) * 0.92, base, 40), M4([0, -base / 2, 0], [1, 1, 1]), () => floor);
   put(new THREE.TorusGeometry(r + wall / 2, wall * 0.95, 12, 48), M4([0, h, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), () => pad); // (the soft rim)
 }
+/** A handle on the tub's front rim for the front feet to hold (a red bar on two posts): width w, bar at y over the floor. */
+function handleInto(b, r, h, w, y) {
+  const wall = tubWall(r), rr = r + wall * 0.5, hx = Math.min(w / 2, rr * 0.85), z = Math.sqrt(rr * rr - hx * hx), th = Math.max(0.018, r * 0.05), C = col(COL.handle);
+  const put = (geo, m) => { b.add(geo, m, () => C); geo.dispose(); };
+  const top = Math.max(y, h + wall * 0.6), post = top - h;
+  for (const x of [-hx, hx]) put(new THREE.CylinderGeometry(th, th, post + th, 10), M4([x, h + post / 2, z], [1, 1, 1]));
+  put(new THREE.CylinderGeometry(th * 1.25, th * 1.25, 2 * hx + th * 2, 12), M4([0, top, z], [1, 1, 1], [0, 0, Math.PI / 2]));
+  for (const x of [-hx, hx]) put(new THREE.SphereGeometry(th * 1.6, 10, 8), M4([x, top, z], [1, 1, 1]));
+}
+/** Where on the bar a front foot holds (tub space, the handle's own turn): the bar's height and its distance out from the middle. */
+export function handleAt(r, h, w, y) { const wall = tubWall(r), rr = r + wall * 0.5, hx = Math.min(w / 2, rr * 0.85); return { y: Math.max(y, h + wall * 0.6), z: Math.sqrt(rr * rr - hx * hx) }; }
 const geoCache = new Map();
 function cached(key, fn) { if (!geoCache.has(key)) { const b = new GeoBuf(); fn(b); geoCache.set(key, b.build()); } return geoCache.get(key); }
 const tubGeo = (r, h, i) => cached(`tub:${r.toFixed(2)}:${h.toFixed(2)}:${i}`, (b) => tubInto(b, r, h, COL.wall[i]));
+const handleGeo = (r, h, w, y) => cached(`handle:${r.toFixed(2)}:${h.toFixed(2)}:${w.toFixed(2)}:${y.toFixed(2)}`, (b) => handleInto(b, r, h, w, y));
 /** The plank: a unit box (scaled to length × thickness × width), yellow, its edges a deeper orange, red bands at the ends. */
 const boardGeo = () => cached('board', (b) => {
   const top = col(COL.plank), edge = col(COL.edge), red = col(COL.axle);
@@ -77,7 +96,7 @@ export function seesawThumb(b) {
 
 // ------------------------------------------------------------------ the tub's size, from the rider's own seated mesh
 const SIZES = new Map();
-const _v = new V3(), _w = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _Y = new V3(0, 1, 0), _Z = new V3(0, 0, 1);
+const _v = new V3(), _w = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _u = new V3(), _Y = new V3(0, 1, 0), _Z = new V3(0, 0, 1);
 /**
  * How a dinosaur of this species and stage sits in a tub (cached): it is posed in the seat on its own (a model that is never
  * drawn), and the tub is sized from the hull of its body below the rim (no legs, no tail past its first bone): the rim at
@@ -110,9 +129,18 @@ export function seatSize(sp, stage) {
     x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); z0 = Math.min(z0, _v.z); z1 = Math.max(z1, _v.z);
   }
   const czd = (z0 + z1) / 2, Rd = Math.max((x1 - x0) / 2, (z1 - z0) / 2) * 1.1;
+  // the front feet hold a handle on the front rim: as far down there as they reach (a short arm reaches out level)
+  const fore = m.legs.find((l) => l.kind === 'fore');
+  let handY = rimY * SEE.lip + 0.1 * Rd, handW = Rd * 0.8;
+  if (fore) {
+    const j = fore.bones[0].getWorldPosition(new V3()).divideScalar(s), len = fore.L[0] + fore.L[1] + (fore.L[2] ?? 0), dz = Math.max(0, czd + Rd - j.z);
+    handY = j.y - (dz < len * 0.9 ? Math.sqrt((len * 0.9) ** 2 - dz * dz) : len * 0.1);
+    handW = Math.abs(j.x) * 2 + 0.12 / s;
+  }
   const out = {
     R: Rd * s, rimY: rimY * s, cz: czd * s, leg: hind.L.reduce((a, b) => a + b, 0) * s, top: top * s, scale: s,
     Rd, rimYd: rimY, czd, front: m.dims.front * s, back: (m.dims.length - m.dims.front) * s,
+    handY: handY * s, handW: handW * s, // (the handle: its bar's height over the floor and its width, m)
   };
   m.dispose();
   SIZES.set(key, out);
@@ -121,15 +149,18 @@ export function seatSize(sp, stage) {
 
 /** The seesaw's measures for these seats ([left, right]; an empty end mirrors the other): plank, stand and both tubs. */
 export function dimsFor(seats) {
-  const one = seats.find(Boolean) ?? { R: 0.4, rimY: 0.3, leg: 0.6 };
+  const one = seats.find(Boolean) ?? { R: 0.4, rimY: 0.45, leg: 0.6 };
   const S = seats.map((x) => x ?? one);
-  const tubs = S.map((x) => ({ r: Math.max(0.16, x.R), h: Math.max(0.12, x.rimY) }));
+  const tubs = S.map((x) => { const r = Math.max(0.16, x.R), h = Math.max(0.12, x.rimY * SEE.lip); // (the rim below the hips: the thighs show over it)
+    return { r, h, hy: clamp(x.handY ?? h + 0.1 * r, h + tubWall(r) * 0.6, h + r * 0.35), hw: clamp(x.handW ?? r * 0.8, r * 0.5, r * 1.5) }; }); // (a low bar: short arms reach out to it)
   const Rm = Math.max(0.3, tubs[0].r, tubs[1].r), leg = Math.max(0.3, ...S.map((x) => x.leg));
   const d = Math.max(Rm * 1.55 + 0.25, leg * 1.6); // pivot → tub middle: long enough that the up end's feet dangle
   const t = Math.max(0.08, Rm * 0.16), ext = Rm * 0.9, w = Math.max(0.25, Rm * 0.7);
   return { d, t, ext, w, tubs };
 }
-const pivotH = (D) => (D.d + D.ext) * Math.sin(SEE.tilt) + D.t / 2 + 0.03; // (the low end's plank just touches the grass)
+const DIMS = ['d', 't', 'ext', 'w'];
+const WET = { pond: 1.45, mud: 1.35 }; // (the pond's and the mud puddle's size on the grass, m: the seesaw never stands in them)
+const pivotH = (D, tilt = SEE.tilt) => (D.d + D.ext) * Math.sin(tilt) + D.t / 2 + 0.03; // (the low end's plank just touches the grass)
 
 // ------------------------------------------------------------------ the toy
 export class Seesaw {
@@ -144,13 +175,18 @@ export class Seesaw {
     this.axle = new THREE.Mesh(axleGeo(), mat);
     this.tubs = [new THREE.Group(), new THREE.Group()];
     this.tubMesh = [null, null]; this.tubK = [{ r: 0, h: 0, t0: -9, s0: 1 }, { r: 0, h: 0, t0: -9, s0: 1 }];
+    this.hands = [new THREE.Group(), new THREE.Group()]; this.handMesh = [null, null]; this.handKey = ['', '']; // (each tub's handle, turned the way its rider faces)
+    this.hands.forEach((g, i) => { g.rotation.y = this.turnOf(i); this.tubs[i].add(g); });
     for (const o of [this.deck, this.stand, this.axle]) { o.castShadow = true; o.receiveShadow = true; }
     this.plank.add(this.deck, ...this.tubs);
     this.obj.add(this.stand, this.axle, this.plank);
     this.D = dimsFor([null, null]); this.T = this.D; // its measures now, and what it grows to
+    this.tilt = SEE.tilt; // (less for a tall rider whose head would leave the top of the picture up there: Seesaw.ready)
     this.e = 1; this.mv = null; this.land = null; this.restT = 0; // the plank: e = 1 the left end (0) down … -1 the right end (1) down
     this.ride = [null, null]; // who sits in each tub: { a, size, on (hopping in) }
-    this.landAt = [-9, -9]; this.pushAt = [-9, -9];
+    this.landAt = [-9, -9]; this.pushAt = [-9, -9]; this.popAt = [-9, -9]; this.popH = [0, 0]; this.bigPop = false;
+    this._spot = [{ key: '', v: new V3() }, { key: '', v: new V3() }]; // (where a rider gets in: kept while nothing moves)
+    this.lookT = 1; this.warm = []; // (once a second: is something standing on it; seat sizes still to work out, one a frame)
     this.obs = []; // circles along it in G.obstacles: walked round, things kept off it
     this.y = 3.5; this.vy = 0; this.phase = 'drop'; this.pop = 0.01; this.wob = 0; this.age = 0; this.idle = 0; this.gone = false;
     this.user = null; this.wantPlay = null; this.byChild = false; this.byAt = -1e9; this.paidAt = -1e9; this.fan = null; this.waitT = 0;
@@ -171,7 +207,12 @@ export class Seesaw {
   _build() {
     const G = this.items.game;
     for (let i = 0; i < 2; i++) {
-      const tb = this.T.tubs[i], K = this.tubK[i];
+      const tb = this.T.tubs[i], K = this.tubK[i], hk = `${tb.r.toFixed(2)}:${tb.h.toFixed(2)}:${tb.hw.toFixed(2)}:${tb.hy.toFixed(2)}`;
+      if (hk !== this.handKey[i]) {
+        if (this.handMesh[i]) this.hands[i].remove(this.handMesh[i]);
+        const hm = new THREE.Mesh(handleGeo(tb.r, tb.h, tb.hw, tb.hy), mat); hm.castShadow = true;
+        this.hands[i].add(hm); this.handMesh[i] = hm; this.handKey[i] = hk;
+      }
       if (Math.abs(tb.r - K.r) < 0.01 && Math.abs(tb.h - K.h) < 0.01 && this.tubMesh[i]) continue;
       if (this.tubMesh[i]) { this.tubs[i].remove(this.tubMesh[i]); K.s0 = K.r / tb.r; K.h0 = K.h / tb.h; K.t0 = G.time; }
       const m = new THREE.Mesh(tubGeo(tb.r, tb.h, i), mat);
@@ -205,7 +246,17 @@ export class Seesaw {
     for (const o of G.decor?.list ?? []) if (o.solid) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.solid - r);
     for (const o of this.items.tramps) if (!o.gone) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius - r);
     for (const o of this.items.sandpits) if (!o.gone) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - 1.75 - r);
+    for (const o of G.decor?.list ?? []) if (WET[o.id] && !o.held) d = Math.min(d, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - WET[o.id] * (o.obj?.scale?.x ?? 1) - r); // (never in the pond or the mud)
+    for (const q of G.weather?.puddles ?? []) d = Math.min(d, Math.hypot(p.x - q.pos.x, p.z - q.pos.z) - 1.1 * (q.k ?? 1) - r); // (nor in a rain puddle)
     return d;
+  }
+
+  /** Does it fit where it stands (measures D at c, yaw y): tubs and plank inside the park, clear of things, water and mud? */
+  _fits(D, c, y) {
+    const W = this.items.game.world, E = this._ends(D, c, y);
+    for (const e of E) { if (W.clamp(_u.copy(e.tub), e.r).distanceTo(e.tub) > 0.05 || this._clear(e.tub, e.r) < 0) return false; }
+    for (let u = -0.5; u <= 0.5; u += 0.25) { _u.copy(E[0].end).lerp(E[1].end, u + 0.5); if (this._clear(_u, D.w / 2) < 0) return false; }
+    return true;
   }
 
   /** Where tub i would be (on the grass under it), and where a rider stands to get in, for measures D at c (yaw y). */
@@ -229,7 +280,7 @@ export class Seesaw {
     const cs = [this.pos.clone()];
     for (const k of [0.25, 0.5, 0.75, 1]) cs.push(this.pos.clone().lerp(home, k));
     for (let j = 0; j < 8; j++) cs.push(new V3(this.pos.x + Math.sin(j * Math.PI / 4) * 1.5, 0, this.pos.z + Math.cos(j * Math.PI / 4) * 1.5));
-    for (let gx = -2; gx <= 2; gx++) for (let gz = -1; gz <= 1; gz++) cs.push(new V3(gx * B.rx * 0.3, 0, gz * B.rz * 0.4)); // (and anywhere in the park, if nowhere near)
+    for (let gx = -2; gx <= 2; gx++) for (let gz = -1; gz <= 2; gz++) cs.push(new V3(gx * B.rx * 0.3, 0, gz * B.rz * 0.35)); // (and anywhere in the park, if nowhere near)
     let best = null, bs = -1e9;
     for (const c of cs) {
       W.clamp(c, 0.5);
@@ -243,9 +294,33 @@ export class Seesaw {
         if (view) sc += onScreen(view, e.tub, e.r + 0.3) + onScreen(view, e.spot, ar);
       }
       for (let u = -0.5; ok && u <= 0.5; u += 0.25) { const p = E[0].end.clone().lerp(E[1].end, u + 0.5); if (this._clear(p, D.w / 2) < 0) ok = false; }
+      if (ok && view) sc += this._frame(D, c, riders);
       if (ok && sc > bs) { bs = sc; best = { c, y }; }
     }
     return best;
+  }
+
+  /**
+   * How well it sits in the picture at c (higher is better): a rider up at the top keeps its head (and the giggle's stars)
+   * 8% clear of the top edge, and the pivot sits about 60–65% down the screen (not far back with half the screen empty grass
+   * below it). Only for the park camera (a phone held sideways shows little height).
+   */
+  _frame(D, c, riders, tilt = this.tilt, topOnly = false) {
+    const G = this.items.game, cam = G.world.overviewCam ?? G.camera;
+    let sc = 0;
+    const lift = pivotH(D, tilt) + D.d * Math.sin(tilt) + D.t / 2; // (the floor of the tub that is up)
+    for (let i = 0; i < 2; i++) {
+      const a = riders[i], sz = a ? seatSize(a.data.sp, a.stage) : null, top = (sz ? sz.top : 1) + lift + SEE.pop + 0.15; // (and the giggle's stars just over its head)
+      const ax = Math.cos(this._yawAt(c)) * (i ? 1 : -1), az = -Math.sin(this._yawAt(c)) * (i ? 1 : -1);
+      _u.set(c.x + ax * D.d, top, c.z + az * D.d).project(cam);
+      const y = (1 - _u.y) / 2; // (0 the top of the screen)
+      if (y < 0.08) sc -= (0.08 - y) * 60;
+    }
+    if (topOnly) return sc;
+    _u.set(c.x, pivotH(D, tilt), c.z).project(cam);
+    const py = (1 - _u.y) / 2;
+    sc -= Math.abs(py - 0.62) * 12;
+    return sc;
   }
 
   /**
@@ -265,6 +340,9 @@ export class Seesaw {
     const D = dimsFor(seats), at = this._room(D, riders);
     if (!at) return null;
     if (at.c.distanceTo(this.pos) > 0.3 || Math.abs(at.y - this.yaw) > 0.05) { this.drop(at.c, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } // (it hops to where there is room)
+    // a tall rider whose head would leave the top of the picture up there (a phone held sideways, a small park): a little less tilt
+    this.tilt = SEE.tilt;
+    if (screenView(G)) for (const t of [SEE.tilt, 19 * DEG, 16 * DEG, 14 * DEG]) { this.tilt = t; if (this._frame(D, at.c, riders, t, true) >= 0) break; }
     this.resize(D);
     this.seats = seats;
     return sides;
@@ -294,12 +372,15 @@ export class Seesaw {
   /** Balance in the middle (the end of a ride: both up, giggling). */
   level(dur = 0.9) { this.mv = { e0: this.e, e1: 0, t: 0, dur, level: true }; this.land = null; this.restT = 0; }
 
-  /** Tub i's floor (the rider's rump) in the world, and the rider's turn: facing him, leaning back half the tilt. */
+  /** How far a rider in tub i is turned from facing him: towards the middle (the left one to its left, …). */
+  turnOf(i) { return i ? -SEE.turn : SEE.turn; }
+
+  /** Tub i's floor (the rider's rump) in the world, and the rider's turn: towards the middle, leaning back half the tilt. */
   seatXf(i, size, outP, outQ) {
-    const tub = this.tubs[i];
+    const tub = this.tubs[i], h = this.yaw + this.turnOf(i);
     tub.getWorldPosition(outP);
-    outP.x -= Math.sin(this.yaw) * size.cz; outP.z -= Math.cos(this.yaw) * size.cz; // (its rump on the floor's middle: the body's middle is cz ahead of the hips)
-    outQ.setFromAxisAngle(_Y, this.yaw).multiply(_q2.setFromAxisAngle(_Z, this.plank.rotation.z * SEE.lean));
+    outP.x -= Math.sin(h) * size.cz; outP.z -= Math.cos(h) * size.cz; // (its rump on the floor's middle: the body's middle is cz ahead of the hips)
+    outQ.setFromAxisAngle(_Y, this.yaw).multiply(_q2.setFromAxisAngle(_Z, this.plank.rotation.z * SEE.lean)).multiply(_q3.setFromAxisAngle(_Y, this.turnOf(i)));
     return outP;
   }
 
@@ -309,7 +390,7 @@ export class Seesaw {
     this.age += dt;
     // grow towards the target measures
     const k = 1 - Math.exp(-dt * 7);
-    for (const f of ['d', 't', 'ext', 'w']) D[f] += (T[f] - D[f]) * k;
+    for (const f of DIMS) D[f] += (T[f] - D[f]) * k;
     if (D.tubs !== T.tubs) D.tubs = T.tubs;
     // rock
     if (this.mv) {
@@ -327,9 +408,9 @@ export class Seesaw {
     }
     const wob = this.wob * Math.sin(this.age * 22) * 0.05; // (a tap: the empty end bobs)
     this.wob = Math.max(0, this.wob - dt * 2.5);
-    const th = SEE.tilt * clamp(e + wob * (e >= 0 ? -1 : 1), -1, 1);
+    const th = this.tilt * clamp(e + wob * (e >= 0 ? -1 : 1), -1, 1);
     // place the pieces
-    const hp = pivotH(D);
+    const hp = pivotH(D, this.tilt);
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.obj.position.set(this.pos.x, this.y, this.pos.z); this.obj.rotation.y = this.yaw;
     this.obj.scale.setScalar(this.pop);
@@ -357,13 +438,40 @@ export class Seesaw {
     G.fx.puff(tub, 4, 0xe9dfc4, 0.35 + this.D.tubs[i].r * 0.5);
     G.audio.sfx('thump', { gain: a ? 0.6 + 0.2 * a.stage : 0.4 });
     if (a && a.stage === 2 && (a.model.jumpPose.stomp || a.model.dims.length * a.model.scale > 4)) G.world.shake = Math.max(G.world.shake ?? 0, 0.22);
-    if (b && !this.ride[1 - i].on) b.say('giggle');
+    if (b && !this.ride[1 - i].on) { b.say('giggle'); this.popAt[1 - i] = G.time; this.popH[1 - i] = this.bigPop ? SEE.bigPop : SEE.pop; } // (and up there it pops out of its seat a little)
+    this.bigPop = false;
     this.onLand?.(i);
   }
 
   // ---------------------------------------------------------------- riders
   /** Where a rider stands to get into tub i (in front of it, facing it), for this rider. */
-  spotFor(i, a) { return this._ends(this.T, this.pos, this.yaw, i ? [null, a] : [a, null])[i].spot; }
+  spotFor(i, a) {
+    const c = this._spot[i], key = `${a.id ?? a.data?.id}:${this.pos.x.toFixed(2)}:${this.pos.z.toFixed(2)}:${this.yaw.toFixed(3)}:${this.T.d.toFixed(2)}`;
+    if (c.key !== key) { c.key = key; c.v.copy(this._ends(this.T, this.pos, this.yaw, i ? [null, a] : [a, null])[i].spot); }
+    return c.v;
+  }
+
+  /**
+   * Where a rider walks to get into tub i: the front of it, or, standing behind the plank or between the tubs, first out
+   * round the far end of its tub (never across the plank: it hops in from there, Seesaw.byTub).
+   */
+  approach(i, a, out) {
+    const ax = Math.cos(this.yaw), az = -Math.sin(this.yaw), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), k = i ? 1 : -1;
+    const u = (a.pos.x - this.pos.x) * ax + (a.pos.z - this.pos.z) * az, f = (a.pos.x - this.pos.x) * fx + (a.pos.z - this.pos.z) * fz;
+    const tb = this.T.tubs[i], r = tb.r + tubWall(tb.r);
+    if (f > r * 0.6 || u * k > this.T.d + r * 0.5) return out.copy(this.spotFor(i, a));
+    const o = this.T.d + r + a.radius * 0.9 + 0.2;
+    return this.items.game.world.clamp(out.set(this.pos.x + ax * k * o + fx * r * 0.5, 0, this.pos.z + az * k * o + fz * r * 0.5), 0.3);
+  }
+
+  /** Is a right by tub i, on its outer side or in front (not between the tubs, not behind the plank's middle)? It may hop in. */
+  byTub(i, a) {
+    const ax = Math.cos(this.yaw), az = -Math.sin(this.yaw), k = i ? 1 : -1, t = this.tubAt(i, _w), tb = this.D.tubs[i];
+    if (Math.hypot(a.pos.x - t.x, a.pos.z - t.z) > tb.r + tubWall(tb.r) + a.radius + 0.45) return false;
+    const u = (a.pos.x - this.pos.x) * ax + (a.pos.z - this.pos.z) * az;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), f = (a.pos.x - this.pos.x) * fx + (a.pos.z - this.pos.z) * fz;
+    return u * k > this.D.d - tb.r * 0.2 || f > tb.r * 0.6;
+  }
 
   /** Middle of tub i (on the grass under it). */
   tubAt(i, out = new V3()) { return this.tubs[i].getWorldPosition(out); }
@@ -373,6 +481,18 @@ export class Seesaw {
     const ax = Math.cos(this.yaw), az = -Math.sin(this.yaw), L = this.D.d + this.D.ext;
     const u = clamp((p.x - this.pos.x) * ax + (p.z - this.pos.z) * az, -L, L);
     return Math.hypot(p.x - this.pos.x - ax * u, p.z - this.pos.z - az * u) < Math.max(this.D.tubs[0].r, this.D.tubs[1].r) + 0.3 + r;
+  }
+
+  /**
+   * Is p (with room r) between him and it: in the wedge from the camera (on the grass under it) to the seesaw, as wide as the
+   * seesaw and a metre more where it stands? (Watchers keep out of it: GAMES.seesaw's field.)
+   */
+  inView(p, r = 0) {
+    const cam = this.items.game.camera.position, ex = this.pos.x - cam.x, ez = this.pos.z - cam.z, el = Math.hypot(ex, ez) || 1;
+    const u = ((p.x - cam.x) * ex + (p.z - cam.z) * ez) / (el * el);
+    if (u <= 0 || u > 1) return false;
+    const off = Math.abs((p.x - cam.x) * ez - (p.z - cam.z) * ex) / el, half = this.D.d + this.D.ext + 0.5;
+    return off < half * u + r;
   }
 
   /** a hops into tub i (from where it stands): it turns round in the air and lands sitting, facing him. */
@@ -409,13 +529,14 @@ export class Seesaw {
     const out = r.size.R + tubWall(r.size.R) + r.size.back * 0.7 + 0.3, tub = this.tubAt(i, _w);
     const land = new V3(tub.x + Math.sin(this.yaw) * out, 0, tub.z + Math.cos(this.yaw) * out);
     this.items.clearSpot(land, a.radius * 0.6, a.radius * 0.6);
-    a.pos.copy(land); a.heading = this.yaw; a.hopY = 0; a.stop(); a.speed = 0;
+    a.pos.copy(land); a.heading = this.yaw; a.hopY = 0; a.speed = 0;
+    if (a.state === 'game') a.stop(); // (the whistle, a stroke …: what took it keeps its way; Romp.release never undoes it either)
     a.perch = { s: this, i, off: { t0: G.time, p, q } };
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.15);
   }
 
   /** Everybody off (it is put somewhere else, goes home, the night …). */
-  unboardAll(hop = true) { for (const r of [...this.ride]) if (r) this.unboard(r.a, hop); }
+  unboardAll(hop = true) { for (let i = 0; i < 2; i++) if (this.ride[i]) this.unboard(this.ride[i].a, hop); }
 
   /**
    * Actor._place: where a rider is drawn (hopping in, sitting, hopping off), and the grass under its feet for its legs
@@ -439,15 +560,20 @@ export class Seesaw {
     this.seatXf(P.i, r.size, _v, _q);
     if (r.on) { // hopping in: up over the rim, turning round in the air, down into the seat
       const u = clamp((G.time - r.on.t0) / SEE.hop, 0, 1), e = ease(u);
-      g.position.lerpVectors(r.on.p0, _v, e); g.position.y += Math.sin(Math.PI * u) * (0.3 + this.D.tubs[P.i].h * 1.1 + a.hopHeight * 0.5);
+      g.position.lerpVectors(r.on.p0, _v, e); g.position.y += Math.sin(Math.PI * u) * (0.6 + this.D.tubs[P.i].h * 1.1 + a.hopHeight * 0.5); // (well over the rim and the plank)
       g.quaternion.slerpQuaternions(r.on.q0, _q, e);
       if (u >= 1) { r.on = null; G.audio.sfx('plop', { gain: 0.5 }); this.landAt[P.i] = G.time; }
-    } else { g.position.copy(_v); g.quaternion.copy(_q); }
-    a.pos.set(g.position.x, 0, g.position.z); a.hopY = g.position.y; a.heading = this.yaw;
-    // its seat for the legs (model.js): the rim and where the feet hang, and the grass under them
-    const S = a.model.seatAt ??= { drop: 0.35, out: 0.25, toe: 0.4, meta: 0.25, foreUp: 0.05, tail: 0.7, tailDown: 0.3 };
-    const h = this.up(P.i);
-    S.rimY = r.size.rimYd; S.rimZ = r.size.czd + r.size.Rd + tubWall(r.size.R) / r.size.scale;
+    } else {
+      g.position.copy(_v); g.quaternion.copy(_q);
+      const pu = (G.time - this.popAt[P.i]) / 0.5; // (up at the top: a little pop out of its seat, and a plop back)
+      if (pu >= 0 && pu < 1) g.position.y += this.popH[P.i] * Math.sin(Math.PI * pu) * (1 - 0.3 * pu);
+    }
+    a.pos.set(g.position.x, 0, g.position.z); a.hopY = g.position.y; a.heading = this.yaw + this.turnOf(P.i);
+    // its seat for the legs (model.js): the rim and where the feet hang, the handle for the front feet, the grass under them
+    const S = a.model.seatAt ??= { drop: 0.35, out: 0.25, toe: 0.4, meta: 0.25, foreUp: 0.05, tail: 0.7, tailDown: 0.3, splay: SEE.splay };
+    const h = this.up(P.i), tb = this.D.tubs[P.i], sc = r.size.scale, hd = handleAt(tb.r, tb.h, tb.hw, tb.hy);
+    S.rimY = tb.h / sc; S.rimZ = r.size.czd + (tb.r + tubWall(tb.r)) / sc;
+    S.handY = hd.y / sc; S.handZ = r.size.czd + hd.z / sc;
     S.out = 0.25 + 0.1 * h * Math.sin(G.time * 7 + P.i * 2); // (at the top the legs kick and dangle)
     S.tailDown = 0.3 * (0.25 + 0.75 * h); // (down at the bottom the tail lies out behind it, never into the grass)
     this._ground(a, g);
@@ -485,7 +611,7 @@ export class Seesaw {
   pushOff(big = false) {
     const G = this.items.game, low = this.lowSide();
     if (this.moving) return false;
-    this.pushAt[low] = G.time;
+    this.pushAt[low] = G.time; this.bigPop = big;
     G.fx.puff(this.tubAt(low, _v).setY(0.05), big ? 5 : 3, 0xe9dfc4, 0.3 + this.D.tubs[low].r * 0.4);
     G.audio.sfx('whee', { gain: big ? 0.7 : 0.5 });
     return this.swingTo(1 - low);
@@ -531,15 +657,36 @@ export class Seesaw {
     }
     if (this.user && (this.user.done || this.user.ss !== this)) this.user = null;
     // a rider that something else has taken (a stroke, the whistle, a close-up …) hops off at once (its game ends too)
-    for (const r of [...this.ride]) {
+    for (let i = 0; i < 2; i++) {
+      const r = this.ride[i];
       if (!r) continue;
       const a = r.a, g = this.user;
       if (a.removed || a.frozen || a.asleep || a.state !== 'game' || !g || a.script !== g) this.unboard(a);
     }
-    // he brought it and a pair was not free yet: ask again now and then, and after 3 s one comes alone (Items._seesawCall)
+    // seat sizes for the park's dinosaurs, worked out one a frame while it lies there (each builds a model: never a hitch mid-game)
+    if (this.warm.length) { const a = this.warm.pop(); if (!a.removed) seatSize(a.data.sp, a.stage); }
+    // once a second while nobody rides it: something put down on it, or it stands in water, mud or a puddle: it hops aside
+    if (this.phase === 'lie' && !this.user && !this.ride[0] && !this.ride[1] && !(this.waitT > 0) && (this.lookT -= dt) < 0) {
+      this.lookT = 1;
+      for (const a of G.actors) if (!a.removed && !SIZES.has(a.data.sp + ':' + a.stage) && !this.warm.includes(a)) this.warm.push(a);
+      if (!this._fits(this.D, this.pos, this.yaw)) {
+        const at = this._room(this.D);
+        if (at && at.c.distanceTo(this.pos) > 0.3) { this.drop(at.c, 0.01); G.audio.sfx('pop', { gain: 0.4 }); } else this.lookT = 4; // (nowhere better in a full park: it stays)
+      }
+    }
+    // he brought it and a pair was not free yet: ask again now and then; after 3 s (waitT down to SEE.lone) one comes alone
+    // (Items._seesawCall), and if nobody is free that moment either (one just finishing a little move), it keeps asking until
+    // waitT runs out: his tap is not lost to a dinosaur that was busy for a second (#seesaw CPU=4 flake)
     if (this.waitT > 0) {
       if (this.user || this.phase !== 'lie') this.waitT = 0;
-      else if ((this.askT -= dt) < 0) { this.waitT -= 0.3 - this.askT; this.askT = 0.3; if (!G.together?.childSeesaw?.(this, this.fan)) { if (this.waitT <= 0) this.items._seesawCall(this, this.fan, false); } else { this.waitT = 0; this.fan = null; } }
+      else if ((this.askT -= dt) < 0) {
+        this.waitT -= 0.3 - this.askT; this.askT = 0.3;
+        if (G.together?.childSeesaw?.(this, this.fan)) { this.waitT = 0; this.fan = null; }
+        else if (this.waitT <= SEE.lone) {
+          const left = this.waitT, fan = this.fan;
+          if (!this.items._seesawCall(this, fan, false) && left > 0) { this.waitT = left; this.fan = fan; }
+        }
+      }
     }
     this.idle = this.user || this.ride[0] || this.ride[1] || this.waitT > 0 ? 0 : this.idle + dt;
   }
