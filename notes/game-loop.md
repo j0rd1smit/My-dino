@@ -323,6 +323,17 @@ dinosaur has grown up, but that is the ladder's order and the pace, not a rule i
 stars fast with few dinosaurs could open them earlier. Five-minute sessions without an event: 49 / 43 / 55 of 120;
 longest stretch 92 / 23 / 21 min (keen: after its last gift). Time stood still: 0 s.
 
+**The seesaw** (December 2026, rung 60, after the sandpit) makes **60 gifts**. `node tools/pace.mjs 600 1 <profile>`
+(19 December 2026, the three profiles side by side, one run each): keen: every species 213, every dinosaur grown up
+259, box 57 at 372, the big ball 377, the sandpit 384, **the seesaw 389** (every gift 390), sights 1–9 at 180–507,
+learned tricks up to 14 (the last at 308); casual: every species 296, every dinosaur grown up 388, box 59 at 595 (the
+seesaw not within 600 minutes); ignoring: every species 319, grown up 455, box 46 at 594. Five-minute sessions
+without an event: 48 / 41 / 52 of 120; longest stretch 93 / 20 / 20 min (keen: the 118 minutes after its last gift
+hold only three sights). Time stood still: 0 s. So for a keen child the seesaw adds about a gift's worth (5 minutes)
+at the end; the keen run was faster than the 57-gift runs before the last three toys (392 – 505) because its
+dinosaurs grew up sooner (259 against 328 – 372): single runs vary by more than one new gift adds. The gap to 10 hours
+is still about 3½ hours of new things (#112).
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by appending, and none of it needs a save migration:

@@ -44,16 +44,16 @@ has ready-made parks (a full valley, a waiting nest, night, everything unlocked,
 each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
 never touched.
 
-**How long it lasts:** with the 57 gifts and 10 species of December 2026, a child who answers every wish
-needs about **6½ to 8½ hours of play** until everything is unlocked (three simulated runs: the last gift at
-392, 420 and 505 minutes). Along the way: the first 8 species after 1¼ hours, the Pachycephalosaurus and the
-Iguanodon at about 3½ and 4¼ hours (a late nest waits until everybody is grown up), every dinosaur grown up
-after about 5½ hours, grown-ups learning new tricks until about 7 hours, and the last of nine later binocular
-sights at about 8⅓ hours. A child who answers fewer wishes takes longer: with 36 gifts one who answers half
-had 29 gifts after 5 hours, one who mostly ignores them 24. In 15 minutes a day that is five to eight weeks.
-After the last gift no more gift boxes come, and the park is a place to care for and play with the family he
-has. Measured with `node tools/pace.mjs` (simulated children playing in 5-minute sessions and moving between
-the places); a real child may well be slower. The aim is about 10 hours for a keen child, reached by adding
+**How long it lasts:** with the 60 gifts and 10 species of December 2026 (the last three are the big ball, the
+sandpit and the seesaw), a child who answers every wish needs about **6½ hours of play** until everything is
+unlocked (simulated runs: the last gift at 389 and 393 minutes; with 57 gifts single runs ranged from 6½ to 8½
+hours). Along the way: the first 8 species after about 1¼ hours, all ten after 3½–4 hours (a late nest waits until
+everybody is grown up), every dinosaur grown up after about 4¼–6¼ hours, and the last of nine later binocular
+sights at about 8½ hours. A child who answers fewer wishes takes longer: after 10 hours one who answers about half
+had 59 of the 60 gifts, one who mostly ignores them 46. In 15 minutes a day that is about four to five weeks for a
+keen child. After the last gift no more gift boxes come, and the park is a place to care for and play with the
+family he has. Measured with `node tools/pace.mjs` (simulated children playing in 5-minute sessions and moving
+between the places); a real child may well be slower. The aim is about 10 hours for a keen child, reached by adding
 more later: new gifts, species and sights only need appending (see "Making it last longer" in
 `notes/game-loop.md`).
 
