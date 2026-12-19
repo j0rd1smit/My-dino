@@ -38,7 +38,7 @@ const RATE = {
   rear: 7, // a heavy grown-up's jump is a stomp (#108): front up high, the front feet off the ground (spec.jump.rear)
   flop: 6, // "play dead", gently (#108): over onto its side, legs folded; a big one belly down, legs splayed (spec.flop)
   wink: 14, // one eye open while the other stays shut: the peek (#108)
-  seat: 4, // sitting in a seat (the seesaw spike): the sit-up body, hind legs dangling over the seat's front rim (model.seatAt)
+  seat: 4, // sitting in a seat (the seesaw): the seat body (seatUp), hind legs dangling over the seat's front rim (model.seatAt)
 };
 
 export class DinoModel {
@@ -238,21 +238,30 @@ export class DinoModel {
    * foot off the ground too: standing up on its hind legs). A free arm: `arm` = [raise, elbow, out].
    */
   _solveTricks() {
-    const sp = this.spec, quad = this.quad, S = sp.sit ?? {}, st = sp.spine;
-    const p = S.pitch ?? (quad ? 0.7 : 0.45);
+    const sp = this.spec, quad = this.quad, S0 = sp.sit ?? {}, st = sp.spine;
     const bot = (r) => r[1] - (r[4] ?? r[3]), hipS = st[sp.hip];
-    let low = 1e9;
-    for (let i = Math.max(0, sp.hip - (S.rump ?? 1)); i <= sp.chest; i++) {
-      const dy = bot(st[i]) - hipS[1], dz = st[i][0] - hipS[0];
-      low = Math.min(low, dy * Math.cos(-p) - dz * Math.sin(-p));
-    }
-    const hipY = Math.min(this.restHipY, -low * (S.sink ?? 1) + (S.lift ?? 0) * this.restHipY);
-    const back = (S.back ?? 0.15) * p, neck = (S.neck ?? 0.3) * (p - back);
-    this.sitUp = {
-      pitch: p, drop: this.restHipY - hipY, back, neck, head: p - back - neck + (S.head ?? 0),
-      beg: S.beg ?? false, tail: S.tail ?? 0, tailDown: S.tailDown ?? 0, slide: S.slide ?? 0.12,
-      arms: S.arms ?? [0.9, 1.2],
+    const solveSit = (S) => {
+      const p = S.pitch ?? (quad ? 0.7 : 0.45);
+      let low = 1e9;
+      for (let i = Math.max(0, sp.hip - (S.rump ?? 1)); i <= sp.chest; i++) {
+        const dy = bot(st[i]) - hipS[1], dz = st[i][0] - hipS[0];
+        low = Math.min(low, dy * Math.cos(-p) - dz * Math.sin(-p));
+      }
+      const hipY = Math.min(this.restHipY, -low * (S.sink ?? 1) + (S.lift ?? 0) * this.restHipY);
+      const back = (S.back ?? 0.15) * p, neck = (S.neck ?? 0.3) * (p - back);
+      return {
+        pitch: p, drop: this.restHipY - hipY, back, neck, head: p - back - neck + (S.head ?? 0),
+        beg: S.beg ?? false, tail: S.tail ?? 0, tailDown: S.tailDown ?? 0, slide: S.slide ?? 0.12,
+        arms: S.arms ?? [0.9, 1.2], hipY,
+      };
     };
+    this.sitUp = solveSit(S0);
+    const hipY = this.sitUp.hipY;
+    // the seesaw's seat (the `seat` channel): the sit-up body more upright, pitch 1.35 (the trick's 0.75–1.0 leant a
+    // four-legged one out over the front rim; spec.seat.pitch: the Stegosaurus' back slopes down to its short front legs,
+    // it needs 1.6), rump on the seat, never begging. Solved once here; the update mixes it in for C.seat.
+    this.seatUp = solveSit({ ...S0, pitch: 1.35, beg: false, ...(sp.seat ?? {}) });
+    this._suMix = { ...this.sitUp, arms: [...this.sitUp.arms] };
     const W = sp.paw ?? {}, DEG = Math.PI / 180;
     this.pawPose = {
       leg: W.leg ?? (quad ? 'fore' : 'arm'), side: W.side ?? -1,
@@ -527,7 +536,16 @@ export class DinoModel {
     const LIE = this.lie, EAT = this.eat;
     const bobN = this.quad ? 2 : 2;
     const bob = -G.bob * amp * (0.5 - 0.5 * Math.cos(TAU * ph * bobN));
-    const SU = this.sitUp, su = C.sitUp, PW = this.pawPose, pw = C.paw, th = C.thumbs, pwr = Math.max(pw, th); // (two thumbs up: the paw's stance)
+    const PW = this.pawPose, pw = C.paw, th = C.thumbs, pwr = Math.max(pw, th); // (two thumbs up: the paw's stance)
+    // sitting up (the trick), or in a seat (the seesaw: the same body, more upright, solved as seatUp): one body, mixed
+    let SU = this.sitUp, su = C.sitUp;
+    if (C.seat > 0.001) {
+      su = Math.max(su, C.seat);
+      const k = clamp(C.seat / su, 0, 1), A = this.sitUp, B = this.seatUp, M = this._suMix;
+      for (const f of ['pitch', 'drop', 'back', 'neck', 'head', 'tail', 'tailDown', 'slide']) M[f] = lerp(A[f], B[f], k);
+      M.arms[0] = lerp(A.arms[0], B.arms[0], k); M.arms[1] = lerp(A.arms[1], B.arms[1], k); M.beg = A.beg && k < 0.5;
+      SU = M;
+    }
     const sitDrop = C.sit * this.lieDrop * (this.quad ? 0.55 : 0.5) * (1 - su) + su * SU.drop + pwr * PW.sink * this.lieDrop;
     const hipY = this.restHipY - this.lieDrop * Math.max(lie, reach * this.reachCrouch) - sitDrop - Math.max(0, -C.jump) * this.lieDrop * 0.4 + bob * stand + br * 0.004;
     const hipZ = this.restHipZ - reach * EAT.lean * stand;
@@ -664,10 +682,16 @@ export class DinoModel {
         fz = lerp(fz, jz + len * 0.42, k);
         footPitch = lerp(footPitch, 0.8, k);
       }
-      if (C.seat > 0.001 && this.seatAt) { // in a seat (seesaw spike): hind feet hang over the front rim, front feet rest on it
+      if (C.seat > 0.001 && this.seatAt) { // in a seat (the seesaw): hind feet hang over the front rim, front feet rest on it
         const S = this.seatAt, k = C.seat, len = L.L[0] + L.L[1] + (nSeg === 3 ? L.L[2] : 0);
-        if (L.kind === 'hind') { fy = lerp(fy, Math.max(S.rimY - len * (S.drop ?? 0.45), S.floorY ?? -1e9), k); fz = lerp(fz, S.rimZ + len * (S.out ?? 0.2), k); footPitch = lerp(footPitch, S.toe ?? 0.5, k); } // (the low end: feet on the grass)
-        else { fy = lerp(fy, S.rimY + (S.foreUp ?? 0.04), k); fz = lerp(fz, Math.max(S.rimZ - len * 0.1, jz + len * 0.35), k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); }
+        if (L.kind === 'hind') {
+          const z = S.rimZ + len * (S.out ?? 0.2);
+          // the grass under this foot, in root space, every frame (the seat rocks: model.seatAt.gy0 = the root's height
+          // over the grass and gy = the root's rotated y axis row, both from the seesaw), so a foot rests on it, never in it
+          let floor = S.floorY ?? -1e9;
+          if (S.gy) { const x = L.joint.x, G = S.gy; floor = Math.max(floor, (-S.gy0 - G[0] * x - G[2] * z) / Math.max(0.2, G[1]) + (S.sole ?? 1) * L.restFoot.y); }
+          fy = lerp(fy, Math.max(S.rimY - len * (S.drop ?? 0.45), floor), k); fz = lerp(fz, z, k); footPitch = lerp(footPitch, S.toe ?? 0.5, k);
+        } else { fy = lerp(fy, S.rimY + (S.foreUp ?? 0.04), k); fz = lerp(fz, Math.max(S.rimZ - len * 0.1, jz + len * 0.35), k); footPitch = lerp(footPitch, S.foreToe ?? 0.3, k); }
       }
       if (C.jump > 0.001 || fs > 0.001) { // in the air, legs tucked up (#108); flopped on its side, legs folded and relaxed
         const len = L.L[0] + L.L[1], k = Math.max(0, C.jump) * JP.tuck + fs * FP.fold;

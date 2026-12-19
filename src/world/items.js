@@ -5,6 +5,7 @@ import * as THREE from '../three.js';
 import { GeoBuf, frond, col } from './props.js';
 import { fxTexture } from './fx.js';
 import { startBallPlay } from '../dino/ballplay.js';
+import { Seesaw, seesawThumb } from './seesaw.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -146,6 +147,7 @@ function sandTop(b) {
 }
 
 const BUILDERS = {
+  seesaw(b) { seesawThumb(b); }, // (the pocket's picture; the seesaw in the park is world/seesaw.js)
   fern(b) {
     const dark = col(0x2f7a35), light = col(0x7fd05a);
     for (let i = 0; i < 9; i++) {
@@ -423,10 +425,10 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit', 'seesaw'];
 /**
  * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
- * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum). One more
+ * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum, the seesaw). One more
  * taken out: it lands first, then the one left untouched longest goes home into the toys tile (Items._capCheck).
  */
 export const TOY_CAP = 3, BIG_CAP = 2;
@@ -1659,6 +1661,7 @@ export class Items {
     this.ropes = []; // the tug rope (#107, #21): one at most
     this.bigballs = []; // the big bouncy ball: one at most
     this.sandpits = []; // the sandpit: one at most
+    this.seesaws = []; // the seesaw: one at most (world/seesaw.js)
     this.hops = []; // toys on their way home (#107)
     this.poops = [];
     this.homed = 0; // how many toys went home (tests)
@@ -2472,9 +2475,76 @@ export class Items {
     return this._sandSend(s, a);
   }
 
+  // ------------------------------------------------------------ the seesaw (world/seesaw.js; its game: together.js GAMES.seesaw)
+  /**
+   * The seesaw out of the toy box: it drops in (near the one that wished for it), grown to fit a likely rider, and once it
+   * stands there two of about the same size come and ride it, or one alone sits at the low end and he is the other rider
+   * (a tap on it pushes the empty end down). Brought by him: the first ride pays (once). Already out: it drops in again there.
+   */
+  spawnSeesaw(pos = null, fan = null) {
+    const G = this.game, B = G.world.bounds;
+    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.25, B.rx * 0.25), 0, rand(-B.rz * 0.1, B.rz * 0.3));
+    let s = this.seesaws[0];
+    if (s) { if (s.user) G.together?.end?.('toy'); s.unboardAll(); s.pos.copy(p); } else { s = new Seesaw(this, p); this.seesaws.push(s); }
+    s.drop(p);
+    s.fitGuess(fan && !fan.asleep ? fan : null); // (its size for a likely rider, and a spot with room for it: it lands fitting)
+    s.yaw = s._yawAt(s.pos);
+    this._byChild(s);
+    s.wantPlay = { fan, at: G.time }; s.fan = fan;
+    if (this._wished(fan, 'seesaw')) s.byChild = false; // (the wish pays for it: Items._granted when they are called)
+    for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = s.pos; a.lookTime = 2.5; }
+    this._out(s);
+    return s;
+  }
+
+  /**
+   * A tap on the seesaw (at: where). Always an answer: the empty end bobs with a boing. One rides alone: it is his push (the
+   * empty end goes down, up the rider goes). A pair rides: the one at the bottom pushes off now. Nobody on it: two come to
+   * ride, or one, and the first ride he caused pays (once in 30 s).
+   */
+  tapSeesaw(s, at = null) {
+    const G = this.game;
+    if (!s || s.gone) return false;
+    s.idle = 0; s.wob = 1;
+    this.seesawTaps = (this.seesawTaps ?? 0) + 1; // (tests)
+    const now = performance.now(), loud = now - (this.seesawSfxAt ?? -1e9) > 120; // (a mashing hand: one sound every 0.12 s at most)
+    if (loud) { this.seesawSfxAt = now; G.audio.sfx('boing', { gain: 0.45 }); }
+    if (at) G.fx.stars(_v.copy(at).setY(0.3), 2);
+    if (s.phase === 'drop') { s.wantPlay ??= { fan: null, at: G.time }; this._byChild(s); return true; }
+    const g = s.user;
+    if (g && !g.done) { G.together?.seesawPush?.(g, false); return true; }
+    if (G.night || G.mode !== 'play') return true;
+    const was = [s.byChild, s.byAt];
+    this._byChild(s);
+    if (!this._seesawCall(s, null) && !s.waitT) [s.byChild, s.byAt] = was; // (nobody came: the next tap may still pay)
+    return true;
+  }
+
+  /** Somebody comes to ride the seesaw (he brought or tapped it): two if two can, else one alone (after up to 3 s for a pair). */
+  _seesawCall(s, fan = null, wait = true) {
+    const G = this.game;
+    s.waitT = 0;
+    if (!s || s.gone || !s.landed || s.user || G.mode !== 'play' || G.night) return null;
+    this._granted(s, 'seesaw', fan); // (the one that wished for it: paid now, and it rides first)
+    const g = G.together?.childSeesaw?.(s, fan);
+    if (g) { s.fan = null; return g.players; }
+    // nobody free for a pair this very moment (one finishing a little move): it waits up to 3 s for a pair (Seesaw.update
+    // asks again), and only then one comes alone. (The fan never waits: it rides now, alone if it must.)
+    if (wait && !(fan && G.together?.free?.(fan)) && G.together?.couldTug?.()) { s.waitT = 3; s.askT = 0.3; s.fan = fan; return null; }
+    const free = G.actors.filter((x) => G.together?.free?.(x));
+    const a = fan && free.includes(fan) ? fan : free.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
+    s.fan = null;
+    if (!a) return null;
+    const solo = G.together?.soloSeesaw?.(s, a);
+    return solo ? solo.players : null;
+  }
+
+  /** Before the dinosaurs move (Game.step): the seesaw rocks first, so a rider is drawn where its tub is this frame. */
+  early(dt) { for (const s of this.seesaws) if (!s.gone) s.step(dt); }
+
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
-  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.sandpits].filter((t) => !t.gone); }
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.sandpits, ...this.seesaws].filter((t) => !t.gone); }
 
   /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
   isOut(id) { return this.toysOut().some((t) => t.type === id); }
@@ -2492,9 +2562,9 @@ export class Items {
   _inUse(t) {
     const G = this.game;
     if (t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
-    if (t.diggers?.length || t.finds?.length || t.wantPlay) return true; // (the sandpit: somebody digs, a find is up; the big ball: somebody is about to come)
+    if (t.diggers?.length || t.finds?.length || t.wantPlay || t.waitT > 0 || t.ride?.some(Boolean)) return true; // (the sandpit: somebody digs, a find is up; the big ball: somebody is about to come)
     if (t.vel && (t.vel.length() > 0.3 || this._air(t))) return true;
-    const tg = G.together?.game; if (tg && !tg.done && (tg.rope === t || tg.ball === t)) return true; // (a tug in its happy ending has let go already)
+    const tg = G.together?.game; if (tg && !tg.done && (tg.rope === t || tg.ball === t || tg.ss === t)) return true; // (a tug in its happy ending has let go already)
     if (G.actors.some((a) => !a.removed && a.toy === t && PLAYING.includes(a.state))) return true; // (a.toy may be left over from a game that ended)
     if (G.wishes?.list.some((w) => w.kind === 'play' && w.item === t.type)) return true;
     for (const P of G.pointers?.values() ?? []) if (P.kind === t.type) return true;
@@ -2594,6 +2664,10 @@ export class Items {
       const t = (SAND_Y + 0.05 - ray.origin.y) / ray.direction.y, W = SAND_W / 2 + 0.4;
       if (t > 0 && t < bt && Math.abs(ray.origin.x + ray.direction.x * t - p.pos.x) < W && Math.abs(ray.origin.z + ray.direction.z * t - p.pos.z) < W) { bt = t; best = { kind: 'sandpit', item: p, t }; }
     }
+    for (const s of this.seesaws) if (!s.gone && s.landed) { // (generous: the tubs, the plank and the stand, a hand's width round each)
+      for (let i = 0; i < 2; i++) { s.tubAt(i, _w).y += s.D.tubs[i].h * 0.5; test(s, s.D.tubs[i].r + 0.45, 'seesaw', _w); }
+      for (let k = 0; k <= 4; k++) { s.plank.localToWorld(_w.set((k / 4 - 0.5) * 2 * s.D.d, 0, 0)); test(s, s.D.t + 0.4, 'seesaw', _w); }
+    }
     for (const f of this.foods) if (!f.gone && f.landed && !f.claimedBy && !f.contested) test(f, 0.5, 'food'); // (the snack they squabble about stays where it is)
     for (const p of this.poops) if (!p.gone && p.phase !== 'fly') test(p, 0.6, 'poop'); // food that lies about can be picked up again
     return best;
@@ -2611,7 +2685,7 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.hops, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.seesaws, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
     }
     this._capCheck(dt);
@@ -2624,9 +2698,9 @@ export class Items {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...(keepSand ? [] : this.sandpits), ...this.hops]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.seesaws, ...(keepSand ? [] : this.sandpits), ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.bigballs = []; this.hops = [];
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.bigballs = []; this.seesaws = []; this.hops = [];
     if (!keepSand) this.sandpits = [];
     if (!this.sandpits.includes(this.newest)) this.newest = null;
   }

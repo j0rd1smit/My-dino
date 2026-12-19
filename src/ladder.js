@@ -25,6 +25,7 @@ export const UNLOCK_ORDER = [
   'perch', // (#110: a Pteranodon comes to sit on it)
   'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn', // (third block: the tug rope is the toy, #107)
   'bigball', 'sandpit', // (toys come last, owner December 2026: once everything else is his, a big ball to pass and a sandpit to dig in)
+  'seesaw', // (a seesaw for two, or for one and him, December 2026)
 ];
 
 /** A scenario's unlock list: "*" stands for the whole ladder (dev/scenarios.json), the rest as written. */

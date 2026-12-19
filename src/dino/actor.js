@@ -111,6 +111,7 @@ export class Actor {
 
   // ----------------------------------------------------------- helpers
   _place() {
+    if (this.perch && this.perch.s.placeRider(this)) return; // on the seesaw (hopping in, sitting, hopping off): world/seesaw.js
     const g = this.model.group;
     const l = this.lunge * this.lungeDist; // leaning in for a head bump
     g.position.set(this.pos.x + Math.sin(this.heading) * l, this.hopY, this.pos.z + Math.cos(this.heading) * l);
@@ -990,6 +991,7 @@ export class Actor {
 
   _move(dt) {
     const G = this.game;
+    if (this.perch && !this.perch.off) { this.speed = 0; this.turnRate = 0; this.model.pose.speed = 0; this.model.pose.turn = 0; return; } // (in a seesaw's tub: it goes where the tub goes)
     let want = 0, turnTo = null;
     if (this.crossing) this._cross();
     const moving = this.target && !this.emote && !['eat', 'pet', 'sleep', 'drowsy', 'sit', 'refuse'].includes(this.state);

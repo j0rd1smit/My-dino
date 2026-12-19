@@ -405,6 +405,7 @@ export const LINK_IDS = [
   'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn', // (#106 third block, #107)
   'pachycephalosaurus', 'iguanodon', 'bonkstone', 'cones', // (#111: two species and their favourite things)
   'bigball', 'sandpit', // (the last two toys, December 2026)
+  'seesaw', // (December 2026)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

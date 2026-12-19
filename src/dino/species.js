@@ -214,6 +214,7 @@ export const SPECIES = {
     },
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 1.0 },
+    seat: { pitch: 1.6 }, // (on the seesaw: its back slopes down to its short front legs; at the others' 1.35 it hunched forward over the rim)
     learns: ['flop'], jump: { stomp: true, rear: 0.4 }, flop: { flat: true }, // (#108: no roll – it would lie on its plates)
     voice: 'grunt',
   },

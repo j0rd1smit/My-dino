@@ -1045,6 +1045,10 @@ export class Game {
     } else if (id === 'sandpit') { // it drops in, and somebody comes for a dig (the one that wished for it first)
       this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan);
       this.audio.sfx('whoosh');
+    } else if (id === 'seesaw') { // it drops in (beside the one that wished for it), and two ride it (or one, and he is the other rider)
+      this.together.end('toy');
+      this.items.spawnSeesaw(pos ?? (fan ? this._inFrontOf(fan, 2.5) : null), fan); // (the wisher rides; its wish pays, Items._granted)
+      this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
       this.party(fan);
@@ -1740,7 +1744,7 @@ export class Game {
       const bather = this._pickActor(ray); // (the Ankylosaurus in its sand bath is part of the sandpit: a tap on it throws sand, and it wiggles)
       if (bather?.dig?.bath && bather.state === 'dig' && bather.toy?.type === 'sandpit' && !bather.toy.gone) it = { kind: 'sandpit', item: bather.toy, t: this.pickDist };
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
-      const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5 }[it?.kind]; // (how far behind a flat toy a dinosaur may stand and still take the touch)
+      const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5, seesaw: 0 }[it?.kind]; // (the seesaw: a tap on a rider is the rider's, a big push) // (how far behind a flat toy a dinosaur may stand and still take the touch)
       if (flat != null && !(bather?.dig?.bath && it.item === bather.toy) && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       if (it) {
         P.kind = 'item';
@@ -1758,6 +1762,11 @@ export class Game {
         else if (it.kind === 'bigball') this._startFlick(P, 'bigball'); // pushed when the finger lets go: the way it went (a tap: a short push)
         else if (it.kind === 'sandpit') { this.wishes.brought('sandpit'); this.items.tapSand(it.item, this._ground(ray)); } // sand flies, something turns up, somebody comes to dig
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
+        else if (it.kind === 'seesaw') { // ridden: his push; else they come to ride it (a game of their own makes way)
+          const tg = this.together.game;
+          if (!(tg && !tg.done && tg.ss === it.item)) this.together.end('toy');
+          this.wishes.brought('seesaw'); this.items.tapSeesaw(it.item, this._ground(ray));
+        }
         else if (it.kind === 'kite') { this.together.end('toy'); this.wishes.brought('kite'); this.items.tapKite(it.item); } // somebody runs with it; in the air a roll (#107)
         else if (it.kind === 'tugrope') { // in a tug of war a tap on the middle knot joins it (a heave for the one being pulled); lying, they come and play
           const tg = this.together.game, g = it.item.user ?? (tg && !tg.done && tg.rope === it.item ? tg : null); // (in the happy ending the rope is already let go)
@@ -2056,6 +2065,7 @@ export class Game {
     this._pointers(dt);
     this.mic.update(dt, performance.now() < (this.audio.loudUntil ?? 0));
     this.hud.setMicLevel(this.mic.active ? this.mic.level : 0);
+    this.items.early(dt); // (the seesaw rocks first: its riders are drawn in their tubs)
     for (const a of this.actors) a.update(dt);
     this._growStep(dt);
     this.learning.step(dt);

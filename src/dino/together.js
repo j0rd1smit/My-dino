@@ -6,7 +6,8 @@
 // their mouths, pull to and fro with little hops and goofy growls, and both let go at once and
 // tumble onto their bottoms laughing (nobody wins). He brings the rope or taps it: they come and
 // play (that pays, once); lying in the park it is one of the games they pick by themselves.
-// Ball together is for later (the design is on issue #21).
+// Slice 3: PASS with the big ball, and the SEESAW (December 2026): two of about the same size ride it, or one alone and
+// he is the other rider (world/seesaw.js is the toy; GAMES.seesaw the ride).
 //
 // Something to watch, nothing to do: no bubble, no hand, no voice line, and nothing is paid for
 // watching. He can join by touching a player: it looks at him with a happy bounce and the game
@@ -36,11 +37,11 @@ export const FRESH = 30;
 /** Five minutes without a touch: nobody is watching any more, no new game (#64's still rule covers the rest). */
 export const NOBODY = 300;
 /** How long a game may last at most (seconds), and with him joining in. */
-const CAP = { tag: 45, follow: 50, tug: 30, pass: 40 }, JOIN_CAP = 60;
+const CAP = { tag: 45, follow: 50, tug: 30, pass: 40, seesaw: 45 }, JOIN_CAP = 60;
 /** The moves of follow the leader (no move twice in one game). */
 const MOVES = ['hop', 'spin', 'wave', 'sniff', 'giggle', 'cheer', 'roar'];
 /** How often each game is picked (the kind played last counts a quarter). */
-const WEIGHT = { tag: 3, follow: 4, tug: 5, pass: 5 }; // (tug only while the rope is out, pass while the big ball is: then they are the likeliest, so he sees them)
+const WEIGHT = { tag: 3, follow: 4, tug: 5, pass: 5, seesaw: 5 }; // (tug only while the rope is out, pass while the big ball is, the seesaw while it stands there: then they are the likeliest, so he sees them)
 /**
  * The tug: how much rope shows between the two snouts (the ends are held half a head deep in the mouths, so the mouths
  * are this plus half of each head apart), and how far a pull moves them.
@@ -123,6 +124,9 @@ export class Together {
     // pass: the big ball lies still in the park, and two free ones are near it (any two: a big one with a small one trots)
     const two = this.passPair(null, free);
     if (two) out.push({ kind: 'pass', players: two, w: WEIGHT.pass });
+    // the seesaw: it stands free in the park, and two of about the same size can ride it (alone only with him: Items._seesawCall)
+    const ride = this.seesawPair(null, free);
+    if (ride) out.push({ kind: 'seesaw', players: ride, w: WEIGHT.seesaw });
     for (const o of out) if (o.kind === this.last) o.w *= 0.25; // (variety)
     return out;
   }
@@ -143,7 +147,7 @@ export class Together {
   start(kind, players = null, opts = {}) {
     if (this.on || !GAMES[kind]) return null;
     players ??= this.options().find((o) => o.kind === kind)?.players;
-    if (!players || players.length < 2 || players.some((a) => !this.free(a))) return null;
+    if (!players || players.length < (GAMES[kind].min ?? 2) || players.some((a) => !this.free(a))) return null; // (the seesaw: one alone, he is the other rider)
     const g = new Romp(this, kind, players, opts);
     if (g.done) return null; // (no room for it after all)
     this.game = g; this.last = kind; this.played++;
@@ -206,6 +210,44 @@ export class Together {
     return pair ? this.start('pass', pair, { byChild: true }) : null;
   }
 
+  /**
+   * Two free ones of about the same size (`similar`, as for tug of war) to ride the seesaw standing free in the park, nearest
+   * to it (the fan first). null: it is not free, or nobody can.
+   */
+  seesawPair(s = null, free = null, fan = null) {
+    const G = this.G;
+    s ??= G.items.seesaws?.[0];
+    if (!s || s.gone || !s.landed || s.user || s.ride?.some(Boolean)) return null;
+    free ??= G.actors.filter((a) => this.free(a));
+    const only = fan && free.includes(fan);
+    let best = null;
+    for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+      const a = free[i], b = free[j], d = a.distTo(s.pos) + b.distTo(s.pos);
+      if (only && a !== fan && b !== fan) continue; // (the one that wished for it rides: with a friend, or else alone with him)
+      if (a.distTo(s.pos) > 12 || b.distTo(s.pos) > 12 || !similar(a, b) || (best && d >= best.d)) continue;
+      best = { d, pair: [a, b] };
+    }
+    return best?.pair ?? null;
+  }
+
+  /** He brought the seesaw or tapped it: a pair rides now, if two can (it pays once: seesawPay). Returns the game, or null. */
+  childSeesaw(s, fan = null) {
+    const G = this.G;
+    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    const pair = this.seesawPair(s, null, fan);
+    return pair ? this.start('seesaw', pair, { byChild: true }) : null;
+  }
+
+  /** Nobody to ride with: this one sits at the low end alone, and he is the other rider (his taps push). */
+  soloSeesaw(s, a) {
+    const G = this.G;
+    if (this.on || !s || s.gone || !s.landed || s.user || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    return this.start('seesaw', [a], { byChild: true });
+  }
+
+  /** His tap on the seesaw while it is ridden (Items.tapSeesaw): his push (alone), or the one at the bottom pushes off now. */
+  seesawPush(g, big = false) { if (g && !g.done && g.kind === 'seesaw') GAMES.seesaw.push(g, big); }
+
   /** Stop the game now, wherever it is (the stage is taken: a close-up, the night, a trip …). */
   end(why) {
     const g = this.game;
@@ -247,6 +289,7 @@ class Romp {
   /** Give it back. Only one still in the game is set idle: the state that took it (a call, pet, eat, bed) is never undone. */
   release(a, idleFor = rand(1, 2)) {
     if (this.kind === 'tug') bakeLean(a); // (where its body is drawn is where it stays: no jump back)
+    if (this.kind === 'seesaw') this.ss?.unboard(a); // (off it hops, onto the grass in front of its tub)
     if (a.script === this) a.script = null;
     a.paceK = 1; a.lunge = 0; a.jawShut = false; a.trot = false;
     a.lookTime = Math.min(a.lookTime, 1);
@@ -307,7 +350,7 @@ class Romp {
     if (how === 'pet') {
       // tug of war: a slow press on a player is how a toddler "helps" (UX review): for a second and a half it joins
       // like a tap (a heave its way); only a stroke that goes on ends the game, and then it is a stroke as always
-      const y = this.kind === 'tug' && this.extra.get(a);
+      const y = (this.kind === 'tug' || this.kind === 'seesaw') && this.extra.get(a); // (on the seesaw: a big push)
       if (y) {
         if (this.t - (y.petLast ?? -9) > 0.4) y.petFrom = this.t;
         y.petLast = this.t;
@@ -322,7 +365,7 @@ class Romp {
     x.joinT = this.t;
     x.camT = 1;
     a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
-    if (a.speed > 0.4) x.jumpT = 0.5; else if (!a.emote) a.play('hop', true);
+    if (this.kind === 'seesaw' && a.perch) { /* (in its tub: the push is the answer, no hop) */ } else if (a.speed > 0.4) x.jumpT = 0.5; else if (!a.emote) a.play('hop', true);
     a.reward('tap', 1, 60); // (joining pays exactly a tap: never more than touching an idle one, never less)
     this.joins++; this.log.push('join');
     GAMES[this.kind].touched(this, a);
@@ -1015,6 +1058,145 @@ const GAMES = {
     },
     finish(g) { for (const a of g.players) a.target = null; g.go('end'); },
   },
+
+  /**
+   * The seesaw (world/seesaw.js). come (each to the front of its tub; the one at the low end hops in first, then the other,
+   * and its weight brings its end down: the first ride) → ride (the one at the bottom waits a moment, squashes and pushes
+   * off: up goes the other with a giggle, down it comes with a thump; four to six rides) → level (balanced in the middle,
+   * both up, giggling) → end (both hop off forward, cheer, hearts). One alone (min 1): it sits at the low end and waits for
+   * him (wait): his tap on the seesaw pushes the empty end down and up it goes, "wheee", and back (push). A tap on a rider
+   * is a big push (paid as a tap); a ride he caused pays once (seesawPay), one they start by themselves nothing.
+   */
+  seesaw: {
+    min: 1,
+    begin(g) {
+      const G = g.G, s = G.items.seesaws?.[0], P = g.players;
+      if (!s || s.gone || !s.landed || s.user || P.length > 2 || s.ride.some(Boolean)) return false;
+      if (P.length === 2 && !g.opts.anyPair && !similar(P[0], P[1])) return false; // (anyPair: the lab and screenshots only)
+      const sides = s.ready(P); // (the tubs grow to fit them, and it hops to where there is room)
+      if (!sides) return false;
+      g.ss = s; g.sides = new Map(P.map((a, k) => [a, sides[k]]));
+      g.solo = P.length === 1; g.rides = 0; g.pushes = 0; g.want = g.opts.rides ?? 4 + Math.floor(Math.random() * 3);
+      g.dwell = rand(0.45, 0.75); g.upAt = null; g.upFor = 0.7;
+      return true;
+    },
+    after(g) {
+      const s = g.ss;
+      s.user = g; s.idle = 0; s.wantPlay = null; s.waitT = 0;
+      s.onLand = (i) => GAMES.seesaw.landed(g, i);
+      g.inField = (p, r = 0) => s.near(p, 1 + r);
+      clearField(g);
+      for (const a of g.players) { a.trot = false; a.lunge = 0; }
+      g.players[0].say('chirp'); g.players[1]?.say('chirp', 0.2);
+      g.go('come');
+    },
+    /** End i came down (Seesaw._landed): a ride. Alone, a ride is the rider coming back down. */
+    landed(g, i) {
+      if (g.done || (g.beat !== 'ride' && g.beat !== 'wait' && g.beat !== 'come')) return;
+      if (g.solo && i !== g.sides.get(g.players[0])) return;
+      g.rides++; g.log.push('ride');
+      if (!g.solo && g.rides === 1) seesawPay(g); // (a pair he brought: the first ride pays)
+    },
+    beat(g, dt) {
+      const s = g.ss, G = g.G, P = g.players;
+      if (!s || s.gone) { g.end('toy'); return; } // (tidied away: the night, another place, home)
+      watchers(g, s.pos, dt);
+      switch (g.beat) {
+        case 'come': { // each to the front of its tub; the one at the low end gets in first
+          for (const a of P) {
+            const i = g.sides.get(a);
+            if (s.ride[i]?.a === a) continue;
+            const other = P.find((o) => o !== a);
+            const turn = g.solo || i === s.lowSide() || (other && s.seated(other));
+            const d = a.distTo(s.spotFor(i, a)), t = s.tubAt(i, _u), byTub = Math.hypot(a.pos.x - t.x, a.pos.z - t.z) < s.D.tubs[i].r + a.radius + 0.45; // (right by its tub, from any side: in it hops)
+            if (turn && s.landed && !s.moving && (d < 0.35 || byTub || (g.bt > 6 && d < 1.6))) { s.board(a, i); g.log.push('on'); }
+          }
+          if (P.every((a) => s.seated(a))) {
+            if (g.solo) { g.go('wait'); if (g.queued) { g.queued = false; GAMES.seesaw.push(g, false); } }
+            else { s.swingTo(1 - s.lowSide()); G.audio.sfx('whee', { gain: 0.5 }); g.go('ride'); } // (the second one is in: down comes its end, up goes the first)
+          } else if (g.bt > 10) GAMES.seesaw.finish(g); // (one cannot get to its tub: never stuck)
+          break;
+        }
+        case 'ride': // the one at the bottom waits a moment, squashes and pushes off
+          if (s.moving) break;
+          if (g.rides >= g.want) { s.level(1); G.audio.sfx('wobble'); g.go('level'); break; }
+          if (s.restT > g.dwell) { g.dwell = rand(0.45, 0.8); s.pushOff(); }
+          break;
+        case 'level': // balanced in the middle, both up in the air: a giggle each
+          if (g.n === 0 && g.bt > 0.5) { g.n = 1; for (const a of P) a.say('giggle', rand(0, 0.3)); }
+          if (g.bt > 1.9) GAMES.seesaw.finish(g);
+          break;
+        case 'wait': { // one alone: he is the other rider. Up there a moment ("wheee"), then back down it comes
+          const i = g.sides.get(P[0]), a = P[0];
+          if (!s.moving && s.lowSide() !== i) { // up: it stays up a moment, then its weight brings it down
+            if (g.upAt == null) { g.upAt = g.t; a.say('giggle'); G.fx.stars(a.bubbleAnchor(_v), 2); }
+            if (g.t - g.upAt > g.upFor) { s.swingTo(i); g.upAt = null; }
+          }
+          // nothing from him for a while: the hand shows where (the first few times), then it hops off happy
+          if (!g.pushes && !g.hinted && g.bt > 3 && (G.save.tips.seesaw ?? 0) < 3) { g.hinted = true; G._tip?.('seesaw'); const p = s.tubAt(1 - i, _w).project(G.camera); G.hud?.pointAt?.((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4); }
+          if (!s.moving && s.lowSide() === i && (g.pushes ? g.t - g.lastPush > 7 : g.bt > 10)) GAMES.seesaw.finish(g);
+          break;
+        }
+        case 'end':
+          if (g.n === 0) {
+            g.n = 1;
+            for (const a of P) s.unboard(a); // (off they hop, forward onto the grass)
+            if (!s.moving && Math.abs(s.e) < 0.99) s.swingTo(s.e >= 0 ? 0 : 1, 0.9); // (empty, it tips onto one end again)
+          } else if (g.n === 1 && g.bt > 0.7) {
+            g.n = 2;
+            for (const a of P) { a.faceCamera(); a.play('cheer', true); }
+            if (P.length === 2) G.fx.hearts(P[0].centre(_v).lerp(P[1].centre(_w), 0.5).setY(Math.min(P[0].bubbleAnchor(_u).y, P[1].bubbleAnchor(_w).y)), 4);
+            else G.fx.hearts(P[0].bubbleAnchor(_v), 2);
+          } else if (g.n === 2 && g.bt > 2.8) g.end(g.why ?? 'done');
+          break;
+        default: break;
+      }
+    },
+    drive(g, a, dt, P) {
+      const s = g.ss, i = g.sides.get(a), look = g.lookAt.get(a);
+      a.run = false; P.tailWag = 1;
+      if (s.ride[i]?.a === a) { // in its tub (or hopping in)
+        a.target = null; a.faceTo = null;
+        s.riderPose(a, i, P);
+        if (g.solo && g.beat === 'wait' && !s.moving && s.lowSide() === i && Math.sin(g.t * 1.4) > 0.3) { a.lookTarget = look.copy(s.tubAt(1 - i, _x)); a.lookTime = 0.3; P.wiggle = 0.35; } // (waiting for him: a look at the empty end, and back at him)
+        return;
+      }
+      switch (g.beat) {
+        case 'come': {
+          const spot = s.spotFor(i, a), d = a.distTo(spot);
+          if (d > 0.3) { a.target = (a.target ?? new V3()).copy(spot); a.arriveR = 0.15; a.run = d > 2.5; }
+          else { a.target = null; a.facePoint(s.tubAt(i, _x)); P.crouch = 0.25; P.wiggle = 0.4; P.tailLift = 0.7; } // (ready to hop in)
+          a.paceK = 1;
+          a.lookTarget = look.copy(s.tubAt(i, _x)); a.lookTime = 0.3;
+          break;
+        }
+        case 'end': a.target = null; P.lidL = 0.6; P.jaw = a.jawShut ? 0 : 0.3; break;
+        default: a.target = null; break;
+      }
+    },
+    /** His push (a tap on the seesaw; big: a tap on the rider). */
+    push(g, big) {
+      const s = g.ss, G = g.G;
+      if (g.done || g.beat === 'end' || g.beat === 'level') return;
+      if (!g.solo) { if (g.beat === 'ride' && !s.moving) s.pushOff(big); return; } // (a pair: the one at the bottom pushes off now)
+      if (g.beat === 'come') { g.queued = true; return; } // (not in yet: it goes up as soon as it sits)
+      const a = g.players[0], i = g.sides.get(a);
+      g.pushes++; g.lastPush = g.t; g.log.push('push');
+      G.items._byChild(s);
+      if (s.lowSide() === i && !s.moving) { // the empty end goes down: up goes the rider
+        s.pushAt[1 - i] = G.time;
+        s.swingTo(1 - i, 0.65); g.upAt = null; g.upFor = big ? 1.3 : 0.8;
+        G.audio.sfx('whee', { gain: big ? 0.8 : 0.6 }); a.say('happy');
+        seesawPay(g);
+      } else g.upFor = Math.min((g.upFor ?? 0.8) + 0.35, 2.5); // (on its way up, or up there: more taps keep it up a little longer)
+    },
+    touched(g, a) {
+      if (g.beat === 'end') { g.G.fx.hearts(a.bubbleAnchor(), 1); return; }
+      g.want = Math.min(g.want + 1, 10); // (joining makes more game, not more stars)
+      GAMES.seesaw.push(g, true);
+    },
+    finish(g) { for (const a of g.players) a.target = null; g.go('end'); },
+  },
 };
 
 // tag ----------------------------------------------------------------------
@@ -1182,7 +1364,7 @@ function passTurn(g, K) {
 }
 
 /** The park's overview camera and the part of the screen no button covers (null: not laid out, or no buttons): for passTurn. */
-function screenView(G) {
+export function screenView(G) {
   const cam = G.world.overviewCam ?? G.camera, V = G.world.view, cover = G.hud?.screenCover?.();
   if (!cam || !V?.width || !cover) return null;
   cam.updateMatrixWorld();
@@ -1196,7 +1378,7 @@ function screenView(G) {
 }
 
 /** Penalty (≤ 0) for a player standing at p (body radius r) less than 1 m inside the button-free strip of the screen. */
-function onScreen(view, p, r) {
+export function onScreen(view, p, r) {
   const x = view.px(p), ppm = Math.abs(view.px(_w.set(p.x, 0, p.z).addScaledVector(_x.setFromMatrixColumn(view.cam.matrixWorld, 0).setY(0).normalize(), 1)) - x) || 1; // (pixels a metre, there)
   const room = Math.min(x - view.cover.left, view.cover.right - x) / ppm - r - 1;
   return Math.min(0, room) * 2;
@@ -1212,6 +1394,20 @@ function passPay(g) {
   b.byChild = false; b.paidAt = G.time;
   for (const a of [g.kicker, g.recv]) if (G.wishes.did(a, 'play', 'bigball')) { g.log.push('paid'); return; }
   for (const a of [g.kicker, g.recv]) if (a.reward('play', 1, 36)) { g.log.push('paid'); return; }
+}
+
+// seesaw --------------------------------------------------------------------
+/**
+ * A ride he caused (he brought the seesaw, tapped it or pushed, in the last 30 s) pays once: a pair at its first ride, one
+ * alone at his first push. One play star through the free-play clock (a seesaw wish pays instead: Items._granted); a ride
+ * they start by themselves never pays, and within 30 s of a pay nothing more does (Items._byChild).
+ */
+function seesawPay(g) {
+  const G = g.G, s = g.ss;
+  if (!g.opts.byChild || !s.byChild || G.time - s.byAt > 30) return;
+  s.byChild = false; s.paidAt = G.time;
+  for (const a of g.players) if (G.wishes.did(a, 'play', 'seesaw')) { g.log.push('paid'); return; }
+  for (const a of g.players) if (a.reward('play', 1, 36)) { g.log.push('paid'); return; }
 }
 
 // the end, the same beat for everybody: nobody loses -------------------------------------

@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
+import { runSeesaw } from './smoke-seesaw.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
@@ -2005,6 +2006,8 @@ await species2Steps({ browser, base, check });
 await runTug({ browser, base, check, errors });
 // the last two toys (the big ball and its game of pass, the sandpit) and the toy-wish rule: in a page of its own (tools/smoke-toys2.mjs)
 await runToys2({ browser, base, check, errors });
+// the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
+await runSeesaw({ browser, base, check, errors });
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep

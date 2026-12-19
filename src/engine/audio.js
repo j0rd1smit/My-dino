@@ -294,6 +294,8 @@ export class AudioSys {
       case 'flutter': for (let i = 0; i < 4; i++) this._noise(t + i * 0.07, 0.05, 1200 + i * 150, 1.4, 0.07 * g, 'bandpass'); break; // the kite's sail in the wind (#107)
       case 'poof': this._noise(t, 0.2, 900, 0.7, 0.3 * g); break;
       case 'bigboing': this._tone(t, 120, 330, 0.22, 0.32 * g, 'triangle'); this._tone(t + 0.03, 240, 170, 0.26, 0.1 * g); this._noise(t, 0.04, 400, 0.8, 0.12 * g); break; // the big ball: a deep, rubbery boing
+      case 'thump': this._tone(t, 170, 70, 0.16, 0.42 * g, 'sine'); this._noise(t, 0.08, 450, 0.8, 0.2 * g); this._tone(t + 0.04, 330, 260, 0.08, 0.07 * g, 'triangle'); break; // a seesaw tub lands: a soft, padded bump
+      case 'whee': this._tone(t, 420, 1150, 0.42, 0.16 * g, 'triangle'); this._tone(t + 0.02, 840, 2100, 0.36, 0.04 * g, 'sine'); break; // up it goes on the seesaw: a little slide whistle
       case 'sand': for (let i = 0; i < 3; i++) this._noise(t + i * 0.05, 0.09, 1800 + i * 500, 0.9, 0.12 * g, 'bandpass'); break; // a scoop of sand: a soft shhh-shh
       case 'find': this._bell(t, 1047, 0.35, 0.13 * g); this._bell(t + 0.09, 1568, 0.45, 0.12 * g); this._tone(t, 400, 700, 0.06, 0.08 * g, 'triangle'); break; // something turned up in the sand: a little "ta-da"
       case 'gush': { // the geyser (#109): a soft rising whoosh of water and steam, a second and a half

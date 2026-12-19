@@ -1300,5 +1300,69 @@
     }
    ]
   }
+ },
+ {
+  "id": "seesaw",
+  "title": "The seesaw",
+  "test": "A grown-up Triceratops and Stegosaurus (about the same size: they ride it together) and a grown-up Brachiosaurus (nobody its size: alone, and he is the other rider). Take the seesaw out of the toy box, or tap it; with only the Brachiosaurus free, tap the empty end to push it up.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "*"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 150,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 150,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "brachiosaurus",
+     "seed": 31,
+     "xp": 150,
+     "area": "valley"
+    }
+   ]
+  }
  }
 ]
