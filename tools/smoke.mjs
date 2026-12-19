@@ -639,8 +639,13 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
   await until('game.mode === "play"');
   // … and the dinosaur walks over by itself and does its act there (the others do not)
   // (now, not "about once a minute": on CI's software drawing a game minute is several real ones)
-  await state('(() => { const a = game.actors[0]; if (a.fav || game.favourites.visits > 0) return; a.favNow = true; a.cool.fav = Math.min(a.cool.fav ?? 0, 0); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); })()');
-  await until('game.favourites.visits === 1', 180000);
+  // (wishes wait meanwhile: a new wish takes it off its way, and every toy can be wished for now; each try is recorded
+  // with how it ended, so a visit that never ends says why, #126)
+  await state(`(() => { const a = game.actors[0], F = game.favourites; window.__wo = game.wishes.off; game.wishes.off = true; window.__fv = [];
+    F.__v0 ??= F._visit; F._visit = function (x, it, def) { const ok = F.__v0.call(this, x, it, def); window.__fv.push({ sp: x.data.sp, it: it.id, at: [+it.pos.x.toFixed(2), +it.pos.z.toFixed(2)], spot: x.fav?.spot && [+x.fav.spot.x.toFixed(2), +x.fav.spot.z.toFixed(2)], from: [+x.pos.x.toFixed(2), +x.pos.z.toFixed(2)], t: +game.time.toFixed(1) }); return ok; };
+    if (a.fav || F.visits > 0) return; a.favNow = true; a.cool.fav = Math.min(a.cool.fav ?? 0, 0); for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); })()`);
+  await until('game.favourites.visits === 1', 180000).catch(async (e) => { console.log('  favourite visits tried: ' + await state('JSON.stringify(window.__fv)')); throw e; });
+  await state('(game.wishes.off = window.__wo, game.favourites._visit = game.favourites.__v0, 1)');
   await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
   check('the dinosaur goes to its favourite thing by itself and uses it', await state(`game.actors[0].cool.fav > 20 && game.decor.list.every((d) => !d.user) && game.favourites.thing(game.actors[1]) === null && Number.isFinite(game.actors[0].pos.x)`));
   // tidied away, it sometimes wishes for it: the picture of the thing, and putting it back is the wish done
@@ -1422,7 +1427,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // can take 700 ms, so taps timed with setTimeout or the mouse land far apart)
   // (who opens a close-up during these taps, and from where: printed with the result. A bump from a squabble meanwhile is a
   // way in of its own, a tap on a sore one goes straight to the close-up: cleared before each rhythm, it is not what is tested)
-  await state(`(() => { window.__arm = []; let v = game._visitDue; Object.defineProperty(game, '_visitDue', { configurable: true, get: () => v, set: (x) => { if (x) window.__arm.push({ at: Math.round(performance.now()), last: game._dinoTap && { t: Math.round(game._dinoTap.t), calm: game._dinoTap.calm, sp: game._dinoTap.a?.data.sp }, by: new Error().stack.split('\\n').slice(2, 4).map((l) => l.trim()).join(' < ') }); v = x; } }); return 1; })()`);
+  await state(`(() => { window.__arm = []; let v = game._visitDue; Object.defineProperty(game, '_visitDue', { configurable: true, get: () => v, set: (x) => { if (x) window.__arm.push({ at: Math.round(performance.now()), last: game._dinoTap && { t: Math.round(game._dinoTap.t), calm: game._dinoTap.calm, sp: game._dinoTap.a?.data.sp }, by: new Error().stack.split('\\n').slice(2, 4).map((l) => l.trim()).join(' < ') }); else if (v) { const a = v.a; window.__arm.push({ cleared: Math.round(performance.now()), due: Math.round(v.at), sp: a?.data.sp, mode: game.mode, held: !!game.held, asleep: !!a?.asleep, script: a?.script ? (a.script.soft ? 'soft' : 'hard') : null, removed: !!a?.removed, by: new Error().stack.split('\\n').slice(2, 4).map((l) => l.trim()).join(' < ') }); } v = x; } }); return 1; })()`); // (and when it is called off or opened, and in what state: an armed one that never opened, #125)
   await state('(window.__ov = [], window.__ov0 ??= game.openVisit, game.openVisit = function (x) { window.__ov.push([x?.data.sp ?? null, game.mode, new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/https?:[^)]*\\/src\\//, "")).join(" < ")]); return window.__ov0.call(this, x); }, 1)');
   const taps = async (gaps) => { await state(`(() => { game.squabble?.cancel(); const I = game.items; for (const b of I.bubbles) { b.gone = true; game.scene.remove(b.sprite); } I.bubbles = []; I.clearPoops(); for (const f of I.foods) f.consume(); I.foods = []; game._clearHeld?.(); /* (a bubble, a pile or food in front of it takes the first tap, and the next two were a fresh double tap) */ for (const x of game.actors) { x.data.ouch = null; const w = game.wishes.of(x); if (w) game.wishes._end(w, false, true); } const el = game.canvas, [x, y] = ${JSON.stringify(at)}, real = window.__pn ??= performance.now.bind(performance);
     performance.now = () => real() + (window.__off ?? 0); const wait = (ms) => { window.__off = (window.__off ?? 0) + ms; };
@@ -1431,13 +1436,16 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const mash = await taps([80, 80]); await page.waitForTimeout(700);
   const soon = await taps([460, 80]); await page.waitForTimeout(700);
   const drum = await taps([293, 293]); await page.waitForTimeout(700); // (a steady 3 taps a second: the review's case)
-  // (aim again at the dinosaur, now: another may have walked in front of it during the rhythms above)
+  // (aim again at the dinosaur, now: another may have walked in front of it during the rhythms above; and the others hold
+  // still until the double tap has landed: a Triceratops walked in between the aim and the tap once, #125)
+  await state(`(() => { const w = ${who}; window.__held = game.actors.filter((a) => a !== w && !a.frozen); window.__held.forEach((a) => { a.frozen = true; }); return 1; })()`);
   at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (document.elementFromPoint(x0 + dx, y0 + dy) === game.canvas && game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
     return [x0, y0]; })()`);
   await taps([120]); // (a real double tap, on the same clock: two mouse clicks 120 ms apart arrived more than 450 ms apart on a busy machine)
   await until('game.mode === "visit"', 8000).catch(() => {});
   const opened = await state('JSON.stringify(window.__ov)');
+  await state('((window.__held ?? []).forEach((a) => { a.frozen = false; }), window.__held = null, 1)');
   await state('(game.openVisit = window.__ov0, game.learning && (game.learning.nextAt = window.__la2), 1)');
   check('tap-tap-tap on a dinosaur stays a hello (also at 3 taps a second), and so does a double tap straight after a tap (#100)', mash === 'play' && soon === 'play' && drum === 'play', JSON.stringify({ mash, soon, drum, opened, armed: await state('JSON.stringify(window.__arm)') }));
   check('a double tap on a dinosaur opens its close-up; one tap does not, nor a pat with two fingers (#98)', pat === 'play' && one === 'play' && await state(`game.mode === "visit" && game.visit.actor === ${who}`), JSON.stringify({ pat, one, mode: await state('game.mode'), sp, at, with: await state('game.visit.actor ? [game.visit.actor.data.sp, game.actors.indexOf(game.visit.actor), game.actors.filter((x) => x.data.sp === "trex").length] : null'), opened: await state('JSON.stringify(window.__ov)'), armed: await state('JSON.stringify(window.__arm)'), why: await state(`({ present: !!game.present, pf: !!game.presentFlying, rw: game.rewards.active, gs: !!game.growShow, night: game.night, visit: game.save.open.visit, under: document.elementFromPoint(${at[0]}, ${at[1]})?.className?.baseVal ?? document.elementFromPoint(${at[0]}, ${at[1]})?.className })`) }));
