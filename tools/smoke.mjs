@@ -191,9 +191,11 @@ await state('(game.closeDress(), game.hud.closeTray(), game.save.stars = 0, game
 await state('(window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 15); }, 100), 1)');
 
 // bubbles are chased and popped; a visit feeds one dinosaur by hand
-await state('(game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("bubbles"), window.__n = game.items.bubbles.length)');
+// (no cold during the chase: one with an ouch is "not up to playing" and only sits and mopes, #119; it may have caught one already)
+await state('(window.__oc = game.ouchCool, game.ouchCool = 1e9, game.actors[0].heal(false), game.items.clear(), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.useItem("bubbles"), window.__n = game.items.bubbles.length)');
 await until('game.actors[0].state === "chase" || game.actors[0].emoteName === "pounce"');
 await until('game.items.bubbles.length < window.__n');
+await state('(game.ouchCool = window.__oc, 1)');
 check('bubbles are chased and popped', true);
 await state('game.items.clear()');
 check('a visit opens', await state('(game.hud._cat("visit"), game.mode)') === 'visit' && await state('game.visit.actor === game.actors[0] && game.actors[0].frozen'));
